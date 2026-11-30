@@ -42,6 +42,11 @@ t_start: .res 4
 t_rel:  .res 4
 prev_x: .res 4          ; x prima dello spostamento (contact la rifà da ball_dx)
 prev_y: .res 4
+; ball_in_forward_area (dai comandi, prima del movimento della palla che riscrive prev_x e prev_y):
+; il tratto, che serve a tutte e due le prove, e la y della racchetta provata (la vera o la
+; riflessa oltre il bordo)
+bif_path = prev_x
+bif_y    = prev_y
 cy:     .res 4          ; y del contatto
 old_x:  .res 4
 in_area: .res 1         ; la palla è dentro l'area boost (reflection)
@@ -738,16 +743,30 @@ _direct:
 
 ; Match::toggle_forward: scatto in avanti (EVO) o ritorno a casa; se intercetta la palla la
 ; potenzia. In NEXT, avanti o indietro, segna nx_dash: le capsule di questo tick toccano tutto il
-; tratto saltato (move_capsules).
+; tratto saltato (move_capsules). Con il TELEPORT che tiene la racchetta sul punto d'arrivo
+; (armato, fuori dalla battuta, palla in arrivo oltre la metà campo: next::teleport_holds) lo
+; scatto non fa niente, come nel core.
 .proc toggle_forward
     lda m_evo
     ora m_next
     bne :+
     rts
 :   lda m_next
-    beq :+
+    beq _toggle
+    or32 serve_timer
+    bne _mark
+    .assert ::B_TELEPORT = 0, error, "toggle_forward: TELEPORT armato con lda/bne"
+    lda nx_armed,x
+    bne _mark
+    ldy #ZONE_HALF
+    jsr ball_in_zone            ; (X e Y restano)
+    bcc _mark
+    rts                         ; il TELEPORT tiene la racchetta: niente scatto
+_mark:
+    lda m_next
     sta nx_dash,x
-:   beq32 {pad_x,x}, {pad_home,x}, _home
+_toggle:
+    beq32 {pad_x,x}, {pad_home,x}, _home
     mov32 {pad_x,x}, {pad_home,x}
     rts
 _home:
@@ -767,8 +786,10 @@ _home:
 
 ; Match::ball_in_forward_area: C = 1 se lo scatto (da old_x a pad_x) prende la palla: è in arrivo
 ; tra la faccia di casa e quella avanzata e, nel tratto fino al retro della racchetta di casa
-; percorso un tick alla volta (al massimo 64 passi, senza rimbalzi), passa all'altezza della
-; racchetta: lo scatto non fa perdere le palle che la racchetta ferma avrebbe preso.
+; percorso un tick alla volta (al massimo 64 passi), passa all'altezza della racchetta: lo scatto
+; non fa perdere le palle che la racchetta ferma avrebbe preso. Il rimbalzo sul bordo verso cui va
+; la palla si conta a specchio, come nel core: due prove (bif_pass), sulla racchetta e sulla sua
+; riflessa oltre quel bordo, con la palla che va dritta.
 BIF_STEPS = 6                   ; passi del ciclo prima della forma chiusa
 .proc ball_in_forward_area
     cpx #0
@@ -817,8 +838,39 @@ _path:
     ; (t1), l'altro cala ed è 2(h + r) meno il primo: basta seguire t1. Come nel core, con lo
     ; stesso esito: al primo passo con t1 >= 0 la palla è presa se anche l'altro è >= 0, se no
     ; non lo sarà più; con vy = 0 t1 non cambia.
+    ; prima la racchetta, poi (se la palla non la prende e va in su o in giù) la sua riflessa
+    ; oltre il bordo verso cui va, a 2 * bordo - y: il tratto serve a tutte e due le prove
+    mov32 bif_path, t0
+    mov32 bif_y, {pad_y,x}
+    jsr bif_pass
+    jcs _yes
+    ldx side                    ; (toggle_forward: X = side)
+    mov32 t1, ball_r
+    asl32 t1                    ; 2r
+    lda ball_vy+3
+    jmi _down
+    or32 ball_vy
+    jeq _no                     ; vy = 0: nessun rimbalzo
+    sub32 bif_y, {#2 * (P_HEIGHT - ONE)}, t1   ; in su: bordo H - 1 - r
+    jmp _mirror
+_down:
+    add32 bif_y, {#2 * ONE}, t1                ; in giù: bordo 1 + r
+_mirror:
+    sub32 bif_y, bif_y, {pad_y,x}
+    mov32 t0, bif_path
+    jmp bif_pass
+_yes:
+    rts
+_no:
+    clc
+    rts
+.endproc
+
+; Una prova di ball_in_forward_area: C = 1 se nel tratto t0 (a passi di t2 = |vx|) la palla passa
+; all'altezza della racchetta X centrata in bif_y. Consuma t0.
+.proc bif_pass
     add32 t_start, {pad_half,x}, ball_r
-    sub32 t_rel, ball_y, {pad_y,x}
+    sub32 t_rel, ball_y, bif_y
     abs32 cy, ball_vy
     lda ball_vy+3
     bmi :+

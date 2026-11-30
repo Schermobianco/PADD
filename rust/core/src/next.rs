@@ -650,6 +650,18 @@ fn raise_vx(ball: &mut Ball, side: Side, min: Fx) {
     }
 }
 
+/// Il TELEPORT tiene la racchetta di `side` sul punto d'arrivo: armato (`armed`), con la palla in
+/// arrivo oltre la metà campo (fuori dalla battuta lo controlla chi chiama). Intanto lo scatto non fa
+/// niente (`Match::apply_input`): portando la racchetta avanti, oltre una palla già passata, la
+/// farebbe perdere, e il punto d'arrivo cambiato farebbe saltare di nuovo il TELEPORT.
+pub(crate) fn teleport_holds(armed: Option<Bonus>, ball: &Ball, p: &Params, side: Side) -> bool {
+    let past_half = match side {
+        Side::Left => ball.x < p.width / 2,
+        Side::Right => ball.x > p.width / 2,
+    };
+    armed == Some(Bonus::Teleport) && coming_toward(ball, side) && past_half
+}
+
 fn coming_toward(ball: &Ball, side: Side) -> bool {
     match side {
         Side::Left => ball.vx < 0,
@@ -1079,11 +1091,7 @@ impl Match {
         // colpo; prima si muove come sempre
         if !serving {
             for side in Side::BOTH {
-                let past_half = match side {
-                    Side::Left => ball.x < p.width / 2,
-                    Side::Right => ball.x > p.width / 2,
-                };
-                if n.players[side as usize].armed == Some(Bonus::Teleport) && coming_toward(ball, side) && past_half {
+                if teleport_holds(n.players[side as usize].armed, ball, p, side) {
                     let pad = &mut paddles[side as usize];
                     let half = pad.height / 2;
                     let target = arrival_y(ball, pad, p).clamp(half, p.height - half);

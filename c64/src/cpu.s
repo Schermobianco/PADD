@@ -1241,7 +1241,7 @@ over:
     jmp keep
 .endproc
 
-; Match::ball_in_forward_area dopo BIF_STEPS passi, in forma chiusa (game.s; qui accanto a div8).
+; bif_pass (Match::ball_in_forward_area) dopo BIF_STEPS passi, in forma chiusa (game.s; qui accanto a div8).
 .proc bif_closed
     ; dopo BIF_STEPS passi, in forma chiusa (restano 64 - BIF_STEPS controlli; vy non è zero: con
     ; vy = 0 il controllo è uno solo). Il primo passo k con t1 + k |vy| >= 0: con D = -t1 - 1 = ~t1
@@ -1249,7 +1249,7 @@ over:
     ; ogni passo: va ancora avanti fino al passo k se al passo q è positivo, t0 - q |vx| > 0. Le
     ; velocità stanno sotto i 256 pixel per tick (24 bit, come in arrival_y)
     lda t1+3
-    jpl ball_in_forward_area::_band
+    jpl bif_pass::_band
     .repeat 4, k
     lda t1+k
     eor #$ff
@@ -1262,10 +1262,10 @@ over:
     lda cy+2
     sta c_a+2
     jsr div8
-    jcs ball_in_forward_area::_no
+    jcs bif_pass::_no
     lda c_d                     ; q
     cmp #64 - BIF_STEPS - 1     ; k = q + 1 entro gli ultimi controlli
-    jcs ball_in_forward_area::_no
+    jcs bif_pass::_no
     ; q |vx| in old_x (che non serve più), le tabelle dei quadrati su q
     sta sq1_lo
     sta sq1_hi
@@ -1307,9 +1307,9 @@ over:
     sta m_t
     lda t0+3
     sbc old_x+3
-    jmi ball_in_forward_area::_no
+    jmi bif_pass::_no
     ora m_t
-    jeq ball_in_forward_area::_no
+    jeq bif_pass::_no
     clc                         ; t1 = |vy| - r - 1
     lda cy
     sbc c_d+1
@@ -1323,7 +1323,7 @@ over:
     lda cy+3
     sbc #0
     sta t1+3
-    jmp ball_in_forward_area::_band
+    jmp bif_pass::_band
 .endproc
 
 ; arrival_y di cpu.rs: y della palla quando arriverà alla faccia della racchetta X, in c_y.

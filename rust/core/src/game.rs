@@ -10,7 +10,7 @@
 //! precalcolati in `Params`) e nessuna allocazione.
 
 use crate::fixed::{self, Fx, ONE, mul, mul_recip};
-use crate::next::{Next, PaddleKind, Special, slowed};
+use crate::next::{self, Next, PaddleKind, Special, slowed};
 use crate::params::Params;
 use crate::rng::Rng;
 
@@ -499,7 +499,8 @@ impl Match {
             if blaster && (cmd.fire || (cmd.forward && !dash)) {
                 self.next_fire(side, events);
             }
-            if cmd.forward && dash {
+            // con il TELEPORT che tiene la racchetta sul punto d'arrivo lo scatto non fa niente
+            if cmd.forward && dash && !self.teleport_holds(side) {
                 let boost = self.toggle_forward(side);
                 // NEXT: nel giro delle capsule di questo tick la racchetta tocca tutto il tratto saltato
                 if let Some(n) = self.next.as_mut() {
@@ -555,6 +556,16 @@ impl Match {
             goal
         };
         pad.speed = 0;
+    }
+
+    /// NEXT: il TELEPORT tiene la racchetta di `side` sul punto d'arrivo (`next::teleport_holds`), fuori
+    /// dalla battuta come il salto.
+    fn teleport_holds(&self, side: Side) -> bool {
+        !self.serving()
+            && self
+                .next
+                .as_ref()
+                .is_some_and(|n| next::teleport_holds(n.players[side as usize].armed, &self.ball, &self.params, side))
     }
 
     /// Mossa EVO e NEXT: la racchetta scatta in avanti (o torna indietro). Se intercetta la palla la potenzia.
@@ -691,8 +702,11 @@ impl Match {
 
     /// Lo scatto prende la palla: è in arrivo tra la faccia di casa e quella avanzata e, nel tratto
     /// che le resta fino al retro della racchetta di casa, passerebbe all'altezza della racchetta
-    /// (le palle che stando ferma avrebbe preso, anche nello spessore come `contact`). Il tratto si percorre a passi di un tick, solo con somme: in
-    /// diagonale la palla che adesso è appena sopra o sotto la racchetta ci entra poco dopo.
+    /// (le palle che stando ferma avrebbe preso, anche nello spessore come `contact`). Il tratto si
+    /// percorre a passi di un tick, solo con somme: in diagonale la palla che adesso è appena sopra
+    /// o sotto la racchetta ci entra poco dopo. Il rimbalzo sul bordo verso cui va la palla si conta
+    /// come in `next::arrival_y`, a specchio: la palla va dritta e si guarda anche la racchetta
+    /// riflessa oltre quel bordo (in 64 tick la palla non arriva a rimbalzare su tutti e due).
     fn ball_in_forward_area(&self, side: Side, old_x: Fx) -> bool {
         let b = &self.ball;
         let pad = &self.paddles[side as usize];
@@ -709,9 +723,19 @@ impl Match {
             Side::Left => (b.right() - (old_x - half), -b.vx),
             Side::Right => ((old_x + half) - b.left(), b.vx),
         };
+        // la racchetta riflessa oltre il bordo verso cui va la palla (dove la vede la palla che va
+        // dritta), con il centro a 2 * bordo - y; con vy = 0 la stessa racchetta
+        let p = &self.params;
+        let wall = match b.vy {
+            vy if vy > 0 => p.height - ONE - b.radius,
+            vy if vy < 0 => ONE + b.radius,
+            _ => pad.y,
+        };
+        let mirrored = 2 * wall - pad.y;
+        let reach = pad.height / 2 + b.radius;
         let mut y = b.y;
         for _ in 0..64 {
-            if y - b.radius <= pad.top() && y + b.radius >= pad.bottom() {
+            if y - b.radius <= pad.top() && y + b.radius >= pad.bottom() || (y - mirrored).abs() <= reach {
                 return true;
             }
             if gap <= 0 {
