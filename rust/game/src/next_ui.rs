@@ -274,11 +274,13 @@ pub const BONUS_KEYS: [(KeyCode, KeyCode); 2] = [(KeyCode::F, KeyCode::C), (KeyC
 
 /// La palla quadrata di lato `size` centrata in (x, y) (coordinate del core) con il rilievo delle
 /// racchette (`paddle_ui`): ombra portata grigio scuro 1 pixel in basso e 1 dietro rispetto al
-/// moto, colonna del retro e fila di fondo un tono sotto il colore. Solo colori pieni.
-fn draw_relief_ball(r: &Renderer, (x, y): (f32, f32), size: f32, u: f32, color: Color, rightward: bool) {
+/// moto (con `shadow`), colonna del retro e fila di fondo un tono sotto il colore. Solo colori pieni.
+fn draw_relief_ball(r: &Renderer, (x, y): (f32, f32), size: f32, u: f32, color: Color, rightward: bool, shadow: bool) {
     let back = if rightward { -1.0 } else { 1.0 };
     let (x0, y0) = (x - size / 2.0, r.screen_y(y) - size / 2.0);
-    draw_rectangle(x0 + back * u, y0 + u, size, size, Color::from_rgba(48, 48, 58, 255));
+    if shadow {
+        draw_rectangle(x0 + back * u, y0 + u, size, size, Color::from_rgba(48, 48, 58, 255));
+    }
     draw_rectangle(x0, y0, size, size, color);
     let shade = Color::new(color.r * 212.0 / 255.0, color.g * 214.0 / 255.0, color.b * 224.0 / 255.0, color.a);
     draw_rectangle(if rightward { x0 } else { x0 + size - u }, y0, u, size, shade);
@@ -1498,6 +1500,9 @@ impl NextFx {
         };
         let size = if comet { d * 1.6 } else { d };
         let (bx, by) = (x + shake, y);
+        // con la scia dietro niente ombra portata: sopra la scia chiara sarebbe un bordo nero (la
+        // profondità la dà già la scia)
+        let shadow = comet || n.ghost.is_some() || self.trail.is_empty();
         match special {
             // STRAIGHT SHOT: righe di velocità orizzontali dietro la palla
             Some(Special::Straight) => {
@@ -1506,7 +1511,7 @@ impl NextFx {
                     let lx = bx + back * (d + len / 2.0);
                     r.rect_centered(lx, by + dy, len, u, Color { a: 0.8, ..accent });
                 }
-                draw_relief_ball(r, (bx, by), size, u, ball_color, ball.vx > 0);
+                draw_relief_ball(r, (bx, by), size, u, ball_color, ball.vx > 0, shadow);
             }
             // RISING STRIKE: la palla girata di 45 gradi, un rombo
             Some(Special::Rise) => {
@@ -1522,7 +1527,7 @@ impl NextFx {
                     },
                 );
             }
-            None => draw_relief_ball(r, (bx, by), size, u, ball_color, ball.vx > 0),
+            None => draw_relief_ball(r, (bx, by), size, u, ball_color, ball.vx > 0, shadow),
         }
         if n.slow_timer > 0 && blink {
             draw_rectangle_lines(bx - d * 1.5, r.screen_y(by) - d * 1.5, d * 3.0, d * 3.0, u, gray);

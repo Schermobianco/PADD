@@ -661,7 +661,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.set_egg(true);
         scene
     }
-    let shots: [(&str, MakeScene); 145] = [
+    let shots: [(&str, MakeScene); 146] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -929,6 +929,15 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         }),
         ("7_next_kinds_blaster_guardian", |app| {
             kinds(app, [K::Blaster, K::Guardian])
+        }),
+        // la stessa coppia nella scalata (per il README): lo scudo di esagoni e il campo blu del GUARDIAN
+        ("7_next_kinds_ladder", |app| {
+            challenge(app, 6);
+            app.paddles = [Some(K::Blaster), None];
+            let mut play = Play::challenge(app);
+            play.skip_countdown();
+            play.fill_challenge_demo();
+            Scene::Game(Box::new(play))
         }),
         ("7_next_kinds_titan_twist", |app| kinds(app, [K::Titan, K::Twist])),
         ("7_next_kinds_hammer_rush", |app| kinds(app, [K::Hammer, K::Rush])),
