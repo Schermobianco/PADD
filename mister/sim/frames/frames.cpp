@@ -1535,6 +1535,9 @@ int main(int argc, char** argv) {
                     if (egg_paddle >= 0 && frames == egg_paddle + 5) r->pong_top__DOT__kind_cur[0] = 1;
                     if (egg_paddle >= 0 && frames == egg_paddle + 20) { egg_shot = true; egg_name = "egg_paddle"; }
                     if (egg_paddle >= 0 && frames == egg_paddle + 30) egg_joy |= 0x10;
+                    // dopo la racchetta i bonus: A e giù alternati ogni 10 frame
+                    if (egg_paddle >= 0 && frames > egg_paddle + 40)
+                        egg_joy |= (frames % 20 == 0) ? 0x10 : (frames % 20 == 10) ? 0x04 : 0;
                 }
                 // presentazione: l'avversario del livello 6, RUSH (immagini gialle dello scatto)
                 if (m == 8 && t == 2) r->pong_top__DOT__ch_level = 5;
@@ -1555,7 +1558,11 @@ int main(int argc, char** argv) {
                 if (egg_shot) {
                     // pixel gialli e rossi del frame appena disegnato: con l'easter egg niente giallo
                     int yel = 0, red = 0;
+                    // (sulla scelta della racchetta la griglia dei ritratti non conta: il casco del BLASTER
+                    // ha una striscia gialla disegnata, non un colore della tavolozza)
+                    const bool grid = egg_name == "egg_paddle" || egg_name == "egg_pick";
                     for (int k = 0; k < W * H; k++) {
+                        if (grid && k % W >= 96 && k % W < 224 && k / W >= 60 && k / W < 124) continue;
                         const uint32_t c = uint32_t(frame[3 * k]) << 16 | uint32_t(frame[3 * k + 1]) << 8 | frame[3 * k + 2];
                         yel += c == 0xFFD225;
                         red += c == 0xE62828;
