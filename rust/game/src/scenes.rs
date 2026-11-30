@@ -12,6 +12,8 @@ use paddws_core::{
 };
 
 use crate::attract::{self, Attract, AttractArt, Hud};
+use crate::backdrop::{Backdrop, Theme};
+use crate::laser;
 use crate::challenge_ui::{self, Challenger, Clear, Continue, Initials, Intro, Run, Scores, Warning};
 use crate::config::{self, Config, CrtKnob, Rgb};
 use crate::encoder::{self, Action, Encoders};
@@ -730,6 +732,21 @@ const DIFFICULTY_NAMES: [&str; DIFFICULTY_LEVELS as usize] = ["EASY", "NORMAL", 
 const WHITE_LEVELS: [u8; 4] = [100, 87, 75, 62];
 /// Spessori di pallina e racchette proposti dal menu ZOOM, in percento (`Game::zoom`).
 const ZOOM_LEVELS: [u16; 5] = [100, 125, 150, 175, 200];
+/// Intensità degli sfondi degli avversari proposte dal menu BACKGROUND (`Game::background`).
+const BACKGROUND_LEVELS: [u8; 5] = [0, 25, 50, 75, 100];
+
+/// BACKGROUND dopo un passo: avanti con +1 e con la conferma (dopo il 100 torna a 0), indietro con
+/// -1 (dallo 0 al 100). Un valore fuori dai passi (dal file) va al passo successivo.
+fn step_background(level: u8, step: i8) -> u8 {
+    let n = BACKGROUND_LEVELS.len();
+    let i = BACKGROUND_LEVELS.iter().position(|&l| l >= level).unwrap_or(n);
+    let exact = BACKGROUND_LEVELS.get(i) == Some(&level);
+    if step < 0 {
+        BACKGROUND_LEVELS[(i + n - 1) % n]
+    } else {
+        BACKGROUND_LEVELS[if exact { (i + 1) % n } else { i % n }]
+    }
+}
 
 /// Volume del menu dopo un passo (vedi `Menu::change`): +1 e -1 si fermano a 0 e a 100, 0 (la
 /// conferma) sale e dopo il 100 torna a 0. Un valore fuori dai passi (dal file) va al passo vicino.
@@ -797,15 +814,23 @@ enum Item {
     WhiteLevel,
     /// spessore di pallina e racchette, per gli schermi piccoli
     Zoom,
+    /// solo in NEXT: intensità degli sfondi degli avversari (0 = nessuno sfondo)
+    Background,
+    /// solo in NEXT: mezzeria e punteggi nel colore dell'avversario, composti al laser
+    LaserField,
     Fullscreen,
     Crt,
-    /// apre la pagina CRT SETTINGS
+    /// apre la pagina CRT EFFECTS
     CrtSettings,
-    /// nella pagina CRT SETTINGS: una regolazione del filtro
+    /// apre la pagina GRAPHICS (bianco, zoom, sfondi, campo al laser, schermo intero, punteggi)
+    Graphics,
+    /// apre la pagina AUDIO (volumi e suoni dell'attract)
+    Audio,
+    /// nella pagina CRT EFFECTS: una regolazione del filtro
     CrtKnob(CrtKnob),
-    /// nella pagina CRT SETTINGS: i parametri di default
+    /// nella pagina CRT EFFECTS: i parametri di default
     CrtDefaults,
-    /// nella pagina CRT SETTINGS: torna al menu principale
+    /// in una pagina: torna al menu principale
     Back,
     /// punteggi dritti o rivolti ai giocatori (tavolo)
     Scores,
@@ -869,15 +894,49 @@ struct Drag {
     dragging: bool,
 }
 
+/// Pagina del menu: il menu principale, o una delle pagine con le opzioni raggruppate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Main,
+    /// bianco, zoom, sfondi e campo al laser (in NEXT), schermo intero, punteggi
+    Graphics,
+    /// il filtro CRT e le sue regolazioni
+    Crt,
+    /// volumi di musica ed effetti, suoni dell'attract
+    Audio,
+}
+
+impl Page {
+    /// La voce del menu principale che apre la pagina.
+    fn opener(self) -> Option<Item> {
+        match self {
+            Page::Main => None,
+            Page::Graphics => Some(Item::Graphics),
+            Page::Crt => Some(Item::CrtSettings),
+            Page::Audio => Some(Item::Audio),
+        }
+    }
+
+    /// Titolo della pagina (il menu principale ha il suo, o il logo in NEXT).
+    fn heading(self) -> &'static str {
+        match self {
+            Page::Main => "MAIN MENU",
+            Page::Graphics => "GRAPHICS",
+            Page::Crt => "CRT EFFECTS",
+            Page::Audio => "AUDIO",
+        }
+    }
+}
+
 /// Menu principale a ruota: la voce scelta al centro, gialla e grande, le altre sopra e sotto su un
 /// rullo, sempre più piccole e scure con la distanza. Su e giù (o la manopola, o il dito) girano la
-/// ruota, sinistra e destra cambiano il valore, Invio (o Start, A, il click) conferma. CRT SETTINGS
-/// apre una seconda pagina sulla stessa ruota (`crt_page`), con le regolazioni del filtro; Esc (o
-/// B) e BACK tornano alla prima.
+/// ruota, sinistra e destra cambiano il valore, Invio (o Start, A, il click) conferma. GRAPHICS, CRT
+/// EFFECTS e AUDIO aprono una pagina sulla stessa ruota (`page`) con le loro opzioni; Esc (o B) e
+/// BACK tornano al menu principale.
 pub struct Menu {
     items: Vec<Item>,
-    /// la pagina CRT SETTINGS al posto del menu principale
-    crt_page: bool,
+    /// la pagina mostrata
+    page: Page,
     selected: usize,
     /// voce al centro della ruota (frazionaria durante lo scorrimento), da dove parte lo
     /// scorrimento in corso e da quanto
@@ -899,12 +958,12 @@ impl Menu {
     /// Menu con o senza la voce RESUME (`resume`: la partita che si lascia ora, non ancora in
     /// `App::suspended`); la voce al centro è RESUME se c'è, altrimenti PLAY.
     fn with_resume(app: &App, resume: bool) -> Self {
-        let items = Self::items(app, resume, false);
+        let items = Self::items(app, resume, Page::Main);
         let start = if resume { Item::Resume } else { Item::Play };
         let selected = items.iter().position(|i| *i == start).unwrap_or(0);
         Self {
             items,
-            crt_page: false,
+            page: Page::Main,
             selected,
             pos: selected as f32,
             from: selected as f32,
@@ -915,28 +974,30 @@ impl Menu {
         }
     }
 
-    /// Voci del menu (le mosse speciali di NEXT sono sempre accese: non hanno una voce), o della
-    /// pagina CRT SETTINGS (`crt_page`).
-    fn items(app: &App, resume: bool, crt_page: bool) -> Vec<Item> {
-        if crt_page {
-            let mut items = vec![Item::Crt];
-            items.extend(CrtKnob::ALL.map(Item::CrtKnob));
-            items.extend([Item::CrtDefaults, Item::Back]);
-            return items;
+    /// Voci del menu principale (le mosse speciali di NEXT sono sempre accese: non hanno una voce) o
+    /// di una pagina.
+    fn items(app: &App, resume: bool, page: Page) -> Vec<Item> {
+        match page {
+            Page::Main => {}
+            Page::Graphics => {
+                let mut items = vec![Item::WhiteLevel, Item::Zoom];
+                // sfondi e campo al laser ci sono solo nella scalata di NEXT
+                if app.next {
+                    items.extend([Item::Background, Item::LaserField]);
+                }
+                items.extend([Item::Fullscreen, Item::Scores, Item::Back]);
+                return items;
+            }
+            Page::Crt => {
+                let mut items = vec![Item::Crt];
+                items.extend(CrtKnob::ALL.map(Item::CrtKnob));
+                items.extend([Item::CrtDefaults, Item::Back]);
+                return items;
+            }
+            Page::Audio => return vec![Item::MusicVolume, Item::EffectsVolume, Item::AttractSound, Item::Back],
         }
         let mut items = mode_items(app.next, app.cfg.game.training);
-        items.extend([
-            Item::Difficulty,
-            Item::MusicVolume,
-            Item::EffectsVolume,
-            Item::AttractSound,
-            Item::WhiteLevel,
-            Item::Zoom,
-            Item::Fullscreen,
-            Item::Crt,
-            Item::CrtSettings,
-            Item::Scores,
-        ]);
+        items.extend([Item::Difficulty, Item::Graphics, Item::CrtSettings, Item::Audio]);
         if !app.touch && (app.encoders.is_none() || app.mouse_spinner()) {
             items.push(Item::MouseSpinner);
         }
@@ -972,7 +1033,7 @@ impl Menu {
     /// Dopo un cambio di modalità le voci possono cambiare (PLAYERS e OPPONENT seguono GAME TYPE):
     /// la ruota resta sulla stessa voce (`keep_selection`).
     fn refresh_items(&mut self, app: &App) {
-        let items = Self::items(app, app.suspended.is_some(), self.crt_page);
+        let items = Self::items(app, app.suspended.is_some(), self.page);
         if items != self.items {
             let selected = keep_selection(&self.items, self.selected, &items);
             let shift = selected as f32 - self.selected as f32;
@@ -983,13 +1044,14 @@ impl Menu {
         }
     }
 
-    /// Apre la pagina CRT SETTINGS (`crt`), con la ruota ferma sulla prima voce, o torna al menu
-    /// principale con la ruota su CRT SETTINGS.
-    pub fn open_page(&mut self, app: &App, crt: bool) {
-        self.crt_page = crt;
-        self.items = Self::items(app, app.suspended.is_some(), crt);
-        let at = if crt { Item::Crt } else { Item::CrtSettings };
-        let i = self.items.iter().position(|&it| it == at).unwrap_or(0);
+    /// Apre la pagina `page` con la ruota ferma sulla prima voce, o torna al menu principale
+    /// (`Page::Main`) con la ruota sulla voce che apre la pagina lasciata.
+    pub fn open_page(&mut self, app: &App, page: Page) {
+        let left = self.page;
+        self.page = page;
+        self.items = Self::items(app, app.suspended.is_some(), page);
+        let at = if page == Page::Main { left.opener() } else { None };
+        let i = at.and_then(|at| self.items.iter().position(|&it| it == at)).unwrap_or(0);
         self.selected = i;
         (self.pos, self.from, self.t) = (i as f32, i as f32, WHEEL_SCROLL);
         self.drag = None;
@@ -1122,9 +1184,16 @@ impl Menu {
             Item::AttractSound => format!("ATTRACT SOUND : {}", on_off(app.cfg.game.attract_sound)),
             Item::WhiteLevel => format!("WHITE LEVEL : {}%", app.cfg.game.white_level),
             Item::Zoom => format!("ZOOM : {}%", app.cfg.game.zoom),
+            Item::Background => match app.cfg.game.background {
+                0 => "BACKGROUND : OFF".into(),
+                level => format!("BACKGROUND : {level}%"),
+            },
+            Item::LaserField => format!("LASER FIELD : {}", on_off(app.cfg.game.laser_field)),
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
-            Item::CrtSettings => "CRT SETTINGS".into(),
+            Item::CrtSettings => "CRT EFFECTS".into(),
+            Item::Graphics => "GRAPHICS".into(),
+            Item::Audio => "AUDIO".into(),
             Item::CrtKnob(knob) => {
                 let v = app.cfg.crt_effects.level(knob, app.renderer.world_h).round().max(0.0) as u32;
                 match knob {
@@ -1215,6 +1284,14 @@ impl Menu {
                 app.params = Params::new(&app.cfg.tuning());
                 config::save_preferences(&app.config_path, &app.cfg);
             }
+            Item::Background => {
+                app.cfg.game.background = step_background(app.cfg.game.background, step);
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
+            Item::LaserField => {
+                app.cfg.game.laser_field = !app.cfg.game.laser_field;
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
             Item::Fullscreen => app.toggle_fullscreen(),
             Item::Crt => app.toggle_crt(),
             Item::CrtKnob(knob) => app.step_crt(knob, step),
@@ -1235,8 +1312,14 @@ impl Menu {
             return None;
         }
         match item {
-            Item::CrtSettings | Item::Back => {
-                self.open_page(app, item == Item::CrtSettings);
+            Item::CrtSettings | Item::Graphics | Item::Audio | Item::Back => {
+                let page = match item {
+                    Item::CrtSettings => Page::Crt,
+                    Item::Graphics => Page::Graphics,
+                    Item::Audio => Page::Audio,
+                    _ => Page::Main,
+                };
+                self.open_page(app, page);
                 return None;
             }
             Item::CrtDefaults => {
@@ -1339,8 +1422,8 @@ impl Menu {
         self.refresh_items(app);
         self.scroll(dt);
         if input::pressed(KeyCode::Escape) {
-            if self.crt_page {
-                self.open_page(app, false);
+            if self.page != Page::Main {
+                self.open_page(app, Page::Main);
                 return None;
             }
             app.drop_suspended();
@@ -1357,7 +1440,7 @@ impl Menu {
         // con GAME TYPE: NEXT il titolo prende il colore di accento
         let title = if app.next { colors.accent } else { colors.white };
 
-        if app.next && !self.crt_page {
+        if app.next && self.page == Page::Main {
             // in NEXT il logo PADD con le strisce, dove nel campo 320x240 era MAIN MENU
             let logo = &app.assets.titles.menu_logo;
             let (_, top) = crate::titles::LOGO_POSITION;
@@ -1365,7 +1448,7 @@ impl Menu {
             let paint = crate::titles::logo_paint(colors);
             r.art_centered(logo, 1.0, w / 2.0, cy, 0.0, crate::render::ArtPart::Whole, &paint);
         } else {
-            let heading = if self.crt_page { "CRT SETTINGS" } else { "MAIN MENU" };
+            let heading = self.page.heading();
             let title_y = 100.0 * s; // in coordinate di disegno (dall'alto)
             // riquadro attorno alla scritta a 1x, con un carattere di margine ai lati
             let half = r.text_width(heading, &app.assets.font_text, r.text_1x()) / 2.0 + r.text_1x();
@@ -1521,6 +1604,25 @@ mod menu_tests {
         assert_eq!(keep_selection(&classic, 1, &[Item::GameType]), 0);
     }
 
+    /// BACKGROUND gira sui suoi passi nei due versi (0 = nessuno sfondo); un valore fuori dai passi
+    /// va al passo dopo.
+    #[test]
+    fn the_background_level_cycles_both_ways() {
+        let mut level = 0;
+        let mut seen = Vec::new();
+        for _ in 0..BACKGROUND_LEVELS.len() {
+            level = step_background(level, 1);
+            seen.push(level);
+        }
+        assert_eq!(seen, [25, 50, 75, 100, 0]);
+        assert_eq!(step_background(0, 0), 25);
+        assert_eq!(step_background(0, -1), 100);
+        assert_eq!(step_background(75, -1), 50);
+        assert_eq!(step_background(60, 1), 75);
+        assert_eq!(step_background(200, 1), 0);
+        assert_eq!(config::Game::default().background, 75);
+    }
+
     #[test]
     fn the_opponent_cycles_through_the_ladder_both_ways() {
         let mut o = None;
@@ -1573,7 +1675,7 @@ mod menu_tests {
     fn the_wheel_eases_into_the_chosen_item_and_stops_at_the_ends() {
         let mut m = Menu {
             items: vec![Item::GameType, Item::Players, Item::Difficulty, Item::Play, Item::Quit],
-            crt_page: false,
+            page: Page::Main,
             selected: 3,
             pos: 3.0,
             from: 3.0,
@@ -1683,6 +1785,19 @@ pub struct Play {
     /// tema della sfida della CHALLENGE tra due giocatori: quello di un avversario, a caso (dal seme
     /// della partita, che il core usa per altro: la partita non cambia)
     theme: PaddleKind,
+    /// sfondo dell'avversario nella scalata contro la CPU (`backdrop`), anche con BACKGROUND a 0
+    /// (così si accende subito se lo si cambia dal menu)
+    backdrop: Option<Backdrop>,
+    /// scintille della penna del campo al laser (`laser`)
+    sparks: laser::Sparks,
+    /// forma di OMEGA già vista: quando cambia, lo sfondo si guasta
+    omega_seen: u8,
+}
+
+/// Colore fra `a` (t = 0) e `b` (t = 1), trasparenza compresa.
+fn lerp_color(a: Color, b: Color, t: f32) -> Color {
+    let t = t.clamp(0.0, 1.0);
+    Color::new(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
 }
 
 /// Seme della prossima partita.
@@ -1742,6 +1857,9 @@ impl Play {
             duel: None,
             hammer_net: 1.0,
             theme: PaddleKind::ALL[(app.seed >> 16) as usize % PaddleKind::COUNT],
+            backdrop: None,
+            sparks: laser::Sparks::new(app.seed ^ 0x1A5E_2F1E),
+            omega_seen: 0,
         };
         play.pad_draw_x = [to_f32(play.game.paddles[0].x), to_f32(play.game.paddles[1].x)];
         play.previous = play.snapshot();
@@ -1775,6 +1893,9 @@ impl Play {
         score.total = total;
         play.challenge = Some((level, score));
         play.training = training;
+        // sfondo dell'avversario, con un seme suo (la partita non ne usa niente)
+        play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
+        play.omega_seen = play.omega_form();
         play
     }
 
@@ -2201,6 +2322,18 @@ impl Play {
         // il lampo del punto si spegne anche a partita finita: quello del punto decisivo, se si
         // fermasse qui, coprirebbe di bianco tutto il GAME OVER (e YOU WIN)
         self.flash = (self.flash - dt).max(0.0);
+        // sfondo e scintille del laser vanno avanti sempre, anche in pausa e a partita finita
+        let u = app.renderer.world_h / 240.0;
+        if let Some(theme) = self.backdrop.as_ref().map(Backdrop::theme) {
+            let accent = self.backdrop_accent(app, theme);
+            if let Some(b) = &mut self.backdrop {
+                b.update(dt as f32, app.renderer.world_w / u, accent);
+            }
+        }
+        let pen = self
+            .laser_time(app)
+            .and_then(|e| laser::pen(e, app.renderer.world_w, app.renderer.world_h, &self.score_spots(app)));
+        self.sparks.update(dt as f32, pen, u);
         // con GAME OVER, dopo la chiusura da televisore lo schermo resta nero per un po'
         let black = if self.over_texts().0 == Some("game_over") {
             app.attract.game_over_black_seconds()
@@ -2364,6 +2497,14 @@ impl Play {
                 {
                     self.hammer_net = 0.0;
                 }
+                // colpo di racchetta: l'onda sullo scudo del GUARDIAN parte dalla palla
+                if matches!(event, Event::Hit | Event::Boost)
+                    && let Some(b) = &mut self.backdrop
+                {
+                    let h = app.renderer.world_h;
+                    let u = h / 240.0;
+                    b.hit(to_f32(self.game.ball.x) / u, (h - to_f32(self.game.ball.y)) / u);
+                }
                 if !self.demo || app.cfg.game.attract_sound {
                     sound.add(event);
                     if event == Event::SpecialHit
@@ -2403,6 +2544,14 @@ impl Play {
                     sound.shout = Some(Call::YouWin);
                 }
                 break;
+            }
+        }
+        // OMEGA ha cambiato forma: lo sfondo si guasta e prende il colore nuovo
+        let form = self.omega_form();
+        if form != self.omega_seen {
+            self.omega_seen = form;
+            if let Some(b) = &mut self.backdrop {
+                b.morph();
             }
         }
         // nel bullet time gli effetti rallentano con il gioco
@@ -2474,6 +2623,23 @@ impl Play {
         let bullet = next_ui::bullet_time(&self.game);
         let blurred = bullet.is_some() && r.begin_blur();
         let white = next_ui::slowed_color(white, bullet.is_some(), white, App::color(colors.lgray));
+        // sfondo dell'avversario sotto tutto, all'intensità di BACKGROUND (più tenue nel bullet time,
+        // e sfocato con il resto); OMEGA nel colore della forma che ha
+        if let Some(b) = &self.backdrop {
+            let k = f32::from(app.cfg.game.background.min(100)) / 100.0;
+            let k = if bullet.is_some() { k * 0.5 } else { k };
+            b.draw(w, h, self.backdrop_accent(app, b.theme()), k);
+        }
+        // mezzeria e punteggi: nel colore dell'avversario con LASER FIELD (grigi nel bullet time),
+        // composti dalla penna laser nel conto alla rovescia, con il lampo finale
+        let laser_e = self.laser_time(app);
+        let field = match self.field_accent(app) {
+            Some(_) if bullet.is_some() => App::color(colors.lgray),
+            Some(c) => c,
+            None => white,
+        };
+        let field = lerp_color(field, WHITE, laser_e.map_or(0.0, laser::flash) * 0.7);
+        let net_end = laser_e.map_or(h, |e| laser::net_end(e, h));
         // fine partita: secondi dall'inizio (dopo il lampo del punto) e, con GAME OVER, il campo
         // che si spegne (`attract::net_off`, `attract::pads_left`)
         let over = self
@@ -2487,10 +2653,10 @@ impl Play {
         // touch: in cima alla linea il simbolo della pausa (`draw_pause_hint`) al posto dei trattini
         let pause_hint = self.pause_hint(app);
         let mut y = if let Some(kind) = self.net_kind() {
-            self.draw_net(app, kind, white, net_off, pause_hint);
+            self.draw_net(app, kind, field, (net_off, net_end), pause_hint);
             h
         } else if self.omega() && !self.demo {
-            self.draw_omega_net(app, white, net_off, pause_hint);
+            self.draw_omega_net(app, field, (net_off, net_end), pause_hint);
             h
         } else {
             0.0
@@ -2498,8 +2664,8 @@ impl Play {
         let mut i = 0;
         while y < h {
             let dx = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset(i));
-            if !(pause_hint && y < PAUSE_ICON_BOTTOM * s) && y >= net_off {
-                draw_rectangle(w / 2.0 - line_w / 2.0 + dx, y, line_w, dash.min(h - y), white);
+            if !(pause_hint && y < PAUSE_ICON_BOTTOM * s) && y >= net_off && y <= net_end {
+                draw_rectangle(w / 2.0 - line_w / 2.0 + dx, y, line_w, dash.min(h - y), field);
             }
             y += dash * 2.0;
             i += 1;
@@ -2552,11 +2718,17 @@ impl Play {
         let (ox, oy) = (60.0 * w / 800.0, 60.0 * h / 480.0);
         let font = &app.assets.font_score;
         let score = self.game.score;
+        // i punteggi nel colore del campo; nel conto alla rovescia del laser compaiono al passaggio della penna
+        let score_color = |side: usize| {
+            let mut c = field;
+            c.a = laser_e.map_or(1.0, |e| laser::score_shown(e, side));
+            c
+        };
         if app.cfg.game.scores_upright {
             let y = 42.0 * h / 480.0;
-            r.text_centered(&format!("{:02}", score[0]), font, 50.0 * s, w / 2.0 - 2.0 * ox, y, 0.0, white);
+            r.text_centered(&format!("{:02}", score[0]), font, 50.0 * s, w / 2.0 - 2.0 * ox, y, 0.0, score_color(0));
             if self.game.players == 2 {
-                r.text_centered(&format!("{:02}", score[1]), font, 50.0 * s, w / 2.0 + 2.0 * ox, y, 0.0, white);
+                r.text_centered(&format!("{:02}", score[1]), font, 50.0 * s, w / 2.0 + 2.0 * ox, y, 0.0, score_color(1));
             } else {
                 let text = &app.assets.font_text;
                 let x = w / 2.0 + 2.0 * ox;
@@ -2571,7 +2743,7 @@ impl Play {
                 w / 2.0 - ox,
                 h - oy,
                 FRAC_PI_2,
-                white,
+                score_color(0),
             );
             if self.game.players == 2 {
                 r.text_centered(
@@ -2581,7 +2753,7 @@ impl Play {
                     w / 2.0 + ox,
                     oy,
                     -FRAC_PI_2,
-                    white,
+                    score_color(1),
                 );
             } else {
                 // record in singolo, centrato sul punteggio
@@ -2606,6 +2778,12 @@ impl Play {
                     white,
                 );
             }
+        }
+        // penna laser e scintille (le scintille finiscono di spegnersi anche dopo il via)
+        let u = h / 240.0;
+        self.sparks.draw(u, field);
+        if let Some(p) = laser_e.and_then(|e| laser::pen(e, w, h, &self.score_spots(app))) {
+            laser::draw_head(p, u, field);
         }
         if let Some(fx) = &self.fx {
             fx.draw_hud(app, &self.game);
@@ -2649,14 +2827,8 @@ impl Play {
             self.draw_join_hint(app);
         }
         if self.countdown > 0.0 {
+            // il numero direttamente sul campo, senza riquadro nero: si vedono lo sfondo e la mezzeria
             let size = 110.0 * s;
-            draw_rectangle(
-                w / 2.0 - size * 0.55,
-                h / 2.0 - size * 0.6,
-                size * 1.1,
-                size * 1.2,
-                BLACK,
-            );
             let digit = format!("{}", self.countdown.ceil() as u32);
             r.text_centered(&digit, &app.assets.font_score, size, w / 2.0, h / 2.0, 0.0, white);
         }
@@ -2718,6 +2890,63 @@ impl Play {
         (*level != OMEGA_LEVEL).then(|| RUNGS[*level].kind)
     }
 
+    /// Di chi è lo sfondo: dell'avversario della scalata contro la CPU (anche OMEGA e l'allenamento),
+    /// come la sua rete; niente nella demo e nelle sfide tra due giocatori.
+    fn backdrop_theme(&self) -> Option<Theme> {
+        match self.net_kind() {
+            Some(kind) => Some(Theme::Kind(kind)),
+            None => (self.omega() && !self.demo && self.duel.is_none()).then_some(Theme::Omega),
+        }
+    }
+
+    /// Colore dell'avversario per mezzeria e punteggi, con LASER FIELD acceso e contro la CPU della
+    /// scalata; None: bianchi come sempre. Con l'easter egg RED tutti rossi: il giallo di accento, che
+    /// lo scambio dei colori (`App::set_egg`) disegna rosso.
+    fn field_accent(&self, app: &App) -> Option<Color> {
+        if !app.cfg.game.laser_field {
+            return None;
+        }
+        let theme = self.backdrop_theme()?;
+        Some(App::color(if app.egg {
+            app.cfg.colors.accent
+        } else {
+            match theme {
+                Theme::Kind(kind) => app.assets.portraits.accent_rgb(kind),
+                Theme::Omega => app.assets.portraits.omega_accent(),
+            }
+        }))
+    }
+
+    /// Colore dello sfondo: dell'avversario, per OMEGA della forma che ha; con l'easter egg RED il
+    /// giallo di accento, che lo scambio dei colori disegna rosso.
+    fn backdrop_accent(&self, app: &App, theme: Theme) -> [u8; 3] {
+        match theme {
+            _ if app.egg => app.cfg.colors.accent,
+            Theme::Kind(kind) => app.assets.portraits.accent_rgb(kind),
+            Theme::Omega => app.assets.portraits.accent_rgb(RUNGS[self.omega_form() as usize].kind),
+        }
+    }
+
+    /// Secondi dall'inizio del conto alla rovescia, mentre il campo si compone al laser.
+    fn laser_time(&self, app: &App) -> Option<f32> {
+        (self.countdown > 0.0 && self.field_accent(app).is_some()).then_some((COUNTDOWN_TIME - self.countdown) as f32)
+    }
+
+    /// Dove stanno i due punteggi, come in `draw`: la penna del laser li percorre.
+    fn score_spots(&self, app: &App) -> [laser::Spot; 2] {
+        let r = &app.renderer;
+        let (w, h, s) = (r.world_w, r.world_h, app.scale());
+        let (ox, oy) = (60.0 * w / 800.0, 60.0 * h / 480.0);
+        let half = r.text_width("00", &app.assets.font_score, 50.0 * s) / 2.0;
+        let spot = |cx, cy, rotation| laser::Spot { cx, cy, rotation, half };
+        if app.cfg.game.scores_upright {
+            let y = 42.0 * h / 480.0;
+            [spot(w / 2.0 - 2.0 * ox, y, 0.0), spot(w / 2.0 + 2.0 * ox, y, 0.0)]
+        } else {
+            [spot(w / 2.0 - ox, h - oy, FRAC_PI_2), spot(w / 2.0 + ox, oy, -FRAC_PI_2)]
+        }
+    }
+
     /// Partita contro OMEGA (anche nell'allenamento).
     pub fn omega(&self) -> bool {
         self.challenge.is_some_and(|(level, _)| level == OMEGA_LEVEL)
@@ -2733,9 +2962,11 @@ impl Play {
     /// Rete di OMEGA: la rete di sempre (trattini 2x4 a 240 righe, uno ogni 8 righe, sulla
     /// mezzeria) con ogni trattino spostato in orizzontale fino a 3 pixel dalla voce 2 del SID, il
     /// basso col wobble: 120 ms della voce su tutta l'altezza, agganciati come un oscilloscopio
-    /// (`scope::net_offsets`). Come le altre reti: grigia nel bullet time (`white`), spenta
-    /// dall'alto fino a `net_off`, senza la zona del simbolo della pausa; la COMETA la sposta.
-    fn draw_omega_net(&self, app: &App, white: Color, net_off: f32, pause_hint: bool) {
+    /// (`scope::net_offsets`). Come le altre reti: nel colore del campo (`white`, grigia nel bullet
+    /// time), solo fra le righe `net_off` (sopra, a fine partita, è spenta) e `net_end` (sotto, nel
+    /// conto alla rovescia del laser, non c'è ancora), senza la zona del simbolo della pausa; la
+    /// COMETA la sposta.
+    fn draw_omega_net(&self, app: &App, white: Color, (net_off, net_end): (f32, f32), pause_hint: bool) {
         let r = &app.renderer;
         let (w, h) = (r.world_w, r.world_h);
         let (s, u) = (app.scale(), h / 240.0);
@@ -2747,7 +2978,7 @@ impl Play {
         };
         for (k, dx) in offsets.iter().enumerate() {
             let y = (k * crate::scope::NET_STEP) as f32 * u;
-            if y < net_off || (pause_hint && y < PAUSE_ICON_BOTTOM * s) {
+            if y < net_off || y > net_end || (pause_hint && y < PAUSE_ICON_BOTTOM * s) {
                 continue;
             }
             let kick = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset((y / (dash * 2.0)) as usize));
@@ -2765,9 +2996,11 @@ impl Play {
     /// - RUSH: trattini di 8 righe ogni 16 che scorrono verso il basso, con 2 righe gialle scure sopra;
     /// - GUARDIAN: mattoni 4x4 sfalsati, due per riga, ogni 8 righe, e gli angoli del campo azzurri.
     ///
-    /// Come la rete di sempre: grigia nel bullet time (`white`), spenta dall'alto fino a `net_off`
-    /// a fine partita, senza la zona del simbolo della pausa sul touch; la COMETA ne sposta i pezzi.
-    fn draw_net(&self, app: &App, kind: PaddleKind, white: Color, net_off: f32, pause_hint: bool) {
+    /// Come la rete di sempre: nel colore del campo (`white`, grigia nel bullet time), solo fra le
+    /// righe `net_off` (sopra, a fine partita, è spenta) e `net_end` (sotto, nel conto alla rovescia
+    /// del laser, non c'è ancora), senza la zona del simbolo della pausa sul touch; la COMETA ne
+    /// sposta i pezzi.
+    fn draw_net(&self, app: &App, kind: PaddleKind, white: Color, (net_off, net_end): (f32, f32), pause_hint: bool) {
         let r = &app.renderer;
         let (w, h) = (r.world_w, r.world_h);
         let (s, u) = (app.scale(), h / 240.0);
@@ -2842,7 +3075,7 @@ impl Play {
                 }
             }
             let y = yy as f32 * u;
-            if y < net_off || (pause_hint && y < PAUSE_ICON_BOTTOM * s) {
+            if y < net_off || y > net_end || (pause_hint && y < PAUSE_ICON_BOTTOM * s) {
                 continue;
             }
             let dx = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset((y / (dash * 2.0)) as usize));
@@ -2985,6 +3218,11 @@ impl Play {
     /// Per la verifica automatica e il benchmark: niente conto alla rovescia.
     pub fn skip_countdown(&mut self) {
         self.countdown = 0.0;
+    }
+
+    /// Per la verifica automatica: il conto alla rovescia già avanti di `seconds`.
+    pub fn set_countdown_elapsed(&mut self, seconds: f64) {
+        self.countdown = (COUNTDOWN_TIME - seconds).clamp(0.0, COUNTDOWN_TIME);
     }
 
     /// Per la verifica automatica: imposta i punteggi mostrati.

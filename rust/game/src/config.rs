@@ -66,6 +66,12 @@ pub struct Game {
     /// punteggi dritti in alto, per un cabinato o un monitor normale, invece che rivolti ai
     /// giocatori seduti ai lati di un tavolo (come l'opzione Scores del MiSTer)
     pub scores_upright: bool,
+    /// intensità degli sfondi degli avversari nella scalata di NEXT, in percento (menu BACKGROUND,
+    /// a passi di 25): 0 = nessuno sfondo
+    pub background: u8,
+    /// campo al laser nella scalata di NEXT (menu LASER FIELD): mezzeria e punteggi nel colore
+    /// dell'avversario, composti da una penna laser nel conto alla rovescia; false = bianchi
+    pub laser_field: bool,
     /// GAME TYPE dell'ultima scelta nel menu: "classic", "evo" o "next" (di default NEXT, la
     /// scalata contro le CPU)
     pub game_type: String,
@@ -103,6 +109,8 @@ impl Default for Game {
             white_level: 100,
             zoom: 100,
             scores_upright: true,
+            background: 75,
+            laser_field: true,
             game_type: "next".into(),
             players: "two".into(),
             training: false,
@@ -880,6 +888,8 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "white_level", cfg.game.white_level);
     set(&mut data, "game", "zoom", cfg.game.zoom);
     set(&mut data, "game", "scores_upright", cfg.game.scores_upright);
+    set(&mut data, "game", "background", cfg.game.background);
+    set(&mut data, "game", "laser_field", cfg.game.laser_field);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());
     set(&mut data, "game", "players", cfg.game.players.as_str());
     set(&mut data, "game", "training", cfg.game.training);

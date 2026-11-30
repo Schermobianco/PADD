@@ -5,7 +5,8 @@
 This page is about the Rust version on PC and Raspberry Pi. The Python version, which is frozen,
 reads the same file but only knows the CLASSIC and EVO keys (`resolution`, `ball`, `paddle`,
 `boost`, `encoder`, `crt_effects`, `colors` and the basic keys of `game`): mode, players, volumes,
-white level, zoom, scores, accent colour, mouse and the `next` section exist only in the Rust
+white level, zoom, scores, backgrounds, laser field, accent colour, mouse and the `next` section
+exist only in the Rust
 version. The MiSTer has its options in the OSD, the Commodore 64 in its menu; in the browser the
 menu choices are kept in `localStorage`.
 
@@ -17,9 +18,10 @@ in the current folder and in its parent; the Python version in the folder that c
 ignored (the Python version reports them in the log); the Rust version adds new keys to the file,
 with their defaults.
 Sizes and speeds are given for the 800×480 reference resolution and scaled to `resolution`. The
-menu changes and saves mode and players, full screen, CRT filter and its parameters (**CRT
-SETTINGS** page), difficulty, music and effects
-volumes, attract sound, white level, zoom, scores and mouse as a spinner.
+menu changes and saves mode and players, difficulty, mouse as a spinner and, in its pages, white
+level, zoom, backgrounds and laser field (in NEXT), full screen and scores (**GRAPHICS** page), CRT
+filter and its parameters (**CRT EFFECTS** page), music and effects volumes and attract sound
+(**AUDIO** page).
 
 With `resolution.width = 0` (the default) the playfield takes the monitor's aspect ratio at the
 given height: 640×480 on 4:3, 853×480 on 16:9, 800×480 on the Pi display, so there are no black
@@ -44,6 +46,8 @@ different aspect ratio, black bars appear (`game.keep_aspect`) instead of stretc
 | `game.effects_volume` | `100` | volume of effects and voices in percent (menu **EFFECTS VOLUME**) |
 | `game.white_level` | `100` | brightness of white in percent (menu: 100, 87, 75, 62), the whole picture in proportion |
 | `game.zoom` | `100` | thickness of ball and paddles in percent, collisions included (menu **ZOOM**: 100, 125, 150, 175, 200), for small screens; paddle height and playfield stay the same |
+| `game.background` | `75` | intensity of the opponent backgrounds in the NEXT ladder, in percent (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = no background |
+| `game.laser_field` | `true` | laser field in the NEXT ladder (menu **LASER FIELD**): centre line and scores in the opponent's colour, composed by a laser pen during the countdown; with `false` they stay white |
 | `game.scores_upright` | `true` | scores upright at the top (menu **SCORES: UPRIGHT**); with `false` they face the players sitting at the sides of a table (**FACING**) |
 | `colors.accent` | `[255, 210, 37]` | accent colour (the attract yellow): the selected menu item; in NEXT only: menu title, title and cursor of the picks, name of the activated power-up, reserve arrow, TELEPORT portals, STEER wheel and limit marks, SUPER capsule and ball, BULLET capsule and the paddle border of whoever armed it |
 | `mouse.spinner` | `false` | the mouse as the left player's spinner (menu **MOUSE SPINNER**); ignored with the cabinet encoders |

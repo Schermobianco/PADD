@@ -82,6 +82,8 @@ pub struct Portraits {
     /// colore di ogni personaggio (`accent` di `portraits.json`): anche quello dei segni della
     /// sua racchetta
     accent: [Color; PaddleKind::COUNT],
+    /// colore di OMEGA (`accent` di `portraits.json`)
+    omega_accent: [u8; 3],
     /// riga dopo l'ultima con il disegno in ogni ritratto grande, poi in quello di OMEGA
     /// (`art_bottom` di `portraits.json`): sotto ci va il nome nello schermo VS
     art_bottom: [f32; PaddleKind::COUNT + 1],
@@ -110,6 +112,7 @@ impl Portraits {
                 let [r, g, b] = rgb(&spec["accent"][&names[i]]);
                 Color::from_rgba(r, g, b, 255)
             }),
+            omega_accent: rgb(&spec["accent"]["omega"]),
             art_bottom: std::array::from_fn(|i| {
                 let name = names.get(i).map_or("omega", |n| n.as_str());
                 spec["art_bottom"][name].as_f64().expect("art_bottom del ritratto") as f32
@@ -148,6 +151,11 @@ impl Portraits {
     pub fn accent_rgb(&self, kind: PaddleKind) -> [u8; 3] {
         let c = self.accent[kind as usize];
         [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8)
+    }
+
+    /// Colore di OMEGA, a 8 bit per canale.
+    pub fn omega_accent(&self) -> [u8; 3] {
+        self.omega_accent
     }
 
     pub fn big(&self, kind: PaddleKind) -> &Texture2D {

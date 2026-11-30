@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod attract;
+mod backdrop;
 mod challenge_ui;
 mod config;
 mod encoder;
@@ -12,6 +13,7 @@ mod gesture;
 mod space;
 mod input;
 mod jukebox;
+mod laser;
 mod mouse;
 mod moves_ui;
 mod music;
@@ -39,7 +41,7 @@ use crate::next_ui::Pick;
 use crate::paddle_ui::PaddlePick;
 use crate::platform::Instant;
 use crate::render::{GameFont, Renderer};
-use crate::scenes::{App, Assets, Demo, DemoMode, Menu, Play, Scene};
+use crate::scenes::{App, Assets, Demo, DemoMode, Menu, Page, Play, Scene};
 
 /// Sui portatili con due GPU chiede ai driver NVIDIA di usare quella dedicata
 /// (il simbolo viene esportato dall'eseguibile, vedi build.rs).
@@ -559,6 +561,14 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.cpu = false;
         Scene::Game(Box::new(play))
     }
+    // partita della CHALLENGE al livello `level` (da 0) nel conto alla rovescia, con il campo al
+    // laser a `at` secondi dall'inizio dopo i 30 frame del ciclo qui sotto
+    fn laser_at(app: &mut App, level: usize, at: f64) -> Scene {
+        challenge(app, level);
+        let mut play = Play::challenge(app);
+        play.set_countdown_elapsed(at - 0.5);
+        Scene::Game(Box::new(play))
+    }
     // partita della CHALLENGE al livello `level` (da 0), per la rete dell'avversario
     fn net_at(app: &mut App, level: usize) -> Scene {
         challenge(app, level);
@@ -573,6 +583,14 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.cpu = false;
         app.next = false;
         Scene::Scores(challenge_ui::Scores::at(Some(2), t))
+    }
+    // menu NEXT aperto sulla pagina `page`
+    fn menu_page(app: &mut App, page: Page) -> Menu {
+        app.run = None;
+        (app.evo, app.next, app.players, app.cpu) = (false, true, 2, true);
+        let mut menu = Menu::new(app);
+        menu.open_page(app, page);
+        menu
     }
     // menu con GAME TYPE `(evo, next)`, l'allenamento sbloccato o no e la ruota sulla voce `at`
     fn menu_at(app: &mut App, (evo, next, training): (bool, bool, bool), opponent: Option<usize>, at: usize) -> Scene {
@@ -643,7 +661,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.set_egg(true);
         scene
     }
-    let shots: [(&str, MakeScene); 139] = [
+    let shots: [(&str, MakeScene); 145] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -817,12 +835,19 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             Scene::Menu(menu)
         }),
         ("2_menu_crt", |app| {
-            // la pagina CRT SETTINGS, sulla prima regolazione
+            // la pagina CRT EFFECTS, sulla prima regolazione
             let mut menu = Menu::new(app);
-            menu.open_page(app, true);
+            menu.open_page(app, Page::Crt);
             menu.show(1);
             Scene::Menu(menu)
         }),
+        ("2_menu_graphics", |app| {
+            // la pagina GRAPHICS in NEXT (con sfondi e campo al laser), sulla voce BACKGROUND
+            let mut menu = menu_page(app, Page::Graphics);
+            menu.show_item(app, "BACKGROUND");
+            Scene::Menu(menu)
+        }),
+        ("2_menu_audio", |app| Scene::Menu(menu_page(app, Page::Audio))),
         ("3_game_evo", |app| {
             app.players = 2;
             app.evo = true;
@@ -1033,6 +1058,15 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             let scene = ending(app, E::Champion, 3.5);
             egg(app, scene)
         }),
+        // RED: campo al laser e sfondi tutti rossi, qualunque sia l'avversario
+        ("a_egg_laser_titan", |app| {
+            let scene = net_at(app, 3);
+            egg(app, scene)
+        }),
+        ("a_egg_laser_blaster", |app| {
+            let scene = laser_at(app, 4, 1.0);
+            egg(app, scene)
+        }),
         // reti degli avversari, una per livello
         ("8_net_1_arcade", |app| net_at(app, 0)),
         ("8_net_2_twist", |app| net_at(app, 1)),
@@ -1041,6 +1075,8 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         ("8_net_5_blaster", |app| net_at(app, 4)),
         ("8_net_6_rush", |app| net_at(app, 5)),
         ("8_net_7_guardian", |app| net_at(app, 6)),
+        ("8_laser_1_net", |app| laser_at(app, 4, 0.9)),
+        ("8_laser_2_score", |app| laser_at(app, 1, 1.6)),
         // classifica animata: la palla a metà, poi il riflesso sul posto nuovo
         ("8_scores_1_ball", |app| scores_at(app, 1.3)),
         ("8_scores_2_mark", |app| scores_at(app, 4.0)),

@@ -5,7 +5,8 @@
 Riguarda la versione Rust su PC e Raspberry Pi. La versione Python, congelata, legge lo stesso
 file ma conosce solo le chiavi di CLASSIC ed EVO (`resolution`, `ball`, `paddle`, `boost`,
 `encoder`, `crt_effects`, `colors` e le chiavi di base di `game`): modalità, giocatori, volumi,
-bianco, zoom, punteggi, colore di accento, mouse e la sezione `next` sono solo della versione Rust.
+bianco, zoom, punteggi, sfondi, campo al laser, colore di accento, mouse e la sezione `next` sono
+solo della versione Rust.
 Il MiSTer ha le opzioni nell'OSD, il Commodore 64 nel menu; nel browser le scelte del menu restano
 nel `localStorage`.
 
@@ -17,9 +18,10 @@ nella cartella corrente e in quella superiore; la versione Python nella cartella
 quelle sconosciute vengono ignorate (la versione Python le segnala nel log); la versione Rust
 aggiunge al file le chiavi nuove, con i loro default.
 Dimensioni e velocità sono espresse per la risoluzione di riferimento 800×480 e scalate su
-`resolution`. Dal menu si cambiano e si salvano modalità e giocatori, schermo intero, filtro CRT
-e i suoi parametri (pagina **CRT SETTINGS**), difficoltà, volumi della musica e degli effetti, suoni dell'attract, luminosità del bianco, zoom,
-punteggi e mouse come spinner.
+`resolution`. Dal menu si cambiano e si salvano modalità e giocatori, difficoltà, mouse come
+spinner e, nelle sue pagine, luminosità del bianco, zoom, sfondi e campo al laser (in NEXT), schermo
+intero e punteggi (pagina **GRAPHICS**), filtro CRT e i suoi parametri (pagina **CRT EFFECTS**),
+volumi della musica e degli effetti e suoni dell'attract (pagina **AUDIO**).
 
 Con `resolution.width = 0` (default) il campo prende le proporzioni del monitor con l'altezza
 indicata: 640×480 su 4:3, 853×480 su 16:9, 800×480 sul display del Pi, quindi niente bande nere.
@@ -44,6 +46,8 @@ proporzioni diverse compaiono le bande nere (`game.keep_aspect`) invece della de
 | `game.effects_volume` | `100` | volume degli effetti e delle voci in percento (menu **EFFECTS VOLUME**) |
 | `game.white_level` | `100` | luminosità del bianco in percento (menu: 100, 87, 75, 62), tutta l'immagine in proporzione |
 | `game.zoom` | `100` | spessore della pallina e delle racchette in percento, urti compresi (menu **ZOOM**: 100, 125, 150, 175, 200), per gli schermi piccoli; altezza delle racchette e campo restano gli stessi |
+| `game.background` | `75` | intensità degli sfondi degli avversari nella scalata di NEXT, in percento (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = nessuno sfondo |
+| `game.laser_field` | `true` | campo al laser nella scalata di NEXT (menu **LASER FIELD**): mezzeria e punteggi nel colore dell'avversario, composti da una penna laser durante il conto alla rovescia; con `false` restano bianchi |
 | `game.scores_upright` | `true` | punteggi dritti in alto (menu **SCORES: UPRIGHT**); con `false` rivolti ai giocatori seduti ai lati di un tavolo (**FACING**) |
 | `colors.accent` | `[255, 210, 37]` | colore di accento (il giallo dell'attract): la voce scelta del menu; solo in NEXT: titolo del menu, titolo e cursore della scelta, scritta del bonus attivato, freccetta della riserva, portali di TELEPORT, volante e segni del limite di STEER, capsula e palla del SUPER, capsula del BULLET e bordo della racchetta di chi lo ha armato |
 | `mouse.spinner` | `false` | il mouse come spinner del giocatore di sinistra (menu **MOUSE SPINNER**); con gli encoder del cabinato non conta |

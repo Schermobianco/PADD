@@ -820,6 +820,39 @@ impl Renderer {
         self.pixel_glyphs(text, font, u, origin, rotation, color);
     }
 
+    /// Testo centrato su (cx, cy) come `text_centered`, dritto, ma solo fra le righe `y0` e `y1` di
+    /// disegno: le scritte che si aprono come un televisore senza un riquadro nero intorno (sopra lo
+    /// sfondo). Solo per il font a pixel; con un altro font il testo è intero.
+    #[allow(clippy::too_many_arguments)] // posizione, fascia, dimensione e colore sono tutti necessari
+    pub fn text_centered_band(&self, text: &str, font: &GameFont, size: f32, (cx, cy): (f32, f32), (y0, y1): (f32, f32), color: Color) {
+        let Some(pixel) = &font.pixel else {
+            self.text_centered(text, font, size, cx, cy, 0.0, color);
+            return;
+        };
+        let Some((l, t, r, b)) = pixel.ink(text) else { return };
+        let u = self.pixel_unit(pixel, size);
+        let origin = self.snap(vec2(cx - (l + r) / 2.0 * u.x, cy - (t + b) / 2.0 * u.y));
+        for (g, pen) in pixel.layout(text).filter(|(g, _)| g.src.w > 0.0) {
+            let top = origin.y + g.top * u.y;
+            let (cut_top, cut_bottom) = ((y0 - top).max(0.0), (top + g.src.h * u.y - y1).max(0.0));
+            let rows = g.src.h - (cut_top + cut_bottom) / u.y;
+            if rows <= 0.0 {
+                continue;
+            }
+            draw_texture_ex(
+                &pixel.texture,
+                origin.x + (pen + g.left) * u.x,
+                top + cut_top,
+                color,
+                DrawTextureParams {
+                    dest_size: Some(vec2(g.src.w * u.x, rows * u.y)),
+                    source: Some(Rect::new(g.src.x, g.src.y + cut_top / u.y, g.src.w, rows)),
+                    ..Default::default()
+                },
+            );
+        }
+    }
+
     /// Glifi del font a pixel con l'origine (inizio della linea di base) in `origin`, ruotati
     /// attorno all'origine.
     fn pixel_glyphs(&self, text: &str, font: &PixelFont, u: Vec2, origin: Vec2, rotation: f32, color: Color) {

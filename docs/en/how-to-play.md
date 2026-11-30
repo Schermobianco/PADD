@@ -23,7 +23,10 @@ With a coin, or in Free Play, Start opens the menu (on the MiSTer it starts the 
 with the OSD options); each match costs one credit, even with two players. The match begins after a
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
-difficulty, volumes and the other options; the choices are kept for next time. The first time, the
+difficulty and the other options, grouped in three pages: **GRAPHICS** (white level, ZOOM, in NEXT
+BACKGROUND and LASER FIELD, full screen, scores), **CRT EFFECTS** (the CRT filter and its settings)
+and **AUDIO** (music and effects volumes, attract sound); BACK or Esc go back to the menu. The
+choices are kept for next time. The first time, the
 game starts in NEXT (on the C64 at every power-on). If you go back to the menu during a match,
 **RESUME** picks it up again.
 
@@ -49,7 +52,7 @@ Each capsule shows the symbol of its power-up:
 
 | power-up | effect |
 |:---:|---|
-| <img src="../icons/teleport.png" alt="" width="40" height="40"><br>**TELEPORT** | when the incoming ball crosses the half-way line, the paddle breaks up line by line and comes back together where the ball will arrive, in time to catch it |
+| <img src="../icons/teleport.png" alt="" width="40" height="40"><br>**TELEPORT** | when the incoming ball crosses the half-way line, the paddle breaks up line by line and comes back together where the ball will arrive, in time to catch it; from then until the hit the dash does nothing |
 | <img src="../icons/smash.png" alt="" width="40" height="40"><br>**SMASH** | the next shot is faster and angled, away from the opponent |
 | <img src="../icons/slow.png" alt="" width="40" height="40"><br>**SLOW** | the ball loses a third of its speed until the player who used it hits it: then it goes back to the speed it had before |
 | <img src="../icons/curve.png" alt="" width="40" height="40"><br>**CURVE** | the next shot curves, and the curve flips at each bounce |
@@ -147,6 +150,16 @@ the first level to the GUARDIAN of the final boss. Each opponent makes its own e
 what it can do (the ARCADE catches a volley of capsules, the TITAN grows out of the floor, the
 BLASTER lights up its name by shooting it, the GUARDIAN builds its wall...; on the C64 the same
 entrances in characters, simpler). Matches are NEXT, to 5 points.
+
+On PC and in the browser every opponent has its own background, in its colour and always dark and
+slow so that ball and paddles stay readable: scrolling stars (ARCADE), a spiral galaxy (TWIST),
+asteroids lit in red (HAMMER), a giant planet with its moon (TITAN), a fleet of wedge-shaped
+cruisers (BLASTER), hyperspace (RUSH), a hexagon shield that ripples at every hit (GUARDIAN) and, for
+OMEGA, TV-like static with brief glitches that changes colour when OMEGA changes shape.
+**BACKGROUND** in the menu sets its intensity (0, 25, 50, 75, 100%; 0 = no background). With
+**LASER FIELD** on, centre line and scores take the opponent's colour and are composed during the
+countdown: a laser pen draws the centre line from top to bottom leaving sparks, then runs over the
+scores; power-up boxes and move bars stay white. Off, the field stays white as always.
 
 - **Arcade scoring**: hits, successful dashes, SUPERs and points scored, with a multiplier that
   rises in long rallies (up to ×8); for each level won a prize, plus a double prize for a perfect
@@ -370,6 +383,7 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | "SID-style" voices | ✓ | ✓ | opponent's name, READY?, GO!, YOU WIN! and PERFECT! | — |
 | CRT filter | ✓ | 15 kHz output | — | ✓ |
 | ZOOM (thicker ball and paddles) | ✓ | — | — | — |
+| opponent backgrounds and laser field | ✓ | — | — | — |
 | controls | keyboard, gamepad, mouse, encoder, touch | joystick, paddle, spinner | joystick, paddle | keyboard, encoder |
 
 ## Screenshots

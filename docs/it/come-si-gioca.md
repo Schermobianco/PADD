@@ -23,7 +23,10 @@ Con un gettone, o in Free Play, Start apre il menu (sul MiSTer avvia subito la p
 opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comincia dopo un conto
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
-c'è), difficoltà, volumi e le altre opzioni; le scelte restano per la volta dopo. La prima volta il
+c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **GRAPHICS** (luminosità del bianco,
+ZOOM, in NEXT BACKGROUND e LASER FIELD, schermo intero, punteggi), **CRT EFFECTS** (il filtro CRT e
+le sue regolazioni) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
+tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
 **RESUME** la riprende.
 
@@ -47,7 +50,7 @@ Ogni capsula mostra il simbolo del suo bonus:
 
 | bonus | effetto |
 |:---:|---|
-| <img src="../icons/teleport.png" alt="" width="40" height="40"><br>**TELEPORT** | quando la palla in arrivo supera la metà campo, la racchetta si scompone a righe e si ricompone nel punto in cui arriverà la palla, in tempo per prenderla |
+| <img src="../icons/teleport.png" alt="" width="40" height="40"><br>**TELEPORT** | quando la palla in arrivo supera la metà campo, la racchetta si scompone a righe e si ricompone nel punto in cui arriverà la palla, in tempo per prenderla; da lì fino al colpo lo scatto non si usa |
 | <img src="../icons/smash.png" alt="" width="40" height="40"><br>**SMASH** | il prossimo tiro parte più veloce e angolato, lontano dall'avversario |
 | <img src="../icons/slow.png" alt="" width="40" height="40"><br>**SLOW** | la palla perde un terzo della velocità finché chi l'ha usato non la colpisce: allora riparte alla velocità di prima |
 | <img src="../icons/curve.png" alt="" width="40" height="40"><br>**CURVE** | il prossimo tiro curva, e la curva si inverte a ogni rimbalzo |
@@ -145,6 +148,17 @@ livello al GUARDIAN del boss finale. Ogni avversario entra a modo suo, mostrando
 (l'ARCADE prende al volo una raffica di capsule, il TITAN cresce dal pavimento, il BLASTER accende il
 suo nome a colpi, il GUARDIAN si costruisce il muro...; sul C64 le stesse entrate a caratteri, più
 semplici). Le partite sono NEXT a 5 punti.
+
+Sul PC e nel browser ogni avversario ha il suo sfondo, nel suo colore e sempre scuro e lento perché
+palla e racchette si leggano: stelle che scorrono (ARCADE), una galassia a spirale (TWIST),
+asteroidi illuminati di rosso (HAMMER), un pianeta gigante con la luna (TITAN), una flotta di
+incrociatori a cuneo (BLASTER), l'iperspazio (RUSH), uno scudo di esagoni che ondeggia a ogni colpo
+(GUARDIAN) e, per OMEGA, un disturbo come quello di un televisore, con guasti di un attimo, che
+cambia colore quando OMEGA cambia forma. **BACKGROUND** nel menu ne regola l'intensità (0, 25, 50,
+75, 100%; 0 = nessuno sfondo). Con **LASER FIELD** acceso mezzeria e punteggi prendono il colore
+dell'avversario e si compongono durante il conto alla rovescia: una penna laser disegna la mezzeria
+dall'alto in basso lasciando scintille, poi passa sui punteggi; riquadri dei bonus e barre delle
+mosse restano bianchi. Spento, il campo resta bianco come sempre.
 
 - **Punti arcade**: colpi, scatti riusciti, SUPER e punti segnati, con un moltiplicatore che sale
   negli scambi lunghi (fino a ×8); a ogni livello vinto un premio, più un premio doppio per la
@@ -365,6 +379,7 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | voci "da SID" | ✓ | ✓ | nome dell'avversario, READY?, GO!, YOU WIN! e PERFECT! | — |
 | filtro CRT | ✓ | uscita a 15 kHz | — | ✓ |
 | ZOOM (pallina e racchette più spesse) | ✓ | — | — | — |
+| sfondi degli avversari e campo al laser | ✓ | — | — | — |
 | controlli | tastiera, gamepad, mouse, encoder, touch | joystick, paddle, spinner | joystick, paddle | tastiera, encoder |
 
 ## Schermate

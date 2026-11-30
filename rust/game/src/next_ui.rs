@@ -1426,7 +1426,7 @@ impl NextFx {
     }
 
     /// Scie della palla: lunga e piena per la COMETA; per gli altri effetti una coda larga quanto la
-    /// palla che sfuma dal grigio al nero (dalla più vecchia, così le nuove la coprono), e nel
+    /// palla che dal grigio sfuma fino a sparire (dalla più vecchia, così le nuove la coprono), e nel
     /// bullet time le immagini della palla lungo la scia.
     fn draw_trail(&self, app: &App, game: &Match, shake: f32) {
         let Some(n) = &game.next else { return };
@@ -1441,7 +1441,6 @@ impl NextFx {
         // la coda delle mosse speciali in volo sfuma dall'accento invece che dal grigio (la palla:
         // `draw_ball`)
         let tail = if n.special_flight.is_some() { accent } else { gray };
-        let black = App::color(app.cfg.colors.black);
         // con GHOST la coda non si disegna: tradirebbe la palla quando è nascosta
         let len = if n.ghost.is_some() { 0 } else { self.trail.len() };
         // nel bullet time la coda è lunga il doppio, con le immagini della palla lungo la scia
@@ -1465,14 +1464,9 @@ impl NextFx {
                 let size = d * 1.6 * (1.0 - age as f32 / 34.0);
                 r.rect_centered(tx + shake, ty, size, size, if age < 8 { accent } else { gray });
             } else if !comet && age <= trail_ticks {
+                // sfuma verso il trasparente, non verso il nero: sopra gli sfondi non lascia quadrati scuri
                 let fade = 1.0 - age as f32 / (trail_ticks + 1) as f32;
-                let c = Color::new(
-                    black.r + (tail.r - black.r) * fade,
-                    black.g + (tail.g - black.g) * fade,
-                    black.b + (tail.b - black.b) * fade,
-                    1.0,
-                );
-                r.rect_centered(tx + shake, ty, d, d, c);
+                r.rect_centered(tx + shake, ty, d, d, Color { a: fade, ..tail });
             }
         }
     }
@@ -1578,12 +1572,21 @@ impl NextFx {
         };
         let pl = &n.players[side];
         let front = if side == 0 { 1.0 } else { -1.0 };
+        // TELEPORT armato con la palla in arrivo oltre la metà campo: il core tiene la racchetta sul
+        // punto d'arrivo rimettendocela a ogni tick, ma il movimento che intanto riceve resta nella
+        // sua velocità (`motion`). Ferma, non deve sembrare in moto: niente inclinazione del TWIST
+        // né propulsori.
+        let held = pl.armed == Some(Bonus::Teleport) && {
+            let (b, half) = (&game.ball, game.params.width / 2);
+            if side == 0 { b.vx < 0 && b.x < half } else { b.vx > 0 && b.x > half }
+        };
+        let motion = if held { 0 } else { pad.motion };
         // la racchetta con il segno del suo tipo e lo stato delle sue animazioni (l'orologio è
         // quello della partita: si ferma con la pausa)
         let hz = paddws_core::TICK_HZ as f32;
         let anim = Anim {
             t: game.tick as f32 / hz,
-            vy: -to_f32(pad.motion) * hz / 60.0 / u,
+            vy: -to_f32(motion) * hz / 60.0 / u,
             coin: self.coin[side],
             ammo: pl.ammo,
             reload: (pl.reload > 0)
@@ -1643,7 +1646,7 @@ impl NextFx {
         // scatto dalla posizione di casa: booster accesi e, per RUSH, immagini che sfumano
         let dash = (self.rush_ghost[side] > 0.0)
             .then(|| (to_f32(pad.home_x) + shake, (self.rush_ghost[side] / RUSH_GHOST_SECONDS) as f32));
-        let tilt = if pl.kind == Some(PaddleKind::Twist) {
+        let tilt = if pl.kind == Some(PaddleKind::Twist) && !held {
             paddle_ui::twist_tilt(pad)
         } else {
             0.0
@@ -1940,14 +1943,11 @@ impl NextFx {
             let bh = 20.0 * u;
             let back = Rect::new(w / 2.0 - bw / 2.0, y - bh / 2.0, bw, bh);
             if open > 0.0 {
-                // il riquadro nero, la scritta e, fuori dalla fascia aperta, di nuovo il nero; durante
+                // la scritta solo dentro la fascia aperta, senza riquadro (si vede lo sfondo); durante
                 // l'apertura e la chiusura i bordi della fascia sono bianchi
                 let band = (back.h * open as f32).max(2.0 * u);
                 let top = y - band / 2.0;
-                draw_rectangle(back.x, back.y, back.w, back.h, BLACK);
-                r.text_centered(text, font, r.text_1x(), w / 2.0, y, 0.0, accent);
-                draw_rectangle(back.x, back.y, back.w, top - back.y, BLACK);
-                draw_rectangle(back.x, top + band, back.w, back.bottom() - top - band, BLACK);
+                r.text_centered_band(text, font, r.text_1x(), (w / 2.0, y), (top, top + band), accent);
                 if open < 1.0 {
                     draw_rectangle(back.x, top, back.w, u, white);
                     draw_rectangle(back.x, top + band - u, back.w, u, white);

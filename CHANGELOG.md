@@ -14,6 +14,43 @@ crea il commit e il tag `vX.Y.Z`.
 
 ## [Non rilasciato]
 
+### Aggiunto
+- PC e web, **sfondi degli avversari** nella scalata di NEXT contro la CPU, ognuno nel colore del
+  suo avversario, scuri e lenti: stelle in tre strati (ARCADE), galassia a spirale (TWIST),
+  asteroidi illuminati di rosso (HAMMER), pianeta gigante con la luna (TITAN), flotta di
+  incrociatori a cuneo (BLASTER), iperspazio (RUSH), scudo di esagoni con un'onda a ogni colpo
+  (GUARDIAN), disturbo televisivo con guasti di un attimo che cambia colore con la forma (OMEGA).
+  Voce del menu **BACKGROUND** (0, 25, 50, 75, 100%; 0 = nessuno sfondo), `game.background`.
+- PC e web, **campo al laser** (voce del menu **LASER FIELD**, `game.laser_field`): nella scalata di
+  NEXT mezzeria e punteggi prendono il colore dell'avversario e si compongono durante il conto alla
+  rovescia, con una penna laser che disegna la mezzeria dall'alto in basso lasciando scintille e poi
+  passa sui punteggi. Riquadri dei bonus e barre delle mosse restano bianchi.
+- Sfondi e campo al laser sono solo grafica, con un generatore casuale loro: la partita non cambia.
+  Con l'easter egg RED campo al laser e sfondi sono tutti rossi, qualunque sia l'avversario.
+
+### Cambiato
+- PC e web, **menu a pagine**: nel menu principale restano modalità, giocatori o avversario,
+  difficoltà, mouse come spinner e le azioni; le opzioni sono raggruppate in **GRAPHICS**
+  (luminosità del bianco, ZOOM, BACKGROUND e LASER FIELD in NEXT, schermo intero, punteggi),
+  **CRT EFFECTS** (il filtro CRT e le sue regolazioni, prima CRT FILTER e la pagina CRT SETTINGS) e
+  **AUDIO** (volumi e suoni dell'attract).
+- PC e web: niente più riquadro nero dietro il numero del conto alla rovescia e dietro le scritte
+  dei bonus e delle mosse speciali (la scritta si apre come un televisore direttamente sul campo);
+  la scia della palla sfuma fino a sparire invece che verso il nero. Si vedono lo sfondo e la
+  mezzeria.
+
+### Corretto
+- Tutte le versioni (PC, web, MiSTer, C64): uno scatto mentre il TELEPORT teneva la racchetta sul
+  punto d'arrivo poteva portarla avanti oltre una palla già passata, che si perdeva, e il punto
+  d'arrivo cambiato faceva saltare di nuovo il TELEPORT. Ora, da quando il TELEPORT tiene la
+  racchetta fino al colpo, lo scatto non fa niente.
+- Tutte le versioni: lo scatto che intercetta la palla (EVO e NEXT) conta anche il rimbalzo sul
+  bordo verso cui va la palla, come la previsione del punto d'arrivo: vicino ai bordi non fa più
+  perdere una palla che la racchetta ferma avrebbe preso dopo il rimbalzo.
+- PC e web: il TWIST non resta più inclinato dopo il salto del TELEPORT. Mentre il bonus lo tiene
+  sul punto d'arrivo il core lo rimette lì a ogni tick, ma il movimento ricevuto nel frattempo
+  restava nella sua velocità: ora, finché è tenuto fermo, sta dritto e i propulsori sono spenti.
+
 ## [4.7.1] - 2026-11-26
 
 ### Aggiunto
