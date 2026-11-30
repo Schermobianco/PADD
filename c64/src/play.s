@@ -502,6 +502,7 @@ irq_ack:
     sta opt_free
     sta opt_asound
     sta opt_border
+    sta opt_laser               ; campo al laser acceso, come su PC e MiSTer
     sta cfg_super               ; mosse speciali sempre accese (NEXT e CHALLENGE)
     lda #2                      ; all'accensione NEXT in CHALLENGE, come su PC e MiSTer
     sta opt_mode
@@ -1099,32 +1100,47 @@ done:
 
 ; ------------------------------------------------------------------------------------ menu
 
-MENU_ITEMS = 9                  ; (10 con il JUKEBOX sbloccato: menu_n)
-MI_GAME    = 0
-MI_PLAYERS = 1
-MI_LEVEL   = 2
-MI_CONTROL = 3
-MI_FREE    = 4
-MI_ASOUND  = 5
-MI_VOLUME  = 6                  ; volume del SID (opt_volume, sid_volume)
-MI_BORDER  = 7                  ; bordo in partita (opt_border, border_game)
-MI_PLAY    = 8
-MI_JUKE    = 9                  ; JUKEBOX (jukebox.s), dopo PLAY, solo se sbloccato (hi_juke)
-MENU_ROW0  = 4                  ; prima voce, una ogni 2 righe (fino alla 20)
-MENU_COL   = 8
-MENU_VCOL  = 25
+; Menu a pagine, come su PC e web: la pagina principale (modalità, giocatori o avversario,
+; difficoltà, comando, Free Play, le pagine GRAPHICS e AUDIO, PLAY, JUKEBOX), poi GRAPHICS (bordo e
+; campo al laser) e AUDIO (volume e suoni dell'attract), con BACK. menu_sel è la riga della pagina
+; menu_page, row_item la sua voce (MI_*).
+MI_GAME     = 0
+MI_PLAYERS  = 1
+MI_LEVEL    = 2
+MI_CONTROL  = 3
+MI_FREE     = 4
+MI_GRAPHICS = 5                 ; apre la pagina GRAPHICS
+MI_AUDIO    = 6                 ; apre la pagina AUDIO
+MI_PLAY     = 7
+MI_JUKE     = 8                 ; JUKEBOX (jukebox.s), dopo PLAY, solo se sbloccato (hi_juke)
+MI_BORDER   = 9                 ; bordo in partita (opt_border, border_game)
+MI_LASER    = 10                ; campo al laser (opt_laser)
+MI_VOLUME   = 11                ; volume del SID (opt_volume, sid_volume)
+MI_ASOUND   = 12
+MI_BACK     = 13                ; di nuovo la pagina principale
+MI_COUNT    = 14
+MENU_ITEMS  = 8                 ; voci della pagina principale (9 con il JUKEBOX sbloccato: menu_n)
+SUB_ITEMS   = 3                 ; voci di GRAPHICS e AUDIO
+MENU_ROW0   = 4                 ; prima voce, una ogni 2 righe (fino alla 20)
+MENU_COL    = 8
+MENU_VCOL   = 25
+.assert MI_AUDIO = MI_GRAPHICS + 1, error, "menu: GRAPHICS e AUDIO in fila (pagine 1 e 2)"
 
-; Il menu sta nella cartuccia (segmento MENUCODE, nel .prg da MENU_IMG) e gira a MENU_RUN, nel
-; secondo schermo: nel menu (a caratteri) non serve, l'attract ci rifà i colori della bitmap, la
+; Il menu sta nella cartuccia: il codice (segmento MENUCODE, nel .prg da MENU_IMG) gira a MENU_RUN,
+; nel secondo schermo: nel menu (a caratteri) non serve, l'attract ci rifà i colori della bitmap, la
 ; scelta di NEXT e la presentazione di CHALLENGE ci ricopiano le mosse speciali. enter_menu lo copia
 ; tutto (4 pagine, circa 15.000 cicli: il frame che apre il menu è già lungo, con il disegno) e ci
-; salta; una voce di CHALLENGE (READY?, GO!) prima si ferma, perché la copia accende le ROM.
+; salta; una voce di CHALLENGE (READY?, GO!) prima si ferma, perché la copia accende le ROM. I testi
+; e le tabelle (segmento MENUDATA, banco M2_BANK) li copia menu_enter all'inizio della bitmap ($E000,
+; M2_RUN): nel menu non si vede, e chi la usa dopo (titolo, scelta di NEXT, partita) la rifà.
 MENU_RUN  = SCREEN2
 MENU_IMG  = $EA00
 MENU_BANK = PRG_BANK + (MENU_IMG - $0800) / $4000
 MENU_SRC  = $80 + ((MENU_IMG - $0800) .mod $4000) / 256
-.import __MENUCODE_LOAD__, __MENUCODE_RUN__, __MENUCODE_SIZE__
+M2_RUN    = $E000
+.import __MENUCODE_LOAD__, __MENUCODE_RUN__, __MENUCODE_SIZE__, __MENUDATA_RUN__, __MENUDATA_SIZE__
 .assert __MENUCODE_LOAD__ = MENU_IMG .and __MENUCODE_RUN__ = MENU_RUN .and __MENUCODE_SIZE__ <= $400, lderror, "menu fuori posto o oltre il secondo schermo"
+.assert __MENUDATA_RUN__ = M2_RUN .and __MENUDATA_SIZE__ <= $400, lderror, "testi del menu fuori posto o oltre 4 pagine"
 .assert (MENU_IMG + $0400 - $0800 - 1) / $4000 = (MENU_IMG - $0800) / $4000, error, "menu su due banchi"
 .proc enter_menu
     bit $fffb                   ; il vettore dell'NMI nel player: una voce, da fermare
@@ -1141,11 +1157,18 @@ MENU_SRC  = $80 + ((MENU_IMG - $0800) .mod $4000) / 256
 
 .segment "MENUCODE"
 .proc menu_enter
+    lda #$80                    ; testi e tabelle dalla cartuccia
+    sta ef_src+2
+    lda #M2_BANK
+    ldx #<((__MENUDATA_SIZE__ + 255) / 256)
+    ldy #>M2_RUN
+    jsr ef_copy
     lda #ST_MENU
     sta state
     lda #0
     sta sh_enable
     sta sh_bg
+    sta menu_page
     lda #MODE_TEXT
     sta sh_mode
     jsr attract_song            ; anche nel menu la musica segue ATTRACT SOUND
@@ -1153,17 +1176,30 @@ MENU_SRC  = $80 + ((MENU_IMG - $0800) .mod $4000) / 256
     sta menu_sel
     lda #COL_WHITE
     jsr color_text
+.endproc                        ; (prosegue in page_enter)
+
+; La pagina menu_page da capo: titolo, comandi e voci.
+.proc page_enter
     jsr clear_screen
-    jsr print_at
-    .byte 16, 2, "PADD WS", 0
+    ldx menu_page
+    lda title_lo,x
+    sta ptr2
+    lda title_hi,x
+    sta ptr2+1
+    lda title_col,x
+    tax
+    ldy #2
+    jsr print_str
     jsr print_at
     .byte 7, 24, "RUN/STOP: BACK   FIRE: OK", 0
-    jmp draw_menu
-.endproc
+.endproc                        ; (prosegue in draw_menu)
 
-; Voci del menu con i valori; la selezionata in bianco, le altre in grigio. Con il JUKEBOX
-; sbloccato una voce in più (menu_n).
+; Voci della pagina con i valori; la selezionata in bianco, le altre in grigio. Con il JUKEBOX
+; sbloccato una voce in più nella pagina principale (menu_n).
 .proc draw_menu
+    ldx #SUB_ITEMS
+    lda menu_page
+    bne :+
     ldx #MENU_ITEMS
     lda hi_juke
     bne :+
@@ -1195,12 +1231,14 @@ item:
     bpl :-
     ; nome della voce
     lda menu_i
+    jsr row_item
+    pha
     jsr item_name               ; ptr2
     ldx #MENU_COL
     ldy v_row
     jsr print_str
     ; valore
-    lda menu_i
+    pla
     jsr item_value              ; ptr2
     lda ptr2+1
     beq :+
@@ -1214,6 +1252,24 @@ item:
     rts
 .endproc
 
+; A = voce (MI_*) della riga A della pagina. Y cambia.
+.proc row_item
+    ldy menu_page
+    beq done
+    clc
+    adc page_base - 1,y
+    tay
+    lda sub_items,y
+done:
+    rts
+.endproc
+
+; A = voce della riga selezionata.
+.proc cur_item
+    lda menu_sel
+    jmp row_item
+.endproc
+
 ; ptr2 = valore della voce A (0 = nessuno)
 .proc item_value
     asl a
@@ -1224,9 +1280,6 @@ item:
     pha
     rts
 .endproc
-
-value_fn: .word v_game - 1, v_players - 1, v_level - 1, v_control - 1, v_free - 1, v_asound - 1
-          .word v_volume - 1, v_border - 1, v_none - 1, v_none - 1
 
 .proc v_game
     lda opt_mode
@@ -1248,12 +1301,16 @@ value_fn: .word v_game - 1, v_players - 1, v_level - 1, v_control - 1, v_free - 
 .endproc
 .proc v_free
     lda opt_free
-    ldx #<on_off_names
-    ldy #>on_off_names
-    jmp pick_name
+    jmp on_off
 .endproc
 .proc v_asound
     lda opt_asound
+    jmp on_off
+.endproc
+.proc v_laser
+    lda opt_laser
+.endproc                        ; (prosegue in on_off)
+.proc on_off
     ldx #<on_off_names
     ldy #>on_off_names
     jmp pick_name
@@ -1323,28 +1380,16 @@ done:
     rts
 .endproc
 
-game_names:    .word s_classic, s_evo, s_next
-control_names: .word s_joystick, s_paddle
-on_off_names:  .word s_off, s_on
-border_names:  .word s_black, s_gray
-; stessa lunghezza, così il valore nuovo copre il vecchio
-s_classic:  .byte "CLASSIC ", 0
-s_evo:      .byte "EVO     ", 0
-s_next:     .byte "NEXT    ", 0
-s_joystick: .byte "JOYSTICK", 0
-s_paddle:   .byte "PADDLE  ", 0
-s_off:      .byte "OFF     ", 0
-s_on:       .byte "ON      ", 0
-s_black:    .byte "BLACK   ", 0
-s_gray:     .byte "GRAY    ", 0
-vol_text:   .byte "100%", 0     ; il valore di VOLUME, scritto da v_volume
-
 ; Menu: su e giù scelgono la voce, sinistra e destra (o fuoco) cambiano il valore; fuoco su PLAY
-; inizia la partita; RUN/STOP torna all'attract. Joystick sulle due porte, cursori e RETURN.
+; inizia la partita, su GRAPHICS e AUDIO apre la pagina, su BACK torna alla principale; RUN/STOP
+; torna alla principale dalle altre pagine, all'attract dalla principale. Joystick sulle due porte,
+; cursori e RETURN.
 .proc menu_scene
     lda #KEY_STOP
     jsr key_pressed
     bcc :+
+    lda menu_page
+    jne back
     jmp go_title
 :   lda joy_edge
     ora joy_edge+1
@@ -1395,6 +1440,8 @@ move:
     bcc :+
     lda #0
 :   sta menu_sel
+    ldx menu_page
+    bne redraw
     cmp #MI_PLAYERS
     bne redraw
     jsr pl_row                  ; (Y resta)
@@ -1402,19 +1449,42 @@ move:
     beq move
     bne redraw
 fire:
-    ; fuoco: PLAY parte, le altre voci cambiano valore
+    ; fuoco: PLAY parte, JUKEBOX, le pagine, BACK; le altre voci cambiano valore
     lda at_tmp
     and #JOY_FIRE
     beq :+
-    lda menu_sel
+    jsr cur_item
     cmp #MI_PLAY
     beq play
-    bcs juke
+    cmp #MI_JUKE
+    beq juke
+    cmp #MI_BACK
+    beq back
+    cmp #MI_GRAPHICS
     bcc next_value
+    cmp #MI_AUDIO + 1
+    bcs next_value
+    ; GRAPHICS o AUDIO: la pagina 1 o 2, dalla prima voce
+    sbc #MI_GRAPHICS - 2        ; (C = 0: meno MI_GRAPHICS - 1)
+    sta menu_page
+    lda #0
+    beq page
 play:
     jmp start_game
 juke:
     jmp enter_jukebox
+back:
+    ; la pagina principale, sulla voce della pagina da cui si torna
+    lda menu_page
+    clc
+    adc #MI_GRAPHICS - 1
+    ldx #0
+    stx menu_page
+page:
+    sta menu_sel
+    lda #EV_WALL
+    jsr sid_fx
+    jmp page_enter
 :   lda at_tmp
     and #JOY_RIGHT
     bne next_value
@@ -1434,46 +1504,6 @@ redraw:
 done:
     rts
 .endproc
-
-.segment "RODATA"
-; Nomi delle voci del menu (nel programma, il menu è quasi pieno); la riga di PLAYERS ha tre
-; nomi (pl_row).
-item_names: .word s_game, 0, s_level, s_control, s_free, s_asound, s_volume, s_border
-            .word s_play, s_jukebox
-            .word s_players, s_opponent, s_blank   ; riga di PLAYERS: PL_PLAYERS, PL_OPPONENT, PL_BLANK
-s_game:     .byte "GAME", 0
-s_players:  .byte "PLAYERS ", 0
-s_opponent: .byte "OPPONENT", 0
-s_level:    .byte "DIFFICULTY", 0
-s_control:  .byte "CONTROL", 0
-s_free:     .byte "FREE PLAY", 0
-s_asound:   .byte "ATTRACT SOUND", 0
-s_volume:   .byte "VOLUME", 0
-s_border:   .byte "BORDER", 0
-s_play:     .byte "PLAY", 0
-s_jukebox:  .byte "JUKEBOX", 0
-; (dal menu, che è quasi pieno; i nomi delle difficoltà invece stanno in MENUCODE)
-player_names:  .word s_one, s_two, s_cpu
-s_one:      .byte "ONE     ", 0
-s_two:      .byte "TWO     ", 0
-s_cpu:      .byte "VS CPU  ", 0
-
-; stessa lunghezza (8), così il valore nuovo copre il vecchio, anche dei nomi delle racchette
-s_ladder:   .byte "LADDER  ", 0
-s_blank:    .byte "        ", 0
-
-.segment "MENUCODE"
-; nomi delle difficoltà (li usa solo il menu)
-level_names:   .word s_easy, s_normal, s_hard, s_expert
-s_easy:     .byte "EASY    ", 0
-s_normal:   .byte "NORMAL  ", 0
-s_hard:     .byte "HARD    ", 0
-s_expert:   .byte "EXPERT  ", 0
-; giocatori validi per gioco, indice opt_mode * 5 + opt_players (1 ONE, 2 TWO, 3 VS CPU, 4 CHALLENGE)
-players_ok:
-    .byte 0, 1, 1, 1, 0                 ; CLASSIC
-    .byte 0, 0, 1, 1, 0                 ; EVO
-    .byte 0, 0, 0, 0, 1                 ; NEXT: solo la scala (OPT_CHALLENGE) o l'allenamento
 
 ; Riga di PLAYERS del menu: PL_PLAYERS in CLASSIC ed EVO, in NEXT PL_OPPONENT con l'allenamento
 ; sbloccato (hi_open), se no PL_BLANK (riga vuota, il cursore la salta). Y resta.
@@ -1499,7 +1529,7 @@ done:
     bne :+
     jsr pl_row
     clc
-    adc #MENU_ITEMS + 1         ; (dopo PLAY e JUKEBOX)
+    adc #MI_COUNT               ; (dopo le voci)
 :   asl a
     tax
     lda item_names,x
@@ -1569,10 +1599,11 @@ players:
 .endproc
 .assert CH_OMEGA = CH_LEVELS, error, "OPPONENT: OMEGA dopo il GUARDIAN"
 
-; Cambia il valore della voce selezionata di A (+1 o -1), in giro.
+; Cambia il valore della voce selezionata di A (+1 o -1), in giro (le voci senza valore niente).
 .proc change_value
     sta at_tmp
-    ldx menu_sel
+    jsr cur_item
+    tax
     cpx #MI_GAME
     bne not_game
     ; CLASSIC, EVO, NEXT in giro; EVO è a due, NEXT solo la scala (o l'allenamento), come sul PC
@@ -1630,24 +1661,6 @@ not_players:
     and #3
     sta opt_level
     rts
-:   cpx #MI_CONTROL
-    bne :+
-    lda ctl_paddle
-    eor #1
-    sta ctl_paddle
-    rts
-:   cpx #MI_FREE
-    bne :+
-    lda opt_free
-    eor #1
-    sta opt_free
-    rts
-:   cpx #MI_ASOUND
-    bne :+
-    lda opt_asound
-    eor #1
-    sta opt_asound
-    jmp attract_song            ; la musica si ferma (o riparte) subito
 :   cpx #MI_VOLUME
     bne not_volume
     ; un passo su o giù: sotto lo 0% resta 0%, dopo il 100% si torna a 0% (il fuoco fa il giro)
@@ -1662,14 +1675,106 @@ not_players:
 :   sta opt_volume
     jmp sid_volume              ; subito, anche per la musica che suona
 not_volume:
-    cpx #MI_BORDER
-    bne :+
-    lda opt_border
+    ; le voci a due valori: si cambia il bit 0 della loro variabile
+    ldy #TOGGLES - 1
+:   txa
+    cmp toggle_item,y
+    beq toggle
+    dey
+    bpl :-
+    rts
+toggle:
+    lda toggle_lo,y
+    sta ptr
+    lda toggle_hi,y
+    sta ptr+1
+    ldy #0
+    lda (ptr),y
     eor #1
-    sta opt_border
+    sta (ptr),y
+    cpx #MI_ASOUND
+    bne :+
+    jmp attract_song            ; la musica si ferma (o riparte) subito
 :   rts
 .endproc
 
+.segment "MENUDATA"
+; variabili del menu (la pagina e il testo del volume): si rifanno a ogni entrata
+menu_page:  .byte 0             ; 0 principale, 1 GRAPHICS, 2 AUDIO
+vol_text:   .byte "100%", 0     ; il valore di VOLUME, scritto da v_volume
+
+; titolo della pagina (nella riga 2, centrato)
+title_lo:   .byte <s_title, <s_graphics, <s_audio
+title_hi:   .byte >s_title, >s_graphics, >s_audio
+title_col:  .byte 16, 16, 17
+s_title:    .byte "PADD WS", 0
+; voci delle pagine GRAPHICS e AUDIO (per riga), e dove comincia ciascuna
+sub_items:  .byte MI_BORDER, MI_LASER, MI_BACK, MI_VOLUME, MI_ASOUND, MI_BACK
+page_base:  .byte 0, SUB_ITEMS
+; voci a due valori (change_value): la voce e la sua variabile
+TOGGLES = 5
+toggle_item: .byte MI_CONTROL, MI_FREE, MI_ASOUND, MI_BORDER, MI_LASER
+toggle_lo:  .byte <ctl_paddle, <opt_free, <opt_asound, <opt_border, <opt_laser
+toggle_hi:  .byte >ctl_paddle, >opt_free, >opt_asound, >opt_border, >opt_laser
+
+value_fn:   .word v_game - 1, v_players - 1, v_level - 1, v_control - 1, v_free - 1, v_none - 1
+            .word v_none - 1, v_none - 1, v_none - 1, v_border - 1, v_laser - 1, v_volume - 1
+            .word v_asound - 1, v_none - 1
+.assert * - value_fn = 2 * MI_COUNT, error, "menu: un valore per voce"
+
+; nomi delle voci (la riga di PLAYERS ha tre nomi: pl_row, dopo le voci)
+item_names: .word s_game, 0, s_level, s_control, s_free, s_graphics, s_audio, s_play, s_jukebox
+            .word s_border, s_laser, s_volume, s_asound, s_back
+            .word s_players, s_opponent, s_blank   ; riga di PLAYERS: PL_PLAYERS, PL_OPPONENT, PL_BLANK
+.assert * - item_names = 2 * (MI_COUNT + 3), error, "menu: un nome per voce"
+s_game:     .byte "GAME", 0
+s_players:  .byte "PLAYERS ", 0
+s_opponent: .byte "OPPONENT", 0
+s_level:    .byte "DIFFICULTY", 0
+s_control:  .byte "CONTROL", 0
+s_graphics: .byte "GRAPHICS", 0
+s_audio:    .byte "AUDIO", 0
+s_asound:   .byte "ATTRACT SOUND", 0
+s_volume:   .byte "VOLUME", 0
+s_border:   .byte "BORDER", 0
+s_laser:    .byte "LASER FIELD", 0
+s_play:     .byte "PLAY", 0
+s_jukebox:  .byte "JUKEBOX", 0
+s_back:     .byte "BACK", 0
+
+; valori: stessa lunghezza (8), così il valore nuovo copre il vecchio, anche dei nomi delle racchette
+game_names:    .word s_classic, s_evo, s_next
+control_names: .word s_joystick, s_paddle
+on_off_names:  .word s_off, s_on
+border_names:  .word s_black, s_gray
+level_names:   .word s_easy, s_normal, s_hard, s_expert
+player_names:  .word s_one, s_two, s_cpu
+s_classic:  .byte "CLASSIC ", 0
+s_evo:      .byte "EVO     ", 0
+s_next:     .byte "NEXT    ", 0
+s_joystick: .byte "JOYSTICK", 0
+s_paddle:   .byte "PADDLE  ", 0
+s_off:      .byte "OFF     ", 0
+s_on:       .byte "ON      ", 0
+s_black:    .byte "BLACK   ", 0
+s_gray:     .byte "GRAY    ", 0
+s_easy:     .byte "EASY    ", 0
+s_normal:   .byte "NORMAL  ", 0
+s_hard:     .byte "HARD    ", 0
+s_expert:   .byte "EXPERT  ", 0
+s_one:      .byte "ONE     ", 0
+s_two:      .byte "TWO     ", 0
+s_cpu:      .byte "VS CPU  ", 0
+s_ladder:   .byte "LADDER  ", 0
+s_blank:    .byte "        ", 0
+; giocatori validi per gioco, indice opt_mode * 5 + opt_players (1 ONE, 2 TWO, 3 VS CPU, 4 CHALLENGE)
+players_ok:
+    .byte 0, 1, 1, 1, 0                 ; CLASSIC
+    .byte 0, 0, 1, 1, 0                 ; EVO
+    .byte 0, 0, 0, 0, 1                 ; NEXT: solo la scala (OPT_CHALLENGE) o l'allenamento
+
+.segment "RODATA"
+s_free:     .byte "FREE PLAY", 0   ; (anche nell'attract)
 .segment "CODE"
 
 ; ------------------------------------------------------------------------------------ partita
@@ -1702,6 +1807,7 @@ not_volume:
     sta sh_bg
     jsr draw_field
     jsr draw_scores
+    jsr laser_hide              ; campo al laser: mezzeria e punteggi li accende il conto
     jsr hud_reset               ; NEXT: le riserve si disegnano al prossimo frame
     jmp slide_reset
 .endproc
@@ -1797,6 +1903,8 @@ not_volume:
     sta cd_digit
     sta over_next
     sta fx_pend
+    lda #COUNT_FRAMES           ; (prima dello schermo: laser_hide)
+    sta timer
     ; schermo della partita (già pulito se si arriva dalle scelte di NEXT)
     lda screen_clear
     beq :+
@@ -1805,9 +1913,7 @@ not_volume:
     jsr game_screen_draw
     jmp :++
 :   jsr game_screen
-:   lda #COUNT_FRAMES
-    sta timer
-    lda #ST_COUNT
+:   lda #ST_COUNT
     sta state
     rts
 .endproc
@@ -1870,7 +1976,8 @@ first:
     ldx #CD_COL
     ldy #11
     jsr draw_digit
-:   dec timer
+:   jsr laser_cd                ; campo al laser: il campo si compone
+    dec timer
     bne done
     lda #EV_BOOST               ; il via
     jsr sid_fx
@@ -1899,9 +2006,216 @@ first:
     lda v_row
     cmp #14
     bne :-
+    jsr laser_go
     lda #ST_PLAY
     sta state
 done:
+    rts
+.endproc
+
+; ------------------------------------------------------------------------------------ campo al laser
+
+; Campo al laser (voce LASER FIELD del menu, come rust/game/src/laser.rs e il core MiSTer): nella
+; scalata di NEXT contro la CPU e nell'allenamento (non nella sfida tra due) mezzeria e punteggi
+; prendono il colore dell'avversario (kind_col; OMEGA viola). Nel conto alla rovescia il campo si
+; compone: la mezzeria compare una cella ogni 2 frame (dall'alto; nel campo girato da sinistra),
+; poi i due punteggi una colonna ogni 2 frame, poi tutto fa un lampo bianco. Senza penna né
+; scintille: sono solo colori, che game_screen_draw spegne (nero) e count_scene riaccende. Le celle
+; della cifra del conto restano bianche fino al via.
+.ifdef ROTATED
+LZ_NET_UNITS = ROT_FIELD_COLS   ; mezzeria: una cella per colonna della riga ROT_LINE_ROW
+.else
+LZ_NET_UNITS = 25               ; mezzeria: due celle (colonne 19 e 20) per riga
+.endif
+LZ_NET0 = 15 * TV_HZ / 60       ; frame del conto (da 0) in cui partono mezzeria, punteggi e lampo
+LZ_SC0  = 87 * TV_HZ / 60
+LZ_SC2  = 108 * TV_HZ / 60
+LZ_FL0  = 129 * TV_HZ / 60
+LZ_FL1  = 142 * TV_HZ / 60
+.assert LZ_NET0 + 2 * LZ_NET_UNITS <= LZ_SC0 .and LZ_SC0 + 12 <= LZ_SC2 .and LZ_SC2 + 12 <= LZ_FL0 .and LZ_FL1 < COUNT_FRAMES, error, "campo al laser: tempi del conto"
+
+; A = colore di mezzeria e punteggi: bianco, o col campo al laser quello dell'avversario. X cambia.
+.proc field_col
+    lda #COL_WHITE
+    ldx opt_laser
+    beq done
+    ldx cg_active
+    cpx #CG_LADDER
+    beq on
+    cpx #CG_TRAIN
+    bne done
+on: ldx ch_level
+    lda #COL_PURPLE             ; OMEGA
+    cpx #CH_OMEGA
+    bcs done
+    lda rung_kind,x
+    tax
+    lda kind_col,x
+done:
+    rts
+.endproc
+
+; Colore del bullet time (bullet_look): X = 1 grigio, 0 quello del campo. X cambia.
+.proc look_col
+    txa
+    beq field
+    lda #COL_GRAY
+    rts
+field:
+    jmp field_col
+.endproc
+
+; Cella X della mezzeria nel colore A; nel conto alla rovescia (timer) non quelle della cifra.
+; X resta.
+.proc lz_net
+    ldy timer
+    beq paint
+.ifdef ROTATED
+    cpx #CD_COL
+    beq done
+    cpx #CD_COL + 1
+    beq done
+paint:
+    sta $d800 + ROT_LINE_ROW * 40,x
+.else
+    cpx #11                     ; cifra nelle righe 11-13
+    bcc paint
+    cpx #14
+    bcc done
+paint:
+    pha
+    lda row_lo,x
+    sta ptr2
+    lda row_hi,x
+    clc
+    adc #>($d800 - SCREEN)
+    sta ptr2+1
+    pla
+    ldy #19
+    sta (ptr2),y
+    iny
+    sta (ptr2),y
+.endif
+done:
+    rts
+.endproc
+
+; Colonna X dei punteggi (0-5 il primo, 6-11 il secondo) nel colore A. X resta.
+.proc lz_score
+.ifdef ROTATED
+    cpx #6
+    bcs top
+    sta $d800 + 19 * 40 + ROT_HUD_COL,x
+    sta $d800 + 20 * 40 + ROT_HUD_COL,x
+    sta $d800 + 21 * 40 + ROT_HUD_COL,x
+    rts
+top:
+    sta $d800 + 3 * 40 + ROT_HUD_COL - 6,x
+    sta $d800 + 4 * 40 + ROT_HUD_COL - 6,x
+    sta $d800 + 5 * 40 + ROT_HUD_COL - 6,x
+.else
+    pha
+    txa
+    cmp #6                      ; colonne 11-16 e 23-28 (draw_scores)
+    bcc :+
+    adc #5                      ; (C = 1: + 6)
+:   adc #11                     ; (C = 0)
+    tay
+    pla
+    sta $d800 + 1 * 40,y
+    sta $d800 + 2 * 40,y
+    sta $d800 + 3 * 40,y
+.endif
+    rts
+.endproc
+
+; Mezzeria e punteggi tutti nel colore A.
+.proc lz_all
+    sta m_t
+    ldx #LZ_NET_UNITS - 1
+:   lda m_t
+    jsr lz_net
+    dex
+    bpl :-
+    ldx #11
+:   lda m_t
+    jsr lz_score
+    dex
+    bpl :-
+    rts
+.endproc
+
+; Schermo nuovo della partita (game_screen_draw, con timer già al conto): col campo al laser
+; mezzeria e punteggi spenti, li accende il conto.
+.proc laser_hide
+    jsr field_col
+    cmp #COL_WHITE
+    beq :+
+    lda #COL_BLACK
+    jmp lz_all
+:   rts
+.endproc
+
+; Un frame del conto alla rovescia (count_scene, prima che timer scenda): la cella della mezzeria o
+; la colonna dei punteggi che compare, o il lampo (bianco, poi il colore dell'avversario).
+.proc laser_cd
+    jsr field_col
+    cmp #COL_WHITE
+    beq done
+    sta m_t
+    lda #COUNT_FRAMES
+    sec
+    sbc timer
+    tay                         ; Y = frame del conto (da 0)
+    cpy #LZ_FL0
+    beq white
+    cpy #LZ_FL1
+    beq accent
+    sec
+    sbc #LZ_NET0
+    bcc done
+    cmp #2 * LZ_NET_UNITS
+    bcs scores
+    lsr a
+    bcs done
+    tax
+    lda m_t
+    jmp lz_net
+scores:
+    tya
+    sbc #LZ_SC0                 ; (C = 1)
+    bcc done
+    cmp #12
+    bcc unit                    ; il primo: colonne 0-5
+    tya
+    sec
+    sbc #LZ_SC2
+    bcc done
+    cmp #12
+    bcs done
+    adc #12                     ; (C = 0) il secondo: colonne 6-11
+unit:
+    lsr a
+    bcs done
+    tax
+    lda m_t
+    jmp lz_score
+white:
+    lda #COL_WHITE
+    bne all
+accent:
+    lda m_t
+all:
+    jmp lz_all
+done:
+    rts
+.endproc
+
+; Al via: anche le celle della cifra nel colore dell'avversario.
+.proc laser_go
+    jsr field_col
+    cmp #COL_WHITE
+    bne lz_all
     rts
 .endproc
 

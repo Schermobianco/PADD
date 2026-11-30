@@ -337,20 +337,28 @@ fn ui(m: &mut Machine) -> bool {
         println!("FAIL: {e}");
         return false;
     }
-    // tutte le voci del menu, avanti e indietro (il codice del menu dalla cartuccia: lì c'è stato
-    // il GAME OVER)
+    // tutte le voci delle tre pagine del menu, avanti e indietro (il codice del menu dalla
+    // cartuccia: lì c'è stato il GAME OVER)
     m.call("enter_menu");
-    for sel in 0..9u8 {
-        for dir in [1u8, 0xFF] {
-            for _ in 0..4 {
-                m.write_u8("menu_sel", 0, sel);
-                m.cpu.a = dir;
-                if let Err(e) = run(m, "change_value", 0, 1).and_then(|_| run(m, "draw_menu", 0, 1)) {
-                    println!("FAIL: voce {sel}: {e}");
-                    return false;
+    for (page, rows) in MENU_PAGES {
+        m.write_u8("menu_page", 0, page);
+        for sel in 0..rows {
+            for dir in [1u8, 0xFF] {
+                for _ in 0..4 {
+                    m.write_u8("menu_sel", 0, sel);
+                    m.cpu.a = dir;
+                    if let Err(e) = run(m, "change_value", 0, 1).and_then(|_| run(m, "draw_menu", 0, 1)) {
+                        println!("FAIL: pagina {page}, voce {sel}: {e}");
+                        return false;
+                    }
                 }
             }
         }
+    }
+    m.write_u8("menu_page", 0, 0);
+    if let Err(e) = menu_pages_ui(m) {
+        println!("FAIL: pagine del menu: {e}");
+        return false;
     }
     if let Err(e) = volume_ui(m) {
         println!("FAIL: VOLUME: {e}");
@@ -568,9 +576,10 @@ fn ui(m: &mut Machine) -> bool {
 /// canzone se c'è.
 fn volume_ui(m: &mut Machine) -> Result<(), String> {
     const LEVELS: [u8; 11] = [0, 1, 2, 3, 4, 5, 7, 8, 10, 12, 15];
-    const MI_VOLUME: u8 = 6;
     let text = |m: &Machine| -> String { (0..4).map(|i| m.read_u8("vol_text", i) as char).collect() };
-    m.write_u8("menu_sel", 0, MI_VOLUME);
+    // VOLUME: la prima voce della pagina AUDIO
+    m.write_u8("menu_page", 0, 2);
+    m.write_u8("menu_sel", 0, 0);
     m.cpu.watch = Some((0xD418, 0xD418));
     for (rf, vm) in [(0u8, 0x1Fu8), (0xF1, 0x1F)] {
         m.write_u8("sid_rf", 0, rf);
@@ -600,6 +609,58 @@ fn volume_ui(m: &mut Machine) -> Result<(), String> {
     m.cpu.writes.clear();
     m.write_u8("opt_volume", 0, 10);
     m.write_u8("sid_vol", 0, 15);
+    m.write_u8("menu_page", 0, 0);
+    Ok(())
+}
+
+/// Pagine del menu (play.s, MENUCODE e MENUDATA): righe e titolo di ciascuna, GRAPHICS e AUDIO
+/// aprono la loro pagina dalla prima voce, BACK e RUN/STOP tornano alla principale sulla voce
+/// della pagina, LASER FIELD cambia opt_laser.
+fn menu_pages_ui(m: &mut Machine) -> Result<(), String> {
+    quiet_inputs(m);
+    m.call("enter_menu");
+    let fire = |m: &mut Machine, sel: u8| {
+        m.write_u8("menu_sel", 0, sel);
+        m.write_u8("joy_edge", 0, 0x10);
+        m.call("menu_scene");
+        m.write_u8("joy_edge", 0, 0);
+    };
+    let at = |m: &Machine, row: u16, col: u16, text: &str| text_at(m, 0xC000, row, col, text);
+    if !at(m, 2, 16, "PADD WS") || !at(m, 14, 8, "GRAPHICS") || !at(m, 16, 8, "AUDIO") || !at(m, 18, 8, "PLAY") {
+        return Err("pagina principale: titolo o voci GRAPHICS, AUDIO, PLAY fuori posto".into());
+    }
+    // GRAPHICS: BORDER, LASER FIELD, BACK
+    fire(m, 5);
+    if m.read_u8("menu_page", 0) != 1 || m.read_u8("menu_sel", 0) != 0 || !at(m, 2, 16, "GRAPHICS")
+        || !at(m, 4, 8, "BORDER") || !at(m, 6, 8, "LASER FIELD") || !at(m, 8, 8, "BACK") || at(m, 10, 8, "PLAY")
+    {
+        return Err("GRAPHICS: pagina, titolo o voci sbagliati".into());
+    }
+    let laser = m.read_u8("opt_laser", 0);
+    fire(m, 1);
+    if m.read_u8("opt_laser", 0) != laser ^ 1 || !at(m, 6, 25, if laser == 0 { "ON " } else { "OFF" }) {
+        return Err("LASER FIELD: il fuoco non cambia opt_laser o il valore a schermo".into());
+    }
+    fire(m, 1);
+    fire(m, 2);
+    if m.read_u8("menu_page", 0) != 0 || m.read_u8("menu_sel", 0) != 5 || !at(m, 2, 16, "PADD WS") {
+        return Err("BACK da GRAPHICS: non la pagina principale su GRAPHICS".into());
+    }
+    // AUDIO: VOLUME, ATTRACT SOUND, BACK; RUN/STOP torna alla principale
+    fire(m, 6);
+    if m.read_u8("menu_page", 0) != 2 || !at(m, 2, 17, "AUDIO") || !at(m, 4, 8, "VOLUME") || !at(m, 6, 8, "ATTRACT SOUND")
+        || !at(m, 8, 8, "BACK")
+    {
+        return Err("AUDIO: pagina, titolo o voci sbagliati".into());
+    }
+    // RUN/STOP appena premuto: keys_edge, riga 7, bit 7 (key_pressed)
+    m.write_u8("keys_edge", 7, 0x80);
+    m.call("menu_scene");
+    m.write_u8("keys_edge", 7, 0);
+    if m.read_u8("menu_page", 0) != 0 || m.read_u8("menu_sel", 0) != 6 || m.read_u8("state", 0) != ST_MENU {
+        return Err("RUN/STOP da AUDIO: non la pagina principale su AUDIO".into());
+    }
+    m.write_u8("menu_sel", 0, 7);
     Ok(())
 }
 
@@ -610,13 +671,17 @@ fn supers_ui(m: &mut Machine) -> Result<String, String> {
     // sempre accese: nessuna voce del menu le cambia (il menu gira dove poi vanno le mosse)
     m.call("enter_menu");
     m.write_u8("cfg_super", 0, 1);
-    for sel in 0..9u8 {
-        for dir in [1u8, 0xFF] {
-            m.write_u8("menu_sel", 0, sel);
-            m.cpu.a = dir;
-            m.call("change_value");
+    for (page, rows) in MENU_PAGES {
+        m.write_u8("menu_page", 0, page);
+        for sel in 0..rows {
+            for dir in [1u8, 0xFF] {
+                m.write_u8("menu_sel", 0, sel);
+                m.cpu.a = dir;
+                m.call("change_value");
+            }
         }
     }
+    m.write_u8("menu_page", 0, 0);
     if m.read_u8("cfg_super", 0) != 1 {
         return Err("una voce del menu spegne le mosse speciali".into());
     }
@@ -1435,13 +1500,13 @@ fn next_menu_ui(m: &mut Machine) -> Result<String, String> {
     if m.read_u8("opt_opp", 0) != CH_OMEGA + 1 {
         return Err("OPPONENT indietro da LADDER con OMEGA sbloccato: non OMEGA".into());
     }
-    let juke_row = |m: &Machine| text_at(m, 0xC000, 4 + 2 * 9, 8, "JUKEBOX");
-    if juke_row(m) || cursor(m, 0, 0x01) != 8 {
+    let juke_row = |m: &Machine| text_at(m, 0xC000, 4 + 2 * 8, 8, "JUKEBOX");
+    if juke_row(m) || cursor(m, 0, 0x01) != 7 {
         return Err("JUKEBOX nel menu senza lo sblocco".into());
     }
     m.write_u8("hi_juke", 0, 0);
     m.call("draw_menu");
-    if !juke_row(m) || cursor(m, 0, 0x01) != 9 || cursor(m, 9, 0x02) != 0 {
+    if !juke_row(m) || cursor(m, 0, 0x01) != 8 || cursor(m, 8, 0x02) != 0 {
         return Err("JUKEBOX sbloccato: la voce non c'è o il cursore non ci arriva".into());
     }
     m.write_u8("hi_omega", 0, saved_unlocks.0);
@@ -1791,6 +1856,8 @@ fn unlock_ui(m: &mut Machine) -> Result<String, String> {
 
 /// Scene del programma C64 (`state` in play.s).
 const ST_MENU: u8 = 5;
+/// Pagine del menu (menu_page) e loro righe: la principale (senza JUKEBOX), GRAPHICS, AUDIO.
+const MENU_PAGES: [(u8, u8); 3] = [(0, 8), (1, 3), (2, 3)];
 const ST_COUNT: u8 = 6;
 const ST_PLAY: u8 = 7;
 const ST_PICK: u8 = 9;

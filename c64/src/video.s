@@ -904,7 +904,8 @@ voice_count:  .res 3            ; VOICE_COUNT (voice.inc): RTS o il salto al con
 .assert voice_count = VOICE_COUNT, error, "VOICE_COUNT fuori posto"
 bar_orig:     .res 8 * BAR_CHARS ; caratteri che la barra delle mosse speciali prende in NEXT
 .assert bar_orig = $FFC3, error, "originali dei caratteri della barra fuori posto (gen/pick_bank.bin)"
-hibss_free:   .res 4            ; liberi dopo la rimozione dell'easter egg RED (tieniamo VOICE_VOL fisso)
+opt_laser:    .res 1            ; voce LASER FIELD del menu (campo al laser, play.s)
+hibss_free:   .res 3            ; liberi dopo la rimozione dell'easter egg RED (tieniamo VOICE_VOL fisso)
 egg_buf:      .res 3            ; il comando di SID_SONG_EGG dalla cartuccia (egg_stage, sid.s, jukebox)
 ; VOLUME del menu: qui, a un indirizzo fisso, perché lo legge anche il player delle voci (voice.s)
 opt_volume:   .res 1            ; passo, da 0 (0%) a VOLUME_STEPS - 1 (100%)

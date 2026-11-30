@@ -94,6 +94,7 @@ HOWTO_BANK = const("HOWTO_BANK", "ef.inc")
 OM_BANK = const("OM_BANK", "ef.inc")
 KP_BANK = const("KP_BANK", "ef.inc")
 PAD_BANK = const("PAD_BANK", "ef.inc")
+M2_BANK = const("M2_BANK", "ef.inc")
 PAD2_BANK = const("PAD2_BANK", "ef.inc")
 PAIRS = SRC.parent / "gen" / "padpairs.bin"
 PADS = None           # (--pads: le pose del campo girato)
@@ -277,11 +278,16 @@ def main() -> None:
     if len(pcode2) != 0x100 or any(bg[here:here + 0x100]):
         sys.exit(f"{program}.parade2: {len(pcode2)} byte invece di 256, o il suo posto nei dati non vuoto")
     bg[here:here + 0x100] = pcode2
+    # testi e tabelle del menu (PROGRAMMA.prg.menu2): nella ROML del banco M2_BANK
+    menu2 = Path(str(program) + ".menu2").read_bytes()
+    if len(menu2) != 0x400:
+        sys.exit(f"{program}.menu2: {len(menu2)} byte invece di 1024")
+    chips.append(chip(M2_BANK, 0x8000, menu2.ljust(HALF, b"\0")))
     kpick = kcode + bytes(bg)
     for i in range(0, len(kpick), HALF):
         chips.append(chip(KP_BANK + i // (2 * HALF), 0x8000 + i // HALF % 2 * HALF, kpick[i:i + HALF]))
     assert VOICE_BANK0 + 7 <= PICK_BANK < WIN_BANK < END_BANK < HI_BANK < HI_BANK + 8 <= HOWTO_BANK < HOWTO_BANK + 2 <= OM_BANK < KP_BANK
-    assert KP_BANK + (len(kpick) - 1) // (2 * HALF) < PAD_BANK < 64
+    assert KP_BANK + (len(kpick) - 1) // (2 * HALF) < PAD_BANK < M2_BANK < 64
     if PADS is not None:
         # campo girato: le sue pose, 16 KB nel banco PAD_BANK
         pads = PADS.read_bytes()
@@ -293,7 +299,7 @@ def main() -> None:
         # campo orizzontale: le astronavi a righe dello schermo (racchette in due metà), dal banco
         # PAD2_BANK: 8 pagine per coppia di tipi, poi le pose ferme, ROML e poi ROMH
         pairs = PAIRS.read_bytes()
-        assert PAD_BANK < PAD2_BANK and PAD2_BANK + (len(pairs) - 1) // (2 * HALF) < 64
+        assert PAD_BANK < PAD2_BANK and PAD2_BANK + (len(pairs) - 1) // (2 * HALF) < M2_BANK
         for i in range(0, len(pairs), HALF):
             chips.append(chip(PAD2_BANK + i // (2 * HALF), 0x8000 + i // HALF % 2 * HALF, pairs[i:i + HALF]))
     out.write_bytes(header + b"".join(chips))

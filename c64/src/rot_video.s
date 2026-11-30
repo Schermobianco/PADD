@@ -2702,7 +2702,7 @@ bar_glyph: .byte CH_BAR_R, CH_BAR_L
     jsr frame_late
     bcs done
     stx bl_on
-    lda look_color,x
+    jsr look_col                ; (col campo al laser senza bullet time il colore dell'avversario)
     sta m_t
     jsr shots_erase
     ldy #ROT_FIELD_COLS - 1

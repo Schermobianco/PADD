@@ -63,8 +63,10 @@ x64sc -easyflashcrtwrite -cartcrt paddws-horizontal-pal.crt
   menu torna all'attract), **Q** torna al menu.
 
 Il menu (joystick o cursori) ha GAME, PLAYERS (solo in CLASSIC ed EVO; in NEXT, dopo lo sblocco,
-OPPONENT per l'allenamento), DIFFICULTY, CONTROL, FREE PLAY, ATTRACT SOUND, VOLUME (anche per le
-voci) e BORDER, più JUKEBOX quando è sbloccato. Le regole sono in [docs/it/come-si-gioca.md](../docs/it/come-si-gioca.md).
+OPPONENT per l'allenamento), DIFFICULTY, CONTROL, FREE PLAY, le pagine GRAPHICS (BORDER e LASER
+FIELD, il campo nel colore dell'avversario nella scalata) e AUDIO (VOLUME, anche per le voci, e
+ATTRACT SOUND), PLAY e JUKEBOX quando è sbloccato. BACK o RUN/STOP tornano alla pagina principale.
+Testi e tabelle del menu stanno in un banco della cartuccia (63) e si copiano a `$E000`. Le regole sono in [docs/it/come-si-gioca.md](../docs/it/come-si-gioca.md).
 
 ## Compilare
 

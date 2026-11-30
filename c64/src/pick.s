@@ -2579,7 +2579,7 @@ done:
     jsr frame_late
     bcs done
     stx bl_on
-    lda look_color,x
+    jsr look_col                ; (col campo al laser senza bullet time il colore dell'avversario)
     sta m_t
     jsr shots_erase             ; i colpi rimetterebbero i colori di prima
     ; mezzeria: colonne 19 e 20 di ogni riga, dove ci sono i suoi caratteri
@@ -2634,9 +2634,6 @@ done:
 .endproc
 
 .endif
-.segment "RODATA"
-look_color: .byte COL_WHITE, COL_GRAY  ; senza e con il bullet time
-.segment "CODE"
 
 .ifndef ROTATED                 ; (campo girato: rot_video.s)
 ; Segni di STEER di st_drawn (1 sinistra, 5 destra): A = 1 disegna, 0 cancella. Chi guida da

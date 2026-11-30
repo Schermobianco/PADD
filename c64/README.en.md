@@ -62,8 +62,10 @@ x64sc -easyflashcrtwrite -cartcrt paddws-horizontal-pal.crt
   attract mode from the menu), **Q** back to the menu.
 
 The menu (joystick or cursor keys) has GAME, PLAYERS (only in CLASSIC and EVO; in NEXT, once
-unlocked, OPPONENT for training), DIFFICULTY, CONTROL, FREE PLAY, ATTRACT SOUND, VOLUME (voices
-included) and BORDER, plus JUKEBOX once unlocked. The rules are in [docs/en/how-to-play.md](../docs/en/how-to-play.md).
+unlocked, OPPONENT for training), DIFFICULTY, CONTROL, FREE PLAY, the GRAPHICS page (BORDER and LASER
+FIELD, the field in the opponent's colour in the ladder) and the AUDIO page (VOLUME, voices included,
+and ATTRACT SOUND), PLAY and JUKEBOX once unlocked. BACK or RUN/STOP return to the main page. The
+menu texts and tables live in a cartridge bank (63) and are copied to `$E000`. The rules are in [docs/en/how-to-play.md](../docs/en/how-to-play.md).
 
 ## Building
 
