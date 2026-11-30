@@ -14,6 +14,8 @@ crea il commit e il tag `vX.Y.Z`.
 
 ## [Non rilasciato]
 
+## [4.8.0] - 2026-11-30
+
 ### Aggiunto
 - PC e web, **sfondi degli avversari** nella scalata di NEXT contro la CPU, ognuno nel colore del
   suo avversario, scuri e lenti: stelle in tre strati (ARCADE), galassia a spirale (TWIST),
@@ -1615,7 +1617,8 @@ Ricostruite dalle cartelle di backup in `archive/` (date indicative).
 - **1.5** (2020-08) – versione per Raspberry Pi con encoder rotativi.
 - **1.1 – 1.4** (2020-08) – prime versioni pygame: menu, modalità CLASSIC ed EVO, suoni, splash.
 
-[Non rilasciato]: https://github.com/Schermobianco/PaddWS/compare/v4.7.1...HEAD
+[Non rilasciato]: https://github.com/Schermobianco/PaddWS/compare/v4.8.0...HEAD
+[4.8.0]: https://github.com/Schermobianco/PaddWS/compare/v4.7.1...v4.8.0
 [4.7.1]: https://github.com/Schermobianco/PaddWS/compare/v4.7.0...v4.7.1
 [4.7.0]: https://github.com/Schermobianco/PaddWS/compare/v4.6.5...v4.7.0
 [4.6.5]: https://github.com/Schermobianco/PaddWS/compare/v4.6.4...v4.6.5
