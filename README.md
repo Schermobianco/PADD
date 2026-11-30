@@ -31,14 +31,16 @@ rete: **<https://schermobianco.github.io/PaddWS/install.html>**.
 |---|---|
 | ![Titolo dell'attract con NEXT, con il filtro CRT](docs/screenshots/attract-crt.jpg) | ![NEXT: scelta della racchetta con i personaggi](docs/screenshots/next-paddles.png) |
 | Titolo dell'attract con NEXT, con il filtro CRT | NEXT: scelta della racchetta, con i personaggi |
-| ![NEXT: lo schermo VS della scalata](docs/screenshots/challenge-intro.png) | ![NEXT: BLASTER contro GUARDIAN](docs/screenshots/next-kinds.png) |
-| La scalata: lo schermo VS prima di ogni avversario | Le racchette dei personaggi: BLASTER contro GUARDIAN |
-| ![Core MiSTer: titolo](docs/screenshots/mister-title.png) | ![Core MiSTer: scelta della racchetta](docs/screenshots/mister-pick.png) |
-| Core MiSTer a 320×240: titolo dopo il gettone | Core MiSTer: scelta della racchetta, con i personaggi |
+| ![NEXT: lo schermo VS della scalata](docs/screenshots/challenge-intro.png) | ![NEXT: BLASTER contro GUARDIAN nella scalata](docs/screenshots/next-kinds.png) |
+| La scalata: lo schermo VS prima di ogni avversario | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni e il campo blu |
+| ![La scalata: lo sfondo dell'avversario e il campo al laser](docs/screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](docs/screenshots/laser-field.png) |
+| La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER) e il campo nel suo colore | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| ![Core MiSTer: titolo](docs/screenshots/mister-title.png) | ![Core MiSTer: la scalata con lo sfondo e il campo al laser](docs/screenshots/mister-game.png) |
+| Core MiSTer a 320×240: titolo dopo il gettone | Core MiSTer: la scalata con lo sfondo dell'avversario e il campo al laser (ARCADE) |
 | ![Commodore 64, cartuccia verticale: lo schermo VS](docs/screenshots/c64-vertical-challenge.png) | ![Commodore 64, cartuccia orizzontale: lo schermo VS](docs/screenshots/c64-challenge.png) |
 | Commodore 64, cartuccia verticale (campo girato): lo schermo VS della scalata | Commodore 64, cartuccia orizzontale: lo schermo VS della scalata |
 | ![Commodore 64, cartuccia verticale: partita NEXT](docs/screenshots/c64-vertical-next.png) | ![Commodore 64, cartuccia orizzontale: partita NEXT](docs/screenshots/c64-next.png) |
-| Commodore 64, verticale: NEXT, astronavi in alta risoluzione e HUD a destra | Commodore 64, orizzontale: NEXT, ARCADE contro ARCADE |
+| Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser |
 
 Altre schermate in [Come si gioca](docs/it/come-si-gioca.md#schermate).
 

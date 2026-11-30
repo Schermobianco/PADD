@@ -151,15 +151,19 @@ what it can do (the ARCADE catches a volley of capsules, the TITAN grows out of 
 BLASTER lights up its name by shooting it, the GUARDIAN builds its wall...; on the C64 the same
 entrances in characters, simpler). Matches are NEXT, to 5 points.
 
-On PC and in the browser every opponent has its own background, in its colour and always dark and
+On PC, in the browser and on the MiSTer every opponent has its own background, in its colour and always dark and
 slow so that ball and paddles stay readable: scrolling stars (ARCADE), a spiral galaxy (TWIST),
 asteroids lit in red (HAMMER), a giant planet with its moon (TITAN), a fleet of wedge-shaped
 cruisers (BLASTER), hyperspace (RUSH), a hexagon shield that ripples at every hit (GUARDIAN) and, for
 OMEGA, TV-like static with brief glitches that changes colour when OMEGA changes shape.
-**BACKGROUND** in the menu sets its intensity (0, 25, 50, 75, 100%; 0 = no background). With
-**LASER FIELD** on, centre line and scores take the opponent's colour and are composed during the
+**BACKGROUND** in the menu sets its intensity (0, 25, 50, 75, 100%; 0 = no background; on the
+MiSTer *Background* in the *Graphics* page of the OSD, with *Off* instead of 0). With
+**LASER FIELD** (on the MiSTer *Laser field*) on, centre line and scores take the opponent's colour and are composed during the
 countdown: a laser pen draws the centre line from top to bottom leaving sparks, then runs over the
-scores; power-up boxes and move bars stay white. Off, the field stays white as always.
+scores; power-up boxes and move bars stay white. Off, the field stays white as always. The C64
+has the laser field (**LASER FIELD** in the **GRAPHICS** page of the menu) but no backgrounds, and
+the field is composed without the pen: the centre line appears one cell at a time, the scores one
+column at a time, then the flash.
 
 - **Arcade scoring**: hits, successful dashes, SUPERs and points scored, with a multiplier that
   rises in long rallies (up to ×8); for each level won a prize, plus a double prize for a perfect
@@ -345,9 +349,11 @@ thicker; the playfield and the paddle height stay the same.
 
 Joystick up/down (or paddle or spinner), **A** forward dash, **B** fast, **X** / **Y** select and use
 the power-up (NEXT), **Start**, **Select** coin; on the keyboard `5` and `1`. The special moves are
-done with joystick quarter-circles + **A**. The options (mode, players, Free Play, difficulty,
-scores upright or facing the players, attract sound, SID 8580 or 6581, music and effects volumes,
-high-score saving, white level, joystick, paddle or spinner and its speed) are in the OSD. Details
+done with joystick quarter-circles + **A**. The options are in the OSD: on the first page mode,
+players or opponent, jukebox, Free Play, difficulty and high-score saving; then the pages
+*Graphics* (white level, scores upright or facing the players, background, laser field), *Audio*
+(music and effects volumes, attract sound, SID 8580 or 6581), *Controls* (joystick, paddle or
+spinner and its speed) and *Video*. Details
 in [mister/README.en.md](../../mister/README.en.md).
 
 ### Commodore 64
@@ -383,37 +389,40 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | "SID-style" voices | ✓ | ✓ | opponent's name, READY?, GO!, YOU WIN! and PERFECT! | — |
 | CRT filter | ✓ | 15 kHz output | — | ✓ |
 | ZOOM (thicker ball and paddles) | ✓ | — | — | — |
-| opponent backgrounds and laser field | ✓ | — | — | — |
+| opponent backgrounds | ✓ | ✓ | — | — |
+| laser field | ✓ | ✓ | ✓ (no pen) | — |
 | controls | keyboard, gamepad, mouse, encoder, touch | joystick, paddle, spinner | joystick, paddle | keyboard, encoder |
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Attract mode title with NEXT, with the CRT filter](../screenshots/attract-crt.jpg) | ![Countdown before the serve](../screenshots/countdown.png) |
-| Attract mode title with NEXT, with the CRT filter | Countdown before the serve |
+| ![Attract mode title with NEXT, with the CRT filter](../screenshots/attract-crt.jpg) | ![Countdown: the laser field being composed](../screenshots/countdown.png) |
+| Attract mode title with NEXT, with the CRT filter | Countdown in the ladder: the pen runs over the scores (TWIST) |
 | ![NEXT: power-up pick](../screenshots/next-pick.png) | ![NEXT: reserves, capsules and an armed SUPER](../screenshots/next-game.png) |
 | NEXT: each player picks 3 power-ups out of 6 | NEXT: reserves at the top, capsules in flight, paddle spinning with the SUPER |
 | ![NEXT: special moves introduction](../screenshots/next-howto.png) | ![NEXT: STRAIGHT SHOT in flight](../screenshots/next-supers.png) |
 | NEXT: HOW TO PLAY, the special moves before the match | NEXT: move meters next to the reserves, STRAIGHT SHOT in flight |
-| ![NEXT: paddle pick with the characters](../screenshots/next-paddles.png) | ![NEXT: BLASTER against GUARDIAN](../screenshots/next-kinds.png) |
-| NEXT: paddle pick, with the characters | The characters' paddles: BLASTER against GUARDIAN |
+| ![NEXT: paddle pick with the characters](../screenshots/next-paddles.png) | ![NEXT: BLASTER against GUARDIAN in the ladder](../screenshots/next-kinds.png) |
+| NEXT: paddle pick, with the characters | The ladder: BLASTER against GUARDIAN, with the hexagon shield and the blue field |
 | ![NEXT: the ladder's VS screen](../screenshots/challenge-intro.png) | ![NEXT: new challenger](../screenshots/challenge-challenger.png) |
 | NEXT: the VS screen before the last opponent, GUARDIAN | NEXT: a second player joins in |
+| ![The ladder: the opponent's background and the laser field](../screenshots/challenge-backdrop.png) | ![The laser field being composed during the countdown](../screenshots/laser-field.png) |
+| The ladder: the opponent's background (HAMMER's asteroids) and the field in its colour | The laser field: during the countdown the pen draws the centre line (BLASTER's fleet) |
 | ![Ending: the parade of the beaten opponents](../screenshots/ending-parade.png) | ![Ending: the champion's spaceship jumps into hyperspace](../screenshots/ending-warp.png) |
 | Ladder ending: the beaten opponents, stamped DEFEATED | Ending: among the fireworks the champion's spaceship jumps into hyperspace |
 | ![Ending: THE END with the champion's spaceship](../screenshots/ending-the-end.png) | ![MiSTer core: title](../screenshots/mister-title.png) |
 | Ending: THE END with the spaceship's illustration | MiSTer core at 320×240: title after the coin |
-| ![MiSTer core: paddle pick](../screenshots/mister-pick.png) | ![Commodore 64: title](../screenshots/c64-title.png) |
-| MiSTer core: paddle pick, with the characters | Commodore 64: title in Free Play (the same on both cartridges) |
+| ![MiSTer core: paddle pick](../screenshots/mister-pick.png) | ![MiSTer core: the ladder with the background and the laser field](../screenshots/mister-game.png) |
+| MiSTer core: paddle pick, with the characters | MiSTer core: the ladder with the opponent's background and the laser field (ARCADE) |
+| ![Commodore 64: title](../screenshots/c64-title.png) | ![Commodore 64: power-up pick](../screenshots/c64-pick.png) |
+| Commodore 64: title in Free Play (the same on both cartridges) | Commodore 64: power-up pick (the CPU has already picked; the same on both cartridges) |
 | ![Commodore 64, vertical cartridge: paddle pick](../screenshots/c64-vertical-paddles.png) | ![Commodore 64, horizontal cartridge: paddle pick](../screenshots/c64-paddles.png) |
 | Commodore 64, vertical cartridge (rotated field): paddle pick, with the match spaceships | Commodore 64, horizontal cartridge: paddle pick, with the characters |
 | ![Commodore 64, vertical cartridge: the VS screen](../screenshots/c64-vertical-challenge.png) | ![Commodore 64, horizontal cartridge: the VS screen](../screenshots/c64-challenge.png) |
 | Commodore 64, vertical cartridge (rotated field): the ladder's VS screen | Commodore 64, horizontal cartridge: the ladder's VS screen |
 | ![Commodore 64, vertical cartridge: NEXT match](../screenshots/c64-vertical-next.png) | ![Commodore 64, horizontal cartridge: NEXT match](../screenshots/c64-next.png) |
-| Commodore 64, vertical: NEXT, high-resolution spaceships and the HUD on the right | Commodore 64, horizontal: NEXT, ARCADE against ARCADE |
-| ![Commodore 64: power-up pick](../screenshots/c64-pick.png) | |
-| Commodore 64: power-up pick (the CPU has already picked; the same on both cartridges) | |
+| Commodore 64, vertical: NEXT against TITAN, with the laser field and the HUD on the right | Commodore 64, horizontal: NEXT against HAMMER, with the laser field |
 
 The PC screenshots come from `paddws --screenshot-tour DIR` (Rust version), the MiSTer ones from the
 simulation of the core with Verilator (`mister/sim/frames`), the C64 ones from VICE

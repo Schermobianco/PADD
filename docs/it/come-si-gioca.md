@@ -149,16 +149,19 @@ livello al GUARDIAN del boss finale. Ogni avversario entra a modo suo, mostrando
 suo nome a colpi, il GUARDIAN si costruisce il muro...; sul C64 le stesse entrate a caratteri, più
 semplici). Le partite sono NEXT a 5 punti.
 
-Sul PC e nel browser ogni avversario ha il suo sfondo, nel suo colore e sempre scuro e lento perché
+Sul PC, nel browser e sul MiSTer ogni avversario ha il suo sfondo, nel suo colore e sempre scuro e lento perché
 palla e racchette si leggano: stelle che scorrono (ARCADE), una galassia a spirale (TWIST),
 asteroidi illuminati di rosso (HAMMER), un pianeta gigante con la luna (TITAN), una flotta di
 incrociatori a cuneo (BLASTER), l'iperspazio (RUSH), uno scudo di esagoni che ondeggia a ogni colpo
 (GUARDIAN) e, per OMEGA, un disturbo come quello di un televisore, con guasti di un attimo, che
 cambia colore quando OMEGA cambia forma. **BACKGROUND** nel menu ne regola l'intensità (0, 25, 50,
-75, 100%; 0 = nessuno sfondo). Con **LASER FIELD** acceso mezzeria e punteggi prendono il colore
+75, 100%; 0 = nessuno sfondo; sul MiSTer *Background* nella pagina *Graphics* dell'OSD, con
+*Off* al posto di 0). Con **LASER FIELD** (sul MiSTer *Laser field*) acceso mezzeria e punteggi prendono il colore
 dell'avversario e si compongono durante il conto alla rovescia: una penna laser disegna la mezzeria
 dall'alto in basso lasciando scintille, poi passa sui punteggi; riquadri dei bonus e barre delle
-mosse restano bianchi. Spento, il campo resta bianco come sempre.
+mosse restano bianchi. Spento, il campo resta bianco come sempre. Sul C64 c'è il campo al laser
+(**LASER FIELD** nella pagina **GRAPHICS** del menu) ma non gli sfondi, e il campo si compone senza
+penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla volta, poi il lampo.
 
 - **Punti arcade**: colpi, scatti riusciti, SUPER e punti segnati, con un moltiplicatore che sale
   negli scambi lunghi (fino a ×8); a ogni livello vinto un premio, più un premio doppio per la
@@ -343,10 +346,11 @@ fa più spesse; il campo e l'altezza delle racchette restano gli stessi.
 
 Joystick su/giù (oppure paddle o spinner), **A** scatto in avanti, **B** rapido, **X** / **Y**
 seleziona e usa il bonus (NEXT), **Start**, **Select** gettone; da tastiera `5` e `1`. Le mosse
-speciali si fanno con le mezzelune del joystick + **A**. Le opzioni (modalità, giocatori, Free
-Play, difficoltà, punteggi dritti o verso i giocatori, suoni dell'attract, SID 8580 o 6581, volumi
-di musica ed effetti, salvataggio della classifica, luminosità del bianco, joystick, paddle o
-spinner e la sua velocità) sono nell'OSD. Dettagli in [mister/README.md](../../mister/README.md).
+speciali si fanno con le mezzelune del joystick + **A**. Le opzioni sono nell'OSD: nella prima
+pagina modalità, giocatori o avversario, jukebox, Free Play, difficoltà e salvataggio della
+classifica; poi le pagine *Graphics* (luminosità del bianco, punteggi dritti o verso i giocatori,
+sfondo, campo al laser), *Audio* (volumi di musica ed effetti, suoni dell'attract, SID 8580 o
+6581), *Controls* (joystick, paddle o spinner e la sua velocità) e *Video*. Dettagli in [mister/README.md](../../mister/README.md).
 
 ### Commodore 64
 
@@ -379,37 +383,40 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | voci "da SID" | ✓ | ✓ | nome dell'avversario, READY?, GO!, YOU WIN! e PERFECT! | — |
 | filtro CRT | ✓ | uscita a 15 kHz | — | ✓ |
 | ZOOM (pallina e racchette più spesse) | ✓ | — | — | — |
-| sfondi degli avversari e campo al laser | ✓ | — | — | — |
+| sfondi degli avversari | ✓ | ✓ | — | — |
+| campo al laser | ✓ | ✓ | ✓ (senza penna) | — |
 | controlli | tastiera, gamepad, mouse, encoder, touch | joystick, paddle, spinner | joystick, paddle | tastiera, encoder |
 
 ## Schermate
 
 | | |
 |---|---|
-| ![Titolo dell'attract con NEXT, con il filtro CRT](../screenshots/attract-crt.jpg) | ![Conto alla rovescia prima del servizio](../screenshots/countdown.png) |
-| Titolo dell'attract con NEXT, con il filtro CRT | Conto alla rovescia prima del servizio |
+| ![Titolo dell'attract con NEXT, con il filtro CRT](../screenshots/attract-crt.jpg) | ![Conto alla rovescia: il campo al laser si compone](../screenshots/countdown.png) |
+| Titolo dell'attract con NEXT, con il filtro CRT | Conto alla rovescia nella scalata: la penna passa sui punteggi (TWIST) |
 | ![NEXT: scelta dei bonus](../screenshots/next-pick.png) | ![NEXT: riserve, capsule e SUPER armato](../screenshots/next-game.png) |
 | NEXT: ognuno sceglie 3 bonus su 6 | NEXT: riserve in alto, capsule in volo, racchetta che ruota con il SUPER |
 | ![NEXT: presentazione delle mosse speciali](../screenshots/next-howto.png) | ![NEXT: STRAIGHT SHOT in volo](../screenshots/next-supers.png) |
 | NEXT: HOW TO PLAY, le mosse speciali prima della partita | NEXT: barre delle mosse accanto alle riserve, STRAIGHT SHOT in volo |
-| ![NEXT: scelta della racchetta con i personaggi](../screenshots/next-paddles.png) | ![NEXT: BLASTER contro GUARDIAN](../screenshots/next-kinds.png) |
-| NEXT: scelta della racchetta, con i personaggi | Le racchette dei personaggi: BLASTER contro GUARDIAN |
+| ![NEXT: scelta della racchetta con i personaggi](../screenshots/next-paddles.png) | ![NEXT: BLASTER contro GUARDIAN nella scalata](../screenshots/next-kinds.png) |
+| NEXT: scelta della racchetta, con i personaggi | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni e il campo blu |
 | ![NEXT: lo schermo VS della scalata](../screenshots/challenge-intro.png) | ![NEXT: nuovo sfidante](../screenshots/challenge-challenger.png) |
 | NEXT: lo schermo VS prima dell'ultimo avversario, GUARDIAN | NEXT: entra un secondo giocatore |
+| ![La scalata: lo sfondo dell'avversario e il campo al laser](../screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](../screenshots/laser-field.png) |
+| La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER) e il campo nel suo colore | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
 | ![Finale: la sfilata degli avversari battuti](../screenshots/ending-parade.png) | ![Finale: l'astronave del campione salta nell'iperspazio](../screenshots/ending-warp.png) |
 | Finale della scalata: gli avversari battuti, timbrati DEFEATED | Finale: tra i fuochi l'astronave del campione salta nell'iperspazio |
 | ![Finale: THE END con l'astronave del campione](../screenshots/ending-the-end.png) | ![Core MiSTer: titolo](../screenshots/mister-title.png) |
 | Finale: THE END con l'illustrazione dell'astronave | Core MiSTer a 320×240: titolo dopo il gettone |
-| ![Core MiSTer: scelta della racchetta](../screenshots/mister-pick.png) | ![Commodore 64: titolo](../screenshots/c64-title.png) |
-| Core MiSTer: scelta della racchetta, con i personaggi | Commodore 64: titolo in Free Play (uguale nelle due cartucce) |
+| ![Core MiSTer: scelta della racchetta](../screenshots/mister-pick.png) | ![Core MiSTer: la scalata con lo sfondo e il campo al laser](../screenshots/mister-game.png) |
+| Core MiSTer: scelta della racchetta, con i personaggi | Core MiSTer: la scalata con lo sfondo dell'avversario e il campo al laser (ARCADE) |
+| ![Commodore 64: titolo](../screenshots/c64-title.png) | ![Commodore 64: scelta dei bonus](../screenshots/c64-pick.png) |
+| Commodore 64: titolo in Free Play (uguale nelle due cartucce) | Commodore 64: scelta dei bonus (la CPU ha già scelto; uguale nelle due cartucce) |
 | ![Commodore 64, cartuccia verticale: scelta della racchetta](../screenshots/c64-vertical-paddles.png) | ![Commodore 64, cartuccia orizzontale: scelta della racchetta](../screenshots/c64-paddles.png) |
 | Commodore 64, cartuccia verticale (campo girato): scelta della racchetta, con le astronavi della partita | Commodore 64, cartuccia orizzontale: scelta della racchetta, con i personaggi |
 | ![Commodore 64, cartuccia verticale: lo schermo VS](../screenshots/c64-vertical-challenge.png) | ![Commodore 64, cartuccia orizzontale: lo schermo VS](../screenshots/c64-challenge.png) |
 | Commodore 64, cartuccia verticale (campo girato): lo schermo VS della scalata | Commodore 64, cartuccia orizzontale: lo schermo VS della scalata |
 | ![Commodore 64, cartuccia verticale: partita NEXT](../screenshots/c64-vertical-next.png) | ![Commodore 64, cartuccia orizzontale: partita NEXT](../screenshots/c64-next.png) |
-| Commodore 64, verticale: NEXT, astronavi in alta risoluzione e HUD a destra | Commodore 64, orizzontale: NEXT, ARCADE contro ARCADE |
-| ![Commodore 64: scelta dei bonus](../screenshots/c64-pick.png) | |
-| Commodore 64: scelta dei bonus (la CPU ha già scelto; uguale nelle due cartucce) | |
+| Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser |
 
 Le schermate PC vengono da `paddws --screenshot-tour DIR` (versione Rust), quelle MiSTer dalla
 simulazione del core con Verilator (`mister/sim/frames`), quelle C64 da VICE (`c64/shot.ps1`).

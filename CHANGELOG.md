@@ -25,6 +25,16 @@ crea il commit e il tag `vX.Y.Z`.
   NEXT mezzeria e punteggi prendono il colore dell'avversario e si compongono durante il conto alla
   rovescia, con una penna laser che disegna la mezzeria dall'alto in basso lasciando scintille e poi
   passa sui punteggi. Riquadri dei bonus e barre delle mosse restano bianchi.
+- MiSTer, **sfondi degli avversari** e **campo al laser** come su PC e web, con le voci dell'OSD
+  *Background* (75% di partenza, 100, 50, 25%, *Off*) e *Laser field* nella pagina *Graphics*. Lo
+  sfondo lo disegna il firmware RISC-V a ogni frame, a 160x120 pixel e 16 colori mostrati a pixel
+  doppi, in un'immagine nuova (`bg_render.v`, un banco solo: con due la sintesi spostava in logica
+  le RAM piccole del core e il clock HDMI usciva dai tempi); la mezzeria al laser la scopre
+  `pong_render` riga per riga.
+- C64, **campo al laser** (voce **LASER FIELD**): nella scalata e nell'allenamento mezzeria e
+  punteggi nel colore dell'avversario; nel conto alla rovescia la mezzeria compare una cella alla
+  volta, poi i punteggi una colonna alla volta, poi il lampo bianco. Senza penna né scintille, e
+  senza sfondi (non c'è né memoria né tempo di frame).
 - Sfondi e campo al laser sono solo grafica, con un generatore casuale loro: la partita non cambia.
   Con l'easter egg RED campo al laser e sfondi sono tutti rossi, qualunque sia l'avversario.
 
@@ -34,10 +44,20 @@ crea il commit e il tag `vX.Y.Z`.
   (luminosità del bianco, ZOOM, BACKGROUND e LASER FIELD in NEXT, schermo intero, punteggi),
   **CRT EFFECTS** (il filtro CRT e le sue regolazioni, prima CRT FILTER e la pagina CRT SETTINGS) e
   **AUDIO** (volumi e suoni dell'attract).
+- MiSTer, **OSD a pagine**: nella prima pagina restano modalità, avversario, jukebox, giocatori,
+  Free Play, difficoltà e salvataggio della classifica; il resto va nelle pagine *Graphics*
+  (luminosità del bianco, punteggi, sfondo, campo al laser), *Audio*, *Controls* e *Video*. I bit
+  dello status delle voci di prima non cambiano: i CFG salvati restano validi.
+- C64, **menu a pagine**: nella pagina principale GAME, PLAYERS o OPPONENT, DIFFICULTY, CONTROL,
+  FREE PLAY, PLAY e JUKEBOX; **GRAPHICS** (BORDER, LASER FIELD) e **AUDIO** (VOLUME, ATTRACT SOUND)
+  sono pagine a sé, con BACK. Testi e tabelle del menu sono passati in un banco della cartuccia,
+  copiati nella bitmap all'apertura: così il campo al laser ci sta anche nella cartuccia NTSC col
+  campo girato, la più piena.
 - PC e web: niente più riquadro nero dietro il numero del conto alla rovescia e dietro le scritte
   dei bonus e delle mosse speciali (la scritta si apre come un televisore direttamente sul campo);
   la scia della palla sfuma fino a sparire invece che verso il nero. Si vedono lo sfondo e la
-  mezzeria.
+  mezzeria. Con la scia dietro la palla non ha più l'ombra portata, che sopra la scia chiara
+  lasciava un bordo nero di un pixel. Sul MiSTer lo stesso per il conto alla rovescia e le scritte dei bonus e dei colpi.
 
 ### Corretto
 - Tutte le versioni (PC, web, MiSTer, C64): uno scatto mentre il TELEPORT teneva la racchetta sul
@@ -47,7 +67,7 @@ crea il commit e il tag `vX.Y.Z`.
 - Tutte le versioni: lo scatto che intercetta la palla (EVO e NEXT) conta anche il rimbalzo sul
   bordo verso cui va la palla, come la previsione del punto d'arrivo: vicino ai bordi non fa più
   perdere una palla che la racchetta ferma avrebbe preso dopo il rimbalzo.
-- PC e web: il TWIST non resta più inclinato dopo il salto del TELEPORT. Mentre il bonus lo tiene
+- PC, web e MiSTer: il TWIST non resta più inclinato dopo il salto del TELEPORT. Mentre il bonus lo tiene
   sul punto d'arrivo il core lo rimette lì a ogni tick, ma il movimento ricevuto nel frattempo
   restava nella sua velocità: ora, finché è tenuto fermo, sta dritto e i propulsori sono spenti.
 
