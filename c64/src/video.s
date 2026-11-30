@@ -739,17 +739,27 @@ glyph:
 :   rts
 .endproc
 
-; Cifra del punteggio A (3x3 caratteri) con l'angolo in alto a sinistra alla colonna X, riga Y.
+; Cifra del punteggio A (3x3 caratteri) con l'angolo in alto a sinistra alla colonna X, riga Y;
+; alla fine v_row è avanzata di 3. Con A + $80 i caratteri vuoti non si scrivono e resta quello che
+; c'è sotto (il conto alla rovescia sopra la mezzeria).
 .proc draw_digit
+    sta dd_skip                 ; bit 7: salta i vuoti
+    and #$7F
     sta v_n
     asl a
     asl a
     asl a
-    adc v_n                     ; cifra * 9
+    adc v_n                     ; cifra * 9 (C = 0 dopo)
     sta v_n
     stx v_col
+    txa
+    adc #3
+    sta m_t                     ; colonna dopo la cifra
+    tya
+    adc #3
     sty v_row
-    ldx #3
+    ldx v_n
+    sta v_n                     ; riga dopo la cifra
 row:
     ldy v_row
     lda row_lo,y
@@ -757,17 +767,21 @@ row:
     lda row_hi,y
     sta ptr+1
     ldy v_col
-    .repeat 3
-    stx m_t
-    ldx v_n
+col:
     lda score_tiles,x
+    bne put
+    bit dd_skip
+    bmi next
+put:
     sta (ptr),y
-    inc v_n
+next:
+    inx
     iny
-    ldx m_t
-    .endrepeat
+    cpy m_t
+    bne col
     inc v_row
-    dex
+    lda v_row
+    cmp v_n
     bne row
     rts
 .endproc
@@ -905,7 +919,8 @@ voice_count:  .res 3            ; VOICE_COUNT (voice.inc): RTS o il salto al con
 bar_orig:     .res 8 * BAR_CHARS ; caratteri che la barra delle mosse speciali prende in NEXT
 .assert bar_orig = $FFC3, error, "originali dei caratteri della barra fuori posto (gen/pick_bank.bin)"
 opt_laser:    .res 1            ; voce LASER FIELD del menu (campo al laser, play.s)
-hibss_free:   .res 3            ; liberi dopo la rimozione dell'easter egg RED (tieniamo VOICE_VOL fisso)
+dd_skip:      .res 1            ; draw_digit: bit 7 = non scrivere i caratteri vuoti
+hibss_free:   .res 2            ; liberi dopo la rimozione dell'easter egg RED (tieniamo VOICE_VOL fisso)
 egg_buf:      .res 3            ; il comando di SID_SONG_EGG dalla cartuccia (egg_stage, sid.s, jukebox)
 ; VOLUME del menu: qui, a un indirizzo fisso, perché lo legge anche il player delle voci (voice.s)
 opt_volume:   .res 1            ; passo, da 0 (0%) a VOLUME_STEPS - 1 (100%)

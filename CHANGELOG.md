@@ -60,6 +60,9 @@ crea il commit e il tag `vX.Y.Z`.
   la scia della palla sfuma fino a sparire invece che verso il nero. Si vedono lo sfondo e la
   mezzeria. Con la scia dietro la palla non ha più l'ombra portata, che sopra la scia chiara
   lasciava un bordo nero di un pixel. Sul MiSTer lo stesso per il conto alla rovescia e le scritte dei bonus e dei colpi.
+- C64: la cifra del conto alla rovescia non cancella più la mezzeria accanto a sé: i suoi caratteri
+  vuoti non si scrivono (nella cartuccia col campo girato restava un buco a destra della cifra,
+  anche a sinistra dell'1; in quella orizzontale la mezzeria accanto all'1).
 
 ### Corretto
 - Tutte le versioni (PC, web, MiSTer, C64): uno scatto mentre il TELEPORT teneva la racchetta sul

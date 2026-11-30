@@ -1972,7 +1972,9 @@ CD_COL = 19
     lda #EV_WALL
     jsr sid_fx
 first:
-    lda cd_digit
+    jsr cd_net                  ; la cifra nuova sopra la mezzeria intera, senza i suoi caratteri
+    lda cd_digit                ; vuoti (la terza colonna e la prima dell'1): niente buco nero
+    ora #$80                    ; accanto alla cifra
     ldx #CD_COL
     ldy #11
     jsr draw_digit
@@ -1981,7 +1983,16 @@ first:
     bne done
     lda #EV_BOOST               ; il via
     jsr sid_fx
-    ; via: torna la mezzeria
+    jsr cd_net                  ; via: torna la mezzeria
+    jsr laser_go
+    lda #ST_PLAY
+    sta state
+done:
+    rts
+.endproc
+
+; Mezzeria intera nelle righe 11-13 della cifra del conto: la cifra di prima sparisce.
+.proc cd_net
     lda #11
     sta v_row
 :
@@ -1994,22 +2005,12 @@ first:
     ldx #CD_COL + 1
     lda #CH_BLANK
     jsr put_char
-    jsr center_line_row
-.else
-    jsr center_line_row
-    ldy v_row
-    ldx #21
-    lda #CH_BLANK
-    jsr put_char
 .endif
+    jsr center_line_row
     inc v_row
     lda v_row
     cmp #14
     bne :-
-    jsr laser_go
-    lda #ST_PLAY
-    sta state
-done:
     rts
 .endproc
 
