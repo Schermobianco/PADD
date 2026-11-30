@@ -72,6 +72,8 @@ module pong_top #(
     input  wire        super_moves,    // mosse speciali in NEXT e CHALLENGE (anche nella loro demo)
     input  wire        upright,        // punteggi e scritte dritti invece che verso i giocatori
     input  wire        attract_mute,   // attract e demo senza suoni (gettone e Start si sentono)
+    input  wire [2:0]  bg_level,       // sfondi degli avversari: intensità in quarti (4 = 100%, 0 = nessuno)
+    input  wire        laser_field,    // campo al laser nella scalata di NEXT contro la CPU
     input  wire [3:0]  music_vol,      // volume della musica: passo dell'OSD, 0 = 100% .. 10 = 0% (nessuna canzone)
     input  wire [3:0]  fx_vol,         // volume degli effetti e delle voci, come music_vol
     input  wire        sid_6581,       // filtro del SID: 0 8580, 1 6581
@@ -2048,6 +2050,34 @@ always @(posedge clk) begin
         hammer_net <= 4'd14;
 end
 
+// Campo al laser (come rust/game/src/laser.rs): nella scalata di NEXT contro la CPU (anche OMEGA e
+// l'allenamento, non nella sfida tra due) la mezzeria prende il colore dell'avversario e nel conto alla
+// rovescia una penna la disegna dall'alto in basso (frame 15-81, laser_net_end), poi passa sui punteggi
+// (lo schermo a oggetti, rust/mister-ui/src/laser.rs, con gli stessi frame) e alla fine tutto fa un
+// lampo bianco (frame 129-141). Con l'easter egg il giallo dello scambio, che diventa rosso.
+wire        laser_on = laser_field && ch_active && !duel && nxt && (mode == M_GAME || mode == M_GAME_OVER);
+function [23:0] kind_accent(input [2:0] k);
+    case (k)
+        3'd0: kind_accent = 24'hFFD21E;   // ARCADE
+        3'd1: kind_accent = 24'hE67828;   // TITAN
+        3'd2: kind_accent = 24'hE62828;   // HAMMER
+        3'd3: kind_accent = 24'h9646C8;   // TWIST
+        3'd4: kind_accent = 24'h46BE46;   // BLASTER
+        3'd5: kind_accent = 24'h3CC8DC;   // RUSH
+        3'd6: kind_accent = 24'h5A96FF;   // GUARDIAN
+        default: kind_accent = 24'hE040FF;
+    endcase
+endfunction
+wire [10:0] laser_f = mframe;
+wire        laser_counting = laser_on && counting;
+wire [23:0] laser_rgb = egg ? 24'hFFD225 : omega_lvl ? 24'hE040FF : kind_accent(rung_kind(ch_level));
+wire        laser_flash = laser_counting && laser_f >= 11'd129 && laser_f < 11'd142;
+// righe della mezzeria già disegnate: niente prima del frame 15, tutte dal frame 82
+wire [18:0] laser_rows = ({8'd0, laser_f} - 19'd15) * 19'd233;
+wire [7:0]  laser_net_end = !laser_counting ? 8'd240 : (laser_f < 11'd15) ? 8'd0 :
+                            (laser_f >= 11'd81) ? 8'd240 : laser_rows[13:6];
+wire [23:0] net_rgb = !laser_on ? 24'hFFFFFF : laser_flash ? 24'hFFFFFF : laser_rgb;
+
 // il campo; le scritte di classe C dello schermo a oggetti (punteggi, crediti della demo) ci entrano
 // sotto palla e racchette
 pong_render render (
@@ -2059,6 +2089,7 @@ pong_render render (
     .pad0_boost_h(pad0_boost_h), .pad1_boost_h(pad1_boost_h),
     .field_off(over_closes), .over_age(over_age), .ball_hide(over_nobox),
     .net_kind(net_kind), .net_t(net_t), .net_shake(hammer_net != 4'd0 && hammer_net[1]), .net_shake_dir(hammer_net[2]),
+    .net_rgb(net_rgb), .net_end(laser_net_end),
     .ball_accent(nxt && (next_flags[2] || next_flags[10:9] != 2'd0)),
     .ball_relief(nxt && (mode == M_GAME || mode == M_GAME_OVER || mode == M_DEMO)), .ball_right(ball_vx > 0),
     .pad_hide(pad_spin | warp_hide | typed_kind), .pad_gray(pad_gray), .dash_off(dash_off), .field_gray(bul_on),
@@ -2066,6 +2097,15 @@ pong_render render (
     .ui_c(ui_idx != 8'd0 && ui_class == 2'd2), .ui_c_rgb(ui_rgb),
     .rgb(game_rgb), .bg(game_bg), .ball(game_ball)
 );
+
+// TELEPORT che tiene la racchetta sul punto d'arrivo (come next::teleport_holds del core: armato,
+// palla in arrivo oltre la metà campo, fuori dalla battuta): il core la rimette lì a ogni tick, ma il
+// movimento che intanto riceve resta nella sua velocità. Ferma, non deve sembrare in moto: per il
+// disegno la velocità è zero (niente inclinazione del TWIST né propulsori), come nel gioco Rust
+wire [1:0] tp_hold = {nxt && serve_timer == 32'd0 && player1[19:16] == 4'd0 && ball_vx > 0 && ball_x > (P_WIDTH >>> 1),
+                      nxt && serve_timer == 32'd0 && player0[19:16] == 4'd0 && ball_vx < 0 && ball_x < (P_WIDTH >>> 1)};
+wire signed [31:0] draw0_motion = tp_hold[0] ? 32'sd0 : pad0_motion;
+wire signed [31:0] draw1_motion = tp_hold[1] ? 32'sd0 : pad1_motion;
 
 next_render next_draw (
     .clk(clk), .snapshot(snapshot),
@@ -2081,7 +2121,7 @@ next_render next_draw (
     .warp_on(warp_on), .warp_side(warp_side), .warp_from(warp_from),
     .omega_pad(omega_pad), .omega_flash(omega_flash), .omega_egg(egg),
     .kind0(kind0), .kind1(kind1), .shots_x(shots_x), .shots_y(shots_y),
-    .pad0_motion(pad0_motion), .pad1_motion(pad1_motion), .rush_fade(rush_fade), .boost_age(boost_age), .barrier_age(barrier_age),
+    .pad0_motion(draw0_motion), .pad1_motion(draw1_motion), .rush_fade(rush_fade), .boost_age(boost_age), .barrier_age(barrier_age),
     .fire_age(fire_age), .hit_age(hit_age), .hit_rows(hit_rows), .building(counting), .build_f(mframe[7:0]),
     .wall0(wall0), .wall1(wall1), .wall_hit0(wall_hit0), .wall_hit1(wall_hit1),
     .sup(sup), .super0(super0), .super1(super1), .move_ok({move_avail(1'b1), move_avail(1'b0)}),
@@ -2134,6 +2174,29 @@ assign attract_solid = mode == M_TITLE && ui_idx == 8'd1;
 assign ui_full = (ui_idx != 8'd0) ? ui_rgb : 24'h000000;
 wire   ui_on_a = ui_idx != 8'd0 && ui_class == 2'd0;
 wire   ui_on_b = ui_idx != 8'd0 && ui_class == 2'd1;
+
+// sfondo degli avversari: l'immagine a 16 colori disegnata dal firmware (rust/mister-ui/src/bg.rs),
+// solo in partita e a fine partita, sui pixel di sfondo del campo
+wire        bg_px;
+wire [23:0] bg_rgb;
+bg_render backdrop (
+    .clk(clk), .clk_cpu(clk_cpu), .ce_pix(ce_pix), .hc(hc), .vc(vc),
+    .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata),
+    .px_on(bg_px), .px_rgb(bg_rgb)
+);
+wire        bg_show = bg_px && (mode == M_GAME || mode == M_GAME_OVER);
+// colpi di racchetta per lo sfondo del GUARDIAN (un'onda dallo scudo a ogni colpo): quanti, mezza riga
+// della palla al colpo e lato (la racchetta sinistra rimanda la palla verso destra)
+reg  [3:0]  bg_hits = 4'd0;
+reg  [6:0]  bg_hit_row = 7'd0;
+reg         bg_hit_left = 1'b0;
+wire signed [31:0] bg_ball_row = FIELD_H - 1 - (ball_y >>> 16);
+always @(posedge clk)
+    if (sound_trigger && sound_events[1]) begin
+        bg_hits <= bg_hits + 4'd1;
+        bg_hit_row <= bg_ball_row[7:1];
+        bg_hit_left <= ball_vx > 0;
+    end
 
 // grafica nella DDR3: caricamento all'avvio e copia nella finestra di ui_render (gfx_ddr.v)
 wire        win_we, gfx_busy, gfx_ok;
@@ -2254,7 +2317,9 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ? ui_fu
                  (ui_on_a && !flash_q) ? ui_rgb :
                  ui_on_b ? ui_rgb :
                  (next_opaque && !(next_label && game_ball) && !flash_q && !over_off) ? next_rgb :
-                 (game_bg && next_halo != 2'd0) ? halo_rgb : game_rgb;
+                 (game_bg && next_halo != 2'd0) ? halo_rgb :
+                 // lo sfondo dell'avversario dove il campo è nero
+                 (game_bg && bg_show) ? bg_rgb : game_rgb;
 // easter egg: giallo e rosso scambiati sull'uscita, dopo la scelta del renderer
 egg_swap swap (.on(egg), .rgb_in(rgb_mix), .rgb_out(rgb));
 
@@ -2563,7 +2628,7 @@ always @(posedge clk) begin
             // OMEGA e JUKEBOX
             uis[45] <= {music_off, jb_play, jb_sec, jb_track, morph_age, omega_kind, omega_won, omega_warn, omega_lvl,
                         jb_on, scope_wptr};
-            uis[46] <= {19'd0, music_vol, shat_f};
+            uis[46] <= {3'd0, bg_hit_left, bg_hit_row, bg_hits, laser_field, bg_level, music_vol, shat_f};
             // schermo VS: racchetta e bonus del giocatore della scalata, bonus dei due nella sfida
             uis[47] <= {2'd0, loadout_of(pick_mask[1]), loadout_of(pick_mask[0]), ch_kind, ch_lo};
             for (ui_k = 0; ui_k < 10; ui_k = ui_k + 1) begin

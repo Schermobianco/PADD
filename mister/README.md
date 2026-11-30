@@ -57,11 +57,12 @@ Nell'OSD (F12) ci sono la modalità (*Game type*: NEXT, EVO, Classic), i giocato
 in Classic ed EVO), l'avversario dell'allenamento (*Opponent*, solo in NEXT e dopo averlo
 sbloccato arrivando al finale; *Secret* è OMEGA, e finché non è sbloccato non cambia niente), il
 jukebox (*Jukebox*, nascosto finché non è sbloccato; con *On* il core mostra solo il jukebox),
-Free Play, la difficoltà, i punteggi
-dritti o rivolti ai giocatori per il tavolo, i suoni dell'attract, il SID 8580 o 6581, i volumi di
-musica ed effetti, il salvataggio della classifica, la luminosità del bianco, il comando delle
-racchette (joystick, paddle o spinner) e la velocità dello spinner. Scanline e filtri sono quelli
-del MiSTer.
+Free Play, la difficoltà e il salvataggio della classifica. Il resto è in quattro pagine:
+*Graphics* (luminosità del bianco, punteggi dritti o rivolti ai giocatori per il tavolo, sfondo
+dell'avversario nella scalata di NEXT, *Background* 25-100% o *Off*, e campo al laser, *Laser
+field*), *Audio* (volumi di musica ed effetti, suoni dell'attract, SID 8580 o 6581), *Controls*
+(joystick, paddle o spinner, e la velocità dello spinner) e *Video* (proporzioni e scandoubler).
+Scanline e filtri sono quelli del MiSTer.
 
 ## Compilare
 
@@ -165,6 +166,8 @@ indicata da `PADDWS_COMPILERS`.
   `rtl/ending_render.v`: i fuochi d'artificio del finale.
 - `rtl/ui_render.v` e `rust/mister-ui`: lo schermo a oggetti (rettangoli, scritte e immagini su
   un buffer di riga) e le schermate che il firmware ci scrive ogni frame.
+- `rtl/bg_render.v` e `rust/mister-ui/src/bg.rs`: lo sfondo dell'avversario, un'immagine a 16 colori
+  disegnata dal firmware a ogni frame.
 - `rtl/sid_scope.v`: le voci del SID per la rete di OMEGA e gli oscilloscopi del jukebox.
 - `rtl/pong_sid.v` e `rtl/sid/`: player musicale e voci, con il SID del core C64 del MiSTer.
 - `rtl/ch_nvram.v`: la classifica sulla SD.

@@ -282,7 +282,9 @@ int main(int argc, char** argv) {
     // "challenge": scelta, presentazione, livello 1 vinto, livello 2 perso, continue scaduto,
     // iniziali e classifica; i punteggi e i tempi lunghi si forzano per fare in fretta
     const bool anim_test = arg == "anim";
-    const bool ch_test = arg == "challenge" || anim_test;
+    // "laser": come "challenge", ma la prima partita ha il conto alla rovescia (campo al laser, laser_*.ppm)
+    const bool laser_test = arg == "laser";
+    const bool ch_test = arg == "challenge" || anim_test || laser_test;
     const bool sup_test = arg == "supers";
     const bool howto_test = arg == "howto";
     const bool chal_test = arg == "challenger";
@@ -357,6 +359,8 @@ int main(int argc, char** argv) {
     top.free_play = 0;
     top.difficulty = omega_test ? 2 : 1;      // OMEGA solo a HARD o EXPERT
     top.jukebox = jb_test;
+    top.bg_level = 3;                         // OSD: sfondo al 75% e campo al laser (i default)
+    top.laser_field = 1;
     top.upright = upright || arg == "up" || arg == "cdup" || arg == "winup" || arg == "perfectup";
     top.joy0 = top.joy1 = 0;
     top.ps2_key = 0;
@@ -1035,9 +1039,13 @@ int main(int argc, char** argv) {
                     r->pong_top__DOT__ch_level = 0;
                     r->pong_top__DOT__ch_side = 0;
                 }
-                if (m == 5 && t == 1) r->pong_top__DOT__mframe = 179;          // niente conto alla rovescia
-                if (m == 5 && t == 60) { ch_shot = true; ch_name = "ch_game" + std::to_string(ch_games); }
-                if (m == 5 && t == 70) {
+                const bool cd_kept = laser_test && ch_games == 1;               // conto alla rovescia vero
+                if (m == 5 && t == 1 && !cd_kept) r->pong_top__DOT__mframe = 179;  // niente conto alla rovescia
+                if (m == 5 && cd_kept)
+                    for (int lt : {30, 60, 92, 100, 115, 122, 136, 150, 240})
+                        if (t == lt) { ch_shot = true; ch_name = "laser_" + std::to_string(lt); }
+                if (m == 5 && t == 60 && !cd_kept) { ch_shot = true; ch_name = "ch_game" + std::to_string(ch_games); }
+                if (m == 5 && t == (cd_kept ? 250 : 70)) {
                     // primo livello vinto, secondo perso
                     if (ch_games == 1) set_score(r, 0, 7);
                     else set_score(r, 1, 7);

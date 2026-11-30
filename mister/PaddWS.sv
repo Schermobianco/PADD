@@ -61,18 +61,25 @@ localparam CONF_STR = {
 	"H0O[15:14],Players,Two,One,Vs CPU;",
 	"O[7],Free play,Off,On;",
 	"O[9:8],Difficulty,Normal,Hard,Expert,Easy;",
-	"O[10],Scores,Upright,Facing players;",
-	"O[11],Attract sound,On,Off;",
-	"O[23],Sound,SID 8580,SID 6581;",
-	"O[31:28],Music volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
-	"O[35:32],Effects volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
 	"O[27],Autosave scores,On,Off;",
-	"O[17:16],White level,100%,87%,75%,62%;",
-	"O[19:18],Paddle control,Joystick,Paddle,Spinner;",
-	"O[21:20],Spinner speed,Normal,Fast,Faster,Slow;",
 	"-;",
-	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-	"O[6:4],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
+	// le altre opzioni in pagine: grafica, audio, comandi, video
+	"P1,Graphics;",
+	"P1O[17:16],White level,100%,87%,75%,62%;",
+	"P1O[10],Scores,Upright,Facing players;",
+	"P1O[45:43],Background,75%,100%,50%,25%,Off;",
+	"P1O[46],Laser field,On,Off;",
+	"P2,Audio;",
+	"P2O[31:28],Music volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
+	"P2O[35:32],Effects volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
+	"P2O[11],Attract sound,On,Off;",
+	"P2O[23],Sound,SID 8580,SID 6581;",
+	"P3,Controls;",
+	"P3O[19:18],Paddle control,Joystick,Paddle,Spinner;",
+	"P3O[21:20],Spinner speed,Normal,Fast,Faster,Slow;",
+	"P4,Video;",
+	"P4O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
+	"P4O[6:4],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
 	"-;",
 	"T[0],Reset;",
 	"R[0],Reset and close OSD;",
@@ -171,6 +178,12 @@ wire free_play = status[7];
 wire [1:0] difficulty = status[9:8] + 2'd1;   // l'OSD parte da Normal (0): 0 facile .. 3 esperto
 wire upright = !status[10];       // di default dritti: non si presume un tavolo
 wire attract_mute = status[11];
+// sfondi degli avversari nella scalata di NEXT (bit 45:43): intensità 0 75% (default), 1 100%, 2 50%,
+// 3 25%, 4 nessuno sfondo; campo al laser (bit 46): 0 acceso (default), 1 spento
+wire [2:0] bg_sel = status[45:43];
+wire [2:0] bg_level = (bg_sel == 3'd0) ? 3'd3 : (bg_sel == 3'd1) ? 3'd4 : (bg_sel == 3'd2) ? 3'd2 :
+                      (bg_sel == 3'd3) ? 3'd1 : 3'd0;   // quarti: 4 = 100% .. 0 = nessuno sfondo
+wire laser_field = !status[46];
 // volumi della musica e degli effetti (voci comprese): il passo, 0 = 100% .. 10 = 0% (pong_sid). Il
 // bit 26 (Music: On/Off fino alla 4.0.0-beta.19) resta libero, ma nei CFG vecchi può valere 1
 wire [3:0] music_vol = status[31:28];
@@ -215,6 +228,8 @@ pong_top pong
 	.super_moves(super_moves),
 	.upright(upright),
 	.attract_mute(attract_mute),
+	.bg_level(bg_level),
+	.laser_field(laser_field),
 	.music_vol(music_vol),
 	.fx_vol(fx_vol),
 	.sid_6581(sid_6581),

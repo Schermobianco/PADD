@@ -226,6 +226,20 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
 
     // ---- classe C: punteggi, TOP NN, BALLS n, crediti della demo
     d.class = CLASS_C;
+    // campo al laser: punteggi nel colore dell'avversario, che nel conto alla rovescia compaiono al
+    // passaggio della penna (in 64esimi della coppia di cifre, nel verso in cui si legge)
+    let laser = crate::laser::state(r, g.nxt);
+    let score_c = match &laser {
+        Some(l) if !g.gray => l.color,
+        _ => txt_c,
+    };
+    let shown = |side: usize| laser.as_ref().map_or(64, |l| crate::laser::score_shown(l, side));
+    // percorso della penna sui due punteggi: inizio e fine, nel verso in cui si leggono
+    let spots = if upright {
+        [[(90, 19), (134, 19)], [(186, 19), (230, 19)]]
+    } else {
+        [[(136, 188), (136, 232)], [(184, 52), (184, 8)]]
+    };
     let (lt, lo) = tens_ones(g.score[0]);
     let (rt, ro) = tens_ones(g.score[1]);
     let (bt, bo) = tens_ones(g.best);
@@ -242,11 +256,13 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
     ];
     if upright {
         // in alto ai lati della mezzeria: W/2 -+ 2 OX - SCORE_W
-        for (x, t, o, show) in [(90, lt, lo, true), (186, rt, ro, g.two)] {
+        for (side, (x, t, o, show)) in [(90, lt, lo, true), (186, rt, ro, g.two)].into_iter().enumerate() {
             if show {
-                let a = digit(d, x, 8, t, 0, 0, txt_c);
+                let c = if g.two { score_c } else { txt_c };
+                let x1 = x + 44 * shown(side) / 64;
+                let a = digit(d, x, 8, t, 0, 0, c).clip(x, x1, 0, H);
                 d.push(&a);
-                let b = digit(d, x + 22, 8, o, 0, 0, txt_c);
+                let b = digit(d, x + 22, 8, o, 0, 0, c).clip(x, x1, 0, H);
                 d.push(&b);
             }
         }
@@ -261,15 +277,19 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
             d.push(&o);
         }
     } else {
-        // sinistro orario (la cima delle cifre guarda a destra), destro antiorario
-        let a = digit(d, 125, 188, lt, 1, 0, txt_c);
+        // sinistro orario (la cima delle cifre guarda a destra), destro antiorario; il sinistro si legge
+        // dall'alto, il destro dal basso
+        let c = if g.two { score_c } else { txt_c };
+        let y1 = 188 + 44 * shown(0) / 64;
+        let a = digit(d, 125, 188, lt, 1, 0, c).clip(0, W, 188, y1);
         d.push(&a);
-        let b = digit(d, 125, 210, lo, 1, 0, txt_c);
+        let b = digit(d, 125, 210, lo, 1, 0, c).clip(0, W, 188, y1);
         d.push(&b);
         if g.two {
-            let a = digit(d, 173, 30, rt, -1, 0, txt_c);
+            let y0 = 52 - 44 * shown(1) / 64;
+            let a = digit(d, 173, 30, rt, -1, 0, score_c).clip(0, W, y0, 52);
             d.push(&a);
-            let b = digit(d, 173, 8, ro, -1, 0, txt_c);
+            let b = digit(d, 173, 8, ro, -1, 0, score_c).clip(0, W, y0, 52);
             d.push(&b);
         }
         if !g.two {
@@ -336,19 +356,20 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
     if g.mode == regs::M_GAME_OVER {
         game_over(r, &g, st, age, d);
     }
+    // campo al laser: la penna e le scintille nel conto alla rovescia
+    if let Some(l) = &laser {
+        crate::laser::draw(l, &spots, d);
+    }
+    // conto alla rovescia: il numero direttamente sul campo, senza riquadro nero (si vedono lo
+    // sfondo e la mezzeria), come nel gioco Rust
     if g.countdown != 0 {
         let v = g.countdown as u8;
         if upright {
-            d.rect(W / 2 - 28, H / 2 - 28, 56, 56, BLACK);
             let o = digit(d, W / 2 - 11, H / 2 - 22, v, 0, 1, WHITE);
             d.push(&o);
         } else {
             let cx = if g.two { W / 2 - 22 - 6 } else { W / 2 };
             let bl = [cx - 28, cx + 28, H / 2 - 28, H / 2 + 28];
-            fill(d, bl, BLACK);
-            if g.two {
-                fill(d, [W / 2 + 28 - 28, W / 2 + 28 + 28, bl[2], bl[3]], BLACK);
-            }
             let o = digit(d, cx - 22, H / 2 - 11, v, 1, 1, WHITE).clip(bl[0], bl[1], bl[2], bl[3]);
             d.push(&o);
             if g.two {

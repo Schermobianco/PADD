@@ -12,6 +12,7 @@
 #[rustfmt::skip] // generato da tools/gen_mister_ui.py così com'è
 pub mod assets;
 mod attract;
+mod bg;
 mod cast;
 mod challenge;
 pub mod dl;
@@ -20,6 +21,7 @@ mod game;
 mod howto;
 mod intro;
 mod jukebox;
+mod laser;
 mod omega;
 pub mod pal;
 mod pick;
@@ -92,6 +94,11 @@ pub mod map {
     /// lettura: oscilloscopi delle voci del SID (sid_scope), parola {campione, voce, posto} con il
     /// segno esteso (0 la media di 1 ms, 1 il campione)
     pub const SCOPE: u32 = 0x2000;
+    /// scrittura: sfondo degli avversari (bg_render.v): immagine (160x120 a 4 bit, 2400 parole, un
+    /// banco solo), tavolozza di 16 colori, fine del frame ([0] acceso)
+    pub const BG_IMG: u32 = 0x2000;
+    pub const BG_PAL: u32 = 0x2970;
+    pub const BG_CTRL: u32 = 0x2980;
 }
 
 /// Stato del disegno delle schermate (in .bss nel firmware).
@@ -102,6 +109,8 @@ pub struct Ui {
     ship_pal: Option<usize>,
     /// finestra della DDR3: ritratti grandi e medi e astronavi copiati
     win: win::Win,
+    /// sfondo degli avversari
+    bg: bg::Bg,
 }
 
 impl Default for Ui {
@@ -117,6 +126,7 @@ impl Ui {
             game: game::GameState { glint_ph: 0 },
             ship_pal: None,
             win: win::Win::new(),
+            bg: bg::Bg::new(),
         }
     }
 
@@ -181,6 +191,9 @@ impl Ui {
                 }
             }
         }
+        // lo sfondo dell'avversario per primo: bg_render ha un banco solo, e la copia all'inizio del
+        // frame lascia l'immagine di prima solo nelle prime righe
+        self.bg.frame(&r, p);
         self.win.next_frame();
         let mut d = Dl::new(p, &mut self.win);
         Self::draw(&r, &mut self.game, &mut d);

@@ -55,10 +55,12 @@ followed by **A**.
 The OSD (F12) has the mode (*Game type*: NEXT, EVO, Classic), the players (*Players*, only in
 Classic and EVO), the training opponent (*Opponent*, only in NEXT and after unlocking it by
 reaching the ending; *Secret* is OMEGA, and until it is unlocked it changes nothing), the jukebox
-(*Jukebox*, hidden until unlocked; with *On* the core shows only the jukebox), Free Play, difficulty, scores upright or facing
-the players for a table, attract sounds, SID 8580 or 6581, music and effects volume, high-score
-saving, white level, paddle control (joystick, paddle or spinner) and spinner speed. Scanlines and
-filters are the MiSTer's own.
+(*Jukebox*, hidden until unlocked; with *On* the core shows only the jukebox), Free Play,
+difficulty and high-score saving. The rest is in four pages: *Graphics* (white level, scores
+upright or facing the players for a table, the opponent's background in the NEXT ladder,
+*Background* 25-100% or *Off*, and the laser field, *Laser field*), *Audio* (music and effects
+volume, attract sounds, SID 8580 or 6581), *Controls* (joystick, paddle or spinner, and spinner
+speed) and *Video* (aspect ratio and scandoubler). Scanlines and filters are the MiSTer's own.
 
 ## Building
 
@@ -165,6 +167,8 @@ folder given by `PADDWS_COMPILERS`.
   `rtl/ending_render.v`: the fireworks of the ending.
 - `rtl/ui_render.v` and `rust/mister-ui`: the object screen (rectangles, text and images on a
   line buffer) and the screens the firmware writes into it every frame.
+- `rtl/bg_render.v` and `rust/mister-ui/src/bg.rs`: the opponent's background, a 16-colour image
+  drawn by the firmware every frame.
 - `rtl/sid_scope.v`: the SID voices for the OMEGA net and the jukebox oscilloscopes.
 - `rtl/pong_sid.v` and `rtl/sid/`: music player and voices, with the SID from the MiSTer C64 core.
 - `rtl/ch_nvram.v`: the SD high scores.

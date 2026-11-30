@@ -46,6 +46,8 @@ struct Regs {
     uis: Vec<u32>,
     ui_seq: u32,
     ui_done: Option<u32>,
+    /// dopo la fine del frame il firmware ha riletto il numero della foto: ha finito anche lo sfondo
+    ui_idle: bool,
     ui_writes: u64,
 }
 
@@ -80,6 +82,7 @@ impl Bus for Regs {
             return if word & 0x1000 == 0 {
                 0
             } else if word & 0x40 != 0 {
+                self.ui_idle |= self.ui_done.is_some();
                 self.ui_seq
             } else {
                 self.uis.get((word & 63) as usize).copied().unwrap_or(0)
@@ -651,6 +654,7 @@ fn run_ui(image: &[u8], log: &Path, symbols: Option<&Path>) -> Result<(), String
         cpu.prof = Some(vec![0u64; RAM_SIZE as usize / 4]);
     }
     let (mut worst, mut worst_at, mut sum, mut n) = (0u64, 0i64, 0u64, 0u64);
+    let mut flip_worst = 0u64;
     for line in text.lines() {
         let v: Vec<&str> = line.split_whitespace().collect();
         if v.len() < 2 || v[0] == "#" {
@@ -662,8 +666,13 @@ fn run_ui(image: &[u8], log: &Path, symbols: Option<&Path>) -> Result<(), String
         }
         regs.ui_seq = (regs.ui_seq + 1) & 0xFF;
         regs.ui_done = None;
+        regs.ui_idle = false;
         let start = cpu.instret;
-        while regs.ui_done.is_none() {
+        let mut to_flip = 0;
+        while !regs.ui_idle {
+            if regs.ui_done.is_some() && to_flip == 0 {
+                to_flip = cpu.instret - start;
+            }
             cpu.step(&mut regs)?;
             if let Some(code) = regs.panic {
                 return Err(format!(
@@ -680,11 +689,12 @@ fn run_ui(image: &[u8], log: &Path, symbols: Option<&Path>) -> Result<(), String
             worst = used;
             worst_at = frame;
         }
+        flip_worst = flip_worst.max(to_flip);
         sum += used;
         n += 1;
     }
     println!(
-        "{n} frame: istruzioni per frame media {}, massimo {worst} (frame {worst_at}); stack minimo {:#x} ({} byte usati)",
+        "{n} frame: istruzioni per frame (sfondo compreso) media {}, massimo {worst} (frame {worst_at}); fino allo scambio degli oggetti al massimo {flip_worst}; stack minimo {:#x} ({} byte usati)",
         sum / n.max(1),
         cpu.min_sp,
         RAM_SIZE - cpu.min_sp

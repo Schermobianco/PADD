@@ -50,6 +50,10 @@ module pong_render (
     input  wire [3:0]  net_t,
     input  wire        net_shake,
     input  wire        net_shake_dir,
+    // campo al laser: colore della mezzeria (bianco senza) e righe già disegnate dalla penna nel conto
+    // alla rovescia (240 = tutte)
+    input  wire [23:0] net_rgb,
+    input  wire [7:0]  net_end,
     // pixel dello schermo a oggetti di classe C (punteggi, crediti della demo) e il suo colore
     input  wire        ui_c,
     input  wire [23:0] ui_c_rgb,
@@ -153,6 +157,8 @@ end
 // del televisore) lo disegna lo schermo a oggetti.
 reg        ov_off = 1'b0;
 reg [7:0]  net_cut = 8'd0;              // righe della mezzeria già spente, dall'alto
+reg [23:0] net_rgb_q = 24'hFFFFFF;      // colore della mezzeria (campo al laser)
+reg [7:0]  net_end_q = 8'd240;          // righe della mezzeria già disegnate dalla penna laser
 reg [5:0]  pad_cut = 6'd0;              // righe tolte a ciascun capo delle racchette
 reg        field_ball_off = 1'b0;
 reg        hide_q = 1'b0;
@@ -160,6 +166,8 @@ reg [5:0]  pc;
 always @(posedge clk) begin
     if (snapshot) begin
         ov_off <= field_off;
+        net_rgb_q <= net_rgb;
+        net_end_q <= net_end;
         net_cut <= (over_age >= 8'd48) ? 8'd240 : {over_age[5:0], 2'b0} + over_age;
         pc = over_age[5:0] - 6'd48;
         pad_cut <= (over_age < 8'd48) ? 6'd0 : (over_age >= 8'd60) ? 6'd40 : {pc[4:0], 1'b0} + pc;
@@ -261,8 +269,8 @@ reg        line_px, net_acc;
 reg [1:0]  net_q;
 always @(*) begin
     net_q = net_px(x - (W / 2 + line_off), y[7:0]);
-    line_px = net_q == 2'd1 && !(ov_off && y < $signed({4'd0, net_cut}));
-    net_acc = (net_q == 2'd2 || corner_px) && !(ov_off && y < $signed({4'd0, net_cut}));
+    line_px = net_q == 2'd1 && !(ov_off && y < $signed({4'd0, net_cut})) && y < $signed({4'd0, net_end_q});
+    net_acc = (net_q == 2'd2 || corner_px) && !(ov_off && y < $signed({4'd0, net_cut})) && y < $signed({4'd0, net_end_q});
 end
 
 // ------------------------------------------------- alone del bullet time
@@ -348,7 +356,7 @@ always @(posedge clk) begin
     else if (ball_shadow)
         rgb <= SHADOW;
     else if (line_px)
-        rgb <= field_gray_q ? GRAY : WHITE;
+        rgb <= field_gray_q ? GRAY : net_rgb_q;
     else if (net_acc)
         rgb <= corner_px ? GUARDIAN_BLUE : RUSH_TRAIL;
     else if (halo_q != 2'd0)

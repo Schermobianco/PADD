@@ -1768,8 +1768,8 @@ always @(*) begin
                 col = BLACK;
             end
 
-        // scritta del bonus attivato o della mossa (LK_*), su un riquadro nero in basso, sotto alla
-        // palla e alla sua scia: la coprono le scie, le righe dello STRAIGHT, la cometa e l'alone qui
+        // scritta del bonus attivato o della mossa (LK_*), senza riquadro (si vedono il campo e lo
+        // sfondo), sotto alla palla e alla sua scia: la coprono le scie, le righe dello STRAIGHT, la cometa e l'alone qui
         // sotto, e la palla di pong_render in pong_top (`label`, acceso anche sotto la scia: lì la
         // palla non c'è)
         lbox = x >= label_x - 4 && x < label_x + label_w + 4 && y >= LABEL_MID - 10 && y < LABEL_MID + 10;
@@ -1801,14 +1801,12 @@ always @(*) begin
             end
         end else if (label_on && label_kind == LK_HIT) begin
             // colpo: blocchi bianchi, poi la scritta e i trattini accesi; nell'ultima parte lampeggia
-            if (lbox && !(label_age >= 7'd44 && label_age[2])) begin
+            if (lbox && !(label_age >= 7'd44 && label_age[2]) &&
+                ((label_age < 7'd2 ? (lcol && y >= LABEL_TOP && y < LABEL_TOP + 7) : ltext) ||
+                 (ldash && label_age < 7'd24))) begin
                 on = 1'b1;
                 lb = 1'b1;
-                col = BLACK;
-                if (label_age < 7'd2 ? (lcol && y >= LABEL_TOP && y < LABEL_TOP + 7) : ltext)
-                    col = (label_age < 7'd4) ? WHITE : ACCENT;
-                if (ldash && label_age < 7'd24)
-                    col = (label_age < 7'd4) ? WHITE : ACCENT;
+                col = (label_age < 7'd4) ? WHITE : ACCENT;
             end
         end else if (label_on) begin
             // bonus: riga, immagine che si apre e si chiude, puntino (vedi LK_BONUS)
@@ -1820,10 +1818,16 @@ always @(*) begin
                     col = WHITE;
                 end
             end else if (lbox && y - (LABEL_MID - crt_hh) < {crt_hh, 1'b0}) begin
-                on = 1'b1;
-                lb = 1'b1;
-                col = (crt_edge && (y == LABEL_MID - crt_hh || y == LABEL_MID + crt_hh - 1)) ? WHITE :
-                      ltext ? ACCENT : BLACK;
+                // dentro la fascia aperta solo i bordi bianchi e la scritta: niente nero intorno
+                if (crt_edge && (y == LABEL_MID - crt_hh || y == LABEL_MID + crt_hh - 1)) begin
+                    on = 1'b1;
+                    lb = 1'b1;
+                    col = WHITE;
+                end else if (ltext) begin
+                    on = 1'b1;
+                    lb = 1'b1;
+                    col = ACCENT;
+                end
             end
         end
 
