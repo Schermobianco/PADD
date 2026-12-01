@@ -34,15 +34,15 @@ pub enum Theme {
 }
 
 /// Generatore casuale degli sfondi (xorshift), separato da quello della partita.
-struct Rng(u32);
+pub(crate) struct Rng(u32);
 
 impl Rng {
-    fn new(seed: u32) -> Self {
+    pub(crate) fn new(seed: u32) -> Self {
         Self(seed | 1)
     }
 
     /// Numero in [0, 1).
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 17;
@@ -53,7 +53,7 @@ impl Rng {
 }
 
 /// Numero in [0, 1) da un intero, senza stato: il disturbo di OMEGA cambia a ogni frame.
-fn hash01(n: u32) -> f32 {
+pub(crate) fn hash01(n: u32) -> f32 {
     let mut x = n.wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
     x ^= x >> 16;
     x = x.wrapping_mul(0x7FEB_352D);
@@ -69,18 +69,18 @@ fn bayer(x: i32, y: i32) -> f32 {
     (f32::from(M[((y & 3) * 4 + (x & 3)) as usize]) + 0.5) / 16.0
 }
 
-type Rgb = [f32; 3];
+pub(crate) type Rgb = [f32; 3];
 
 /// Colore da canali 0-255 con luminosità `k` e trasparenza `a`.
-fn color(c: Rgb, k: f32, a: f32) -> Color {
+pub(crate) fn color(c: Rgb, k: f32, a: f32) -> Color {
     Color::new((c[0] * k / 255.0).min(1.0), (c[1] * k / 255.0).min(1.0), (c[2] * k / 255.0).min(1.0), a.clamp(0.0, 1.0))
 }
 
-fn mix(p: Rgb, q: Rgb, t: f32) -> Rgb {
+pub(crate) fn mix(p: Rgb, q: Rgb, t: f32) -> Rgb {
     [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]
 }
 
-const WHITE_RGB: Rgb = [255.0, 255.0, 255.0];
+pub(crate) const WHITE_RGB: Rgb = [255.0, 255.0, 255.0];
 
 struct Star {
     x: f32,
@@ -103,13 +103,13 @@ fn make_stars(rng: &mut Rng, n: usize) -> Vec<Star> {
 }
 
 /// Disegno in pixel arcade: `u` unità del campo per pixel arcade, `wa` larghezza del campo in pixel.
-struct Px {
-    u: f32,
-    wa: f32,
+pub(crate) struct Px {
+    pub(crate) u: f32,
+    pub(crate) wa: f32,
 }
 
 impl Px {
-    fn rect(&self, x: f32, y: f32, w: f32, h: f32, c: Color) {
+    pub(crate) fn rect(&self, x: f32, y: f32, w: f32, h: f32, c: Color) {
         draw_rectangle(x * self.u, y * self.u, w * self.u, h * self.u, c);
     }
 

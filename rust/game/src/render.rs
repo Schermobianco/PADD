@@ -232,6 +232,12 @@ struct ArtPixels {
     index: Vec<u8>,
 }
 
+/// La tavolozza di un PNG a palette (modo P): i colori RGB nell'ordine degli indici.
+pub(crate) fn decode_palette(bytes: &[u8]) -> Vec<[u8; 3]> {
+    let reader = png::Decoder::new(bytes).read_info().expect("PNG incluso nell'eseguibile");
+    reader.info().palette.as_ref().map_or_else(Vec::new, |p| p.chunks(3).map(|c| [c[0], c[1], c[2]]).collect())
+}
+
 /// Un PNG a palette (modo P, 1-8 bit per pixel), così com'è: larghezza, altezza e gli indici riga
 /// per riga, senza colori.
 pub(crate) fn decode_indexed(bytes: &[u8]) -> (usize, usize, Vec<u8>) {
@@ -333,6 +339,9 @@ pub struct Renderer {
     /// (None se lo shader non si carica), e se è acceso
     swap: Option<Material>,
     swap_on: bool,
+    /// riflesso degli oggetti nel vetro (`begin_ghost`): caricato col primo layout, None se lo
+    /// shader non si carica (niente riflesso)
+    ghost: Option<Material>,
 }
 
 /// Sfocatura di uno strato del campo (il bullet time): si disegna lo strato in `scene`, grande
@@ -388,6 +397,7 @@ impl Renderer {
             blur: None,
             swap: None,
             swap_on: false,
+            ghost: None,
         }
     }
 
@@ -492,6 +502,9 @@ impl Renderer {
         // la sfocatura lavora alla risoluzione del bersaglio del campo
         let target = self.crt.as_ref().map_or(vec2(vw, vh), |c| c.out_size);
         self.blur = BlurPass::new(target);
+        if self.ghost.is_none() {
+            self.ghost = ghost_material();
+        }
     }
 
     /// Bersaglio del campo: il buffer del CRT, se c'è, altrimenti lo schermo nel letterbox.
@@ -582,6 +595,29 @@ impl Renderer {
             render_target,
             ..Default::default()
         }
+    }
+
+    /// Inizia il riflesso degli oggetti nel vetro (le tribune, `stands`): quello che si disegna da qui
+    /// a `end_ghost` finisce sul campo spostato di `offset` (unità del campo, verso destra e in
+    /// basso), in colori più scuri e a retino a scacchi di pixel arcade, senza trasparenze (come
+    /// sul Neo Geo). Fuori dalla sfocatura del bullet time. Restituisce false (e non cambia niente)
+    /// se il materiale non c'è.
+    pub fn begin_ghost(&self, offset: Vec2) -> bool {
+        let Some(ghost) = &self.ghost else { return false };
+        let mut camera = self.world_camera(self.world_target());
+        camera.target -= offset;
+        set_camera(&camera);
+        // un pixel arcade in pixel del bersaglio (il buffer del CRT o lo schermo)
+        let rows = self.crt.as_ref().map_or(self.viewport_px.3 as f32, |c| c.out_size.y);
+        ghost.set_uniform("Cell", (rows / 240.0).max(1.0));
+        gl_use_material(ghost);
+        true
+    }
+
+    /// Chiude il riflesso di `begin_ghost`: si torna a disegnare sul campo.
+    pub fn end_ghost(&self) {
+        set_camera(&self.world_camera(self.world_target()));
+        self.use_scene_material();
     }
 
     /// Inizia il disegno del campo.
@@ -1161,6 +1197,45 @@ fn pass(material: &Material, src: &RenderTarget, dst: &RenderTarget, size: Vec2)
         },
     );
     gl_use_default_material();
+}
+
+// ------------------------------------------------------------ riflesso nel vetro
+
+/// Riflesso degli oggetti nel vetro, senza trasparenze: i pixel arcade (lato `Cell` pixel del
+/// bersaglio) a scacchi, nel colore dell'oggetto scurito; il resto non si disegna.
+const GHOST_FRAGMENT: &str = r#"#version 100
+precision mediump float;
+varying lowp vec4 color;
+varying lowp vec2 uv;
+uniform sampler2D Texture;
+uniform float Cell;
+void main() {
+    vec4 c = color * texture2D(Texture, uv);
+    vec2 p = floor(gl_FragCoord.xy / Cell);
+    if (c.a < 0.5 || mod(p.x + p.y, 2.0) < 1.0) discard;
+    gl_FragColor = vec4(c.rgb * 0.38, 1.0);
+}
+"#;
+
+/// Il materiale del riflesso (`GHOST_FRAGMENT`).
+fn ghost_material() -> Option<Material> {
+    let material = load_material(
+        ShaderSource::Glsl {
+            vertex: SWAP_VERTEX,
+            fragment: GHOST_FRAGMENT,
+        },
+        MaterialParams {
+            uniforms: vec![UniformDesc::new("Cell", UniformType::Float1)],
+            ..Default::default()
+        },
+    );
+    match material {
+        Ok(m) => Some(m),
+        Err(err) => {
+            eprintln!("Glass reflection unavailable: {err:?}");
+            None
+        }
+    }
 }
 
 // ------------------------------------------------------------ scambio di giallo e rosso

@@ -1311,6 +1311,8 @@ impl NextFx {
     /// Racchette, palla ed effetti di NEXT (al posto del disegno normale); la racchetta `skip`
     /// no (nel bullet time quella di chi l'ha attivato si disegna a parte, nitida: `draw_pad`).
     /// `build`: secondi dall'inizio del conto alla rovescia, mentre c'è (il GUARDIAN costruisce il muro).
+    /// `ball`: false con YOU WIN e CPU WINS, dove la palla ferma al centro non va sotto la scritta.
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_field(
         &self,
         app: &App,
@@ -1319,6 +1321,7 @@ impl NextFx {
         shake: f32,
         skip: Option<usize>,
         build: Option<f32>,
+        ball: bool,
     ) {
         let Some(n) = &game.next else { return };
         let r = &app.renderer;
@@ -1460,7 +1463,9 @@ impl NextFx {
         }
 
         self.draw_trail(app, game, shake);
-        self.draw_ball(app, game, pos[2], shake);
+        if ball {
+            self.draw_ball(app, game, pos[2], shake);
+        }
         // colpo speciale: un quadrato che si allarga dal punto del colpo
         let d = to_f32(game.ball.radius) * 2.0;
         if let Some((cx, cy, t)) = self.burst {

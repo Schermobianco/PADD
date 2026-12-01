@@ -13,6 +13,7 @@ use paddws_core::{
 
 use crate::attract::{self, Attract, AttractArt, Hud};
 use crate::backdrop::{Backdrop, Theme};
+use crate::stands::Stands;
 use crate::laser;
 use crate::multimouse;
 use crate::challenge_ui::{self, Challenger, Clear, Continue, Initials, Intro, Run, Scores, Warning};
@@ -832,11 +833,13 @@ enum Item {
     Background,
     /// solo in NEXT: mezzeria e punteggi nel colore dell'avversario, composti al laser
     LaserField,
+    /// solo in NEXT: tribune e vetro nelle partite con lo sfondo dell'avversario
+    Stands,
     Fullscreen,
     Crt,
     /// apre la pagina CRT EFFECTS
     CrtSettings,
-    /// apre la pagina VIDEO (bianco, zoom, sfondi, campo al laser, schermo intero, punteggi)
+    /// apre la pagina VIDEO (bianco, zoom, sfondi, campo al laser, tribune, schermo intero, punteggi)
     Graphics,
     /// apre la pagina AUDIO (volumi e suoni dell'attract)
     Audio,
@@ -998,9 +1001,9 @@ impl Menu {
             Page::Main => {}
             Page::Graphics => {
                 let mut items = vec![Item::WhiteLevel, Item::Zoom];
-                // sfondi e campo al laser ci sono solo nella scalata di NEXT
+                // sfondi, campo al laser e tribune ci sono solo nella scalata di NEXT
                 if app.next {
-                    items.extend([Item::Background, Item::LaserField]);
+                    items.extend([Item::Background, Item::LaserField, Item::Stands]);
                 }
                 items.extend([Item::Fullscreen, Item::Scores, Item::Back]);
                 return items;
@@ -1209,6 +1212,7 @@ impl Menu {
                 level => format!("BACKGROUND : {level}%"),
             },
             Item::LaserField => format!("LASER FIELD : {}", on_off(app.cfg.game.laser_field)),
+            Item::Stands => format!("STANDS & GLASS : {}", on_off(app.cfg.game.stands)),
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
             Item::CrtSettings => "CRT EFFECTS".into(),
@@ -1318,6 +1322,10 @@ impl Menu {
             }
             Item::LaserField => {
                 app.cfg.game.laser_field = !app.cfg.game.laser_field;
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
+            Item::Stands => {
+                app.cfg.game.stands = !app.cfg.game.stands;
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Fullscreen => app.toggle_fullscreen(),
@@ -1841,6 +1849,9 @@ pub struct Play {
     /// sfondo dell'avversario nella scalata contro la CPU, o del tema nella sfida (`backdrop`), anche
     /// con BACKGROUND a 0 (così si accende subito se lo si cambia dal menu)
     backdrop: Option<Backdrop>,
+    /// tribune e vetro (`stands`), con lo sfondo (anche con STANDS & GLASS spento, per accenderle
+    /// subito dal menu)
+    stands: Option<Stands>,
     /// scintille della penna del campo al laser (`laser`)
     sparks: laser::Sparks,
     /// forma di OMEGA già vista: quando cambia, lo sfondo si guasta
@@ -1911,6 +1922,7 @@ impl Play {
             hammer_net: 1.0,
             theme: PaddleKind::ALL[(app.seed >> 16) as usize % PaddleKind::COUNT],
             backdrop: None,
+            stands: None,
             sparks: laser::Sparks::new(app.seed ^ 0x1A5E_2F1E),
             omega_seen: 0,
         };
@@ -1948,6 +1960,7 @@ impl Play {
         play.training = training;
         // sfondo dell'avversario, con un seme suo (la partita non ne usa niente)
         play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
+        play.stands = play.backdrop.as_ref().map(|_| Stands::new());
         play.omega_seen = play.omega_form();
         play
     }
@@ -1965,6 +1978,7 @@ impl Play {
         play.duel = Some(level);
         // sfondo e campo al laser dell'avversario di cui suona il tema
         play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
+        play.stands = play.backdrop.as_ref().map(|_| Stands::new());
         play
     }
 
@@ -2391,6 +2405,9 @@ impl Play {
                 b.update(dt as f32, app.renderer.world_w / u, accent);
             }
         }
+        if let Some(s) = &mut self.stands {
+            s.update(dt as f32);
+        }
         let pen = self
             .laser_time(app)
             .and_then(|e| laser::pen(e, app.renderer.world_w, app.renderer.world_h, &self.score_spots(app)));
@@ -2579,6 +2596,13 @@ impl Play {
                 }
                 if event == Event::Score {
                     self.flash = FLASH_TIME;
+                    // la ola parte dal lato di chi ha segnato, e il pubblico esulta (non nella demo)
+                    if let Some(s) = &mut self.stands {
+                        s.point(self.game.score[0] > before[0]);
+                    }
+                    if !self.demo && self.glass_on(app) {
+                        app.sid_music.crowd();
+                    }
                     if self.game.players == 1 {
                         self.lives = self.lives.saturating_sub(1); // palla mancata contro il muro
                     }
@@ -2705,6 +2729,13 @@ impl Play {
                 b.draw(w, h, self.backdrop_accent(app, b.theme()), k);
             }
         }
+        // tribune sotto il vetro (STANDS & GLASS, dove c'è lo sfondo): alla luce piena anche con
+        // BACKGROUND basso, più tenui nel bullet time, spente col campo a GAME OVER come lo sfondo
+        let glass = self.glass_on(app);
+        let glass_k = if bullet.is_some() { 0.5 } else { 1.0 } * (1.0 - field_off.map_or(0.0, attract::net_off));
+        if let (true, Some(s), Some(b)) = (glass, &self.stands, &self.backdrop) {
+            s.draw(w, h, self.backdrop_accent(app, b.theme()), glass_k);
+        }
         // mezzeria e punteggi: nel colore dell'avversario con LASER FIELD (grigi nel bullet time),
         // composti dalla penna laser nel conto alla rovescia, con il lampo finale
         let laser_e = self.laser_time(app);
@@ -2716,138 +2747,148 @@ impl Play {
         let field = lerp_color(field, WHITE, laser_e.map_or(0.0, laser::flash) * 0.7);
         let net_end = laser_e.map_or(h, |e| laser::net_end(e, h));
         let net_off = field_off.map_or(0.0, attract::net_off) * h;
-        // linea tratteggiata centrale (in NEXT la COMETA ne spazza i trattini)
-        let dash = (10.0 * s).floor().max(1.0);
-        let line_w = ((to_f32(p.pad_width) / 2.0).floor() * w / 800.0).floor().max(1.0);
         // touch: in cima alla linea il simbolo della pausa (`draw_pause_hint`) al posto dei trattini
         let pause_hint = self.pause_hint(app);
-        let mut y = if let Some(kind) = self.net_kind() {
-            self.draw_net(app, kind, field, (net_off, net_end), pause_hint);
-            h
-        } else if self.omega() && !self.demo {
-            self.draw_omega_net(app, field, (net_off, net_end), pause_hint);
-            h
-        } else {
-            0.0
-        };
-        let mut i = 0;
-        while y < h {
-            let dx = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset(i));
-            if !(pause_hint && y < PAUSE_ICON_BOTTOM * s) && y >= net_off && y <= net_end {
-                draw_rectangle(w / 2.0 - line_w / 2.0 + dx, y, line_w, dash.min(h - y), field);
-            }
-            y += dash * 2.0;
-            i += 1;
-        }
-
         let pos = self.positions(s);
-        if let Some(fx) = &self.fx {
-            fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build());
-        }
-        for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos).filter(|_| self.fx.is_none()) {
-            r.rect_centered(x, y, to_f32(pad.width), to_f32(pad.height), white);
-            if self.game.evo {
-                r.rect_centered(
-                    x,
-                    y,
-                    to_f32(pad.width),
-                    to_f32(pad.boost_height),
-                    App::color(colors.lgray),
-                );
-            }
-        }
         let ball = &self.game.ball;
         let blink_off = self.game.serving() && (self.game.serve_timer * 8 / TICK_HZ) % 2 == 1;
         // YOU WIN e CPU WINS non hanno il riquadro nero: la palla ferma al centro, rimasta dopo l'ultimo
         // punto, non deve restare sotto la scritta (quella che salta è la palla dell'animazione)
         let over_no_box = over.is_some() && self.over_texts().0.is_none();
-        if !blink_off && self.fx.is_none() && !over_no_box {
-            let d = to_f32(ball.radius) * 2.0;
-            r.rect_centered(pos[2].0, pos[2].1, d, d, white);
-        }
-        // GAME OVER: spenta la mezzeria se ne va la palla e le racchette si accorciano fino a sparire
-        if let Some(t) = field_off {
-            let left = attract::pads_left(t);
-            if left < 1.0 {
-                let d = to_f32(ball.radius) * 4.0;
-                r.rect_centered(pos[2].0, pos[2].1, d, d, BLACK);
-                for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos) {
-                    let (ph, cw) = (to_f32(pad.height) + 4.0 * s, to_f32(pad.width) * 6.0);
-                    let cut = ph * (1.0 - left) / 2.0;
-                    let top = r.screen_y(y) - ph / 2.0;
-                    draw_rectangle(x - cw / 2.0, top, cw, cut, BLACK);
-                    draw_rectangle(x - cw / 2.0, top + ph - cut, cw, cut, BLACK);
+        // mezzeria, racchette, palla e punteggi: stanno sul vetro e (con STANDS & GLASS) ci si
+        // riflettono, una seconda volta spostati in basso a destra, scuri e a retino (`Renderer::begin_ghost`)
+        let objects = |ghost: bool| {
+            // linea tratteggiata centrale (in NEXT la COMETA ne spazza i trattini)
+            let dash = (10.0 * s).floor().max(1.0);
+            let line_w = ((to_f32(p.pad_width) / 2.0).floor() * w / 800.0).floor().max(1.0);
+            let mut y = if let Some(kind) = self.net_kind() {
+                self.draw_net(app, kind, field, (net_off, net_end), pause_hint);
+                h
+            } else if self.omega() && !self.demo {
+                self.draw_omega_net(app, field, (net_off, net_end), pause_hint);
+                h
+            } else {
+                0.0
+            };
+            let mut i = 0;
+            while y < h {
+                let dx = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset(i));
+                if !(pause_hint && y < PAUSE_ICON_BOTTOM * s) && y >= net_off && y <= net_end {
+                    draw_rectangle(w / 2.0 - line_w / 2.0 + dx, y, line_w, dash.min(h - y), field);
+                }
+                y += dash * 2.0;
+                i += 1;
+            }
+
+            if let Some(fx) = &self.fx {
+                fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box);
+            }
+            for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos).filter(|_| self.fx.is_none()) {
+                r.rect_centered(x, y, to_f32(pad.width), to_f32(pad.height), white);
+                if self.game.evo {
+                    r.rect_centered(
+                        x,
+                        y,
+                        to_f32(pad.width),
+                        to_f32(pad.boost_height),
+                        App::color(colors.lgray),
+                    );
                 }
             }
-        }
-
-        // punteggi rivolti ai giocatori, seduti ai lati sinistro e destro del tavolo, oppure (SCORES:
-        // UPRIGHT) dritti in alto ai lati della linea centrale, record e palle del singolo a destra,
-        // come sul MiSTer
-        let (ox, oy) = (60.0 * w / 800.0, 60.0 * h / 480.0);
-        let font = &app.assets.font_score;
-        let score = self.game.score;
-        // i punteggi nel colore del campo; nel conto alla rovescia del laser compaiono al passaggio della penna
-        let score_color = |side: usize| {
-            let mut c = field;
-            c.a = laser_e.map_or(1.0, |e| laser::score_shown(e, side));
-            c
-        };
-        if app.cfg.game.scores_upright {
-            let y = 42.0 * h / 480.0;
-            r.text_centered(&format!("{:02}", score[0]), font, 50.0 * s, w / 2.0 - 2.0 * ox, y, 0.0, score_color(0));
-            if self.game.players == 2 {
-                r.text_centered(&format!("{:02}", score[1]), font, 50.0 * s, w / 2.0 + 2.0 * ox, y, 0.0, score_color(1));
-            } else {
-                let text = &app.assets.font_text;
-                let x = w / 2.0 + 2.0 * ox;
-                r.text_centered(&format!("TOP {:02}", self.game.best), text, r.text_1x(), x, 30.0 * h / 480.0, 0.0, white);
-                r.text_centered(&format!("BALLS {}", self.lives), text, r.text_1x(), x, 30.0 * h / 480.0 + 28.0 * s, 0.0, white);
+            if !blink_off && self.fx.is_none() && !over_no_box {
+                let d = to_f32(ball.radius) * 2.0;
+                r.rect_centered(pos[2].0, pos[2].1, d, d, white);
             }
-        } else {
-            r.text_centered(
-                &format!("{:02}", score[0]),
-                font,
-                50.0 * s,
-                w / 2.0 - ox,
-                h - oy,
-                FRAC_PI_2,
-                score_color(0),
-            );
-            if self.game.players == 2 {
+            // GAME OVER: spenta la mezzeria se ne va la palla e le racchette si accorciano fino a sparire
+            if let Some(t) = field_off.filter(|_| !ghost) {
+                let left = attract::pads_left(t);
+                if left < 1.0 {
+                    let d = to_f32(ball.radius) * 4.0;
+                    r.rect_centered(pos[2].0, pos[2].1, d, d, BLACK);
+                    for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos) {
+                        let (ph, cw) = (to_f32(pad.height) + 4.0 * s, to_f32(pad.width) * 6.0);
+                        let cut = ph * (1.0 - left) / 2.0;
+                        let top = r.screen_y(y) - ph / 2.0;
+                        draw_rectangle(x - cw / 2.0, top, cw, cut, BLACK);
+                        draw_rectangle(x - cw / 2.0, top + ph - cut, cw, cut, BLACK);
+                    }
+                }
+            }
+
+            // punteggi rivolti ai giocatori, seduti ai lati sinistro e destro del tavolo, oppure (SCORES:
+            // UPRIGHT) dritti in alto ai lati della linea centrale, record e palle del singolo a destra,
+            // come sul MiSTer
+            let (ox, oy) = (60.0 * w / 800.0, 60.0 * h / 480.0);
+            let font = &app.assets.font_score;
+            let score = self.game.score;
+            // i punteggi nel colore del campo; nel conto alla rovescia del laser compaiono al passaggio della penna
+            let score_color = |side: usize| {
+                let mut c = field;
+                c.a = laser_e.map_or(1.0, |e| laser::score_shown(e, side));
+                c
+            };
+            if app.cfg.game.scores_upright {
+                let y = 42.0 * h / 480.0;
+                r.text_centered(&format!("{:02}", score[0]), font, 50.0 * s, w / 2.0 - 2.0 * ox, y, 0.0, score_color(0));
+                if self.game.players == 2 {
+                    r.text_centered(&format!("{:02}", score[1]), font, 50.0 * s, w / 2.0 + 2.0 * ox, y, 0.0, score_color(1));
+                } else {
+                    let text = &app.assets.font_text;
+                    let x = w / 2.0 + 2.0 * ox;
+                    r.text_centered(&format!("TOP {:02}", self.game.best), text, r.text_1x(), x, 30.0 * h / 480.0, 0.0, white);
+                    r.text_centered(&format!("BALLS {}", self.lives), text, r.text_1x(), x, 30.0 * h / 480.0 + 28.0 * s, 0.0, white);
+                }
+            } else {
                 r.text_centered(
-                    &format!("{:02}", score[1]),
+                    &format!("{:02}", score[0]),
                     font,
                     50.0 * s,
-                    w / 2.0 + ox,
-                    oy,
-                    -FRAC_PI_2,
-                    score_color(1),
-                );
-            } else {
-                // record in singolo, centrato sul punteggio
-                let text = format!("TOP {:02}", self.game.best);
-                r.text_centered(
-                    &text,
-                    &app.assets.font_text,
-                    r.text_1x(),
-                    w / 2.0 - ox - 55.0 * s,
+                    w / 2.0 - ox,
                     h - oy,
                     FRAC_PI_2,
-                    white,
+                    score_color(0),
                 );
-                // palle rimaste, accanto al record
-                r.text_centered(
-                    &format!("BALLS {}", self.lives),
-                    &app.assets.font_text,
-                    r.text_1x(),
-                    w / 2.0 - ox - 85.0 * s,
-                    h - oy,
-                    FRAC_PI_2,
-                    white,
-                );
+                if self.game.players == 2 {
+                    r.text_centered(
+                        &format!("{:02}", score[1]),
+                        font,
+                        50.0 * s,
+                        w / 2.0 + ox,
+                        oy,
+                        -FRAC_PI_2,
+                        score_color(1),
+                    );
+                } else {
+                    // record in singolo, centrato sul punteggio
+                    let text = format!("TOP {:02}", self.game.best);
+                    r.text_centered(
+                        &text,
+                        &app.assets.font_text,
+                        r.text_1x(),
+                        w / 2.0 - ox - 55.0 * s,
+                        h - oy,
+                        FRAC_PI_2,
+                        white,
+                    );
+                    // palle rimaste, accanto al record
+                    r.text_centered(
+                        &format!("BALLS {}", self.lives),
+                        &app.assets.font_text,
+                        r.text_1x(),
+                        w / 2.0 - ox - 85.0 * s,
+                        h - oy,
+                        FRAC_PI_2,
+                        white,
+                    );
+                }
             }
+        };
+        // il riflesso prima, sotto (non nel bullet time, che disegna in uno strato suo)
+        if glass && !blurred && glass_k > 0.0 && r.begin_ghost(vec2(3.0, 4.0) * (h / 240.0)) {
+            objects(true);
+            r.end_ghost();
         }
+        objects(false);
         // penna laser e scintille (le scintille finiscono di spegnersi anche dopo il via)
         let u = h / 240.0;
         // (la penna nel colore dell'avversario anche quando il campo resta bianco, come con ARCADE)
@@ -2962,6 +3003,12 @@ impl Play {
     fn net_kind(&self) -> Option<PaddleKind> {
         let (level, _) = self.challenge.as_ref().filter(|_| !self.demo && self.duel.is_none())?;
         (*level != OMEGA_LEVEL).then(|| RUNGS[*level].kind)
+    }
+
+    /// Tribune e vetro accesi: STANDS & GLASS nel menu, una partita con lo sfondo dell'avversario e
+    /// BACKGROUND non spento.
+    fn glass_on(&self, app: &App) -> bool {
+        self.stands.is_some() && app.cfg.game.stands && app.cfg.game.background > 0
     }
 
     /// Di chi è lo sfondo (e il colore del campo al laser): dell'avversario della scalata contro la

@@ -72,6 +72,9 @@ pub struct Game {
     /// campo al laser nella scalata di NEXT (menu LASER FIELD): mezzeria e punteggi nel colore
     /// dell'avversario, composti da una penna laser nel conto alla rovescia; false = bianchi
     pub laser_field: bool,
+    /// tribune e vetro nelle partite con lo sfondo dell'avversario (menu STANDS & GLASS): le navi
+    /// tribuna col pubblico sotto il campo, il bordo della lastra, i riflessi e la luce della palla
+    pub stands: bool,
     /// GAME TYPE dell'ultima scelta nel menu: "classic", "evo" o "next" (di default NEXT, la
     /// scalata contro le CPU)
     pub game_type: String,
@@ -111,6 +114,7 @@ impl Default for Game {
             scores_upright: true,
             background: 75,
             laser_field: true,
+            stands: true,
             game_type: "next".into(),
             players: "two".into(),
             training: false,
@@ -893,6 +897,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "scores_upright", cfg.game.scores_upright);
     set(&mut data, "game", "background", cfg.game.background);
     set(&mut data, "game", "laser_field", cfg.game.laser_field);
+    set(&mut data, "game", "stands", cfg.game.stands);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());
     set(&mut data, "game", "players", cfg.game.players.as_str());
     set(&mut data, "game", "training", cfg.game.training);

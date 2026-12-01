@@ -48,6 +48,8 @@ enum Cmd {
     CallName(u8),
     /// effetto per i bit degli eventi del frame, rallentato o no
     Effect(u16, bool),
+    /// un punto con le tribune: il boato del pubblico
+    Crowd,
 }
 
 /// Ritardo stimato fra il campione appena prodotto e quello che si sente (il buffer del mixer,
@@ -108,6 +110,7 @@ fn apply(m: &mut Music, cmd: Cmd) {
         Cmd::Call(c) => m.call(c),
         Cmd::CallName(id) => m.call_name(id),
         Cmd::Effect(events, slow) => m.effect(events, slow),
+        Cmd::Crowd => m.crowd(),
     }
 }
 
@@ -185,6 +188,11 @@ impl SidMusic {
     /// suona uno per priorità e interrompe quello in corso; `slow` nel bullet time.
     pub fn effect(&self, events: u16, slow: bool) {
         self.send(Cmd::Effect(events, slow));
+    }
+
+    /// Un punto con le tribune (STANDS & GLASS): il boato del pubblico, al volume degli effetti.
+    pub fn crowd(&self) {
+        self.send(Cmd::Crowd);
     }
 
     /// Voce di partita (urli delle mosse, READY, GO, YOU WIN, PERFECT): interrompe quella in corso.

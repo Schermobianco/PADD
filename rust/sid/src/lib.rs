@@ -11,11 +11,13 @@
 //!   di partita sommate all'uscita), con la ROM delle voci di `tools/gen_voices.py`.
 
 pub mod chip;
+pub mod crowd;
 pub mod engine;
 pub mod player;
 pub mod rom;
 pub mod voice;
 
+pub use crowd::Crowd;
 pub use engine::{Music, SCOPE_LEN, Scope};
 pub use rom::Rom;
 pub use voice::{Call, VoiceRom};

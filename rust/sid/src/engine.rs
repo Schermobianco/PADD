@@ -35,6 +35,7 @@
 //! circolare per voce. Solo lettura: le scritture del player e il suono restano gli stessi.
 
 use crate::chip::{CLOCK_HZ, Sid};
+use crate::crowd::Crowd;
 use crate::player::Player;
 use crate::rom::Rom;
 use crate::voice::{Call, CallVoice, NameVoice, VoiceRom};
@@ -47,6 +48,8 @@ pub const FAST_STEP_CYCLES: u32 = 16_000;
 const SCALE: f32 = 1.0 / 32768.0;
 /// Voce di partita: `(campione - 8) << 11` sulla scala a 16 bit del SID, come in pong_top.v.
 const CALL_SCALE: f32 = 2048.0 * SCALE;
+/// Cicli del SID per passo del boato del pubblico (`crowd`): 31.250 Hz.
+const CROWD_CYCLES: u32 = 32;
 
 /// Campioni tenuti per voce dagli oscilloscopi (`Scope`): circa 370 ms a 44,1 kHz.
 pub const SCOPE_LEN: usize = 1 << 14;
@@ -123,6 +126,11 @@ pub struct Music {
     /// gate della voce 1 (il basso) acceso, e i campioni delle note nuove non ancora ritirate
     bass_gate: bool,
     bass_notes: Vec<u64>,
+    /// boato del pubblico a ogni punto, sommato all'uscita come le voci di partita: il suo campione
+    /// e i cicli del SID verso il passo dopo
+    crowd: Crowd,
+    crowd_out: i32,
+    crowd_cycles: u32,
 }
 
 impl Music {
@@ -151,6 +159,9 @@ impl Music {
             samples: 0,
             bass_gate: false,
             bass_notes: Vec::new(),
+            crowd: Crowd::new(),
+            crowd_out: 0,
+            crowd_cycles: 0,
         }
     }
 
@@ -260,6 +271,11 @@ impl Music {
         self.call.start(&self.voices, id);
     }
 
+    /// Un punto con le tribune: il boato del pubblico, sommato all'uscita al volume degli effetti.
+    pub fn crowd(&mut self) {
+        self.crowd.trigger();
+    }
+
     /// Il nome della racchetta `id` (`PaddleKind`) sommato all'uscita come le voci di partita, senza
     /// il trucco di $D418: la musica continua. Interrompe la voce di partita in corso.
     pub fn call_name(&mut self, id: u8) {
@@ -321,6 +337,12 @@ impl Music {
         }
         self.until_step -= n as i64;
         self.until_fx -= n as i64;
+        // il boato del pubblico: un passo ogni 32 cicli, il campione resta fino al passo dopo
+        self.crowd_cycles += n;
+        while self.crowd_cycles >= CROWD_CYCLES {
+            self.crowd_cycles -= CROWD_CYCLES;
+            self.crowd_out = self.crowd.step();
+        }
         if n == 0 {
             return 0.0;
         }
@@ -349,6 +371,7 @@ impl Music {
             scope.push(out.map(|v| v as f32 * SCALE / n as f32));
         }
         (sum as f32 * SCALE + call as f32 * CALL_SCALE * self.fx_volume) / n as f32
+            + self.crowd_out as f32 * SCALE * self.fx_volume
     }
 
     /// Campioni mono in `out`.
