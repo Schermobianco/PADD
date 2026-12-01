@@ -165,10 +165,10 @@ has the laser field (**LASER FIELD** in the **GRAPHICS** page of the menu) but n
 the field is composed without the pen: the centre line appears one cell at a time, the scores one
 column at a time, then the flash.
 
-On PC and in the browser, with **STANDS & GLASS** on (and a background), the field is a glass
-plate in space: centre line, paddles, ball and scores are reflected in it, dark and dithered. Below,
-along the bottom edge, two stand ships full of spectators float in space, kept in place by small
-manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's side.
+On PC and in the browser with **STANDS & GLASS** on, on the MiSTer with *Stands & glass* in the OSD
+(and a background), the field is a glass plate in space: centre line, paddles, ball and scores are
+reflected in it, dark and dithered. Below, along the bottom edge, two stand ships full of spectators
+float in space, kept in place by small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's side.
 
 - **Arcade scoring**: hits, successful dashes, SUPERs and points scored, with a multiplier that
   rises in long rallies (up to ×8); for each level won a prize, plus a double prize for a perfect
@@ -215,9 +215,9 @@ manoeuvring thrusters; at every point the crowd roars and does the wave from the
   the name of the new form for a second, its paddle, its power-ups and its section of the song.
   The net follows the bass of the music. It is played to 7 points, with no continues or
   challengers. If you beat it you get 50,000 points (plus the perfect match prize) and its plug is
-  pulled: on PC and in the browser the plug jumps out of the socket with a spark and its rack,
-  drifting in space, shuts down piece by piece down to the eye (on the MiSTer and the C64 its paddle
-  shatters into the seven opponents' paddles and the ending closes with OMEGA DEFEATED; in the
+  pulled: on PC, in the browser and on the MiSTer the plug jumps out of the socket with a spark and
+  its rack, drifting in space, shuts down piece by piece down to the eye (on the C64 its paddle
+  shatters into the seven opponents' paddles); the ending closes with OMEGA DEFEATED; in the
   high-score table the level is ALL+. If you lose you see the normal ending.
 - **Training**: once you have reached the ending, the NEXT menu also has **OPPONENT** (on the
   MiSTer *Opponent* in the OSD, on the C64 the line in place of PLAYERS). LADDER is the ladder;

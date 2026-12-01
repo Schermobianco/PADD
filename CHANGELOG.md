@@ -29,10 +29,11 @@ crea il commit e il tag `vX.Y.Z`.
   passa sui punteggi. Riquadri dei bonus e barre delle mosse restano bianchi.
 - MiSTer, **sfondi degli avversari** e **campo al laser** come su PC e web, con le voci dell'OSD
   *Background* (75% di partenza, 100, 50, 25%, *Off*) e *Laser field* nella pagina *Graphics*. Lo
-  sfondo lo disegna il firmware RISC-V a ogni frame, a 160x120 pixel e 16 colori mostrati a pixel
-  doppi, in un'immagine nuova (`bg_render.v`, un banco solo: con due la sintesi spostava in logica
-  le RAM piccole del core e il clock HDMI usciva dai tempi); la mezzeria al laser la scopre
-  `pong_render` riga per riga.
+  sfondo è a piena risoluzione, 320x240 a 16 colori, con le misure del PC: il firmware RISC-V a ogni
+  frame manda i comandi (pixel, righe anche a retino, linee) a un piccolo motore di disegno
+  (`bg_render.v`), che li esegue in uno dei due banchi mentre l'altro si vede, e i due banchi si
+  scambiano insieme agli oggetti delle schermate; la mezzeria al laser la scopre `pong_render` riga
+  per riga.
 - C64, **campo al laser** (voce **LASER FIELD**): nella scalata e nell'allenamento mezzeria e
   punteggi nel colore dell'avversario; nel conto alla rovescia la mezzeria compare una cella alla
   volta, poi i punteggi una colonna alla volta, poi il lampo bianco. Senza penna né scintille, e
@@ -47,23 +48,29 @@ crea il commit e il tag `vX.Y.Z`.
   avversario, il ritratto, il nome disegnato e le tre voci del SID come tracce di oscilloscopio una
   sotto l'altra, nel colore del personaggio. OMEGA ha il suo logo, la sezione che suona e le tracce
   nel suo viola, con lo sfondo nel colore della forma della sezione; il finale i sette ritratti.
-- PC e web, **tribune e vetro** (voce del menu **STANDS & GLASS** nella pagina VIDEO,
-  `game.stands`): nelle partite con lo sfondo il campo diventa una lastra di vetro nello spazio.
+- PC, web e MiSTer, **tribune e vetro** (voce del menu **STANDS & GLASS** nella pagina VIDEO,
+  `game.stands`; sul MiSTer *Stands & glass* nella pagina *Graphics* dell'OSD): nelle partite con lo sfondo il campo diventa una lastra di vetro nello spazio.
   Sotto, lungo il bordo in basso, galleggiano due navi tribuna col pubblico (alieni e caschi; una
   coi colori dell'avversario), con paraurti a strisce, ponte di comando, luci di bordo e razzi di
   manovra che le tengono in posizione; a ogni punto la ola parte dal lato di chi ha segnato, con i
   flash e i razzi tutti insieme. Mezzeria, racchette, palla e punteggi si riflettono nel vetro. In
   stile Neo Geo: colori pieni, niente trasparenze (il riflesso è scuro e a retino a scacchi). Con
   BACKGROUND a 0 non ci sono neanche le tribune.
-- PC e web, **boato del pubblico** a ogni punto con le tribune accese: un muro di voci, applausi
-  e qualche fischio, sintetizzati (`paddws-sid`, crowd.rs), al volume degli effetti.
-- PC e web, **nuova fine di OMEGA**: al posto della racchetta che si spezzava, due illustrazioni a
-  16 colori. La spina di OMEGA strappata dalla presa con una scintilla viola, poi il suo rack da
+- PC, web e MiSTer, **boato del pubblico** a ogni punto con le tribune accese: un muro di voci,
+  applausi e qualche fischio, sintetizzati a numeri interi (`paddws-sid`, crowd.rs; nel core
+  `crowd.v`, con gli stessi campioni), al volume degli effetti.
+- PC, web e MiSTer, **nuova fine di OMEGA**: al posto della racchetta che si spezzava, due
+  illustrazioni a 16 colori (sul MiSTer nella DDR3 con il firmware, disegnate nello sfondo). La spina di OMEGA strappata dalla presa con una scintilla viola, poi il suo rack da
   supercomputer alla deriva nello spazio che si spegne: i circuiti in tre scatti, poi l'occhio, piano,
   con due sussulti, e la scritta DISCONNECTED. Le immagini restano quelle, cambiano solo i colori,
   come sulle schede arcade.
 
 ### Cambiato
+- MiSTer, **il firmware nella DDR3**: codice e costanti del processore RISC-V (`paddws_fw.rom`) stanno
+  nella DDR3 come la grafica dei personaggi, caricati dal `.mra` dallo stesso `paddws.zip`, e il
+  processore li legge attraverso una cache da 32 KB (`rom_cache.v`); nella memoria dell'FPGA restano
+  solo dati e stack (da 160 a 32 KB). È lo spazio per lo sfondo a piena risoluzione. Senza
+  `paddws.zip` il core non parte.
 - PC e web, **menu a pagine**: nel menu principale restano modalità, giocatori o avversario,
   difficoltà, mouse come spinner e le azioni; le opzioni sono raggruppate in **CRT EFFECTS**
   (il filtro CRT e le sue regolazioni, prima CRT FILTER e la pagina CRT SETTINGS), **VIDEO**
