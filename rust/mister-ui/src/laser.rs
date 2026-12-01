@@ -30,22 +30,31 @@ pub struct Laser {
     pub ink: u8,
 }
 
-/// Il campo al laser, se c'è: opzione accesa, scalata contro la CPU, partita o sua fine.
+/// Il campo al laser, se c'è: opzione accesa, scalata (anche la sfida tra due), partita o sua fine.
 #[inline(never)]
 pub fn state(r: &Regs, nxt: bool) -> Option<Laser> {
     let ch = r.w[2];
     let on = field(r.w[46], 16, 1) != 0;
-    let ladder = field(ch, 16, 1) != 0 && field(ch, 17, 1) == 0;
-    if !on || !ladder || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
+    let (active, duel) = (field(ch, 16, 1) != 0, field(ch, 17, 1) != 0);
+    if !on || !active || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
         return None;
     }
-    // il colore del personaggio (i ritratti: PORTRAIT + 8 k, ruolo 5 = accento); OMEGA è il k = 7. Con
-    // l'easter egg il giallo dello scambio, che diventa rosso
-    let k = if field(r.w[45], 9, 1) != 0 { 7 } else { field(ch, 3, 3) as u8 };
+    // il colore del personaggio (i ritratti: PORTRAIT + 8 k, ruolo 5 = accento); OMEGA è il k = 7, nella
+    // sfida quello del tema che suona (uis[46] bit 29-31). Con l'easter egg il giallo dello scambio, che
+    // diventa rosso
+    let k = if duel {
+        field(r.w[46], 29, 3) as u8
+    } else if field(r.w[45], 9, 1) != 0 {
+        7
+    } else {
+        field(ch, 3, 3) as u8
+    };
     let ink = if r.egg { pal::YELLOW } else { pal::PORTRAIT + 8 * k + 6 };
     let counting = r.mode == regs::M_GAME && r.frame < COUNTDOWN;
     let flash = counting && r.frame >= FLASH.0 && r.frame < FLASH.1;
-    Some(Laser { frame: r.frame, counting, color: if flash { pal::WHITE } else { ink }, ink })
+    // ARCADE: il suo giallo sul campo è troppo, punteggi bianchi (la penna resta gialla)
+    let color = if flash || (k == 0 && !r.egg) { pal::WHITE } else { ink };
+    Some(Laser { frame: r.frame, counting, color, ink })
 }
 
 /// Quanto si vede del punteggio `side` (in 64esimi): 0 prima che la penna ci arrivi, 64 dopo.

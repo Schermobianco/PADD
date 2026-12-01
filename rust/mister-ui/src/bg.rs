@@ -176,7 +176,9 @@ impl Bg {
     /// copiata tutta insieme nell'unico banco di bg_render), tavolozza, acceso o spento.
     #[inline(never)]
     pub fn frame(&mut self, r: &Regs, p: &mut dyn Port) {
-        let level = field(r.w[46], 13, 3).min(4);
+        // nel JUKEBOX lo sfondo del brano c'è sempre, a tre quarti (come sul PC)
+        let jukebox = field(r.w[45], 8, 1) != 0;
+        let level = if jukebox { 3 } else { field(r.w[46], 13, 3).min(4) };
         let Some(th) = theme_of(r).filter(|_| level > 0) else {
             if self.on {
                 p.write(map::BG_CTRL, 0);
@@ -192,7 +194,12 @@ impl Bg {
         let acc = if r.egg {
             EGG_RED
         } else if th == OMEGA {
-            let form = field(r.w[45], 12, 3) as usize;
+            // la forma: in partita quella che ha, nel JUKEBOX quella della sezione che suona
+            let form = if jukebox {
+                crate::jukebox::LADDER[field(r.w[45], 27, 3).min(6) as usize]
+            } else {
+                field(r.w[45], 12, 3) as usize
+            };
             ACCENTS[if form < 7 { form } else { 7 }]
         } else {
             ACCENTS[th as usize]
@@ -663,16 +670,31 @@ impl Bg {
     }
 }
 
-/// Il tema dello sfondo: l'avversario della scalata contro la CPU (0-6 come `PaddleKind`, 7 OMEGA), in
-/// partita e a fine partita; None altrove.
+/// Il tema dello sfondo: l'avversario della scalata contro la CPU (0-6 come `PaddleKind`, 7 OMEGA), nella
+/// sfida tra due quello del tema che suona (`theme_any` di pong_top, uis[46] bit 29-31), in partita e a
+/// fine partita; None altrove.
 fn theme_of(r: &Regs) -> Option<u8> {
+    // JUKEBOX: l'avversario del brano (i temi nell'ordine della scala), OMEGA; niente per il finale
+    if field(r.w[45], 8, 1) != 0 {
+        return match field(r.w[45], 23, 4) {
+            t @ 0..=6 => Some(crate::jukebox::LADDER[t as usize] as u8),
+            8 => Some(OMEGA),
+            _ => None,
+        };
+    }
     let ch = r.w[2];
-    let ladder = field(ch, 16, 1) != 0 && field(ch, 17, 1) == 0;
+    let (active, duel) = (field(ch, 16, 1) != 0, field(ch, 17, 1) != 0);
     let nxt = field(r.w[28], 11, 1) != 0;
-    if !ladder || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
+    if !active || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
         return None;
     }
-    Some(if field(r.w[45], 9, 1) != 0 { OMEGA } else { field(ch, 3, 3) as u8 })
+    Some(if duel {
+        field(r.w[46], 29, 3) as u8
+    } else if field(r.w[45], 9, 1) != 0 {
+        OMEGA
+    } else {
+        field(ch, 3, 3) as u8
+    })
 }
 
 /// Tavolozza del tema con l'accento `acc`, scalata dall'intensità `level` (quarti).

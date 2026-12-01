@@ -544,6 +544,11 @@ wire       duel_w = score1 > score0;  // lato del vincitore della sfida (puntegg
 wire       ch_join = side_start[!ch_side] && ch_active && !duel && !train && !reset && (free_play || credits != 4'd0) &&
                      !omega_lvl && !omega_warn && !jb_on &&
                      (mode == M_INTRO || mode == M_GAME || (mode == M_CLEAR && ch_level != CH_LEVELS - 1));
+// il giocatore 2 entra anche nella scelta di racchetta e bonus prima della prima partita della scalata
+// (come sul PC): con un credito (o in Free Play) il suo Start; la scalata comincia con la sfida, come con
+// duel_start (scelgono tutti e due, P1 tiene la racchetta se l'aveva già confermata)
+wire       pick_join = side_start[1] && mode == M_PICK && ch_active && !duel && !train && !reset && !jb_on &&
+                       ch_level == 3'd0 && !ch_side && ch_wins == 8'd0 && (free_play || credits != 4'd0);
 // sfida subito dall'attract: con due crediti (o in Free Play) lo Start del giocatore 2 (joystick 2 o
 // tasto 2) fa partire la scalata con la sfida tra i due, senza HERE COMES A NEW CHALLENGER!: scelte di
 // tutti e due, partita a rung_points del primo livello, poi il vincitore continua dal suo lato (P1 fa
@@ -695,6 +700,15 @@ always @(posedge clk) begin
             match_reset <= 1'b1;
             attract_sound <= SND_PING;                   // il "3" del conto alla rovescia
         end
+        attract_trigger <= 1'b1;
+        attract_auto <= 1'b0;
+    end else if (pick_join) begin
+        // P2 entra nella scelta: niente HERE COMES A NEW CHALLENGER!, la scelta riparte per tutti e due
+        if (!free_play) credits <= credits - 4'd1;
+        duel <= 1'b1;
+        match_cpu <= 1'b0;
+        mframe <= 11'd0;
+        attract_sound <= SND_BOOST;
         attract_trigger <= 1'b1;
         attract_auto <= 1'b0;
     end else if (ch_join) begin
@@ -1069,6 +1083,19 @@ always @(posedge clk) begin
                        (seed_counter[12:10] != 3'd7) ? seed_counter[12:10] :
                        (seed_counter[15:13] != 3'd7) ? seed_counter[15:13] : 3'd0;
         kind_chosen <= {want_cpu && !duel_start, 1'b0};
+    end else if (pick_join) begin
+        // P2 entra nella scelta (pick_join): torna la scelta delle racchette, con quella di P1 se l'aveva
+        // confermata; i bonus li scelgono poi tutti e due
+        pick_cur[0] <= 3'd0;
+        pick_cur[1] <= 3'd0;
+        pick_mask[0] <= 6'd0;
+        pick_mask[1] <= 6'd0;
+        kind_cur[1] <= 3'd0;
+        kind_chosen <= {1'b0, pick_paddle ? kind_chosen[0] : 1'b1};
+        pick_cpu <= 1'b0;
+        pick_lock <= 2'b00;
+        pick_ready <= 1'b0;
+        pick_paddle <= 1'b1;
     end else if (ch_join) begin
         // nuovo sfidante: sceglie solo lui, dal lato libero; il lato del campione resta com'è
         pick_cur[!ch_side] <= 3'd0;
@@ -1870,8 +1897,25 @@ wire [9:0]  fire_age = {fire_frames[1], fire_frames[0]};
 wire [9:0]  hit_age = {hit_frames[1], hit_frames[0]};
 wire [11:0] hit_rows = {hit_row[1], hit_row[0]};
 wire [4:0] wall_hit0 = wall_hit[0], wall_hit1 = wall_hit[1];
-// vibrazione del RUSH: un pixel avanti e indietro, (tick / 8) % 2 come nel gioco Rust
-wire signed [31:0] rush_shake = logic_tick[3] ? 32'sd65536 : 32'sd0;
+// RUSH, il pilota agitato (come rush_twitch di rust/game/src/next_ui.rs, con quarti di 64 tick invece
+// che di 60): la nave è ferma e ogni tanto fa un tic, un pixel in avanti per due frame (8 tick), a
+// volte due di fila, a intervalli irregolari (circa uno al secondo). In un quarto su cinque c'è un tic,
+// nel punto scelto da un hash del quarto e del lato; si calcola una volta per frame, alla fotografia.
+function rush_tic_of(input [15:0] slot, input side, input [5:0] k);
+    reg [31:0] h;
+    reg [5:0]  st;
+    begin
+        h = {16'd0, slot ^ (side ? 16'h5A3C : 16'h0000)} * 32'd40503;
+        h = h ^ (h >> 13);
+        st = {1'b0, (h[12:8] >= 5'd24) ? h[12:8] - 5'd8 : h[12:8]};
+        rush_tic_of = (h[7:0] < 8'd51) &&
+                      ((k >= st && k < st + 6'd8) || (h[17:16] == 2'b00 && k >= st + 6'd20 && k < st + 6'd28));
+    end
+endfunction
+reg [1:0] rush_tic = 2'b00;
+always @(posedge clk)
+    if (snapshot)
+        rush_tic <= {rush_tic_of(logic_tick[21:6], 1'b1, logic_tick[5:0]), rush_tic_of(logic_tick[21:6], 1'b0, logic_tick[5:0])};
 
 // NEXT: la COMETA spacca la rete come su PC. I trattini della mezzeria vicini alla palla
 // schizzano di lato nel verso del tiro e tornano al loro posto in circa un secondo: lo
@@ -1988,8 +2032,9 @@ function [3:0] recoil(input [4:0] t, input mx);
 endfunction
 wire signed [31:0] kick0_dx = -$signed({12'd0, recoil(kick_t[0], kick_max[0]), 16'd0});
 wire signed [31:0] kick1_dx = $signed({12'd0, recoil(kick_t[1], kick_max[1]), 16'd0});
-wire signed [31:0] show0_x = next0_x + (rush_kind[0] ? rush_shake : 32'sd0) + (nxt ? kick0_dx : 32'sd0);
-wire signed [31:0] show1_x = next1_x + (rush_kind[1] ? rush_shake : 32'sd0) + (nxt ? kick1_dx : 32'sd0);
+// (il tic del RUSH va verso l'avversario: a destra per la racchetta di sinistra, a sinistra per l'altra)
+wire signed [31:0] show0_x = next0_x + ((rush_kind[0] && rush_tic[0]) ? 32'sd65536 : 32'sd0) + (nxt ? kick0_dx : 32'sd0);
+wire signed [31:0] show1_x = next1_x - ((rush_kind[1] && rush_tic[1]) ? 32'sd65536 : 32'sd0) + (nxt ? kick1_dx : 32'sd0);
 always @(posedge clk) begin
     if (snapshot) begin
         draw0_x <= next0_x;
@@ -2050,12 +2095,14 @@ always @(posedge clk) begin
         hammer_net <= 4'd14;
 end
 
-// Campo al laser (come rust/game/src/laser.rs): nella scalata di NEXT contro la CPU (anche OMEGA e
-// l'allenamento, non nella sfida tra due) la mezzeria prende il colore dell'avversario e nel conto alla
-// rovescia una penna la disegna dall'alto in basso (frame 15-81, laser_net_end), poi passa sui punteggi
+// Campo al laser (come rust/game/src/laser.rs): nella scalata di NEXT (anche OMEGA e l'allenamento) la
+// mezzeria prende il colore dell'avversario, nella sfida tra due quello del tema che suona (theme_any);
+// nel conto alla rovescia una penna la disegna dall'alto in basso (frame 15-81, laser_net_end), poi passa sui punteggi
 // (lo schermo a oggetti, rust/mister-ui/src/laser.rs, con gli stessi frame) e alla fine tutto fa un
 // lampo bianco (frame 129-141). Con l'easter egg il giallo dello scambio, che diventa rosso.
-wire        laser_on = laser_field && ch_active && !duel && nxt && (mode == M_GAME || mode == M_GAME_OVER);
+// tema della sfida tra due: un avversario a caso, scelto all'inizio della partita (theme_song, più sotto)
+reg  [2:0] theme_roll = 3'd0, theme_any = 3'd0;
+wire        laser_on = laser_field && ch_active && nxt && (mode == M_GAME || mode == M_GAME_OVER);
 function [23:0] kind_accent(input [2:0] k);
     case (k)
         3'd0: kind_accent = 24'hFFD21E;   // ARCADE
@@ -2070,7 +2117,10 @@ function [23:0] kind_accent(input [2:0] k);
 endfunction
 wire [10:0] laser_f = mframe;
 wire        laser_counting = laser_on && counting;
-wire [23:0] laser_rgb = egg ? 24'hFFD225 : omega_lvl ? 24'hE040FF : kind_accent(rung_kind(ch_level));
+// (ARCADE: il suo giallo sul campo è troppo, la mezzeria resta bianca; la penna dei punteggi no)
+wire [2:0]  laser_kind = duel ? theme_any : rung_kind(ch_level);
+wire [23:0] laser_rgb = egg ? 24'hFFD225 : (omega_lvl && !duel) ? 24'hE040FF :
+                        (laser_kind == 3'd0) ? 24'hFFFFFF : kind_accent(laser_kind);
 wire        laser_flash = laser_counting && laser_f >= 11'd129 && laser_f < 11'd142;
 // righe della mezzeria già disegnate: niente prima del frame 15, tutte dal frame 82
 wire [18:0] laser_rows = ({8'd0, laser_f} - 19'd15) * 19'd233;
@@ -2176,7 +2226,8 @@ wire   ui_on_a = ui_idx != 8'd0 && ui_class == 2'd0;
 wire   ui_on_b = ui_idx != 8'd0 && ui_class == 2'd1;
 
 // sfondo degli avversari: l'immagine a 16 colori disegnata dal firmware (rust/mister-ui/src/bg.rs),
-// solo in partita e a fine partita, sui pixel di sfondo del campo
+// in partita e a fine partita sui pixel di sfondo del campo, nel JUKEBOX sotto lo schermo a oggetti
+// (lo sfondo del brano)
 wire        bg_px;
 wire [23:0] bg_rgb;
 bg_render backdrop (
@@ -2309,7 +2360,8 @@ reg flash_q = 1'b0;
 always @(posedge clk) flash_q <= flash_count != 2'd0 || hit_flash;
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
-assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ? ui_full :
+assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
+                     ((jb_on && ui_idx == 8'd0 && bg_px) ? bg_rgb : ui_full) :
                  // finale: lo schermo a oggetti sopra i fuochi d'artificio
                  (mode == M_ENDING) ? ((ui_idx != 8'd0) ? ui_rgb : end_rgb) :
                  // partita, demo e fine partita: le scritte dello schermo a oggetti secondo la classe
@@ -2369,7 +2421,6 @@ wire       music_off = music_vol >= 4'd10;
 // Contro OMEGA la sezione OMEGA0 + forma, con la forma dai punti del giocatore (omega_form del core:
 // uno per forma, poi resta il GUARDIAN): cambia alla trasformazione.
 reg  [4:0] theme_song = SID_SONG_THEME0;
-reg  [2:0] theme_roll = 3'd0, theme_any = 3'd0;
 wire [2:0] omega_form = (score_me >= 16'd6) ? 3'd6 : score_me[2:0];
 always @(posedge clk) begin
     theme_roll <= (theme_roll == 3'd6) ? 3'd0 : theme_roll + 3'd1;
@@ -2628,7 +2679,7 @@ always @(posedge clk) begin
             // OMEGA e JUKEBOX
             uis[45] <= {music_off, jb_play, jb_sec, jb_track, morph_age, omega_kind, omega_won, omega_warn, omega_lvl,
                         jb_on, scope_wptr};
-            uis[46] <= {3'd0, bg_hit_left, bg_hit_row, bg_hits, laser_field, bg_level, music_vol, shat_f};
+            uis[46] <= {theme_any, bg_hit_left, bg_hit_row, bg_hits, laser_field, bg_level, music_vol, shat_f};
             // schermo VS: racchetta e bonus del giocatore della scalata, bonus dei due nella sfida
             uis[47] <= {2'd0, loadout_of(pick_mask[1]), loadout_of(pick_mask[0]), ch_kind, ch_lo};
             for (ui_k = 0; ui_k < 10; ui_k = ui_k + 1) begin

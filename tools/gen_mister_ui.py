@@ -692,7 +692,14 @@ def main() -> None:
     # titoli disegnati (assets/titles): 4 bit per pixel, il ruolo del colore (0 trasparente)
     # (dalla 4.4.0 anche la targa WARNING! e il sigillo di OMEGA)
     for name in ["challenger", "perfect"] + [f"name_{k}" for k in KINDS] + ["warning", "name_omega"]:
-        gfx.add(name, title_px(name), 4)
+        px = title_px(name)
+        if name == "name_omega":
+            # il logo di OMEGA si disegna con la sua tavolozza (pal::TL_OMEGA, il rosso nel suo viola),
+            # che sta negli ultimi indici liberi: rosso e rosso scuro (ruoli 7 e 8) passano ai ruoli 4 e
+            # 5, che il logo non usa, così la tavolozza non va oltre l'indice 255
+            assert not any(v in (4, 5) for row in px for v in row), "il logo di OMEGA usa i ruoli 4 o 5"
+            px = [[{7: 4, 8: 5}.get(v, v) for v in row] for row in px]
+        gfx.add(name, px, 4)
     paddles = paddle_images(gfx)
     # mezzeria delle schermate di scelta (trattini di 4 righe ogni 8, larghi 2) e bordo delle capsule
     gfx.add("pick_net", [[1, 1] if y % 8 < 4 else [0, 0] for y in range(160)], 1)

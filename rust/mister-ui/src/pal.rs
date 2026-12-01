@@ -78,6 +78,14 @@ pub const TL: u8 = 16;
 pub const TL_HI: u8 = 24;
 pub const TL_GHOST: u8 = 32;
 pub const TL_GLINT: u8 = 40;
+/// il logo di OMEGA con il rosso nel suo viola: usa solo i ruoli 2 bianco, 3 giallo, 4 e 5, dove
+/// tools/gen_mister_ui.py ha spostato il rosso e il rosso scuro (7 e 8), così la tavolozza sta negli
+/// ultimi indici, liberi dopo PADS_OMEGA (il ruolo 1 cadrebbe su un colore delle racchette: non usato)
+pub const TL_OMEGA: u8 = 248;
+/// i suoi colori: (indice, RGB), scritti da `Ui::init`
+pub const TL_OMEGA_COLORS: [(u8, u32); 4] =
+    [(TL_OMEGA + 2, W), (TL_OMEGA + 3, Y), (TL_OMEGA + 4, 0xE040FF), (TL_OMEGA + 5, 0x641C72)];
+const _: () = assert!(PADS_OMEGA as usize + crate::assets::pads::PAL.len() < TL_OMEGA as usize + 2);
 
 const K: u32 = 0x000000;
 const W: u32 = 0xFFFFFF;

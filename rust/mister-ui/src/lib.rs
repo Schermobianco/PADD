@@ -142,6 +142,10 @@ impl Ui {
                 p.write(map::PAL + pal::PORTRAIT as u32 + 8 * k as u32 + 1 + j as u32, *c);
             }
         }
+        // il logo di OMEGA nel suo viola
+        for (i, c) in pal::TL_OMEGA_COLORS {
+            p.write(map::PAL + i as u32, c);
+        }
         // le racchette dei personaggi: due copie, la seconda con i segni nel viola di OMEGA (quelli dei
         // sette tipi diventano i suoi tre toni)
         for base in [pal::PADS, pal::PADS_OMEGA] {

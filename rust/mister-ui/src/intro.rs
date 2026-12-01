@@ -18,7 +18,7 @@ use crate::assets::{IMG_ICON, IMG_NAME, IMG_NAME_OMEGA, IMG_VS1, IMG_VS2, IMG_VS
 use crate::cast::{Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, line, name_x, paddle, plain_paddle};
 use crate::challenge::Ch;
 use crate::dl::{CLASS_A, Dl, Obj, code, text_w};
-use crate::pal::{ACCENT, BLACK, DIM, GRAY, TL, TL_GOLD, TL_GOLD_GLINT, TL_WHITE, WHITE};
+use crate::pal::{ACCENT, BLACK, DIM, GRAY, TL, TL_GOLD, TL_GOLD_GLINT, TL_OMEGA, TL_WHITE, WHITE};
 use crate::regs::{Omega, Regs, field};
 
 const W: i32 = 320;
@@ -320,7 +320,7 @@ fn vs(r: &Regs, d: &mut Dl, st: &Stage, f: i32) {
             let (iw, ih) = (img.w as i32, img.h as i32);
             let cx = name_x(PORTRAIT_X[side] + PORTRAIT_W / 2, iw);
             let cy = vs_name_y();
-            let o = d.img_obj(cx - iw / 2, cy - ih / 2, img, TL);
+            let o = d.img_obj(cx - iw / 2, cy - ih / 2, img, if rival && st.omega { TL_OMEGA } else { TL });
             d.push(&sh(o, k));
         }
         let t0 = VS_TAG_AT + delay;
@@ -375,7 +375,7 @@ fn omega_part(d: &mut Dl, st: &Stage) {
         let t = f - OMEGA_NAME_AT;
         let white = t < 4 || (t < 20 && (t / 4) % 2 == 1);
         let img = &IMG_NAME_OMEGA;
-        let o = d.img_obj(W / 2 - img.w as i32 / 2, OMEGA_NAME_BOTTOM - img.h as i32, img, if white { TL_WHITE } else { TL });
+        let o = d.img_obj(W / 2 - img.w as i32 / 2, OMEGA_NAME_BOTTOM - img.h as i32, img, if white { TL_WHITE } else { TL_OMEGA });
         d.push(&sh(o, k));
     }
 }

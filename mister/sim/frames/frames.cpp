@@ -107,6 +107,9 @@
 // (joystick 1 e 2) e lo Start del joystick 2: scelta di tutti e due senza CPU (ds_pick), HOW TO PLAY
 // vista da tutti e due, lo schermo VS della sfida (ds_vs), sfida senza CPU (ds_duel) vinta da P2, poi la presentazione del livello 1 con
 // P2 campione a destra, "1 WINS" e il premio del livello (ds_intro). Stampa lo stato e conta gli errori.
+// Argomento "pickjoin": come "duelstart", ma con lo Start del joystick 1 (la scalata da solo, contro la
+// CPU) e poi, nella scelta, lo Start del joystick 2: P2 entra (pick_join), paga un credito e la scelta
+// riparte per tutti e due senza CPU (pj_join), poi la sfida come sopra.
 // Argomento "egg": l'easter egg delle iniziali. Dal titolo (giallo) le iniziali di un record forzato:
 // il giocatore scrive "RED" con il joystick (su dalla A porta al "!") e la classifica che segue ha
 // giallo e rosso scambiati; poi strisce, logo, titolo, una CHALLENGE (scelta, presentazione del RUSH,
@@ -298,7 +301,9 @@ int main(int argc, char** argv) {
     const bool egg_test = arg == "egg";
     const bool train_test = arg == "train";
     const bool wins_test = arg == "wins";
-    const bool ds_test = arg == "duelstart";
+    // "pickjoin": come "duelstart", ma parte la scalata da solo e P2 entra nella scelta (pick_join)
+    const bool pj_test = arg == "pickjoin";
+    const bool ds_test = arg == "duelstart" || pj_test;
     int tr_round = 1, w_duels = 0, w_errors = 0;   // "train": giro; "wins": sfidanti entrati, errori
     const char* train_env = std::getenv("PONG_TRAIN");
     const int train_level = train_env ? std::atoi(train_env) : 3;
@@ -1706,7 +1711,9 @@ int main(int argc, char** argv) {
                     const int seen = r->pong_top__DOT__howto_seen, wins = r->pong_top__DOT__ch_wins;
                     const int pts = r->pong_top__DOT__ch_score;
                     bool ok = true;
-                    if (m == 7 && ch_games == 0) ok = r->pong_top__DOT__ch_active && duel && cred == 0 && !pcpu && lock == 0;
+                    if (m == 7 && ch_games == 0)
+                        ok = pj_test ? r->pong_top__DOT__ch_active && !duel && cred == 1 && pcpu
+                                     : r->pong_top__DOT__ch_active && duel && cred == 0 && !pcpu && lock == 0;
                     if (m == 13) ok = duel != 0;
                     if (m == 5 && ch_games == 1) ok = duel && !mcpu && seen == 3;
                     // prima lo schermo VS della sfida, poi la presentazione del livello 1 con il vincitore
@@ -1720,11 +1727,35 @@ int main(int argc, char** argv) {
                 const int t = frames - ch_at;
                 if (frames == 15) ds_joy1 = 0x200;   // secondo gettone, dal joystick 2
                 if (frames == 30) {
-                    std::printf("frame %d: crediti %d (attesi 2), Start del giocatore 2\n", frames, int(r->pong_top__DOT__credits));
+                    std::printf("frame %d: crediti %d (attesi 2), Start del giocatore %d\n", frames,
+                                int(r->pong_top__DOT__credits), pj_test ? 1 : 2);
                     w_errors += r->pong_top__DOT__credits != 2;
-                    ds_joy1 = 0x100;
+                    if (pj_test) ds_joy0 = 0x100; else ds_joy1 = 0x100;
                 }
-                if (m == 7) {
+                // "pickjoin": P1 sceglie da solo, poi P2 preme Start e entra
+                static bool pj_joined = false;
+                if (pj_test && m == 7 && !pj_joined) {
+                    ds_joy0 = pick_tap;
+                    if (t == 40) {
+                        std::printf("frame %d: Start del giocatore 2 nella scelta (%s)\n", frames,
+                                    r->pong_top__DOT__pick_paddle ? "racchette" : "bonus");
+                        ds_joy1 = 0x100;
+                    }
+                    if (t == 45) {
+                        const int chosen = r->pong_top__DOT__kind_chosen;
+                        const bool ok = r->pong_top__DOT__duel && r->pong_top__DOT__credits == 0 &&
+                                        !r->pong_top__DOT__pick_cpu && r->pong_top__DOT__pick_lock == 0 &&
+                                        r->pong_top__DOT__pick_paddle && !r->pong_top__DOT__match_cpu && chosen == 1;
+                        std::printf("frame %d: P2 entrato: sfida %d, crediti %d, CPU %d, fermi %d, racchette scelte %d%s\n",
+                                    frames, int(r->pong_top__DOT__duel), int(r->pong_top__DOT__credits),
+                                    int(r->pong_top__DOT__pick_cpu), int(r->pong_top__DOT__pick_lock), chosen,
+                                    ok ? "" : " ERRORE");
+                        w_errors += !ok;
+                        ds_shot = true;
+                        ds_name = "pj_join";
+                        pj_joined = true;
+                    }
+                } else if (m == 7) {
                     // scelgono tutti e due
                     ds_joy0 = ds_joy1 = pick_tap;
                     if (!r->pong_top__DOT__pick_paddle && frames % 20 == 15) {   // l'ultima resta

@@ -427,6 +427,7 @@ reg [2:0]  krc [0:1];
 reg [7:0]  kpose = 8'd0;
 reg [1:0]  kpose3 = 2'd0;
 reg [2:0]  kpose5 = 3'd0;
+reg [1:0]  krev = 2'd0;               // RUSH: pixel in più della fiamma, il postbruciatore su di giri
 reg        kmv_up [0:1];
 reg        kmv_dn [0:1];
 reg        kdash [0:1];
@@ -672,6 +673,9 @@ always @(posedge clk) begin
         msup <= nxt && sup;
         // posa a 8 al secondo (il tick va a 240 Hz: 32 tick sono 7,5 pose al secondo) e contatori mod 3 e 5
         kpose <= tick[12:5];
+        // RUSH, il pilota agitato: anche da fermo il postbruciatore è su di giri, con una fiamma che salta
+        // di lunghezza in modo irregolare (un hash della posa, come `rev` in paddle_ui.rs)
+        krev <= rush_rev(tick[12:5]);
         if (tick[5] != kpose[0]) begin
             kpose3 <= (kpose3 == 2'd2) ? 2'd0 : kpose3 + 2'd1;
             kpose5 <= (kpose5 == 3'd4) ? 3'd0 : kpose5 + 3'd1;
@@ -790,6 +794,21 @@ localparam [3:0] KR_NONE = 4'd0, KR_BODY = 4'd1, KR_SHADE = 4'd2, KR_MARK = 4'd3
 // altezze dei tipi (pixel)
 localparam integer HT_A = kind_px_h(3'd0), HT_T = kind_px_h(3'd1), HT_H = kind_px_h(3'd2), HT_W = kind_px_h(3'd3),
                    HT_B = kind_px_h(3'd4), HT_R = kind_px_h(3'd5), HT_G = kind_px_h(3'd6);
+
+// RUSH: pixel in più della fiamma per la posa (0-3), da un hash della posa: le stesse lunghezze di
+// paddle_ui.rs, con un hash più piccolo
+function [1:0] rush_rev(input [7:0] pose);
+    reg [15:0] h;
+    begin
+        h = {8'd0, pose} * 16'd157;
+        case (h[7:4])
+            4'd4, 4'd8, 4'd13: rush_rev = 2'd2;
+            4'd5, 4'd11:       rush_rev = 2'd3;
+            4'd2, 4'd3, 4'd7, 4'd10, 4'd14: rush_rev = 2'd1;
+            default:           rush_rev = 2'd0;
+        endcase
+    end
+endfunction
 
 // il pixel (u, v) è nel rettangolo [X0, X0 + WW) x [Y0, Y0 + HH)
 `define KIN(X0, Y0, WW, HH) ((u) >= (X0) && (u) < (X0) + (WW) && (v) >= (Y0) && (v) < (Y0) + (HH))
@@ -1124,7 +1143,8 @@ function [3:0] kind_px(input p, input [2:0] kind, input signed [11:0] u0, input 
                 fl = (kdash[p] ? ((kpose[1:0] == 2'd0) ? 12'sd11 : (kpose[1:0] == 2'd1) ? 12'sd13 :
                                   (kpose[1:0] == 2'd2) ? 12'sd12 : 12'sd14)
                                : ((kpose[1:0] == 2'd0) ? 12'sd5 : (kpose[1:0] == 2'd1) ? 12'sd7 :
-                                  (kpose[1:0] == 2'd2) ? 12'sd6 : 12'sd8) + (kmv ? 12'sd2 : 12'sd0));
+                                  (kpose[1:0] == 2'd2) ? 12'sd6 : 12'sd8) + $signed({10'd0, krev}) +
+                                 (kmv ? 12'sd2 : 12'sd0));
                 lean = kdash[p] ? 12'sd0 : (kmv_dn[p] ? -12'sd1 : kmv_up[p] ? 12'sd1 : 12'sd0);
                 olen = ((fl + 12'sd1) >>> 1) + fz;
                 jlen = fl - 12'sd1;
