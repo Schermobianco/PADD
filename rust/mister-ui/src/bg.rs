@@ -35,6 +35,8 @@ const ACCENTS: [u32; 8] = [0xFFD21E, 0xE67828, 0xE62828, 0x9646C8, 0x46BE46, 0x3
 /// Con l'easter egg: un rosso appena diverso da quello dello scambio di pong_top, che non lo tocca.
 const EGG_RED: u32 = 0xE62829;
 const OMEGA: u8 = 7;
+/// GAME OVER: frame in cui la mezzeria si spegne (rust/game/src/attract.rs, NET_OFF; over_off di pong_top)
+const OVER_NET: i32 = 48;
 
 include!("sin.rs");
 
@@ -179,7 +181,12 @@ impl Bg {
         // nel JUKEBOX lo sfondo del brano c'è sempre, a tre quarti (come sul PC)
         let jukebox = field(r.w[45], 8, 1) != 0;
         let level = if jukebox { 3 } else { field(r.w[46], 13, 3).min(4) };
-        let Some(th) = theme_of(r).filter(|_| level > 0) else {
+        // con GAME OVER (non YOU WIN, CPU WINS o PERFECT, uis[28] bit 15 e 16) si spegne insieme alla
+        // mezzeria, nei primi OVER_NET frame, come sul PC: scritte e racchette si tolgono con
+        // riquadri neri, che sullo sfondo si vedrebbero
+        let closes = r.mode == regs::M_GAME_OVER && field(r.w[28], 15, 2) == 0;
+        let left = if closes { (OVER_NET - r.frame).max(0) as u32 } else { OVER_NET as u32 };
+        let Some(th) = theme_of(r).filter(|_| level > 0 && left > 0) else {
             if self.on {
                 p.write(map::BG_CTRL, 0);
                 self.on = false;
@@ -215,7 +222,7 @@ impl Bg {
             6 => self.guardian(r),
             _ => self.omega(r),
         }
-        p.write_block(map::BG_PAL, &palette(th, acc, level));
+        p.write_block(map::BG_PAL, &palette(th, acc, level * left, 4 * OVER_NET as u32));
         p.write_block(map::BG_IMG, &self.fb);
         p.write(map::BG_CTRL, 1);
         self.on = true;
@@ -697,8 +704,8 @@ fn theme_of(r: &Regs) -> Option<u8> {
     })
 }
 
-/// Tavolozza del tema con l'accento `acc`, scalata dall'intensità `level` (quarti).
-fn palette(th: u8, acc: u32, level: u32) -> [u32; 16] {
+/// Tavolozza del tema con l'accento `acc`, scalata dall'intensità `n / d`.
+fn palette(th: u8, acc: u32, n: u32, d: u32) -> [u32; 16] {
     let mut p = [0u32; 16];
     p[1] = 0x50555F;
     p[2] = 0x8C92A0;
@@ -716,7 +723,7 @@ fn palette(th: u8, acc: u32, level: u32) -> [u32; 16] {
     };
     p[12..16].copy_from_slice(&extra);
     for c in p.iter_mut().skip(1) {
-        *c = scale(*c, level, 4);
+        *c = scale(*c, n, d);
     }
     p
 }
