@@ -69,6 +69,7 @@ localparam CONF_STR = {
 	"P1O[10],Scores,Upright,Facing players;",
 	"P1O[45:43],Background,75%,100%,50%,25%,Off;",
 	"P1O[46],Laser field,On,Off;",
+	"P1O[47],Stands & glass,On,Off;",
 	"P2,Audio;",
 	"P2O[31:28],Music volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
 	"P2O[35:32],Effects volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
@@ -184,6 +185,8 @@ wire [2:0] bg_sel = status[45:43];
 wire [2:0] bg_level = (bg_sel == 3'd0) ? 3'd3 : (bg_sel == 3'd1) ? 3'd4 : (bg_sel == 3'd2) ? 3'd2 :
                       (bg_sel == 3'd3) ? 3'd1 : 3'd0;   // quarti: 4 = 100% .. 0 = nessuno sfondo
 wire laser_field = !status[46];
+// tribune e vetro nelle partite con lo sfondo (bit 47): 0 accesi (default), 1 spenti
+wire stands_on = !status[47];
 // volumi della musica e degli effetti (voci comprese): il passo, 0 = 100% .. 10 = 0% (pong_sid). Il
 // bit 26 (Music: On/Off fino alla 4.0.0-beta.19) resta libero, ma nei CFG vecchi può valere 1
 wire [3:0] music_vol = status[31:28];
@@ -230,6 +233,7 @@ pong_top pong
 	.attract_mute(attract_mute),
 	.bg_level(bg_level),
 	.laser_field(laser_field),
+	.stands_on(stands_on),
 	.music_vol(music_vol),
 	.fx_vol(fx_vol),
 	.sid_6581(sid_6581),

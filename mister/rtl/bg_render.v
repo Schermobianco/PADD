@@ -31,6 +31,7 @@ module bg_render (
     input  wire        cpu_wr,
     input  wire [13:0] cpu_addr,
     input  wire [31:0] cpu_wdata,
+    output wire        active,         // sfondo acceso (le tribune di stands_render ci stanno sopra)
     output reg         px_on = 1'b0,   // sfondo acceso e pixel con un colore
     output reg  [23:0] px_rgb = 24'd0
 );
@@ -56,6 +57,7 @@ reg        on = 1'b0;
 always @(posedge clk)
     if (ce_pix && hc == 9'd0 && vc == 9'd261)
         on <= on_c;
+assign active = on;
 
 reg [31:0] word;
 reg [2:0]  nib;

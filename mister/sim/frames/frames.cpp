@@ -366,6 +366,7 @@ int main(int argc, char** argv) {
     top.jukebox = jb_test;
     top.bg_level = 3;                         // OSD: sfondo al 75% e campo al laser (i default)
     top.laser_field = 1;
+    top.stands_on = 1;                        // OSD: tribune e vetro accesi (il default)
     top.upright = upright || arg == "up" || arg == "cdup" || arg == "winup" || arg == "perfectup";
     top.joy0 = top.joy1 = 0;
     top.ps2_key = 0;
@@ -383,6 +384,9 @@ int main(int argc, char** argv) {
     top.reset = 1;   // come il MiSTer al caricamento del core: l'auto-test deve comparire lo stesso
 
     std::vector<uint8_t> frame(W * H * 3, 0);
+    // le sole tribune (stands_render), per confrontarle con quelle del PC: st_<nome>.ppm accanto
+    // alle foto, con il frame e il colore (rust/game/src/stands.rs, test stands_reference)
+    std::vector<uint8_t> stands(W * H * 3, 0);
     // "nvram": file da mandare (download) o da rileggere (upload), un byte ogni 16 cicli dopo 16 cicli
     // di attesa; byte riletti, immagine iniziale riletta, esito
     const std::vector<NvEntry> nv_table = {{"ACE", 98765, 8}, {"BOB", 87654, 6}, {"CY ", 76543, 6},
@@ -673,6 +677,9 @@ int main(int argc, char** argv) {
             const uint32_t c = top.rgb;
             uint8_t* p = &frame[(vc * W + hc) * 3];
             p[0] = c >> 16; p[1] = c >> 8; p[2] = c;
+            const uint32_t s = r->pong_top__DOT__stands__DOT__px_on ? r->pong_top__DOT__stands__DOT__px_rgb : 0;
+            uint8_t* q = &stands[(vc * W + hc) * 3];
+            q[0] = s >> 16; q[1] = s >> 8; q[2] = s;
         }
         // canali del player del SID: 0-2 la canzone, 3 gli effetti (dal frame 302: la canzone del
         // titolo si ferma al passo del player dopo il muto)
@@ -1844,6 +1851,17 @@ int main(int argc, char** argv) {
                 std::fprintf(f, "P6\n%d %d\n255\n", W, H);
                 std::fwrite(frame.data(), 1, frame.size(), f);
                 std::fclose(f);
+                if (r->pong_top__DOT__glass_on) {
+                    const std::string st = std::string("st_") + name;
+                    FILE* g = std::fopen(st.c_str(), "wb");
+                    std::fprintf(g, "P6\n%d %d\n255\n", W, H);
+                    std::fwrite(stands.data(), 1, stands.size(), g);
+                    std::fclose(g);
+                    std::printf("%s: tribune frame %d colore %06X luce %d punto %d df %d da sinistra %d\n", st.c_str(),
+                                int(r->pong_top__DOT__stands__DOT__f16), unsigned(r->pong_top__DOT__st_acc),
+                                int(r->pong_top__DOT__st_fade), int(r->pong_top__DOT__stands__DOT__had_point),
+                                int(r->pong_top__DOT__stands__DOT__df), int(r->pong_top__DOT__stands__DOT__from_left));
+                }
             }
             if (warp_test && (warp || warp_end)) warp_f++;
             // moneta e start come pressioni di un frame sul joystick 1 (bit 9 e 8)

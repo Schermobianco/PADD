@@ -74,6 +74,7 @@ module pong_top #(
     input  wire        attract_mute,   // attract e demo senza suoni (gettone e Start si sentono)
     input  wire [2:0]  bg_level,       // sfondi degli avversari: intensità in quarti (4 = 100%, 0 = nessuno)
     input  wire        laser_field,    // campo al laser nella scalata di NEXT contro la CPU
+    input  wire        stands_on,      // tribune e vetro nelle partite con lo sfondo (OSD Stands & glass)
     input  wire [3:0]  music_vol,      // volume della musica: passo dell'OSD, 0 = 100% .. 10 = 0% (nessuna canzone)
     input  wire [3:0]  fx_vol,         // volume degli effetti e delle voci, come music_vol
     input  wire        sid_6581,       // filtro del SID: 0 8580, 1 6581
@@ -2228,12 +2229,12 @@ wire   ui_on_b = ui_idx != 8'd0 && ui_class == 2'd1;
 // sfondo degli avversari: l'immagine a 16 colori disegnata dal firmware (rust/mister-ui/src/bg.rs),
 // in partita e a fine partita sui pixel di sfondo del campo, nel JUKEBOX sotto lo schermo a oggetti
 // (lo sfondo del brano)
-wire        bg_px;
+wire        bg_px, bg_active;
 wire [23:0] bg_rgb;
 bg_render backdrop (
     .clk(clk), .clk_cpu(clk_cpu), .ce_pix(ce_pix), .hc(hc), .vc(vc),
     .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata),
-    .px_on(bg_px), .px_rgb(bg_rgb)
+    .active(bg_active), .px_on(bg_px), .px_rgb(bg_rgb)
 );
 wire        bg_show = bg_px && (mode == M_GAME || mode == M_GAME_OVER);
 // colpi di racchetta per lo sfondo del GUARDIAN (un'onda dallo scudo a ogni colpo): quanti, mezza riga
@@ -2358,6 +2359,38 @@ wire        wins_over = mode == M_GAME_OVER && duel && over_age >= 8'd60 && (ove
 // delle capsule del bullet time va solo sullo sfondo nero del campo (gli stessi grigi di pong_render)
 reg flash_q = 1'b0;
 always @(posedge clk) flash_q <= flash_count != 2'd0 || hit_flash;
+
+// Tribune e vetro (OSD Stands & glass, come rust/game/src/stands.rs): dove c'è lo sfondo, le navi
+// tribuna in basso (stands_render, più sotto) e il riflesso degli oggetti nel vetro, in stile Neo Geo:
+// mezzeria, racchette, palla e punteggi di 4 righe sopra e 3 pixel a sinistra, scuri e a scacchi, sui
+// pixel di sfondo. Una memoria di 5 righe col colore degli oggetti (3 bit per canale, 0 = niente): si
+// scrive alla fine del pixel (ce_pix) e si legge all'inizio, 4 righe prima (la riga dopo nel giro).
+wire        st_px;
+wire [23:0] st_rgb;
+wire        glass_on = stands_on && bg_active && (mode == M_GAME || mode == M_GAME_OVER);
+wire        obj_on = (next_opaque && !over_off) || !game_bg;
+wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb;
+wire [2:0]  vm5 = vc % 9'd5;
+wire [10:0] gw_addr = {vm5, 8'd0} + {2'd0, vm5, 6'd0} + {2'd0, hc};          // riga * 320 + colonna
+wire [2:0]  rm5 = (vm5 == 3'd4) ? 3'd0 : vm5 + 3'd1;
+wire [8:0]  hc3 = hc - 9'd3;
+wire [10:0] gr_addr = {rm5, 8'd0} + {2'd0, rm5, 6'd0} + {2'd0, hc3};
+reg  [8:0]  ghost_mem [0:1599];
+reg  [8:0]  ghost_q = 9'd0;
+always @(posedge clk) begin
+    if (ce_pix && hc < 9'd320 && vc < 9'd240)
+        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
+    ghost_q <= ghost_mem[gr_addr];
+end
+// luminosità delle tribune: piena, a metà nel bullet time, in 48 frame a zero col GAME OVER
+wire [4:0]  st_over = (mframe >= 11'd48) ? 5'd0 : 5'd16 - mframe[5:0] / 6'd3;
+wire [4:0]  st_base = over_closes ? st_over : 5'd16;
+wire [4:0]  st_fade = bul_on ? {1'b0, st_base[4:1]} : st_base;
+wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && vc >= 9'd4 && hc >= 9'd3 &&
+                       (hc[0] ^ vc[0]) && ghost_q != 9'd0;
+// il colore dell'oggetto scurito (circa 0,38): 3 bit per canale per 14
+wire [7:0]  ghost_r = ghost_q[8:6] * 8'd14, ghost_g = ghost_q[5:3] * 8'd14, ghost_b = ghost_q[2:0] * 8'd14;
+wire [23:0] ghost_rgb = {ghost_r, ghost_g, ghost_b};
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
 assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
@@ -2370,6 +2403,9 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  ui_on_b ? ui_rgb :
                  (next_opaque && !(next_label && game_ball) && !flash_q && !over_off) ? next_rgb :
                  (game_bg && next_halo != 2'd0) ? halo_rgb :
+                 // il riflesso degli oggetti e le tribune, sotto il vetro
+                 (game_bg && ghost_px) ? ghost_rgb :
+                 (game_bg && st_px) ? st_rgb :
                  // lo sfondo dell'avversario dove il campo è nero
                  (game_bg && bg_show) ? bg_rgb : game_rgb;
 // easter egg: giallo e rosso scambiati sull'uscita, dopo la scelta del renderer
@@ -2548,6 +2584,23 @@ assign audio = (audio_mix[17:15] == 3'b000 || audio_mix[17:15] == 3'b111) ? audi
 // un lampo bianco di 8 frame e, per 60 frame, il nome della nuova forma (morph_age, firmware). Non
 // all'inizio della partita: durante il conto alla rovescia il tipo torna ARCADE senza lampi.
 wire [2:0]  omega_kind = ch_side ? kind0[2:0] : kind1[2:0];
+
+// Tribune (stands_render): accese con lo sfondo, nel suo colore (OMEGA in quello della forma, con
+// l'easter egg il giallo che lo scambio fa rosso); più tenui nel bullet time, si spengono con la
+// mezzeria a GAME OVER (48 frame, come lo sfondo). La ola parte dal lato di chi segna.
+reg  [15:0] st_s0 = 16'd0, st_s1 = 16'd0;
+always @(posedge clk) begin
+    st_s0 <= score0;
+    st_s1 <= score1;
+end
+wire        st_point = mode == M_GAME && (score0 > st_s0 || score1 > st_s1);
+wire [23:0] st_acc = egg ? 24'hFFD225 : (omega_lvl && !duel) ? kind_accent(omega_kind) : kind_accent(laser_kind);
+stands_render stands (
+    .clk(clk), .ce_pix(ce_pix), .hc(hc), .vc(vc),
+    .on(glass_on), .acc(st_acc), .fade(st_fade), .point(st_point), .point_left(score0 > st_s0),
+    .px_on(st_px), .px_rgb(st_rgb)
+);
+
 reg  [2:0]  omega_kind_q = 3'd0;
 reg  [7:0]  morph_age = 8'hFF;
 always @(posedge clk) begin
