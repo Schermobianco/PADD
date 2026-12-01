@@ -40,11 +40,6 @@
 module pong_top #(
     parameter SID_ROM = "rtl/gen/sid_music.hex",
     parameter VOICE_ROM = "rtl/gen/sid_voices.hex",
-    // firmware del processore di pong_logic_rv (tools/gen_mister_fw.py), un file per byte
-    parameter FW_ROM0 = "rtl/gen/pong_fw_b0.hex",
-    parameter FW_ROM1 = "rtl/gen/pong_fw_b1.hex",
-    parameter FW_ROM2 = "rtl/gen/pong_fw_b2.hex",
-    parameter FW_ROM3 = "rtl/gen/pong_fw_b3.hex",
     // finale della CHALLENGE (tools/gen_ending_assets.py): fuochi d'artificio
     parameter ENDING_FW_ROM = "rtl/gen/ending_fw.hex",
     // schermo a oggetti (tools/gen_mister_ui.py): font 8x8 e ROM grafica
@@ -98,8 +93,9 @@ module pong_top #(
     output wire [7:0]  ioctl_din,
     output wire        ioctl_upload_req,
     input  wire        nv_autosave,
-    // grafica nella DDR3 (gfx_ddr.v): il file paddws_gfx.rom (indice 0 del .mra) e la copia nella
-    // finestra dello schermo a oggetti; DDRAM_CLK = clk_cpu
+    // DDR3 (DDRAM_CLK = clk_cpu): i file paddws_fw.rom e paddws_gfx.rom (indice 0 del .mra, gfx_ddr.v),
+    // letti dalla cache L2 della ROM del firmware (rom_cache.v) e copiati nella finestra dello schermo
+    // a oggetti; ddr_arb.v divide la porta fra i due
     output wire        ioctl_wait,
     input  wire        DDRAM_BUSY,
     output wire [7:0]  DDRAM_BURSTCNT,
@@ -282,6 +278,7 @@ wire signed [31:0] ball_dx;
 // schermo a oggetti: registri del firmware (dominio di clk_cpu, vedi ui_render e lo stato delle
 // schermate in fondo al modulo)
 wire        ui_wr;
+wire        bg_stall;                  // scrittura al motore dello sfondo occupato (bg_render)
 wire [13:0] ui_addr;
 wire [31:0] ui_wdata, ui_rdata;
 wire [31:0] scope_rdata;                  // oscilloscopi del SID (sid_scope, più sotto)
@@ -310,10 +307,23 @@ wire [1:0]  demo_new = want_challenge ? DEMO_CHALLENGE : want_next ? DEMO_NEXT :
                        want_evo ? DEMO_EVO : DEMO_CLASSIC;
 wire [2:0]  demo_rung = (seed_counter[24:22] == 3'd7) ? 3'd6 : seed_counter[24:22];   // livello di CHALLENGE
 
+// DDR3 (clk_cpu): file caricato (il processore parte da lì), download in corso, porta della cache L2
+// della ROM del firmware verso ddr_arb (in fondo, con gfx_ddr)
+wire        gfx_ok, ddr_loading;
+wire        rom_busy, rom_rd, rom_ready;
+wire [28:0] rom_addr;
+wire [7:0]  rom_burstcnt;
+wire        win_we, gfx_busy;
+wire [12:0] win_addr;
+wire [31:0] win_data;
+
 // la CPU di sinistra gioca nella demo e in CHALLENGE con il campione a destra (allora con il livello
 // dell'avversario), quella di destra anche contro un giocatore; tutte e due con il joystick
-pong_logic_rv #(.FW_ROM0(FW_ROM0), .FW_ROM1(FW_ROM1), .FW_ROM2(FW_ROM2), .FW_ROM3(FW_ROM3)) logic_core (
+pong_logic_rv logic_core (
     .clk(clk), .clk_cpu(clk_cpu), .rv_reset(reset), .reset(match_reset), .two_players(match_two), .evo_mode(match_evo),
+    .rom_ok(gfx_ok), .rom_flush(ddr_loading),
+    .ddr_busy(rom_busy), .ddr_rd(rom_rd), .ddr_addr(rom_addr), .ddr_burstcnt(rom_burstcnt),
+    .ddr_dout(DDRAM_DOUT), .ddr_dout_ready(rom_ready), .rom_miss(),
     .next_mode(match_next), .loadout0(match_lo0), .loadout1(match_lo1), .kinds(match_kinds), .morph(match_morph),
     .difficulty(match_level), .super_moves(match_supers), .seed(seed_counter),
     .cpu_level0(ch_cpu_left ? match_cpu_level : {2'd0, match_level}), .cpu_level1(match_cpu_level),
@@ -335,7 +345,8 @@ pong_logic_rv #(.FW_ROM0(FW_ROM0), .FW_ROM1(FW_ROM1), .FW_ROM2(FW_ROM2), .FW_ROM
     .pad0_motion(pad0_motion), .pad1_motion(pad1_motion), .pad0_h(pad0_h), .pad1_h(pad1_h),
     .sup(sup), .ghost_hide(ghost_hide), .super0(super0), .super1(super1), .ball_dx(ball_dx),
     .tick(logic_tick), .tick_input(), .tick_special(), .fw_panic(),
-    .ui_wr(ui_wr), .ui_addr(ui_addr), .ui_wdata(ui_wdata), .ui_rdata(ui_rdata), .ui_sdata(scope_rdata)
+    .ui_wr(ui_wr), .ui_addr(ui_addr), .ui_wdata(ui_wdata), .ui_rdata(ui_rdata), .ui_sdata(scope_rdata),
+    .ui_stall(bg_stall)
 );
 
 // --------------------------------------------------- scelta dei bonus (NEXT)
@@ -2187,14 +2198,15 @@ next_render next_draw (
 // finale della CHALLENGE: parti, scritte, timbri e fuochi; le racchette della sfilata sono di next_render
 wire [23:0] end_rgb;
 // (fuochi d'artificio; scritte, KO e sfilata dallo schermo a oggetti)
-// Dopo OMEGA battuto, prima del finale la sua racchetta che si spezza (Part::Shatter di
-// ending_ui.rs, SHATTER_FRAMES frame, disegnata dal firmware con shat_f): ending_render parte dopo
-localparam [8:0] SHATTER_FRAMES = 9'd240;
+// Dopo OMEGA battuto, prima del finale la sua fine speciale (Part::Unplug di ending_ui.rs: la spina
+// strappata e il rack che si spegne, UNPLUG_FRAMES frame, disegnati dal firmware nello sfondo con
+// shat_f): ending_render parte dopo
+localparam [8:0] UNPLUG_FRAMES = 9'd420;
 reg  [8:0]  shat_f = 9'd0;
 always @(posedge clk)
     if (mode != M_ENDING) shat_f <= 9'd0;
-    else if (frame_start && omega_won && shat_f != SHATTER_FRAMES) shat_f <= shat_f + 9'd1;
-wire        end_go = mode == M_ENDING && (!omega_won || shat_f == SHATTER_FRAMES);
+    else if (frame_start && omega_won && shat_f != UNPLUG_FRAMES) shat_f <= shat_f + 9'd1;
+wire        end_go = mode == M_ENDING && (!omega_won || shat_f == UNPLUG_FRAMES);
 reg         end_q = 1'b0;
 always @(posedge clk) end_q <= end_go;
 wire [31:0] end_seq;
@@ -2233,7 +2245,7 @@ wire        bg_px, bg_active;
 wire [23:0] bg_rgb;
 bg_render backdrop (
     .clk(clk), .clk_cpu(clk_cpu), .ce_pix(ce_pix), .hc(hc), .vc(vc),
-    .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata),
+    .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata), .ui_front(ui_status[0]), .stall(bg_stall),
     .active(bg_active), .px_on(bg_px), .px_rgb(bg_rgb)
 );
 wire        bg_show = bg_px && (mode == M_GAME || mode == M_GAME_OVER);
@@ -2250,19 +2262,33 @@ always @(posedge clk)
         bg_hit_left <= ball_vx > 0;
     end
 
-// grafica nella DDR3: caricamento all'avvio e copia nella finestra di ui_render (gfx_ddr.v)
-wire        win_we, gfx_busy, gfx_ok;
-wire [12:0] win_addr;
-wire [31:0] win_data;
+// DDR3: caricamento all'avvio e copia della grafica nella finestra di ui_render (gfx_ddr.v); la porta
+// è divisa con la cache L2 della ROM del firmware (in pong_logic_rv) da ddr_arb
+wire        g_busy, g_rd, g_we, g_ready;
+wire [7:0]  g_burstcnt, g_be;
+wire [28:0] g_addr;
+wire [63:0] g_din;
 gfx_ddr gfx (
     .clk_sys(clk), .clk_cpu(clk_cpu), .reset(reset),
     .ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr),
     .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(ioctl_wait),
     .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata), .dma_busy(gfx_busy), .gfx_ok(gfx_ok),
+    .loading(ddr_loading),
     .win_we(win_we), .win_addr(win_addr), .win_data(win_data),
+    .DDRAM_BUSY(g_busy), .DDRAM_BURSTCNT(g_burstcnt), .DDRAM_ADDR(g_addr),
+    .DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(g_ready), .DDRAM_RD(g_rd),
+    .DDRAM_DIN(g_din), .DDRAM_BE(g_be), .DDRAM_WE(g_we)
+);
+
+ddr_arb ddr (
+    .clk(clk_cpu),
+    .m0_busy(rom_busy), .m0_burstcnt(rom_burstcnt), .m0_addr(rom_addr), .m0_rd(rom_rd),
+    .m0_din(64'd0), .m0_be(8'hFF), .m0_we(1'b0), .m0_dout_ready(rom_ready),
+    .m1_busy(g_busy), .m1_burstcnt(g_burstcnt), .m1_addr(g_addr), .m1_rd(g_rd),
+    .m1_din(g_din), .m1_be(g_be), .m1_we(g_we), .m1_dout_ready(g_ready),
     .DDRAM_BUSY(DDRAM_BUSY), .DDRAM_BURSTCNT(DDRAM_BURSTCNT), .DDRAM_ADDR(DDRAM_ADDR),
-    .DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD),
-    .DDRAM_DIN(DDRAM_DIN), .DDRAM_BE(DDRAM_BE), .DDRAM_WE(DDRAM_WE)
+    .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD), .DDRAM_DIN(DDRAM_DIN), .DDRAM_BE(DDRAM_BE),
+    .DDRAM_WE(DDRAM_WE)
 );
 
 // classifica per la NVRAM
@@ -2395,8 +2421,9 @@ wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 
 wire [23:0] rgb_mix;
 assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                      ((jb_on && ui_idx == 8'd0 && bg_px) ? bg_rgb : ui_full) :
-                 // finale: lo schermo a oggetti sopra i fuochi d'artificio
-                 (mode == M_ENDING) ? ((ui_idx != 8'd0) ? ui_rgb : end_rgb) :
+                 // finale: lo schermo a oggetti sopra i fuochi d'artificio; nella fine di OMEGA lo
+                 // sfondo (le sue illustrazioni)
+                 (mode == M_ENDING) ? ((ui_idx != 8'd0) ? ui_rgb : bg_px ? bg_rgb : end_rgb) :
                  // partita, demo e fine partita: le scritte dello schermo a oggetti secondo la classe
                  // (A sopra tutto tranne il lampo, B sopra le aggiunte di NEXT, C dentro pong_render)
                  (ui_on_a && !flash_q) ? ui_rgb :
@@ -2570,12 +2597,16 @@ pong_sid #(.ROM_FILE(SID_ROM), .VOICE_FILE(VOICE_ROM)) sid (
 );
 
 // Uscita: il SID (con il nome dell'avversario già nel suo volume, $D418) più le voci di partita a 4
-// bit tenute (±16.384: sopra effetti e musica del SID) per il volume degli effetti (fx_gain / 64), con
-// entrambi i filtri. Somma a 18 bit e saturazione.
+// bit tenute (±16.384: sopra effetti e musica del SID) e il boato del pubblico (crowd.v, più sotto con
+// le tribune), tutti e due per il volume degli effetti (fx_gain / 64), con entrambi i filtri. Somma a
+// 20 bit e saturazione.
+wire signed [17:0] crowd_sample;
 wire signed [17:0] call_add = (($signed({1'b0, call_level}) - 18'sd8) * $signed({1'b0, fx_gain})) <<< 5;
-wire signed [17:0] audio_mix = {{2{sid_sample[15]}}, sid_sample} + call_add;
-assign audio = (audio_mix[17:15] == 3'b000 || audio_mix[17:15] == 3'b111) ? audio_mix[15:0] :
-               {audio_mix[17], {15{~audio_mix[17]}}};
+wire signed [25:0] crowd_mul = crowd_sample * $signed({1'b0, fx_gain});
+wire signed [19:0] crowd_add = crowd_mul[25:6];
+wire signed [19:0] audio_mix = {{4{sid_sample[15]}}, sid_sample} + {{2{call_add[17]}}, call_add} + crowd_add;
+assign audio = (audio_mix[19:15] == 5'b00000 || audio_mix[19:15] == 5'b11111) ? audio_mix[15:0] :
+               {audio_mix[19], {15{~audio_mix[19]}}};
 
 // ------------------------------------------------------------- OMEGA in partita
 //
@@ -2599,6 +2630,11 @@ stands_render stands (
     .clk(clk), .ce_pix(ce_pix), .hc(hc), .vc(vc),
     .on(glass_on), .acc(st_acc), .fade(st_fade), .point(st_point), .point_left(score0 > st_s0),
     .px_on(st_px), .px_rgb(st_rgb)
+);
+
+// boato del pubblico a ogni punto con le tribune accese (come il PC: non nella demo, che non è M_GAME)
+crowd roar (
+    .clk(clk), .reset(reset), .trigger(st_point && glass_on), .sample(crowd_sample)
 );
 
 reg  [2:0]  omega_kind_q = 3'd0;

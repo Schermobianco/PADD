@@ -3,6 +3,9 @@
 // le parole di stato con trace_state.hex e i comandi effettivi (CPU comprese) con trace_input.hex.
 // Misura i cicli di clk (20 MHz) di ogni tick (da `step` a `busy` basso) e di 4 tick di fila (un
 // frame); il processore gira a `--ratio` volte clk (3 = 60 MHz, il core; 2 = 40 MHz, il ripiego).
+// Il codice del firmware è nella DDR3 (../ddr3_model.h, con rtl/gen/paddws_fw.rom già caricato):
+// i tempi comprendono le righe che la cache L2 della ROM (rom_cache.v) deve leggere da lì. Qui gira
+// solo la logica, senza le schermate che nel core le tolgono righe dalle cache tra un frame e l'altro.
 //
 // Uso: tb_rv.exe [--ticks N] [--ratio 3|2] [--cpu-sides N] [--misses] TRACCIA...   (vedi rv.ps1)
 
@@ -19,6 +22,7 @@
 
 #include "Vtb_rv_top.h"
 #include "verilated.h"
+#include "../ddr3_model.h"
 
 double sc_time_stamp() { return 0; }
 
@@ -70,9 +74,19 @@ static bool g_count_miss = false;
 // cicli di clk_cpu per ciclo di clk (60 MHz / 20 MHz; 2 per il ripiego a 40 MHz)
 static int g_ratio = 3;
 
+// ROM del firmware (rtl/gen/paddws_fw.rom, dalla cartella di tb_rv.exe)
+static std::vector<uint8_t> g_rom;
+
 struct Sim {
     Vtb_rv_top top;
+    Ddr3Model ddr;
     long long cycles = 0;   // cicli di clk (20 MHz)
+    Sim() {
+        ddr.preload(g_rom, 0);
+        top.rom_ok = 1;
+        top.ddr_busy = 0;
+        top.ddr_dout_ready = 0;
+    }
     // un ciclo di clk: 2 * ratio mezzi periodi di clk_cpu; clk scende a metà e sale alla fine, con i
     // fronti allineati a quelli di clk_cpu (come le uscite della stessa PLL)
     void tick() {
@@ -80,7 +94,9 @@ struct Sim {
             top.clk_cpu = (k % 2 == 0);
             if (k == g_ratio) top.clk = 0;
             if (k == 2 * g_ratio) top.clk = 1;
+            if (top.clk_cpu) ddr.sample(top.ddr_rd, false, top.ddr_addr, top.ddr_burstcnt, 0);
             top.eval();
+            if (top.clk_cpu) ddr.edge(top.ddr_busy, top.ddr_dout_ready, top.ddr_dout);
             if (g_count_miss && (k % 2 == 1) && top.irefill_start) g_miss[top.irefill_addr & ~31u]++;
         }
         cycles++;
@@ -100,6 +116,11 @@ int main(int argc, char** argv) {
         else if (a == "--cpu-sides" && i + 1 < argc) force_sides = std::atoi(argv[++i]);
         else if (a == "--ratio" && i + 1 < argc) g_ratio = std::atoi(argv[++i]);
         else if (a[0] != '+') dirs.push_back(a);
+    }
+    g_rom = read_file("../../rtl/gen/paddws_fw.rom");
+    if (g_rom.empty()) {
+        std::printf("manca rtl/gen/paddws_fw.rom\n");
+        return 1;
     }
     int failed = 0;
     long long worst_tick = 0, worst_frame = 0;
@@ -159,7 +180,7 @@ int main(int argc, char** argv) {
         const long long boot = s.cycles - boot_from;
 
         const uint32_t b_ir = top.n_irefill, b_irc = top.c_irefill, b_dr = top.n_drefill, b_drc = top.c_drefill,
-                       b_dw = top.n_dwrite, b_io = top.n_io;
+                       b_dw = top.n_dwrite, b_io = top.n_io, b_l2 = top.n_l2miss;
         const long long n = (max_ticks >= 0 && max_ticks < (long long)t.inputs.size()) ? max_ticks : t.inputs.size();
         long long max_c = 0, max_at = 0, sum_c = 0, frame = 0;
         long long win[4] = {0, 0, 0, 0};
@@ -233,9 +254,10 @@ int main(int argc, char** argv) {
         std::printf("  frame (4 tick allineati): peggiore %lld cicli, oltre il budget %lld su %lld\n", frame_worst,
                     frames_over, frames_total);
         std::printf("  per tick: riempimenti cache istruzioni %.1f (%.1f cicli), dati %.1f (%.1f cicli), scritture in RAM %.1f, "
-                    "accessi ai registri %.1f\n",
+                    "accessi ai registri %.1f, righe dalla DDR3 %.2f\n",
                     double(top.n_irefill - b_ir) / n, double(top.c_irefill - b_irc) / n, double(top.n_drefill - b_dr) / n,
-                    double(top.c_drefill - b_drc) / n, double(top.n_dwrite - b_dw) / n, double(top.n_io - b_io) / n);
+                    double(top.c_drefill - b_drc) / n, double(top.n_dwrite - b_dw) / n, double(top.n_io - b_io) / n,
+                    double(top.n_l2miss - b_l2) / n);
         if (max_c > worst_tick) { worst_tick = max_c; worst_name = t.name; }
         worst_frame = std::max(worst_frame, frame);
     }

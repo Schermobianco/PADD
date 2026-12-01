@@ -3,7 +3,9 @@
 //
 // Il firmware scrive, per ogni frame, una lista di al più 128 oggetti, una RAM di caratteri e una
 // tabella delle righe nel banco nascosto, poi chiede lo scambio: il motore scambia i banchi all'inizio
-// della riga 261, prima di disegnare la riga 0, e solo se il firmware ha finito (niente strappi).
+// della riga 261, prima di disegnare la riga 0, o della riga 240 (inizio del vblank), e solo se il
+// firmware ha finito (niente strappi). Con la 240 un frame finito durante lo schermo si scambia prima
+// della foto dello stato dopo (che arriva dopo i tick): il firmware non deve saltarla.
 // Il motore gira a 60 MHz (`clk_cpu`): durante la riga L-1 pulisce e disegna la riga L in un line
 // buffer, un pixel per ciclo (circa 3.800 cicli per riga, più di dieci volte lo schermo), nell'ordine
 // della lista: l'ultimo oggetto sta sopra. La parte video (20 MHz) legge il pixel al ciclo del
@@ -222,7 +224,7 @@ always @(posedge clk_cpu) begin
         // nuova riga: si ricomincia anche se la precedente non era finita (non deve succedere)
         go_seen <= go_d;
         line <= go_line;
-        if (go_line == 9'd0 && flip_req) begin
+        if ((go_line == 9'd0 || go_line == 9'd241) && flip_req) begin
             front <= ~front;
             flip_req <= 1'b0;
         end

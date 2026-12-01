@@ -1,8 +1,10 @@
 //! Mappa della memoria e dei registri tra il firmware e `mister/rtl/pong_logic_rv.v`.
 //!
-//! - RAM (BRAM) da `RAM_BASE`: codice, costanti, dati e stack, caricata dalla sintesi
-//!   (`mister/rtl/gen/pong_fw_b*.hex`). Il bit 31 dell'indirizzo a zero: la cache dati del
-//!   VexRiscv la tratta come memoria.
+//! - ROM da `ROM_BASE`: codice e costanti, nella DDR3. Il `.mra` carica il file
+//!   `mister/rtl/gen/paddws_fw.rom` all'avvio e il processore parte solo dopo; le righe lette passano
+//!   dalla cache L2 di `mister/rtl/rom_cache.v`. Il firmware non ci scrive.
+//! - RAM (BRAM) da `RAM_BASE`: `.bss` e stack (azzerati e scritti dal firmware).
+//!   Il bit 31 dell'indirizzo a zero per tutte e due: le cache del VexRiscv le trattano come memoria.
 //! - Registri da `IO_BASE` (bit 31 a uno: accessi senza cache), una parola da 32 bit ciascuno.
 //!   Le letture danno i comandi dell'HDL, le scritture lo stato della partita.
 //!
@@ -13,10 +15,18 @@
 //! arrivata durante un tick annulla quel tick: `busy` resta alto finché il firmware non ha
 //! preparato la nuova partita.
 
-/// Inizio della RAM.
-pub const RAM_BASE: u32 = 0x0000_0000;
-/// Dimensione della RAM in byte (codice, dati e stack): la stessa di `pong_logic_rv.v`.
-pub const RAM_SIZE: u32 = 160 * 1024;
+/// Inizio della ROM (codice e costanti nella DDR3).
+pub const ROM_BASE: u32 = 0x0000_0000;
+/// Dimensione della ROM in byte: il file `paddws_fw.rom` è lungo così, la grafica della DDR3 viene
+/// dopo (`gfx_ddr.v`). Come `link.x` e `FW_ROM_BYTES` di `pong_fw.vh`.
+pub const ROM_SIZE: u32 = 512 * 1024;
+/// Inizio della RAM (BRAM di `pong_logic_rv.v`): subito dopo la ROM, così l'HDL la riconosce dal bit 19
+/// dell'indirizzo.
+pub const RAM_BASE: u32 = ROM_BASE + ROM_SIZE;
+/// Dimensione della RAM in byte (`.bss` e stack): la stessa di `pong_logic_rv.v` e di `link.x`.
+pub const RAM_SIZE: u32 = 32 * 1024;
+/// Fine della RAM: lo stack parte da qui.
+pub const RAM_END: u32 = RAM_BASE + RAM_SIZE;
 /// Inizio dei registri.
 pub const IO_BASE: u32 = 0xF000_0000;
 /// Registri dello schermo a oggetti e dello stato delle schermate (`paddws_mister_ui::map`, in

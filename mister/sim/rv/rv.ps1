@@ -21,7 +21,7 @@ if ($git) { $env:PATH += ";" + (Join-Path (Split-Path (Split-Path $git.Source)) 
 function Build([int]$hz) {
     $out = & verilator_bin --cc --exe --public-ignore -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style `
         "-GTICK_HZ=$hz" "-I../../rtl/gen" --top-module tb_rv_top --Mdir "obj$hz" -o tb_rv.exe `
-        tb_rv_top.v ../../rtl/pong_logic_rv.v ../../rtl/vexriscv/VexRiscv.v `
+        tb_rv_top.v ../../rtl/pong_logic_rv.v ../../rtl/rom_cache.v ../../rtl/vexriscv/VexRiscv.v `
         tb_rv.cpp 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) { $out; return $false }
     $out = & mingw32-make -s -C "obj$hz" -j8 -f Vtb_rv_top.mk OPT_FAST=-O2 OPT_SLOW=-O1 OPT_GLOBAL=-O2 2>&1 |

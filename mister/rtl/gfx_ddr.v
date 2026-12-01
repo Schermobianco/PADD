@@ -1,9 +1,14 @@
-// Grafica nella DDR3: i ritratti grandi e medi e le astronavi (tools/gen_mister_ui.py, file
-// paddws_gfx.rom) non stanno nelle M10K ma nella DDR3 della DE10-Nano.
+// Caricamento della DDR3 e grafica dei personaggi. Nella DDR3 della DE10-Nano stanno la ROM del
+// firmware (tools/gen_mister_fw.py, file paddws_fw.rom: codice e costanti del processore, letti da
+// rom_cache.v) e, subito dopo, i ritratti grandi e medi e le astronavi (tools/gen_mister_ui.py, file
+// paddws_gfx.rom), che non stanno nelle M10K.
 //
-// Caricamento: il .mra fa caricare il file all'avvio del core (ioctl, indice 0): i byte arrivano nel
-// dominio di clk_sys, uno per impulso di ioctl_wr; ogni 8 byte (una parola a 64 bit) si scrive nella
-// DDR3, e intanto ioctl_wait ferma il prossimo byte. Finito il caricamento `gfx_ok` resta alto.
+// Caricamento: il .mra fa caricare i due file all'avvio del core, uno dopo l'altro come un file solo
+// (ioctl, indice 0; paddws_fw.rom è lungo sempre FW_ROM_BYTES, quindi la grafica comincia sempre lì):
+// i byte arrivano nel dominio di clk_sys, uno per impulso di ioctl_wr; ogni 8 byte (una parola a 64
+// bit) si scrive nella DDR3, e intanto ioctl_wait ferma il prossimo byte. Finito il caricamento
+// `gfx_ok` resta alto: il processore parte solo da lì (pong_logic_rv, `rom_ok`). `loading` è alto
+// mentre arriva il file (la cache L2 della ROM si svuota).
 //
 // Copia (DMA): il firmware delle schermate (rust/mister-ui, `Win`) scrive nei registri a 0xE00 dello
 // schermo a oggetti la sorgente (parola a 32 bit nel file), la destinazione (parola nella finestra
@@ -12,7 +17,8 @@
 // bit bassi): da una lettura si scrivono nella finestra una o due parole.
 //
 // Tutto nel dominio di clk_cpu (60 MHz), come la finestra e il firmware; DDRAM_CLK = clk_cpu. Il file
-// sta da 0x3000_0000 (l'inizio della DDR3 riservata ai core).
+// sta da 0x3000_0000 (l'inizio della DDR3 riservata ai core). La porta della DDR3 è condivisa con la
+// cache della ROM attraverso ddr_arb.v.
 
 `timescale 1ns / 1ps
 
@@ -37,6 +43,7 @@ module gfx_ddr (
     input  wire [31:0] cpu_wdata,
     output wire        dma_busy,
     output reg         gfx_ok = 1'b0,
+    output wire        loading,
 
     // scrittura nella finestra di ui_render
     output reg         win_we = 1'b0,
@@ -55,7 +62,10 @@ module gfx_ddr (
     output reg         DDRAM_WE = 1'b0
 );
 
-localparam [28:0] BASE = 29'h0600_0000;   // 0x3000_0000 / 8
+`include "pong_fw.vh"
+
+localparam [28:0] BASE = 29'h0600_0000;   // 0x3000_0000 / 8: inizio del file (la ROM del firmware)
+localparam [28:0] GFX_BASE = BASE + FW_ROM_BYTES / 8;   // la grafica, dopo la ROM
 localparam [7:0]  INDEX = 8'd0;           // indice del file nel .mra
 
 assign DDRAM_BURSTCNT = 8'd1;
@@ -92,6 +102,7 @@ end
 
 // ioctl_wait nel dominio di clk_sys (clock legati): fermo finché la parola non è scritta
 always @(posedge clk_sys) ioctl_wait <= wr_pend;
+assign loading = dl_q2;
 
 // ------------------------------------------------------------------ copia e accesso alla DDR3
 
@@ -130,7 +141,7 @@ always @(posedge clk_cpu) begin
                 DDRAM_WE <= 1'b1;
                 state <= S_WRITE;
             end else if (cnt != 14'd0 && gfx_ok && !reset) begin
-                DDRAM_ADDR <= BASE + {10'd0, src[19:1]};
+                DDRAM_ADDR <= GFX_BASE + {10'd0, src[19:1]};
                 DDRAM_RD <= 1'b1;
                 state <= S_READ;
             end

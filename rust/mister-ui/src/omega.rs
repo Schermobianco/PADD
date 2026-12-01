@@ -1,15 +1,14 @@
 //! OMEGA, il boss segreto dopo la scala (rust/game/src/challenge_ui.rs, next_ui.rs, scope.rs): l'allarme
 //! prima della presentazione, la rete che segue la voce 2 del SID, il nome della forma nuova a ogni
-//! trasformazione, la racchetta che si spezza prima del finale speciale.
+//! trasformazione, DISCONNECTED nella fine speciale (le due illustrazioni le disegna lo sfondo, bg.rs).
 //!
 //! La racchetta rossa in partita, il suo lampo e la rete stessa sono di next_render e pong_render:
 //! qui si calcolano solo gli spostamenti dei trattini (scritti in pong_top, `map::NET`).
 
 use crate::assets::{IMG_NAME, IMG_WARNING};
-use crate::dl::{CLASS_A, CLASS_C, Dl, Kind, Obj};
+use crate::dl::{CLASS_A, CLASS_C, Dl, text_w};
 use crate::map;
-use crate::cast::plain_paddle;
-use crate::pal::{BLACK, RED, TL, WHITE};
+use crate::pal::{BLACK, TL, TL_OMEGA};
 use crate::regs::{Omega, Regs};
 
 const W: i32 = 320;
@@ -167,70 +166,22 @@ pub fn morph_name(r: &Regs, o: &Omega, d: &mut Dl, cpu_left: bool) {
 
 // ------------------------------------------------------------------ finale speciale
 
-/// La racchetta di OMEGA che si spezza (Part::Shatter di ending_ui.rs, 240 frame): trema con lampi
-/// sempre più fitti, a SHATTER_AT diventa bianca per 8 frame, poi le sette racchette della scala si
-/// allontanano dal centro in tutte le direzioni, con qualche scheggia.
-const SHATTER_AT: i32 = 72;
-const SHATTER_FLASH: i32 = 8;
-pub const SHATTER: i32 = 240;
-/// Direzioni delle sette racchette (seno e coseno su 256, da -90 gradi, un settimo di giro l'una).
-const DIRS: [(i32, i32); 7] = [
-    (0, -256),
-    (200, -160),
-    (250, 57),
-    (111, 231),
-    (-111, 231),
-    (-250, 57),
-    (-200, -160),
-];
-/// Tipi della scala, nell'ordine dei livelli (PaddleKind).
-const LADDER: [u32; 7] = [0, 3, 2, 1, 4, 5, 6];
+/// Fine di OMEGA battuto (Part::Unplug di ending_ui.rs, 7 s): le due illustrazioni le disegna lo sfondo
+/// (bg.rs, `Bg::unplug`), qui solo DISCONNECTED, scritto un carattere ogni 3 frame nel viola di OMEGA
+/// dopo che il rack si è spento.
+pub const UNPLUG: i32 = 420;
+/// Frame in cui la presa lascia il posto al rack, e quello in cui comincia DISCONNECTED.
+pub const RACK_AT: i32 = 108;
+const DISCONNECTED_AT: i32 = RACK_AT + 192;
 
 #[inline(never)]
-pub fn shatter(o: &Omega, d: &mut Dl) {
+pub fn unplug(o: &Omega, d: &mut Dl) {
     let at = o.shatter;
-    d.class = CLASS_A;
-    d.rect(0, 0, W, 240, BLACK);
-    let (cx, cy) = (W / 2, 120);
-    // le racchette guardano a sinistra; OMEGA rossa (o viola), bianca nei lampi
-    let pad = |d: &mut Dl, kind: u32, x: i32, y: i32, omega: bool| plain_paddle(d, kind, x, y, false, omega);
-    if at < SHATTER_AT + SHATTER_FLASH {
-        // trema avanti e indietro, di più verso la fine, con lampi sempre più fitti
-        let k = at.min(SHATTER_AT);
-        let dx = if at % 4 < 2 { 1 } else { -1 } * ((3 * k + SHATTER_AT / 2) / SHATTER_AT);
-        let every = (16 - 12 * k / SHATTER_AT).max(2);
-        let lit = at >= SHATTER_AT || (at > 24 && at % every == 0);
-        pad(d, 0, cx + dx, cy, !lit);
+    if at < DISCONNECTED_AT {
         return;
     }
-    // escono in fretta e rallentano: d = 1 - (1 - k)^2, k da 0 a 1 (su 256)
-    let k = ((at - SHATTER_AT - SHATTER_FLASH) * 256 / (SHATTER - SHATTER_AT - SHATTER_FLASH)).min(256);
-    let dd = 256 - (((256 - k) * (256 - k)) >> 8);
-    let reach = 240;
-    for (i, &(sx, sy)) in DIRS.iter().enumerate() {
-        let x = cx + sx * reach / 256 * dd / 256;
-        let y = cy + sy * reach / 256 * dd / 256 * 4 / 5;
-        pad(d, LADDER[i], x, y, false);
-    }
-    // schegge: quadratini più veloci, che si diradano (rossi e bianchi)
-    let mut seed = 0x0E6A_0001u32;
-    for i in 0..24 {
-        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
-        let a = (seed >> 16) as i32 & 0xFF;
-        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
-        let speed = 154 + ((seed >> 16) as i32 & 0xFF) * 204 / 256;
-        // direzione: un punto del giro su 256 passi, seno e coseno a tratti dalla tabella delle sette
-        let (sx, sy) = DIRS[(a * 7 / 256) as usize];
-        let dist = reach * 13 / 10 * speed / 256 * dd / 256;
-        let alive = (256 - k) * 24 / 256 > i || (at & 1 == 0 && i < 4);
-        if alive {
-            let c = if i % 3 == 0 { WHITE } else { RED };
-            let x = cx + sx * dist / 256 + (a & 15) - 8;
-            let y = cy + sy * dist / 256 + ((a >> 4) & 15) - 8;
-            let mut ob = Obj::new(Kind::Rect, x - 1, y - 1, 3, 3);
-            ob.ca = c;
-            ob.class = d.class;
-            d.push(&ob);
-        }
-    }
+    let t = b"DISCONNECTED";
+    let n = (((at - DISCONNECTED_AT) / 3) as usize).min(t.len());
+    d.class = CLASS_A;
+    d.text((W - text_w(t)) / 2, 218, &t[..n], TL_OMEGA + 4, 0);
 }

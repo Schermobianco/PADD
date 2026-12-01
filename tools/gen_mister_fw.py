@@ -1,10 +1,12 @@
-"""Compila il firmware RISC-V del core MiSTer (rust/mister-fw) e scrive l'immagine della BRAM.
+"""Compila il firmware RISC-V del core MiSTer (rust/mister-fw) e scrive l'immagine della ROM.
 
 Uscite in mister/rtl/gen/ (vanno nel repository, così la sintesi non richiede Rust):
-  pong_fw_b0.hex .. pong_fw_b3.hex  un file per byte della parola (b0 = bit 0-7), un byte per
-                                    riga, dall'indirizzo 0: le quattro BRAM da 8 bit di
-                                    rtl/pong_logic_rv.v, caricate con $readmemh
-  pong_fw.vh                        dimensioni (RAM, immagine, .bss) e impronta dei sorgenti
+  paddws_fw.rom  codice e costanti (la ROM del firmware, dall'indirizzo 0), lungo esattamente
+                 ROM_BYTES (il resto a zero): il .mra lo carica nella DDR3 prima di paddws_gfx.rom,
+                 che quindi comincia sempre allo stesso posto (rtl/gfx_ddr.v). Il processore lo legge
+                 attraverso la cache L2 di rtl/rom_cache.v; .bss e stack stanno nella BRAM di
+                 rtl/pong_logic_rv.v (RAM_BYTES), subito dopo la ROM negli indirizzi
+  pong_fw.vh     dimensioni (ROM, RAM, immagine, .bss) e impronta dei sorgenti
 
 L'impronta è uno SHA-256 dei sorgenti che entrano nel firmware (rust/core, rust/mister-fw tranne il
 banco di prova, il profilo del workspace senza la versione), con i fine riga normalizzati: non
@@ -37,9 +39,11 @@ OUT = ROOT / "mister" / "rtl" / "gen"
 TARGET = "riscv32im-unknown-none-elf"
 ELF = RUST / "target" / TARGET / "fw" / "paddws-mister-fw"
 
-RAM_BYTES = 160 * 1024
-# spazio minimo per lo stack sopra .bss: il picco misurato da paddws-fw-sim (6,8 KB per la logica,
-# 12 KB per le schermate di rust/mister-ui, `--ui`) con un margine
+ROM_BYTES = 512 * 1024
+RAM_BYTES = 32 * 1024
+RAM_BASE = ROM_BYTES
+# spazio minimo per lo stack sopra .bss: il picco misurato da paddws-fw-sim (7,7 KB per la logica,
+# 8,8 KB per le schermate di rust/mister-ui con `--ui`, nella 4.8) con un margine
 STACK_MIN = 16 * 1024
 
 
@@ -66,15 +70,17 @@ def fingerprint() -> str:
 
 
 def check_ram_size() -> None:
-    """La RAM deve avere la stessa dimensione nello script del linker e nella mappa dei registri."""
+    """ROM e RAM devono avere le stesse dimensioni nello script del linker e nella mappa dei registri."""
     link = (FW / "link.x").read_text(encoding="utf-8")
-    m = re.search(r"LENGTH\s*=\s*(\d+)K", link)
-    if not m or int(m.group(1)) * 1024 != RAM_BYTES:
-        sys.exit(f"link.x: la RAM deve essere di {RAM_BYTES // 1024}K")
+    for name, origin, size in (("ROM", 0, ROM_BYTES), ("RAM", RAM_BASE, RAM_BYTES)):
+        m = re.search(name + r"\s*:\s*ORIGIN\s*=\s*(0x[0-9A-Fa-f]+),\s*LENGTH\s*=\s*(\d+)K", link)
+        if not m or int(m.group(1), 16) != origin or int(m.group(2)) * 1024 != size:
+            sys.exit(f"link.x: {name} deve partire da {origin:#x} ed essere di {size // 1024}K")
     mp = (FW / "src" / "map.rs").read_text(encoding="utf-8")
-    m = re.search(r"RAM_SIZE: u32 = (\d+) \* 1024", mp)
-    if not m or int(m.group(1)) * 1024 != RAM_BYTES:
-        sys.exit(f"map.rs: RAM_SIZE deve essere {RAM_BYTES // 1024} * 1024")
+    for name, size in (("ROM_SIZE", ROM_BYTES), ("RAM_SIZE", RAM_BYTES)):
+        m = re.search(name + r": u32 = (\d+) \* 1024", mp)
+        if not m or int(m.group(1)) * 1024 != size:
+            sys.exit(f"map.rs: {name} deve essere {size // 1024} * 1024")
 
 
 def build() -> None:
@@ -121,19 +127,15 @@ def read_elf(path: Path) -> tuple[bytes, int]:
     return bytes(image), bss_end
 
 
-def outputs(image: bytes, bss_end: int, fp: str) -> dict[str, str]:
-    files = {}
-    words = len(image) // 4
-    for lane in range(4):
-        files[f"pong_fw_b{lane}.hex"] = "".join(f"{image[4 * w + lane]:02x}\n" for w in range(words))
-    files["pong_fw.vh"] = (
+def header(image: bytes, bss_end: int, fp: str) -> str:
+    return (
         "// Generato da tools/gen_mister_fw.py: non modificare a mano.\n"
         f"// Firmware RISC-V (rust/mister-fw), impronta dei sorgenti {fp}\n"
-        f"localparam integer FW_RAM_BYTES = {RAM_BYTES};   // BRAM: codice, costanti, .bss e stack\n"
-        f"localparam integer FW_IMAGE_WORDS = {words};   // parole nei file pong_fw_b*.hex\n"
+        f"localparam integer FW_ROM_BYTES = {ROM_BYTES};   // ROM nella DDR3 (paddws_fw.rom): codice e costanti\n"
+        f"localparam integer FW_RAM_BYTES = {RAM_BYTES};   // BRAM: .bss e stack, dall'indirizzo FW_ROM_BYTES\n"
+        f"localparam integer FW_IMAGE_BYTES = {len(image)};   // byte usati di paddws_fw.rom\n"
         f"localparam integer FW_BSS_END = {bss_end};   // fine di .bss: sopra c'è lo stack\n"
     )
-    return files
 
 
 def main() -> None:
@@ -150,13 +152,17 @@ def main() -> None:
         return
     build()
     image, bss_end = read_elf(ELF)
-    if RAM_BYTES - bss_end < STACK_MIN:
-        sys.exit(f"firmware troppo grande: {bss_end} byte, restano {RAM_BYTES - bss_end} byte per lo stack "
-                 f"(ne servono {STACK_MIN})")
-    for name, text in outputs(image, bss_end, fp).items():
-        (OUT / name).write_text(text, encoding="utf-8", newline="\n")
-    print(f"firmware: {len(image)} byte di codice e costanti, .bss fino a {bss_end}, "
-          f"stack {RAM_BYTES - bss_end} byte; impronta {fp}")
+    if len(image) > ROM_BYTES:
+        sys.exit(f"firmware troppo grande: {len(image)} byte di codice e costanti, la ROM ne ha {ROM_BYTES}")
+    ram_end = RAM_BASE + RAM_BYTES
+    if not RAM_BASE <= bss_end <= ram_end or ram_end - bss_end < STACK_MIN:
+        sys.exit(f".bss fino a {bss_end:#x}, restano {ram_end - bss_end} byte per lo stack (ne servono {STACK_MIN})")
+    (OUT / "paddws_fw.rom").write_bytes(image + bytes(ROM_BYTES - len(image)))
+    (OUT / "pong_fw.vh").write_text(header(image, bss_end, fp), encoding="utf-8", newline="\n")
+    for old in OUT.glob("pong_fw_b?.hex"):
+        old.unlink()   # immagine della BRAM di prima della 4.8
+    print(f"firmware: {len(image)} byte di codice e costanti su {ROM_BYTES}, .bss {bss_end - RAM_BASE} byte, "
+          f"stack {ram_end - bss_end} byte; impronta {fp}")
 
 
 if __name__ == "__main__":

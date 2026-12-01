@@ -5,7 +5,9 @@
 //! Si confrontano solo i frame dei modi indicati, quelli dove lo schermo a oggetti è tutto lo schermo.
 //!
 //! Uso: paddws-ui-sim UILOG HASHLOG [--modes 0,1,2,3] [--ppm CARTELLA] [--frames A-B]
-//!   --ppm     scrive i frame diversi (o quelli di --frames) in CARTELLA/u<frame>.ppm
+//!   --ppm     scrive i frame diversi (o quelli di --frames) in CARTELLA/u<frame>.ppm, e lo sfondo degli
+//!             avversari (bg_render.v, anche lui nel modello) da solo in CARTELLA/b<frame>.ppm
+//! Alla fine stampa anche il lavoro del motore dello sfondo: comandi e cicli di clk_cpu per frame.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -37,6 +39,154 @@ struct Model {
     ddr: Vec<u32>,
     wram: Vec<u32>,
     dma: [u32; 2],
+    bg: BgModel,
+}
+
+/// Modello di bg_render.v: due banchi da 320x240 a 4 bit, tavolozza, scambio con lo schermo a oggetti e
+/// il motore di disegno (stesse regole: retino di Bayer, Bresenham, tagli all'immagine).
+struct BgModel {
+    img: Vec<u8>,
+    front: usize,
+    pending: bool,
+    on_c: bool,
+    on: bool,
+    pal_c: [u32; 16],
+    pal: [u32; 16],
+    dens: u32,
+    l0: (i32, i32),
+    cur: (usize, usize),
+    /// comandi e cicli del motore nel frame in corso
+    cmds: u64,
+    cycles: u64,
+}
+
+const BAYER: [u32; 16] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+impl BgModel {
+    fn new() -> Self {
+        Self {
+            img: vec![0; 2 * W * H],
+            front: 0,
+            pending: false,
+            on_c: false,
+            on: false,
+            pal_c: [0; 16],
+            pal: [0; 16],
+            dens: 16,
+            l0: (0, 0),
+            cur: (0, 0),
+            cmds: 0,
+            cycles: 0,
+        }
+    }
+
+    fn put(&mut self, x: i32, y: i32, c: u8) {
+        if (0..W as i32).contains(&x) && (0..H as i32).contains(&y) {
+            let back = 1 - self.front;
+            self.img[back * W * H + y as usize * W + x as usize] = c;
+        }
+    }
+
+    fn write(&mut self, word: u32, v: u32) {
+        match word {
+            0x2970..=0x297F => self.pal_c[(word & 15) as usize] = v & 0xFF_FFFF,
+            0x2980 => {
+                self.on_c = v & 1 != 0;
+                if v & 2 != 0 {
+                    self.pending = true;
+                }
+            }
+            0x2993 => self.dens = v & 31,
+            0x2994 => self.l0 = (sext(v & 0x3FF, 10), sext((v >> 10) & 0x3FF, 10)),
+            0x2996 => self.cur = ((v & 0x1FF) as usize, ((v >> 9) & 0xFF) as usize),
+            0x2990..=0x2995 if self.pending => panic!("comando dello sfondo con lo scambio in attesa"),
+            0x2997 => {
+                self.cmds += 1;
+                self.cycles += 2;
+                let (x, y) = self.cur;
+                for k in 0..8 {
+                    self.put((x + k) as i32, y as i32, ((v >> (4 * k)) & 15) as u8);
+                }
+                self.cur = if x >= 312 { (0, y + 1) } else { (x + 8, y) };
+            }
+            0x2990 => {
+                self.cmds += 1;
+                self.cycles += 1;
+                let (x, y) = ((v & 0x1FF) as i32, ((v >> 9) & 0xFF) as i32);
+                self.put(x, y, ((v >> 17) & 15) as u8);
+            }
+            0x2991 => {
+                self.cmds += 1;
+                let (x0, x1, y) = ((v & 0x1FF) as i32, (((v >> 9) & 0x1FF) as i32).min(320), ((v >> 18) & 0xFF) as i32);
+                let c = ((v >> 26) & 15) as u8;
+                if y < 240 && x0 < x1 {
+                    self.cycles += ((x1 - 1) / 4 - x0 / 4 + 1) as u64;
+                    for x in x0..x1 {
+                        if BAYER[((y & 3) * 4 + (x & 3)) as usize] < self.dens {
+                            self.put(x, y, c);
+                        }
+                    }
+                }
+            }
+            0x2992 => {
+                self.cmds += 1;
+                self.cycles += (W * H / 4) as u64;
+                let back = 1 - self.front;
+                self.img[back * W * H..(back + 1) * W * H].fill((v & 15) as u8);
+            }
+            0x2995 => {
+                self.cmds += 1;
+                let (x1, y1) = (sext(v & 0x3FF, 10), sext((v >> 10) & 0x3FF, 10));
+                let c = ((v >> 20) & 15) as u8;
+                let (mut x, mut y) = self.l0;
+                let (dx, dy) = ((x1 - x).abs(), -(y1 - y).abs());
+                let (sx, sy) = (if x1 < x { -1 } else { 1 }, if y1 < y { -1 } else { 1 });
+                let mut err = dx + dy;
+                loop {
+                    self.cycles += 1;
+                    self.put(x, y, c);
+                    if x == x1 && y == y1 {
+                        break;
+                    }
+                    let e2 = 2 * err;
+                    let (stx, sty) = (e2 >= dy, e2 <= dx);
+                    if stx {
+                        err += dy;
+                        x += sx;
+                    }
+                    if sty {
+                        err += dx;
+                        y += sy;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Scambio dei banchi dello schermo a oggetti: lo sfondo cambia insieme.
+    fn flip(&mut self) {
+        self.on = self.on_c;
+        self.pal = self.pal_c;
+        if self.pending {
+            self.front ^= 1;
+            self.pending = false;
+        }
+    }
+
+    /// Lo sfondo mostrato da solo (nero dove non c'è).
+    fn frame(&self) -> Vec<u8> {
+        let mut rgb = vec![0u8; W * H * 3];
+        if self.on {
+            for (i, &c) in self.img[self.front * W * H..(self.front + 1) * W * H].iter().enumerate() {
+                if c != 0 {
+                    let v = self.pal[c as usize];
+                    rgb[3 * i..3 * i + 3].copy_from_slice(&[(v >> 16) as u8, (v >> 8) as u8, v as u8]);
+                }
+            }
+        }
+        rgb
+    }
 }
 
 impl Port for Model {
@@ -76,6 +226,7 @@ impl Port for Model {
                     self.flip_req = true;
                 }
             }
+            10 => self.bg.write(word, v),
             _ => {}
         }
     }
@@ -86,11 +237,12 @@ fn sext(v: u32, bits: u32) -> i32 {
 }
 
 impl Model {
-    /// Scambio dei banchi della riga 261.
+    /// Scambio dei banchi della riga 261 (anche quelli dello sfondo).
     fn flip(&mut self) {
         if self.flip_req {
             self.front ^= 1;
             self.flip_req = false;
+            self.bg.flip();
         }
     }
 
@@ -324,6 +476,7 @@ fn main() -> ExitCode {
             .unwrap_or_default(),
         wram: vec![0; paddws_mister_ui::assets::WIN_WORDS as usize],
         dma: [0; 2],
+        bg: BgModel::new(),
     };
     let refs: HashMap<i64, (u32, u64)> = fs::read_to_string(&pos[1])
         .expect("registro delle impronte")
@@ -346,6 +499,8 @@ fn main() -> ExitCode {
     let (mut same, mut diff): (u32, Vec<(i64, u32, bool)>) = (0, vec![]);
     // oggetti per frame: il più alto di ogni modo e il frame in cui capita (la lista ne ha 128)
     let mut most: std::collections::BTreeMap<u32, (u32, i64)> = std::collections::BTreeMap::new();
+    // lavoro del motore dello sfondo: comandi e cicli per frame, al più e in tutto
+    let (mut bg_cmds, mut bg_cycles, mut bg_frames, mut bg_most) = (0u64, 0u64, 0u64, (0u64, 0u64, 0i64));
     for line in fs::read_to_string(&pos[0]).expect("registro degli stati").lines() {
         let v: Vec<&str> = line.split_whitespace().collect();
         if v.len() < 2 || v[0] == "#" {
@@ -356,8 +511,17 @@ fn main() -> ExitCode {
             m.uis[k] = u32::from_str_radix(s, 16).unwrap();
         }
         m.seq = (m.seq + 1) & 0xFF;
+        (m.bg.cmds, m.bg.cycles) = (0, 0);
         ui.poll(&mut m);
         m.flip();
+        if m.bg.cmds > 0 {
+            bg_frames += 1;
+            bg_cmds += m.bg.cmds;
+            bg_cycles += m.bg.cycles;
+            if m.bg.cycles > bg_most.1 {
+                bg_most = (m.bg.cmds, m.bg.cycles, frame);
+            }
+        }
         let mode = m.uis[0] & 15;
         let n = m.count[m.front];
         let e = most.entry(mode).or_insert((0, frame));
@@ -386,9 +550,18 @@ fn main() -> ExitCode {
             && (only.is_none() || wanted)
         {
             write_ppm(&d.join(format!("u{frame:05}.ppm")), &rgb);
+            if m.bg.on {
+                write_ppm(&d.join(format!("b{frame:05}.ppm")), &m.bg.frame());
+            }
         }
     }
     println!("frame uguali {same}, diversi {}", diff.len());
+    if let (Some(cmds), Some(cycles)) = (bg_cmds.checked_div(bg_frames), bg_cycles.checked_div(bg_frames)) {
+        println!(
+            "  sfondo: {bg_frames} frame, in media {cmds} comandi e {cycles} cicli del motore, al più {} comandi e {} cicli (frame {})",
+            bg_most.0, bg_most.1, bg_most.2
+        );
+    }
     for (mode, (n, frame)) in &most {
         println!("  oggetti: modo {mode} al più {n} (frame {frame}){}", if *n >= 128 { " PIENA" } else { "" });
     }

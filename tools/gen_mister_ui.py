@@ -670,6 +670,150 @@ def space_consts() -> list[str]:
     return out
 
 
+# Sfondo degli avversari a piena risoluzione (rust/mister-ui/src/bg.rs, come rust/game/src/backdrop.rs con il
+# campo largo 320): misure e tabelle che sul PC sono in virgola mobile.
+BG_W, BG_H = 320, 240
+# indici della tavolozza dello sfondo (bg.rs): 1-3 stelle, 4-10 l'accento dal più scuro al pieno
+# (ACC_RAMP / 26 dell'accento), 11 l'accento chiaro, 12-15 i colori del tema
+BG_ACC = 4
+BG_ACC_RAMP = [3, 5, 8, 11, 15, 20, 26]
+
+
+def bayer(x: int, y: int) -> float:
+    """Soglia del retino ordinato 4x4 (come `bayer` di backdrop.rs)."""
+    m = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+    return (m[(y & 3) * 4 + (x & 3)] + 0.5) / 16
+
+
+def ramp_index(k: float) -> int:
+    """Gradino della rampa dell'accento più vicino alla luminosità `k` (0 = nero: niente pixel)."""
+    if k <= 0.06:
+        return 0
+    best = min(range(len(BG_ACC_RAMP)), key=lambda i: abs(BG_ACC_RAMP[i] / 26 - k))
+    return BG_ACC + best
+
+
+def bg_consts() -> list[str]:
+    """Tabelle dello sfondo degli avversari (rust/mister-ui/src/bg.rs):
+    - POW75: 105 * u^0,75 per u da 0 a 255 / 256 (raggio delle particelle della galassia del TWIST);
+    - GAUSS: 256 * exp(-(d / 26)^2) per d da 0 a 127 pixel (onda dello scudo del GUARDIAN; con d * 2 quella
+      larga 13 dei colpi);
+    - GLOW: bagliore della stella dell'HAMMER, a retino come il PC: per i due gradini di luce e per le otto
+      densità del retino (2, 4, ... 16 su 16), la x da cui comincia la riga (fino al bordo destro), riga per
+      riga; 320 = niente;
+    - TITAN: il pianeta (centro a 0,42 della larghezza, 215 righe sotto il campo, raggio 270), righe da
+      TITAN_TOP: prima x e numero di pixel di ogni riga (TITAN_ROWS, con l'inizio in TITAN_PX), per ogni pixel
+      la longitudine x 5 in 256esimi di giro (byte basso) e la luce a retino 0-6 (byte alto); per ogni riga la
+      latitudine x 60 e x 8 in 256esimi di giro (TITAN_LAT); il colore per (fascia, luce) in TITAN_IDX;
+    - MOON: la luna del TITAN, disco di raggio 5 illuminato da in alto a sinistra a retino: per ogni pixel
+      dell'11x11 il colore (0 nero, 1-2 stelle, 12 grigio) o 255 fuori dal disco."""
+    import math
+    out = ["", "/// Sfondo degli avversari (tools/gen_mister_ui.py, `bg_consts`).", "pub mod bg {"]
+    pow75 = [round(105 * ((u + 0.5) / 256) ** 0.75) for u in range(256)]
+    gauss = [round(256 * math.exp(-(d / 26) ** 2)) for d in range(128)]
+    out += [f"    pub const POW75: [u8; 256] = {pow75};", f"    pub const GAUSS: [u16; 128] = {gauss};"]
+
+    # HAMMER: v = (1 - dist)^2 * 0,42, dist = hypot((350 - x) / 170, (y - 72) / 220); gradino L (1, 2) acceso
+    # dove v * 6 + bayer >= L, cioè con densità (v * 6 - (L - 1)) * 16: la densità d dove v * 6 >= L - 1 + (d - 1) / 16
+    cx, cy, rx, ry = BG_W + 30, BG_H * 0.3, 170, 220
+    glow = []
+    for level in (1, 2):
+        for d in range(2, 17, 2):
+            t = level - 1 + (d - 1) / 16
+            dmax = 1 - math.sqrt(t / 2.52)
+            row = []
+            for y in range(BG_H):
+                dy = (y + 0.5 - cy) / ry
+                if dmax <= 0 or abs(dy) >= dmax:
+                    row.append(BG_W)
+                    continue
+                w = rx * math.sqrt(dmax * dmax - dy * dy)
+                row.append(max(0, min(BG_W, math.ceil(cx - w - 0.5))))
+            glow.append(row)
+    out.append(f"    pub static GLOW: [[u16; {BG_H}]; 16] = [")
+    out += [f"        {r}," for r in glow]
+    out.append("    ];")
+
+    # TITAN, come titan_cells e titan_paint di backdrop.rs
+    pcx, pcy, pr = BG_W * 0.42, BG_H + 215.0, 270.0
+    top = int(BG_H + 215.0 - 270.0)
+    lv = [-0.45, -0.75, 0.5]
+    n = math.sqrt(sum(c * c for c in lv))
+    lv = [c / n for c in lv]
+    rows, pix, lat = [], [], []
+    for y in range(top, BG_H):
+        first, count = None, 0
+        for x in range(BG_W):
+            nx, ny = (x - pcx) / pr, (y - pcy) / pr
+            q2 = 1 - nx * nx - ny * ny
+            if q2 <= 0:
+                if first is not None:
+                    break
+                continue
+            nz = math.sqrt(q2)
+            light = (max(0.0, nx * lv[0] + ny * lv[1] + nz * lv[2]) * 0.55 + 0.07) * nz ** 0.35
+            q = min(6, math.floor(light * 6 + bayer(x, y)))
+            lon = math.atan2(nx, nz)
+            lonu = round(lon * 5 * 256 / math.tau) & 255
+            if first is None:
+                first = x
+            pix.append(lonu | q << 8)
+            count += 1
+        rows.append((first if first is not None else 0, count, len(pix) - count))
+        la = math.asin(-(y - pcy) / pr)
+        lat.append((round(la * 60 * 256 / math.tau) & 255, round(la * 8 * 256 / math.tau) & 255))
+    # colore per fascia (0 chiara, 1 media, 2 scura) e luce 0-6: base dell'accento scurita verso il bruno
+    idx = []
+    for k in (1.0, 0.72, 0.45):
+        idx.append([ramp_index(k * q / 6) for q in range(7)])
+    out += [f"    pub const TITAN_TOP: i32 = {top};",
+            f"    /// prima x, pixel, posto del primo in TITAN_PX, per riga da TITAN_TOP",
+            f"    pub const TITAN_ROWS: [(u16, u16, u16); {len(rows)}] = {[tuple(r) for r in rows]};".replace("[(", "[\n        (").replace("), (", "),\n        (").replace(")]", "),\n    ]"),
+            f"    pub const TITAN_LAT: [(u8, u8); {len(lat)}] = {lat};",
+            f"    pub const TITAN_IDX: [[u8; 7]; 3] = {idx};",
+            f"    pub static TITAN_PX: [u16; {len(pix)}] = ["]
+    for k in range(0, len(pix), 24):
+        out.append("        " + " ".join(f"{v}," for v in pix[k:k + 24]))
+    out.append("    ];")
+
+    # luna: disco di raggio 5 illuminato da (-0,6, -0,6), luce a retino in 4 gradini; 255 fuori dal disco
+    moon = []
+    for y in range(-5, 6):
+        for x in range(-5, 6):
+            if x * x + y * y > 25:
+                moon.append(255)
+                continue
+            nz = math.sqrt(max(0.0, 1 - (x * x + y * y) / 25))
+            l = max(0.0, (x / 5) * -0.6 + (y / 5) * -0.6 + nz * 0.5) * 0.8 + 0.1
+            q = math.floor(l * 4 + bayer(x + 64, y + 64))
+            moon.append([0, 1, 1, 2, 12][min(4, q)])
+    out.append(f"    pub const MOON: [u8; 121] = {moon};")
+    out.append("}")
+    return out
+
+
+def unplug_consts() -> list[str]:
+    """Fine di OMEGA (Part::Unplug di rust/game/src/ending_ui.rs, assets/ending): la spina strappata e il rack,
+    320x240 a 16 colori. Per ognuna i pixel a 4 bit, 8 per parola con il primo nei bit bassi (il comando PX8 di
+    bg_render.v), e la tavolozza RGB; l'indice 0 è il nero (niente sfondo)."""
+    out = ["", "/// Fine di OMEGA (tools/gen_mister_ui.py, `unplug_consts`).", "pub mod unplug {"]
+    for name in ("plug", "rack"):
+        im = Image.open(ROOT / "assets" / "ending" / f"omega_{name}.png")
+        assert im.mode == "P" and im.size == (320, 240), name
+        px = list(im.getdata())
+        assert max(px) < 16, name
+        pal = im.getpalette()[:48]
+        cols = [(pal[3 * i] << 16) | (pal[3 * i + 1] << 8) | pal[3 * i + 2] for i in range(16)]
+        words = [sum(px[k + j] << (4 * j) for j in range(8)) for k in range(0, len(px), 8)]
+        out.append(f"    pub const {name.upper()}_PAL: [u32; 16] = [" + ", ".join(f"0x{c:06X}" for c in cols) + "];")
+        out.append(f"    pub static {name.upper()}: [u32; {len(words)}] = [")
+        for k in range(0, len(words), 10):
+            out.append("        " + " ".join(f"0x{w:08X}," for w in words[k:k + 10]))
+        out.append("    ];")
+    out.append("}")
+    return out
+
+
 def rust_name(name: str) -> str:
 
     return "IMG_" + name.upper()
@@ -788,6 +932,8 @@ def main() -> None:
     lines.append(f"pub const DDR_WORDS: u32 = {len(ddr.words)};")
     lines += attract_consts()
     lines += space_consts()
+    lines += bg_consts()
+    lines += unplug_consts()
     lines.append("/// Cifre dei punteggi (22x22), dalla 0 alla 9.")
     lines.append("pub const IMG_SCORE: [Img; 10] = [" + ", ".join(rust_name(f"score_{d}") for d in range(10)) + "];")
     lines += game_consts()

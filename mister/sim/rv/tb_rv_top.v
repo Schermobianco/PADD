@@ -5,16 +5,19 @@
 
 /* verilator lint_off UNUSEDSIGNAL */
 module tb_rv_top #(
-    parameter integer TICK_HZ = 240,
-    // immagine del firmware, dalla cartella di tb_rv.exe (mister/sim/rv)
-    parameter FW_ROM0 = "../../rtl/gen/pong_fw_b0.hex",
-    parameter FW_ROM1 = "../../rtl/gen/pong_fw_b1.hex",
-    parameter FW_ROM2 = "../../rtl/gen/pong_fw_b2.hex",
-    parameter FW_ROM3 = "../../rtl/gen/pong_fw_b3.hex"
+    parameter integer TICK_HZ = 240
 ) (
     input  wire        clk,
     input  wire        clk_cpu,     // clock del processore (tb_rv.cpp: 3 o 2 volte clk, fronti allineati)
     input  wire        rv_reset,
+    // ROM del firmware nella DDR3: il modello di tb_rv.cpp (../ddr3_model.h), già caricato
+    input  wire        rom_ok,
+    input  wire        ddr_busy,
+    output wire        ddr_rd,
+    output wire [28:0] ddr_addr,
+    output wire [7:0]  ddr_burstcnt,
+    input  wire [63:0] ddr_dout,
+    input  wire        ddr_dout_ready,
     input  wire        reset,
     input  wire        two_players,
     input  wire        evo_mode,
@@ -48,6 +51,7 @@ module tb_rv_top #(
     output reg  [31:0] c_drefill = 0,
     output reg  [31:0] n_dwrite = 0,
     output reg  [31:0] n_io = 0,
+    output reg  [31:0] n_l2miss = 0,   // righe lette dalla DDR3 dalla cache L2 della ROM
     output wire        irefill_start,   // inizio di un riempimento della cache istruzioni...
     output wire [31:0] irefill_addr     // ...e indirizzo della riga
 );
@@ -65,6 +69,7 @@ always @(posedge clk_cpu) begin
     if (d_rd && !d_rd_q) n_drefill <= n_drefill + 1;
     if (dut.d_req && dut.d_we && !dut.d_io) n_dwrite <= n_dwrite + 1;
     if (dut.d_req && dut.d_io && dut.d_ack) n_io <= n_io + 1;
+    if (rom_miss) n_l2miss <= n_l2miss + 1;
 end
 
 // ------------------------------------------------------------------ uscite della logica
@@ -107,8 +112,11 @@ end
 
 `LOGIC_WIRES(n_)
 
-pong_logic_rv #(.TICK_HZ(TICK_HZ), .FW_ROM0(FW_ROM0), .FW_ROM1(FW_ROM1), .FW_ROM2(FW_ROM2), .FW_ROM3(FW_ROM3)) dut (
-    .ui_wr(), .ui_addr(), .ui_wdata(), .ui_rdata(32'd0),
+wire rom_miss;
+pong_logic_rv #(.TICK_HZ(TICK_HZ)) dut (
+    .ui_wr(), .ui_addr(), .ui_wdata(), .ui_rdata(32'd0), .ui_sdata(32'd0), .ui_stall(1'b0),
+    .rom_ok(rom_ok), .rom_flush(1'b0), .ddr_busy(ddr_busy), .ddr_rd(ddr_rd), .ddr_addr(ddr_addr),
+    .ddr_burstcnt(ddr_burstcnt), .ddr_dout(ddr_dout), .ddr_dout_ready(ddr_dout_ready), .rom_miss(rom_miss),
     .clk(clk), .clk_cpu(clk_cpu), .rv_reset(rv_reset), .reset(reset), .two_players(two_players), .evo_mode(evo_mode),
     .next_mode(next_mode), .loadout0(loadout0), .loadout1(loadout1), .kinds(kinds), .morph(morph), .difficulty(difficulty),
     .super_moves(super_moves), .seed(seed),

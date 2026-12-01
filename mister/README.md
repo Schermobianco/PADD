@@ -11,7 +11,8 @@ Regole e comandi completi sono in [Come si gioca](../docs/it/come-si-gioca.md).
 La logica di gioco non è riscritta in Verilog: è il core Rust ([`rust/core`](../rust/core)),
 compilato per RV32IM ed eseguito da un processore VexRiscv a 60 MHz dentro il core (firmware in
 [`rust/mister-fw`](../rust/mister-fw)). Così il MiSTer gioca la stessa partita delle altre versioni,
-tick per tick. L'RTL si occupa del resto: video, attract, schermate, audio e comandi.
+tick per tick. L'RTL si occupa del resto: video, attract, schermate, audio e comandi. Il codice del
+firmware sta nella DDR3, come nei core grandi: nella memoria dell'FPGA restano una cache e i dati.
 
 Il core è stato provato su DE10-Nano quando la logica era ancora in Verilog. La versione con il
 RISC-V passa le prove in simulazione e la sintesi, ma va ancora provata sull'hardware, come paddle
@@ -22,8 +23,9 @@ e spinner.
 Lo zip della release, `PaddWS_MiSTer_AAAAMMGG.zip`, si scompatta nella radice della SD
 (`/media/fat/`): mette `PaddWS.mra` in `_Arcade/`, `PaddWS_AAAAMMGG.rbf` in `_Arcade/cores/` (con i
 testi delle licenze in `_Arcade/cores/PaddWS_licenses/`) e `paddws.zip` in `games/mame/`. Lo zip
-contiene la grafica dei personaggi (ritratti e astronavi), che il core carica nella DDR3 all'avvio:
-non è una ROM di un altro gioco, fa parte di PADD WS. Il gioco compare tra i titoli arcade.
+contiene il firmware del core e la grafica dei personaggi (ritratti e astronavi), che il core carica
+nella DDR3 all'avvio: non sono ROM di un altro gioco, fanno parte di PADD WS, e senza lo zip il core
+non parte. Il gioco compare tra i titoli arcade.
 
 Con update_all (o downloader) il core si installa e si aggiorna da solo: basta aggiungere in fondo a
 `/media/fat/downloader.ini` queste due righe, poi lanciare update_all come al solito. A ogni nuova
@@ -86,7 +88,7 @@ Python. Non si modificano a mano: si cambia il generatore e si rilancia.
 
 | file | generatore |
 |---|---|
-| `pong_fw_b0..3.hex`, `pong_fw.vh` (firmware) | `tools/gen_mister_fw.py` |
+| `paddws_fw.rom`, `pong_fw.vh` (firmware) | `tools/gen_mister_fw.py` |
 | `pong_params.vh` | `paddws-trace` (scritto in `sim/trace/`, da copiare in `rtl/gen/`) |
 | `pong_fonts.vh` | `tools/gen_mister_assets.py` |
 | `pong_attract.vh` | `tools/gen_attract_assets.py` |
@@ -166,8 +168,10 @@ indicata da `PADDWS_COMPILERS`.
   `rtl/ending_render.v`: i fuochi d'artificio del finale.
 - `rtl/ui_render.v` e `rust/mister-ui`: lo schermo a oggetti (rettangoli, scritte e immagini su
   un buffer di riga) e le schermate che il firmware ci scrive ogni frame.
-- `rtl/bg_render.v` e `rust/mister-ui/src/bg.rs`: lo sfondo dell'avversario, un'immagine a 16 colori
-  disegnata dal firmware a ogni frame.
+- `rtl/bg_render.v` e `rust/mister-ui/src/bg.rs`: lo sfondo dell'avversario, un'immagine di 320x240
+  a 16 colori in due banchi, disegnata a ogni frame dal motore di bg_render con i comandi del firmware.
+- `rtl/rom_cache.v`, `rtl/ddr_arb.v`, `rtl/gfx_ddr.v`: la DDR3 (caricamento dal `.mra`, cache della
+  ROM del firmware, copie della grafica).
 - `rtl/sid_scope.v`: le voci del SID per la rete di OMEGA e gli oscilloscopi del jukebox.
 - `rtl/pong_sid.v` e `rtl/sid/`: player musicale e voci, con il SID del core C64 del MiSTer.
 - `rtl/ch_nvram.v`: la classifica sulla SD.

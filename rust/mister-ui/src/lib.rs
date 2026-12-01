@@ -3,7 +3,8 @@
 //!
 //! A ogni frame pong_top fotografa lo stato delle schermate (registri `UI_*`, [`regs`]); il firmware
 //! se ne accorge dal contatore [`map::SEQ`] e scrive nel banco nascosto del motore la lista degli
-//! oggetti del frame dopo ([`dl`]), poi chiede lo scambio, che il motore fa all'inizio della riga 261.
+//! oggetti del frame dopo ([`dl`]), poi chiede lo scambio, che il motore fa all'inizio della riga 261 o
+//! della 240 (se il frame finisce durante lo schermo, prima della foto dopo).
 //! Ogni frame si ricostruisce da zero: una schermata è una funzione dello stato (più poche variabili
 //! sue in [`Ui`]), così si prova da sola (banco `paddws-ui-sim`).
 
@@ -94,11 +95,24 @@ pub mod map {
     /// lettura: oscilloscopi delle voci del SID (sid_scope), parola {campione, voce, posto} con il
     /// segno esteso (0 la media di 1 ms, 1 il campione)
     pub const SCOPE: u32 = 0x2000;
-    /// scrittura: sfondo degli avversari (bg_render.v): immagine (160x120 a 4 bit, 2400 parole, un
-    /// banco solo), tavolozza di 16 colori, fine del frame ([0] acceso)
-    pub const BG_IMG: u32 = 0x2000;
+    /// scrittura: sfondo degli avversari (bg_render.v, 320x240 a 16 colori in due banchi): tavolozza di 16
+    /// colori, fine del frame ([0] acceso, [1] scambio insieme allo schermo a oggetti) e comandi del
+    /// motore di disegno nel banco nascosto: pixel ([8:0] x, [16:9] y, [20:17] colore), riga
+    /// ([8:0] x0, [17:9] x1 escluso, [25:18] y, [29:26] colore), pulizia ([3:0] colore), retino delle righe
+    /// ([4:0] densità su 16), linea (inizio, poi fine con il colore: [9:0] x, [19:10] y con segno,
+    /// [23:20] colore)
     pub const BG_PAL: u32 = 0x2970;
     pub const BG_CTRL: u32 = 0x2980;
+    pub const BG_PX: u32 = 0x2990;
+    pub const BG_SPAN: u32 = 0x2991;
+    pub const BG_CLEAR: u32 = 0x2992;
+    pub const BG_DENS: u32 = 0x2993;
+    pub const BG_LINE0: u32 = 0x2994;
+    pub const BG_LINE1: u32 = 0x2995;
+    /// immagini nello sfondo: posizione ([8:0] x multiplo di 8, [16:9] y), poi otto pixel a 4 bit per
+    /// scrittura (il primo nei bit bassi), la posizione va avanti da sola
+    pub const BG_CUR: u32 = 0x2996;
+    pub const BG_PX8: u32 = 0x2997;
 }
 
 /// Stato del disegno delle schermate (in .bss nel firmware).
@@ -178,7 +192,7 @@ impl Ui {
         // (i primi 15 di PORTRAIT, liberi su THE END) e ripristina i ritratti all'uscita
         let om_peek = regs::Omega::new(&r);
         let want_ship = (r.mode == regs::M_ENDING
-            && !(om_peek.won && om_peek.shatter < omega::SHATTER)
+            && !(om_peek.won && om_peek.shatter < omega::UNPLUG)
             && regs::field(r.w[41], 11, 3) == 5)
             .then(|| regs::field(r.w[47], 9, 3).min(6) as usize);
         if self.ship_pal != want_ship {
@@ -195,8 +209,8 @@ impl Ui {
                 }
             }
         }
-        // lo sfondo dell'avversario per primo: bg_render ha un banco solo, e la copia all'inizio del
-        // frame lascia l'immagine di prima solo nelle prime righe
+        // lo sfondo dell'avversario per primo: il motore di bg_render pulisce il banco nascosto mentre il
+        // firmware prepara il resto
         self.bg.frame(&r, p);
         self.win.next_frame();
         let mut d = Dl::new(p, &mut self.win);
@@ -226,7 +240,7 @@ impl Ui {
             regs::M_INTRO => intro::draw(r, d),
             regs::M_PICK => pick::draw(r, d),
             regs::M_HOWTO => howto::draw(r, d),
-            regs::M_ENDING if om.won && om.shatter < omega::SHATTER => omega::shatter(&om, d),
+            regs::M_ENDING if om.won && om.shatter < omega::UNPLUG => omega::unplug(&om, d),
             regs::M_ENDING => ending::draw(r, &om, d),
             regs::M_CLEAR | regs::M_CONT | regs::M_INITIALS | regs::M_SCORES | regs::M_CHALLENGER => {
                 challenge::screen(r, d)

@@ -58,12 +58,12 @@ endfunction
 function [23:0] sc(input [23:0] c, input [4:0] k);
     sc = {sc8(c[23:16], k), sc8(c[15:8], k), sc8(c[7:0], k)};
 endfunction
-// primo pixel di uno sbuffo: c * 29 / 64 + 62 (il colore dell'avversario schiarito)
+// primo pixel di uno sbuffo: c * 37 / 64 + 80 (il colore dell'avversario schiarito)
 function [7:0] core8(input [7:0] c);
-    reg [12:0] p;
+    reg [13:0] p;
     begin
-        p = c * 13'd29;
-        core8 = p[12:6] + 8'd62;
+        p = c * 14'd37;
+        core8 = p[13:6] + 8'd80;
     end
 endfunction
 
@@ -75,10 +75,10 @@ function signed [1:0] sway_of(input [5:0] p);
     sway_of = (p >= 6'd4 && p <= 6'd28) ? 2'sd1 : (p >= 6'd36 && p <= 6'd60) ? -2'sd1 : 2'sd0;
 endfunction
 function going_pos(input [5:0] p);
-    going_pos = p >= 6'd3 && p <= 6'd11;
+    going_pos = p >= 6'd2 && p <= 6'd13;
 endfunction
 function going_neg(input [5:0] p);
-    going_neg = p >= 6'd35 && p <= 6'd43;
+    going_neg = p >= 6'd34 && p <= 6'd45;
 endfunction
 function [4:0] glow16(input [5:0] p);
     glow16 = (p <= 6'd3 || p >= 6'd61) ? 5'd16 : (p == 6'd4 || p == 6'd60) ? 5'd12 :
@@ -173,12 +173,13 @@ reg         wleft = 1'b0;
 reg  signed [10:0] x0_0 = X0, x0_1 = X1;
 reg  signed [1:0]  bob0 = 2'sd0, bob1 = 2'sd0;
 reg  [5:0]  fire0 = 6'd0, fire1 = 6'd0;      // razzi accesi: angoli a sinistra (riga 1, h-5), a destra, verso il campo
-reg  [5:0]  len3_0 = 6'd0, len3_1 = 6'd0;    // sbuffo lungo 3 (se no 2)
+reg  [5:0]  len4_0 = 6'd0, len4_1 = 6'd0;    // sbuffo lungo 4 (se no 3)
 reg         strobe0 = 1'b0, strobe1 = 1'b0, beacon0 = 1'b0, beacon1 = 1'b0;
 reg  [4:0]  alive = 5'd0;
 reg  [1:0]  lit = 2'd0;
 reg  [15:0] flash_mix = 16'd0, glow_base = 16'd0;
-reg  [23:0] acc5 = 24'd0, acc6 = 24'd0, acc7 = 24'd0, acc10 = 24'd0, acc_core = 24'd0, acc_half = 24'd0;
+reg  [23:0] acc6 = 24'd0, acc8 = 24'd0, acc10 = 24'd0, acc13 = 24'd0, acc14 = 24'd0, acc_core = 24'd0,
+            acc_half = 24'd0;
 
 // razzo `pod` (0-5) della nave `s`: acceso (già a scatti)
 function fire_of(input s, input [2:0] pod, input [5:0] pb, input [5:0] ps, input bst,
@@ -191,7 +192,7 @@ function fire_of(input s, input [2:0] pod, input [5:0] pb, input [5:0] ps, input
         pid = {s, 3'd0} - {s, 1'b0} + {1'b0, pod};   // s * 6 + pod
         drift = (pod <= 3'd1) ? going_neg(ps) : (pod <= 3'd3) ? going_pos(ps) : going_neg(pb);
         sv = a + pid * 16'd10923;
-        settle = sv < 16'd1593;
+        settle = sv < 16'd2390;
         shake = bst && mix16(f ^ {1'b0, pid, 11'd0}) < 16'd19661;
         m3 = {2'd0, d} + pid;
         fire_of = (drift || settle || shake) && (m3 % 4'd3 != 4'd0);
@@ -213,8 +214,8 @@ always @(posedge clk) if (tick_q) begin
     for (pi = 0; pi < 6; pi = pi + 1) begin
         fire0[pi] <= fire_of(1'b0, pi[2:0], ab0[15:10], as0[15:10], burst_n, f16, a228, d3);
         fire1[pi] <= fire_of(1'b1, pi[2:0], ab1[15:10], as1[15:10], burst_n, f16, a228, d3);
-        len3_0[pi] <= p5 ^ pi[0];
-        len3_1[pi] <= p5 ^ pi[0];          // (6 + pi) & 1 = pi & 1
+        len4_0[pi] <= p5 ^ pi[0];
+        len4_1[pi] <= p5 ^ pi[0];          // (6 + pi) & 1 = pi & 1
     end
     strobe0 <= nav0 < 7'd4 || (nav0 >= 7'd11 && nav0 < 7'd15);
     strobe1 <= nav1 < 7'd4 || (nav1 >= 7'd11 && nav1 < 7'd15);
@@ -224,10 +225,11 @@ always @(posedge clk) if (tick_q) begin
     lit <= c4;
     flash_mix <= mix16(w6);
     glow_base <= a87;
-    acc5 <= sc(acc, 5'd5);
     acc6 <= sc(acc, 5'd6);
-    acc7 <= sc(acc, 5'd7);
+    acc8 <= sc(acc, 5'd8);
     acc10 <= sc(acc, 5'd10);
+    acc13 <= sc(acc, 5'd13);
+    acc14 <= sc(acc, 5'd14);
     acc_half <= {1'b0, acc[23:17], 1'b0, acc[15:9], 1'b0, acc[7:1]};
     acc_core <= {core8(acc[23:16]), core8(acc[15:8]), core8(acc[7:0])};
 end
@@ -246,7 +248,7 @@ wire signed [10:0] v = 11'sd239 - y + bob;
 wire signed [10:0] rel = x - x0;
 wire        near = v >= -11'sd2 && v <= H + 11'sd10 && rel >= -11'sd10 && rel <= W + 11'sd9;
 wire [5:0]  fire = s1 ? fire1 : fire0;
-wire [5:0]  len3 = s1 ? len3_1 : len3_0;
+wire [5:0]  len4 = s1 ? len4_1 : len4_0;
 wire        strobe = s1 ? strobe1 : strobe0;
 wire        beacon = s1 ? beacon1 : beacon0;
 wire        even = !(hc[0] ^ vc[0]);
@@ -356,9 +358,10 @@ reg         r_hit;
 reg  [23:0] r_rgb;
 reg  signed [10:0] px, pv, e, dd, i, ox, oy, nz, plen;
 integer     kk;
-function [23:0] puff_rgb(input signed [10:0] ii, input l3, input [23:0] core, input [23:0] a7,
-                         input [23:0] a10, input [23:0] a6);
-    puff_rgb = (ii == 1) ? core : (ii == 2) ? (l3 ? a10 : a7) : a6;
+// pixel `ii` (da 1) di uno sbuffo lungo 4 (`l4`) o 3, come Now::puff
+function [23:0] puff_rgb(input signed [10:0] ii, input l4, input [23:0] core, input [23:0] a6,
+                         input [23:0] a8, input [23:0] a10, input [23:0] a13, input [23:0] a14);
+    puff_rgb = (ii == 1) ? core : (ii == 2) ? (l4 ? a14 : a13) : (ii == 3) ? (l4 ? a10 : a8) : a6;
 endfunction
 always @* begin
     r_hit = 1'b0; r_rgb = 24'd0;
@@ -371,12 +374,12 @@ always @* begin
                 default: px = 11'sd0;
             endcase
             if (kk < 2) begin
-                plen = len3[5 - kk] ? 11'sd3 : 11'sd2;
+                plen = len4[5 - kk] ? 11'sd4 : 11'sd3;
                 ox = rel - px; oy = v - H - 11'sd4;   // (alone: raggio al quadrato fino a 5)
                 if (fire[5 - kk] && rel == px && v > H + 11'sd2 && v <= H + 11'sd2 + plen) begin
-                    r_hit = 1'b1; r_rgb = puff_rgb(v - H - 11'sd2, len3[5 - kk], acc_core, acc7, acc10, acc6);
+                    r_hit = 1'b1; r_rgb = puff_rgb(v - H - 11'sd2, len4[5 - kk], acc_core, acc6, acc8, acc10, acc13, acc14);
                 end else if (fire[5 - kk] && even && ox >= -11'sd2 && ox <= 11'sd2 && oy >= -11'sd2 && oy <= 11'sd2 && ox * ox + oy * oy <= 11'sd5) begin
-                    r_hit = 1'b1; r_rgb = acc5;
+                    r_hit = 1'b1; r_rgb = acc6;
                 end else if (v == H + 11'sd1 && rel == px) begin
                     r_hit = 1'b1; r_rgb = POD;
                 end else if (v == H + 11'sd1 && rel == px + 11'sd1) begin
@@ -391,12 +394,12 @@ always @* begin
                 dd = (kk <= 3) ? -11'sd1 : 11'sd1;
                 nz = e - (dd <<< 1);
                 i = (nz - rel) * dd;
-                plen = len3[5 - kk] ? 11'sd3 : 11'sd2;
+                plen = len4[5 - kk] ? 11'sd4 : 11'sd3;
                 ox = rel - (e - (dd <<< 2)); oy = v - pv;
                 if (fire[5 - kk] && v == pv && i >= 1 && i <= plen) begin
-                    r_hit = 1'b1; r_rgb = puff_rgb(i, len3[5 - kk], acc_core, acc7, acc10, acc6);
+                    r_hit = 1'b1; r_rgb = puff_rgb(i, len4[5 - kk], acc_core, acc6, acc8, acc10, acc13, acc14);
                 end else if (fire[5 - kk] && even && ox >= -11'sd2 && ox <= 11'sd2 && oy >= -11'sd2 && oy <= 11'sd2 && ox * ox + oy * oy <= 11'sd5) begin
-                    r_hit = 1'b1; r_rgb = acc5;
+                    r_hit = 1'b1; r_rgb = acc6;
                 end else if (rel == e - dd && v == pv) begin
                     r_hit = 1'b1; r_rgb = POD;
                 end else if (rel == e - dd && v == pv + 11'sd1) begin

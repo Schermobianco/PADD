@@ -1,10 +1,10 @@
-//! Banco di prova del firmware del core MiSTer: esegue il firmware (l'immagine della BRAM in
-//! `mister/rtl/gen/pong_fw_b*.hex`, la stessa che va nella sintesi) su un emulatore RV32IM con un
-//! modello dei registri di `pong_logic_rv.v`, e lo confronta con le tracce di paddws-trace (le
+//! Banco di prova del firmware del core MiSTer: esegue il firmware (il file della ROM
+//! `mister/rtl/gen/paddws_fw.rom`, lo stesso che il `.mra` carica nella DDR3) su un emulatore RV32IM
+//! con un modello dei registri di `pong_logic_rv.v`, e lo confronta con le tracce di paddws-trace (le
 //! cartelle di `mister/sim`): parole di stato a ogni tick e comandi delle CPU.
 //!
 //! Uso: paddws-fw-sim [--fw CARTELLA] [--native] TRACCIA...
-//!   --fw      cartella dei file pong_fw_b0..3.hex (default ../mister/rtl/gen, da rust/)
+//!   --fw      cartella del file paddws_fw.rom (default ../mister/rtl/gen, da rust/)
 //!   --native  esegue `Engine` sul PC invece che nell'emulatore (più veloce, stessa verifica)
 //!   --ticks N solo i primi N tick di ogni traccia
 //!   --profile SIMBOLI  istruzioni per funzione, con i simboli di `llvm-nm -C -S` sul firmware
@@ -145,11 +145,12 @@ struct Rv32 {
 
 impl Rv32 {
     fn new(image: Vec<u8>) -> Self {
+        // ROM e RAM una dopo l'altra (map.rs): un solo vettore, le scritture nella ROM sono errori
         let mut mem = image;
-        mem.resize(RAM_SIZE as usize, 0);
+        mem.resize(RAM_END as usize, 0);
         Self {
             x: [0; 32],
-            pc: RAM_BASE,
+            pc: ROM_BASE,
             mem,
             instret: 0,
             min_sp: u32::MAX,
@@ -157,11 +158,12 @@ impl Rv32 {
         }
     }
 
+    /// Posizione in `mem` di un accesso alla ROM o alla RAM.
     fn ram(&self, a: u32, n: u32) -> Result<usize, String> {
-        let o = a.wrapping_sub(RAM_BASE);
-        if o as u64 + n as u64 > RAM_SIZE as u64 || !a.is_multiple_of(n) {
+        let o = a.wrapping_sub(ROM_BASE);
+        if o as u64 + n as u64 > (RAM_END - ROM_BASE) as u64 || !a.is_multiple_of(n) {
             return Err(format!(
-                "accesso a {a:#010x} ({n} byte) fuori dalla RAM o non allineato, pc {:#010x}",
+                "accesso a {a:#010x} ({n} byte) fuori dalla memoria o non allineato, pc {:#010x}",
                 self.pc
             ));
         }
@@ -192,6 +194,9 @@ impl Rv32 {
             io.write(a - IO_BASE, v);
             return Ok(());
         }
+        if a < RAM_BASE {
+            return Err(format!("scrittura nella ROM a {a:#010x}, pc {:#010x}", self.pc));
+        }
         let o = self.ram(a, n)?;
         match n {
             1 => self.mem[o] = v as u8,
@@ -204,6 +209,9 @@ impl Rv32 {
     /// Esegue un'istruzione.
     fn step(&mut self, io: &mut Regs) -> Result<(), String> {
         let pc = self.pc;
+        if pc >= RAM_BASE {
+            return Err(format!("istruzione fuori dalla ROM a {pc:#010x}"));
+        }
         let o = self.ram(pc, 4)?;
         let ins = u32::from_le_bytes([self.mem[o], self.mem[o + 1], self.mem[o + 2], self.mem[o + 3]]);
         let opc = ins & 0x7F;
@@ -584,27 +592,16 @@ fn run_trace(t: &Trace, emu: Option<&[u8]>, max_ticks: usize, prof: &mut Option<
     Ok(rep)
 }
 
-// ------------------------------------------------------------------ immagine della BRAM
+// ------------------------------------------------------------------ immagine della ROM
 
-/// Immagine della RAM dai quattro file per byte (`pong_fw_b0.hex` = byte 0 di ogni parola).
+/// Immagine della ROM: il file `paddws_fw.rom`, lungo esattamente `ROM_SIZE` byte.
 fn load_image(dir: &Path) -> Result<Vec<u8>, String> {
-    let mut lanes = Vec::new();
-    for b in 0..4 {
-        let p = dir.join(format!("pong_fw_b{b}.hex"));
-        let text = fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-        let bytes = text
-            .lines()
-            .map(|l| l.split("//").next().unwrap_or("").trim())
-            .filter(|l| !l.is_empty())
-            .map(|l| u8::from_str_radix(l, 16).map_err(|e| format!("{}: {e}", p.display())))
-            .collect::<Result<Vec<_>, _>>()?;
-        lanes.push(bytes);
+    let p = dir.join("paddws_fw.rom");
+    let bytes = fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+    if bytes.len() != ROM_SIZE as usize {
+        return Err(format!("{}: {} byte invece di {ROM_SIZE}", p.display(), bytes.len()));
     }
-    let words = lanes[0].len();
-    if lanes.iter().any(|l| l.len() != words) || words * 4 > RAM_SIZE as usize {
-        return Err("file pong_fw_b*.hex di lunghezze diverse o troppo lunghi".into());
-    }
-    Ok((0..words * 4).map(|i| lanes[i % 4][i / 4]).collect())
+    Ok(bytes)
 }
 
 /// Istruzioni per funzione: simboli nel formato di `llvm-nm -C -S` (indirizzo, dimensione, tipo, nome).
@@ -623,6 +620,10 @@ fn print_profile(path: &Path, prof: &[u64]) {
         let (Ok(a), Ok(sz)) = (u32::from_str_radix(a, 16), u32::from_str_radix(sz, 16)) else {
             continue;
         };
+        // solo il codice (nella ROM): i simboli della RAM non hanno istruzioni
+        if a / 4 >= prof.len() as u32 {
+            continue;
+        }
         let n: u64 = prof[(a / 4) as usize..((a + sz) / 4).min(prof.len() as u32) as usize]
             .iter()
             .sum();
@@ -651,7 +652,7 @@ fn run_ui(image: &[u8], log: &Path, symbols: Option<&Path>) -> Result<(), String
     let Machine::Emu(cpu) = &mut m else { unreachable!() };
     println!("avvio: {boot} istruzioni");
     if symbols.is_some() {
-        cpu.prof = Some(vec![0u64; RAM_SIZE as usize / 4]);
+        cpu.prof = Some(vec![0u64; ROM_SIZE as usize / 4]);
     }
     let (mut worst, mut worst_at, mut sum, mut n) = (0u64, 0i64, 0u64, 0u64);
     let mut flip_worst = 0u64;
@@ -697,7 +698,7 @@ fn run_ui(image: &[u8], log: &Path, symbols: Option<&Path>) -> Result<(), String
         "{n} frame: istruzioni per frame (sfondo compreso) media {}, massimo {worst} (frame {worst_at}); fino allo scambio degli oggetti al massimo {flip_worst}; stack minimo {:#x} ({} byte usati)",
         sum / n.max(1),
         cpu.min_sp,
-        RAM_SIZE - cpu.min_sp
+        RAM_END - cpu.min_sp
     );
     if let (Some(path), Some(p)) = (symbols, &cpu.prof) {
         print_profile(path, p);
@@ -752,7 +753,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    let mut prof = symbols.as_ref().map(|_| vec![0u64; RAM_SIZE as usize / 4]);
+    let mut prof = symbols.as_ref().map(|_| vec![0u64; ROM_SIZE as usize / 4]);
     let mut failed = 0;
     let mut worst = (0u64, String::new());
     let mut worst_frame = 0u64;
@@ -763,8 +764,8 @@ fn main() -> ExitCode {
         match result {
             Ok((name, r)) => {
                 if image.is_some() {
-                    let stack = r.min_sp.map_or(0, |sp| RAM_SIZE - sp);
-                    let boot_stack = r.boot_sp.map_or(0, |sp| RAM_SIZE - sp);
+                    let stack = r.min_sp.map_or(0, |sp| RAM_END - sp);
+                    let boot_stack = r.boot_sp.map_or(0, |sp| RAM_END - sp);
                     println!(
                         "PASS {name}: {} tick; istruzioni: avvio {}, nuova partita {}, tick max {} (tick {}) media {}, 4 tick max {}; stack: avvio {boot_stack}, partita {stack} byte ({:.1} s)",
                         r.ticks,

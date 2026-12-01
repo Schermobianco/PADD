@@ -87,8 +87,8 @@
 // finito il lampo). Dopo il secondo punto (OMEGA è HAMMER, che ha il
 // TELEPORT) OMEGA riceve TELEPORT armato con la palla in arrivo: il salto (om_warp_*, un frame ogni 2)
 // deve avere la racchetta e il portale della forma attuale. Poi i punti riprendono, fino a 7: OMEGA
-// CLEAR! (om_clear), la racchetta che si
-// spezza (om_shatter_*), il finale accorciato (om_p*) con OMEGA DEFEATED in THE END, le iniziali.
+// CLEAR! (om_clear), la fine speciale (om_unplug_*: la spina strappata, il rack che si spegne,
+// DISCONNECTED), il finale accorciato (om_p*) con OMEGA DEFEATED in THE END, le iniziali.
 // Stampa forma, canzone del SID e alla fine gli sblocchi (attesi 1 e 1).
 // Argomento "jukebox": il JUKEBOX (sblocco forzato al frame 2, voce dell'OSD accesa): i brani con giù
 // (jb_<brano>), OMEGA, fermo con A (jb_stop). Stampa brano e canzone del SID.
@@ -153,6 +153,7 @@
 #include "Vpong_top___024root.h"
 #include "verilated.h"
 #include "verilated_save.h"
+#include "../ddr3_model.h"
 
 static constexpr int W = 320, H = 240;
 
@@ -406,45 +407,53 @@ int main(int argc, char** argv) {
         top.ioctl_addr = 0;
         (up ? top.ioctl_upload : top.ioctl_download) = 1;
     };
-    // grafica nella DDR3 (rtl/gfx_ddr.v): modello della DDR3 (parole a 64 bit da 0x3000_0000, ogni
-    // richiesta accettata subito, dati dopo DDR_LATENCY cicli di clk_cpu) e caricamento del file
-    // paddws_gfx.rom come fa il .mra all'avvio (ioctl, indice 0, rispettando ioctl_wait) con il reset
-    // alto, come Main_MiSTer (status[0] alto mentre manda le ROM, tolto alla fine): il reset dura
-    // almeno 20 ms e comunque fino alla fine del caricamento. Con PONG_NO_GFX=1 il file non si carica
-    // (il core senza la grafica dei personaggi).
-    const int DDR_LATENCY = 20;
-    const uint32_t DDR_BASE = 0x06000000;
-    std::vector<uint64_t> ddr(1 << 16, 0);
-    std::vector<uint8_t> gfx_file;
-    if (!std::getenv("PONG_NO_GFX"))
-        if (FILE* f = std::fopen("../../rtl/gen/paddws_gfx.rom", "rb")) {
-            int c;
-            while ((c = std::fgetc(f)) != EOF) gfx_file.push_back(uint8_t(c));
-            std::fclose(f);
-        }
+    // DDR3 (rtl/gfx_ddr.v, rom_cache.v, ddr_arb.v): modello comune (../ddr3_model.h) e caricamento dei
+    // file del .mra all'avvio (ioctl, indice 0, rispettando ioctl_wait) con il reset alto, come
+    // Main_MiSTer (status[0] alto mentre manda le ROM, tolto alla fine). Il file è paddws_fw.rom
+    // (sempre FW_ROM_BYTES) seguito da paddws_gfx.rom: la ROM del firmware si copia subito nel modello,
+    // la grafica passa dal caricamento vero, un byte ogni 2 cicli di clk dall'indirizzo FW_ROM_BYTES
+    // (finisce dentro i 20 ms di reset, come prima della ROM nella DDR3: gli scenari non cambiano).
+    // Il reset dura almeno 20 ms e comunque fino alla fine del caricamento; il processore parte solo
+    // dopo (gfx_ok).
+    Ddr3Model ddr;
+    const std::vector<uint8_t> fw_file = read_file("../../rtl/gen/paddws_fw.rom");
+    const std::vector<uint8_t> gfx_file = read_file("../../rtl/gen/paddws_gfx.rom");
+    if (fw_file.empty() || gfx_file.empty()) {
+        std::fprintf(stderr, "mancano rtl/gen/paddws_fw.rom o paddws_gfx.rom\n");
+        return 1;
+    }
+    const size_t gfx_at = fw_file.size();   // FW_ROM_BYTES: la grafica comincia qui
+    ddr.preload(fw_file, 0);
     size_t gfx_i = 0;
     int gfx_sub = 0;
     bool gfx_on = false;
-    int ddr_wait = -1;          // cicli alla risposta della lettura in corso (-1 nessuna)
-    uint32_t ddr_raddr = 0;
     top.DDRAM_BUSY = 0;
     top.DDRAM_DOUT_READY = 0;
     top.DDRAM_DOUT = 0;
     // fronte di salita di clk_cpu (dopo eval): scritture, letture e dati della DDR3
+    long long rom_misses = 0;
+    // tempi del firmware, in cicli di clk: fine dei 4 tick dall'inizio del vblank (riga 240,
+    // frame_start; devono finire prima della fotografia dei renderer alla riga 261) e frame dello schermo
+    // a oggetti dalla foto dello stato (ui_seq) alla richiesta di scambio (flip_req, lo scambio si fa alla
+    // riga 261 dopo). Frame con i tick in ritardo, foto arrivate prima che il firmware finisse la
+    // precedente (frame saltati) e scambi persi per poco: frame finiti dopo la riga 261 del vblank
+    // della loro foto quando la foto era arrivata prima (il frame si vede uno dopo).
+    struct Timing {
+        long long start = -1, ticks_worst = 0, snap = -1, ui_worst = 0;
+        int ticks_worst_at = 0, ui_worst_at = 0, late = 0, dropped = 0, missed = 0, frames = 0, seq = -1;
+        bool ticking = false, flip_q = false, pending = false;
+        // per modo (pong_top `mode` alla foto): foto, foto saltate, frame delle schermate più lungo
+        int snaps_m[16] = {}, dropped_m[16] = {};
+        long long worst_m[16] = {};
+        int snap_mode = 0;
+    } tm;
+    // (le richieste si prendono prima di eval: ddr_sample)
+    auto ddr_sample = [&]() {
+        ddr.sample(top.DDRAM_RD, top.DDRAM_WE, uint32_t(top.DDRAM_ADDR), top.DDRAM_BURSTCNT, top.DDRAM_DIN);
+    };
     auto ddr_edge = [&]() {
-        if (top.DDRAM_DOUT_READY) top.DDRAM_DOUT_READY = 0;
-        if (top.DDRAM_WE) {
-            const uint32_t a = uint32_t(top.DDRAM_ADDR) - DDR_BASE;
-            if (a < ddr.size()) ddr[a] = top.DDRAM_DIN;
-        }
-        if (top.DDRAM_RD && ddr_wait < 0) {
-            ddr_raddr = uint32_t(top.DDRAM_ADDR) - DDR_BASE;
-            ddr_wait = DDR_LATENCY;
-        } else if (ddr_wait > 0 && --ddr_wait == 0) {
-            top.DDRAM_DOUT = ddr_raddr < ddr.size() ? ddr[ddr_raddr] : 0;
-            top.DDRAM_DOUT_READY = 1;
-            ddr_wait = -1;
-        }
+        ddr.edge(top.DDRAM_BUSY, top.DDRAM_DOUT_READY, top.DDRAM_DOUT);
+        if (r->pong_top__DOT__logic_core__DOT__rom__DOT__miss) rom_misses++;
     };
     int frames = 0, prev_mode = -1;
     long long cycle = 0;
@@ -477,9 +486,10 @@ int main(int argc, char** argv) {
         io(&nv_errors, sizeof nv_errors); io(&an_from, sizeof an_from); io(&chal_bonus_at, sizeof chal_bonus_at);
         io(frame.data(), frame.size());
         // DDR3: contenuto, caricamento e lettura in corso
-        io(ddr.data(), ddr.size() * sizeof ddr[0]);
+        ddr.io(io);
         io(&gfx_i, sizeof gfx_i); io(&gfx_sub, sizeof gfx_sub); io(&gfx_on, sizeof gfx_on);
-        io(&ddr_wait, sizeof ddr_wait); io(&ddr_raddr, sizeof ddr_raddr);
+        io(&rom_misses, sizeof rom_misses);
+        io(&tm, sizeof tm);
     };
     const std::string ckpt = "ckpt_" + (arg.empty() ? std::string("base") : arg) +
                              (kinds_test ? "_" + std::to_string(kind_l) + std::to_string(kind_r) : std::string()) +
@@ -489,9 +499,8 @@ int main(int argc, char** argv) {
     key = key ? hash_file("../../rtl/gen/sid_music.hex", key) : 0;
     // anche il firmware (le schermate sono sue) e le ROM dello schermo a oggetti: si leggono
     // all'avvio del modello, quindi cambiano senza ricompilare
-    for (const char* f : {"../../rtl/gen/pong_fw_b0.hex", "../../rtl/gen/pong_fw_b1.hex", "../../rtl/gen/pong_fw_b2.hex",
-                          "../../rtl/gen/pong_fw_b3.hex", "../../rtl/gen/ui_font.hex", "../../rtl/gen/ui_gfx.hex", "../../rtl/gen/ui_gfx2.hex",
-                          "../../rtl/gen/paddws_gfx.rom"})
+    for (const char* f : {"../../rtl/gen/paddws_fw.rom", "../../rtl/gen/ui_font.hex", "../../rtl/gen/ui_gfx.hex",
+                          "../../rtl/gen/ui_gfx2.hex", "../../rtl/gen/paddws_gfx.rom"})
         key = key ? hash_file(f, key) : 0;
     for (const char c : arg + (kinds_test ? kinds_arg : std::string()))
         key = (key ^ static_cast<unsigned char>(c)) * 0x100000001b3ULL;
@@ -616,7 +625,7 @@ int main(int argc, char** argv) {
         top.reset = ++cycle < 400000 || gfx_on;   // 20 ms di reset, o fino alla fine del caricamento
         if (gfx_on && cycle > 4000000) {
             // 200 ms: sul MiSTer la barra del caricamento resterebbe ferma
-            std::fprintf(stderr, "caricamento di paddws_gfx.rom fermo al byte %zu di %zu (ioctl_wait %d)\n",
+            std::fprintf(stderr, "caricamento della grafica fermo al byte %zu di %zu (ioctl_wait %d)\n",
                          gfx_i, gfx_file.size(), int(top.ioctl_wait));
             return 1;
         }
@@ -626,12 +635,13 @@ int main(int argc, char** argv) {
         for (int k = 1; k <= CPU_RATIO; k++) {
             top.clk_cpu = (k % 2 == 0);
             if (k == CPU_RATIO) top.clk = 0;
+            if (top.clk_cpu) ddr_sample();
             top.eval();
             if (top.clk_cpu) ddr_edge();
         }
-        // caricamento di paddws_gfx.rom: dall'inizio, durante il reset, un byte ogni 2 cicli di clk
-        // (fermo con ioctl_wait)
-        if (!gfx_on && gfx_i == 0 && !gfx_file.empty() && !nv_on) {
+        // caricamento della grafica (dopo la ROM del firmware, già nel modello): dall'inizio, durante il
+        // reset, un byte ogni 2 cicli di clk (fermo con ioctl_wait)
+        if (!gfx_on && gfx_i == 0 && !nv_on) {
             gfx_on = true;
             top.ioctl_index = 0;
             top.ioctl_download = 1;
@@ -640,14 +650,15 @@ int main(int argc, char** argv) {
             top.ioctl_wr = 0;
             if (gfx_sub == 0 && !top.ioctl_wait) {
                 if (gfx_i < gfx_file.size()) {
-                    top.ioctl_addr = gfx_i;
+                    top.ioctl_addr = gfx_at + gfx_i;
                     top.ioctl_dout = gfx_file[gfx_i];
                     top.ioctl_wr = 1;
                     gfx_i++;
                 } else {
                     gfx_on = false;
                     top.ioctl_download = 0;
-                    std::printf("frame %d: grafica caricata nella DDR3 (%zu byte)\n", frames, gfx_file.size());
+                    std::printf("frame %d: firmware e grafica caricati nella DDR3 (%zu byte)\n", frames,
+                                gfx_at + gfx_file.size());
                 }
             }
             if (!top.ioctl_wait) gfx_sub = (gfx_sub + 1) % 2;
@@ -672,6 +683,44 @@ int main(int argc, char** argv) {
             }
         }
         const bool ce = top.ce_pix;
+        {
+            const int thc = r->pong_top__DOT__hc, tvc = r->pong_top__DOT__vc;
+            const bool tbusy = r->pong_top__DOT__busy || r->pong_top__DOT__ticks_left != 0;
+            const bool flip = r->pong_top__DOT__ui__DOT__flip_req;
+            const int seq = r->pong_top__DOT__ui_seq;
+            if (ce && thc == 0 && tvc == 240 && !top.reset) {
+                tm.start = cycle;
+                tm.ticking = true;
+                tm.frames++;
+            } else if (tm.start >= 0) {
+                if (tm.ticking && !tbusy && cycle - tm.start > 8) {
+                    tm.ticking = false;
+                    if (cycle - tm.start > tm.ticks_worst) { tm.ticks_worst = cycle - tm.start; tm.ticks_worst_at = frames; }
+                }
+                if (ce && thc == 0 && tvc == 261 && tm.ticking) tm.late++;
+            }
+            if (seq != tm.seq) {
+                if (tm.seq >= 0 && tm.pending) {
+                    tm.dropped++;
+                    tm.dropped_m[tm.snap_mode]++;
+                }
+                tm.snap_mode = r->pong_top__DOT__mode & 15;
+                tm.snaps_m[tm.snap_mode]++;
+                tm.seq = seq;
+                tm.snap = cycle;
+                tm.pending = true;
+            }
+            if (flip && !tm.flip_q && tm.pending) {
+                tm.pending = false;
+                const long long lat = cycle - tm.snap;
+                if (lat > tm.ui_worst) { tm.ui_worst = lat; tm.ui_worst_at = frames; }
+                tm.worst_m[tm.snap_mode] = std::max(tm.worst_m[tm.snap_mode], lat);
+                // foto prima della riga 261 di questo vblank, frame finito dopo: scambio perso
+                const long long due = tm.start + 26712;
+                if (tm.snap >= tm.start && tm.snap < due && cycle > due) tm.missed++;
+            }
+            tm.flip_q = flip;
+        }
         const int hc = r->pong_top__DOT__hc, vc = r->pong_top__DOT__vc;
         if (ce && hc < W && vc < H) {
             const uint32_t c = top.rgb;
@@ -1428,12 +1477,12 @@ int main(int argc, char** argv) {
                 if (omega_test && m == 9 && t == 30) { end_shot = true; end_name = "om_clear"; }
                 if (omega_test && m == 15) {
                     const int sf = r->pong_top__DOT__shat_f;
-                    if (sf == 30 || sf == 70 || sf == 76 || sf == 120 || sf == 200) {
+                    if (sf == 1 || sf == 30 || sf == 60 || sf == 120 || sf == 220 || sf == 320 || sf == 400) {
                         end_shot = true;
-                        end_name = "om_shatter_" + std::to_string(sf);
+                        end_name = "om_unplug_" + std::to_string(sf);
                     }
                 }
-                if (m == 15 && (!omega_test || !r->pong_top__DOT__omega_won || r->pong_top__DOT__shat_f == 240)) {
+                if (m == 15 && (!omega_test || !r->pong_top__DOT__omega_won || r->pong_top__DOT__shat_f == 420)) {
                     auto& e = *r;
                     const int part = e.pong_top__DOT__ending_draw__DOT__part, pf = e.pong_top__DOT__ending_draw__DOT__pf;
                     if (part != end_part) {
@@ -1948,6 +1997,7 @@ int main(int argc, char** argv) {
         for (int k = CPU_RATIO + 1; k <= 2 * CPU_RATIO; k++) {
             top.clk_cpu = (k % 2 == 0);
             if (k == 2 * CPU_RATIO) top.clk = 1;
+            if (top.clk_cpu) ddr_sample();
             top.eval();
             if (top.clk_cpu) ddr_edge();
         }
@@ -1975,6 +2025,15 @@ int main(int argc, char** argv) {
     if (music_test)
         std::printf("musica spenta: %lld cicli con una canzone (atteso 0), %lld con un effetto (atteso > 0)\n",
                     music_cycles, fx_cycles);
+    std::printf("firmware: 4 tick finiti al peggio %lld cicli dopo l'inizio del vblank (frame %d, limite 26712), "
+                "%d frame con i tick in ritardo; schermate finite al peggio %lld cicli dopo la foto (frame %d), %d "
+                "foto saltate, %d scambi persi dopo la riga 261, su %d frame; righe lette dalla DDR3: %lld\n",
+                tm.ticks_worst, tm.ticks_worst_at, tm.late, tm.ui_worst, tm.ui_worst_at, tm.dropped, tm.missed,
+                tm.frames, rom_misses);
+    for (int m = 0; m < 16; m++)
+        if (tm.snaps_m[m])
+            std::printf("  modo %2d: %d foto, %d saltate, schermate al peggio %lld cicli dalla foto\n", m, tm.snaps_m[m],
+                        tm.dropped_m[m], tm.worst_m[m]);
     std::printf("fine: punteggio %d, record %d, crediti %d\n", int(r->pong_top__DOT__score0),
                 int(r->pong_top__DOT__best), int(r->pong_top__DOT__credits));
     return 0;
