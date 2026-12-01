@@ -11,6 +11,7 @@ mod ending_ui;
 mod gamepad;
 mod gesture;
 mod space;
+mod stands;
 mod input;
 mod jukebox;
 mod laser;
@@ -285,6 +286,11 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
     };
     // GAME TYPE e PLAYERS dell'ultima volta (anche per la demo dell'attract)
     app.load_mode();
+
+    // verifiche automatiche: la finestra non si vede e non prende il fuoco
+    if args.paddle_gallery.is_some() || args.screenshot_tour.is_some() {
+        platform::hide_test_window();
+    }
 
     if let Some(dir) = &args.paddle_gallery {
         let _ = std::fs::create_dir_all(dir);
@@ -662,7 +668,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.set_egg(true);
         scene
     }
-    let shots: [(&str, MakeScene); 146] = [
+    let shots: [(&str, MakeScene); 147] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -1173,8 +1179,9 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             omega_run(app);
             Scene::Clear(challenge_ui::Clear::new(app, 0))
         }),
-        ("c_omega_7_shatter", |app| omega_ending(app, E::Shatter, 0.9)),
-        ("c_omega_7_shatter_split", |app| omega_ending(app, E::Shatter, 1.8)),
+        ("c_omega_7_unplug", |app| omega_ending(app, E::Unplug, 0.2)),
+        ("c_omega_7_rack", |app| omega_ending(app, E::Unplug, 2.0)),
+        ("c_omega_7_rack_off", |app| omega_ending(app, E::Unplug, 5.4)),
         ("c_omega_7_parade", |app| omega_ending(app, E::Parade, 8.0)),
         ("c_omega_8_the_end", |app| omega_ending(app, E::TheEnd, 0.2)),
         ("c_omega_9_training", |app| {

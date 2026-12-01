@@ -204,6 +204,53 @@ pub fn boost_priority() {
 #[cfg(not(windows))]
 pub fn boost_priority() {}
 
+/// Verifiche automatiche (giro di schermate, galleria delle racchette): la finestra del gioco
+/// diventa invisibile e non disturba chi lavora. Resta dov'è e continua a disegnare (le schermate
+/// si leggono dal suo buffer), ma è del tutto trasparente, lascia passare i clic, non ha il
+/// pulsante nella barra delle applicazioni e restituisce subito il fuoco alla finestra di prima.
+#[cfg(windows)]
+pub fn hide_test_window() {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumThreadWindows, GW_HWNDNEXT, GWL_EXSTYLE, GetClassNameW, GetWindow, GetWindowLongPtrW, IsWindowVisible,
+        LWA_ALPHA, SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, WS_EX_APPWINDOW,
+        WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    };
+    // la finestra di miniquad è di questo thread, classe MINIQUADAPP (come in multimouse.rs)
+    unsafe extern "system" fn found(hwnd: HWND, out: LPARAM) -> i32 {
+        let mut name = [0u16; 32];
+        let n = unsafe { GetClassNameW(hwnd, name.as_mut_ptr(), name.len() as i32) };
+        if String::from_utf16_lossy(&name[..n.max(0) as usize]) == "MINIQUADAPP" {
+            unsafe { *(out as *mut HWND) = hwnd };
+            return 0;
+        }
+        1
+    }
+    let mut hwnd: HWND = std::ptr::null_mut();
+    unsafe {
+        EnumThreadWindows(GetCurrentThreadId(), Some(found), &mut hwnd as *mut HWND as LPARAM);
+        if hwnd.is_null() {
+            return;
+        }
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let ex = (ex & !WS_EX_APPWINDOW) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
+        SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+        // il fuoco alla prima finestra visibile sotto la nostra (quella su cui si stava lavorando)
+        let mut next = GetWindow(hwnd, GW_HWNDNEXT);
+        while !next.is_null() && IsWindowVisible(next) == 0 {
+            next = GetWindow(next, GW_HWNDNEXT);
+        }
+        if !next.is_null() {
+            SetForegroundWindow(next);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn hide_test_window() {}
+
 /// La finestra del gioco è quella in primo piano (serve per liberare il mouse catturato).
 #[cfg(windows)]
 pub fn window_focused() -> bool {

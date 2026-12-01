@@ -3,13 +3,16 @@
 //! sale, "YOU ARE THE PADD WS CHAMPION" con i fuochi d'artificio, i titoli di coda e THE END; poi
 //! le iniziali della classifica. Start salta tutto e va dritto alle iniziali.
 //!
-//! Dopo OMEGA (`Run::omega_won`) prima di tutto il finale speciale (`Part::Shatter`): la racchetta
-//! di OMEGA (corpo normale, segni viola) trema e si spezza nelle sette racchette degli avversari, che
-//! si allontanano; in fondo, sotto THE END, OMEGA DEFEATED. Il premio del campione è sempre quello del GUARDIAN.
+//! Dopo OMEGA (`Run::omega_won`) prima di tutto il finale speciale (`Part::Unplug`): due illustrazioni
+//! a 16 colori (`assets/ending`), la spina di OMEGA strappata dalla presa e il suo rack alla deriva
+//! nello spazio che si spegne, animate solo con la tavolozza come sulle schede arcade; in fondo,
+//! sotto THE END, OMEGA DEFEATED. Il premio del campione è sempre quello del GUARDIAN.
 //!
 //! Colori: solo bianco, giallo (l'accento) e rosso, senza sfumature: le scintille dei fuochi si
 //! diradano invece di scurirsi. Tempi e disegni come le anteprime approvate (`ending.py`,
 //! `fireworks.py`), con le misure di uno schermo alto 480 scalate con `App::scale`.
+
+use std::cell::RefCell;
 
 use macroquad::prelude::*;
 use paddws_core::challenge::{LEVELS, RUNGS, SCORE_LEVEL_OMEGA, Score};
@@ -19,7 +22,7 @@ use paddws_core::{Event, PaddleKind, Rng};
 use crate::challenge_ui::{self, T1};
 use crate::input;
 use crate::next_ui::unit;
-use crate::paddle_ui::{self, Anim, Look, Shape, draw_paddle, draw_paddle_stretched};
+use crate::paddle_ui::{self, Anim, Look, Shape, draw_paddle_stretched};
 use crate::scenes::{App, START_KEYS, Scene};
 use crate::touch;
 
@@ -30,11 +33,9 @@ const PARADE: f64 = 9.0;
 const SCORE: f64 = 9.0;
 const CHAMPION: f64 = 7.0;
 const THE_END: f64 = 4.5;
-/// Finale speciale dopo OMEGA: la racchetta trema per `SHATTER_AT`, lampeggia bianca per 8 frame,
-/// poi i pezzi si allontanano fino alla fine della parte.
-const SHATTER: f64 = 4.0;
-const SHATTER_AT: f64 = 1.2;
-const SHATTER_FLASH: f64 = 8.0 / 60.0;
+/// Finale speciale dopo OMEGA (`draw_unplug`): 7 secondi, la presa fino al frame `RACK_AT`, poi il rack.
+const UNPLUG: f64 = 7.0;
+const RACK_AT: i32 = 108;
 /// "YOU WIN!" (e la sua voce) un secondo dopo CONGRATULATIONS.
 const YOU_WIN_AT: f64 = 1.0;
 /// Sfilata: un avversario al secondo, il timbro mezzo secondo dopo.
@@ -134,8 +135,8 @@ fn credits_seconds() -> f64 {
 /// Parti del finale, in ordine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
-    /// solo dopo OMEGA: la sua racchetta che si spezza
-    Shatter,
+    /// solo dopo OMEGA: la sua spina strappata dalla presa e il rack che si spegne
+    Unplug,
     Congrats,
     Parade,
     Score,
@@ -145,13 +146,13 @@ pub enum Part {
 }
 
 /// Inizio di ogni parte (s) e, nell'ultima posizione, fine del finale; con `omega` prima di tutto
-/// la racchetta di OMEGA che si spezza (altrimenti la parte dura 0).
+/// la spina di OMEGA strappata (altrimenti la parte dura 0).
 fn schedule(omega: bool) -> [(Part, f64); 8] {
     let credits = credits_seconds() + CREDITS_HOLD;
-    let shatter = if omega { SHATTER } else { 0.0 };
-    let starts = [shatter, CONGRATS, PARADE, SCORE, CHAMPION, credits, THE_END];
+    let unplug = if omega { UNPLUG } else { 0.0 };
+    let starts = [unplug, CONGRATS, PARADE, SCORE, CHAMPION, credits, THE_END];
     let parts = [
-        Part::Shatter,
+        Part::Unplug,
         Part::Congrats,
         Part::Parade,
         Part::Score,
@@ -458,9 +459,10 @@ pub struct Ending {
     /// voce "YOU WIN!" detta, timbri e avversari già annunciati con il loro suono
     voiced: bool,
     sounds: usize,
-    /// dopo OMEGA battuto: il finale speciale, e il botto della racchetta già suonato
+    /// dopo OMEGA battuto: il finale speciale (le sue illustrazioni), e il botto della spina già suonato
     omega: bool,
-    shattered: bool,
+    unplug: Option<Unplug>,
+    sparked: bool,
     /// astronave scelta dal giocatore vincitore (per il salto iperspaziale e `THE END`)
     winner: PaddleKind,
 }
@@ -493,7 +495,8 @@ impl Ending {
             voiced: false,
             sounds: 0,
             omega,
-            shattered: false,
+            unplug: omega.then(Unplug::new),
+            sparked: false,
             winner,
         }
     }
@@ -508,7 +511,7 @@ impl Ending {
         let start = schedule(self.omega).iter().find(|(p, _)| *p == part).map_or(0.0, |&(_, s)| s);
         self.t = start + after;
         self.voiced = self.t > self.congrats_at() + YOU_WIN_AT;
-        self.shattered = self.t > SHATTER_AT;
+        self.sparked = self.t > 0.0;
         self.sounds = usize::MAX;
     }
 
@@ -523,9 +526,9 @@ impl Ending {
             self.voiced = true;
             app.say(paddws_sid::Call::YouWin);
         }
-        // OMEGA: il botto quando la racchetta si spezza
-        if self.omega && !self.shattered && self.t >= SHATTER_AT {
-            self.shattered = true;
+        // OMEGA: il botto quando la spina salta via dalla presa
+        if self.omega && !self.sparked {
+            self.sparked = true;
             app.play(Event::Super);
         }
         // sfilata: un colpo per ogni avversario che entra e per ogni timbro
@@ -552,7 +555,11 @@ impl Ending {
         let (white, yellow) = (App::color(colors.white), App::color(colors.accent));
         let flash = |period: f64| if (at / period) as i64 % 2 == 0 { yellow } else { white };
         match part {
-            Part::Shatter => draw_shatter(app, at, white),
+            Part::Unplug => {
+                if let Some(u) = &self.unplug {
+                    u.draw(app, at);
+                }
+            }
             Part::Congrats => {
                 text(app, "CONGRATULATIONS!", T1, 216.0, flash(0.5));
                 if at >= YOU_WIN_AT {
@@ -877,66 +884,150 @@ fn draw_the_end_ship(app: &App, at: f64, winner: PaddleKind, white: Color, yello
     );
 }
 
-/// La racchetta di OMEGA (ARCADE con i segni viola, grande come nella sfilata) trema sempre di più con dei
-/// lampi bianchi, a `SHATTER_AT` diventa bianca per 8 frame e si spezza: le sette racchette della
-/// scala, ognuna con il suo tipo e la sua misura, si allontanano dal centro in tutte le direzioni,
-/// con qualche scheggia rossa e bianca.
-fn draw_shatter(app: &App, at: f64, white: Color) {
-    let r = &app.renderer;
-    let (sc, u) = (app.scale(), unit(app));
-    let p = &app.params;
-    let zoom = 1.6;
-    let (cx, cy) = (r.world_w / 2.0, r.world_h / 2.0);
-    let paddle = |kind: PaddleKind, x: f32, y: f32, mark: Option<Color>| {
-        let shape = Shape {
-            kind: Some(kind),
-            x,
-            y: r.world_h - y, // y del core, verso l'alto
-            w: to_f32(p.pad_width) * zoom,
-            h: to_f32(p.kinds[kind as usize].height) * zoom,
-            front: -1.0,
-            tilt: 0.0,
-            dash: None,
-            preview: false,
-            scan: None,
-            anim: Anim::still(at as f32),
-        };
-        let mut look = paddle_ui::look(app, Some(kind), white);
-        if let Some(m) = mark {
-            look.mark = m;
+/// Un'illustrazione a palette (`assets/ending`): 320x240 indici e i 16 colori.
+struct Art {
+    idx: Vec<u8>,
+    pal: Vec<[u8; 3]>,
+}
+
+impl Art {
+    fn new(bytes: &[u8]) -> Self {
+        let (w, h, idx) = crate::render::decode_indexed(bytes);
+        assert_eq!((w, h), (ART_W, ART_H), "illustrazione del finale a 320x240");
+        Self { idx, pal: crate::render::decode_palette(bytes) }
+    }
+}
+
+const ART_W: usize = 320;
+const ART_H: usize = 240;
+/// Ultimi 5 colori della presa: la scintilla e la spia; nel rack 10-12 circuiti e LED, 13-15 l'occhio.
+const PLUG_SPARK: std::ops::Range<usize> = 11..16;
+const RACK_CIRCUITS: std::ops::Range<usize> = 10..13;
+const RACK_EYE: std::ops::Range<usize> = 13..16;
+
+/// Il finale speciale dopo OMEGA: la spina strappata dalla presa e il rack di OMEGA alla deriva che
+/// si spegne. Le immagini restano quelle, cambiano solo i colori a ogni frame (stessa scaletta del
+/// mockup approvato); l'immagine rifatta va in una texture e si posa al centro del campo, in 4:3.
+struct Unplug {
+    plug: Art,
+    rack: Art,
+    screen: RefCell<(Image, Texture2D)>,
+}
+
+fn mix(a: [u8; 3], b: [u8; 3], k: f32) -> [u8; 3] {
+    [0, 1, 2].map(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * k).round() as u8)
+}
+
+fn lum(c: [u8; 3]) -> f32 {
+    f32::from(c[0]) * 0.3 + f32::from(c[1]) * 0.59 + f32::from(c[2]) * 0.11
+}
+
+/// Spenti: i circuiti in un viola-grigio scuro, l'occhio nel vetro grigio.
+fn off_circuit(c: [u8; 3]) -> [u8; 3] {
+    let l = lum(c) * 0.35;
+    [l + 22.0, l + 8.0, l + 34.0].map(|v| v.round() as u8)
+}
+fn off_eye(c: [u8; 3]) -> [u8; 3] {
+    let l = lum(c) * 0.45;
+    [l + 14.0, l + 10.0, l + 22.0].map(|v| v.round() as u8)
+}
+
+const WHITE8: [u8; 3] = [255, 255, 255];
+
+impl Unplug {
+    fn new() -> Self {
+        let image = Image::gen_image_color(ART_W as u16, ART_H as u16, BLACK);
+        let texture = Texture2D::from_image(&image);
+        texture.set_filter(FilterMode::Nearest);
+        Self {
+            plug: Art::new(include_bytes!("../../../assets/ending/omega_plug.png")),
+            rack: Art::new(include_bytes!("../../../assets/ending/omega_rack.png")),
+            screen: RefCell::new((image, texture)),
         }
-        draw_paddle(r, &shape, u * zoom, look);
-    };
-    let frame = (at * 60.0) as i32;
-    if at < SHATTER_AT + SHATTER_FLASH {
-        let k = (at / SHATTER_AT).min(1.0) as f32;
-        // trema avanti e indietro, di più verso la fine, con lampi sempre più fitti
-        let dx = if frame % 4 < 2 { 1.0 } else { -1.0 } * 3.0 * k * u;
-        let every = (16.0 - 12.0 * k) as i32;
-        let lit = at >= SHATTER_AT || (at > 0.4 && frame % every.max(2) == 0);
-        let mark = if lit { white } else { crate::next_ui::omega_color(app) };
-        paddle(PaddleKind::Arcade, cx + dx, cy, Some(mark));
-        return;
     }
-    let k = ((at - SHATTER_AT - SHATTER_FLASH) / (SHATTER - SHATTER_AT - SHATTER_FLASH)).min(1.0) as f32;
-    // escono in fretta e rallentano
-    let d = 1.0 - (1.0 - k) * (1.0 - k);
-    let reach = r.world_w.max(r.world_h) * 0.75;
-    for (i, rung) in RUNGS.iter().enumerate() {
-        let angle = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / LEVELS as f32;
-        let (x, y) = (cx + angle.cos() * reach * d, cy + angle.sin() * reach * d * 0.8);
-        paddle(rung.kind, x, y, None);
+
+    /// La tavolozza della presa al frame `f`: un lampo bianco di 2 frame, poi la scintilla (e la
+    /// spia) che sfarfalla e in un secondo e mezzo si spegne.
+    fn plug_palette(&self, f: i32) -> Vec<[u8; 3]> {
+        if f < 2 {
+            return vec![WHITE8; self.plug.pal.len()];
+        }
+        let mut pal = self.plug.pal.clone();
+        let k = ((f - 20) as f32 / 70.0).clamp(0.0, 1.0);
+        let flick = (f >> 1) % 3;
+        for i in PLUG_SPARK {
+            let mut c = self.plug.pal[i];
+            if flick == 1 {
+                c = mix(c, WHITE8, 0.5);
+            } else if flick == 2 {
+                c = mix(c, [60, 20, 70], 0.4);
+            }
+            pal[i] = mix(c, [0, 0, 0], k);
+        }
+        pal
     }
-    // schegge: quadratini più veloci, che si diradano
-    let mut rng = Rng::new(0x0E6A_0001);
-    for i in 0..24 {
-        let angle = rng.below(6283) as f32 / 1000.0;
-        let speed = 0.6 + rng.below(800) as f32 / 1000.0;
-        let dist = reach * 1.3 * speed * d;
-        if alive(1.0 - k, i, frame) {
-            let c = if i % 3 == 0 { white } else { RED };
-            let s = 3.0 * sc;
-            draw_rectangle(cx + angle.cos() * dist - s / 2.0, cy + angle.sin() * dist - s / 2.0, s, s, c);
+
+    /// La tavolozza del rack a `t` frame dallo stacco: i LED tremolano, i circuiti si spengono in tre
+    /// scatti (frame 48, 63, 78), l'occhio dal frame 102 al 186, con due sussulti.
+    fn rack_palette(&self, t: i32) -> Vec<[u8; 3]> {
+        let mut pal = self.rack.pal.clone();
+        let step = match t {
+            ..48 => 0,
+            48..63 => 1,
+            63..78 => 2,
+            _ => 3,
+        };
+        for (j, i) in RACK_CIRCUITS.enumerate() {
+            let mut c = self.rack.pal[i];
+            if step == 0 && ((t + j as i32 * 3) >> 2) % 5 == 0 {
+                c = mix(c, WHITE8, 0.3);
+            }
+            pal[i] = mix(c, off_circuit(c), step as f32 / 3.0);
+        }
+        let (e0, e1) = (102, 186);
+        let mut k = ((t - e0) as f32 / (e1 - e0) as f32).clamp(0.0, 1.0);
+        if (e0 + 21..e0 + 24).contains(&t) || (e0 + 51..e0 + 53).contains(&t) {
+            k = (k - 0.45).max(0.0);
+        }
+        for i in RACK_EYE {
+            pal[i] = mix(self.rack.pal[i], off_eye(self.rack.pal[i]), k);
+        }
+        pal
+    }
+
+    fn draw(&self, app: &App, at: f64) {
+        let f = (at * 60.0) as i32;
+        let (art, pal, dy) = if f < RACK_AT {
+            (&self.plug, self.plug_palette(f), 0)
+        } else {
+            let t = f - RACK_AT;
+            // alla deriva: un pixel su e giù
+            (&self.rack, self.rack_palette(t), (t / 45) % 2)
+        };
+        let mut screen = self.screen.borrow_mut();
+        let (image, texture) = &mut *screen;
+        for y in 0..ART_H {
+            let sy = (y as i32 - dy).clamp(0, ART_H as i32 - 1) as usize;
+            for x in 0..ART_W {
+                let c = pal[usize::from(art.idx[sy * ART_W + x]) % pal.len()];
+                image.set_pixel(x as u32, y as u32, Color::from_rgba(c[0], c[1], c[2], 255));
+            }
+        }
+        texture.update(image);
+        let r = &app.renderer;
+        let h = r.world_h;
+        let w = h * ART_W as f32 / ART_H as f32;
+        draw_texture_ex(
+            texture,
+            (r.world_w - w) / 2.0,
+            0.0,
+            WHITE,
+            DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() },
+        );
+        // DISCONNECTED, scritta un carattere alla volta, nel viola di OMEGA
+        if f >= RACK_AT + 192 {
+            let n = (((f - RACK_AT - 192) / 3) as usize).min(12);
+            text(app, &"DISCONNECTED"[..n], T1, 444.0, crate::next_ui::omega_color(app));
         }
     }
 }
@@ -1021,12 +1112,12 @@ mod tests {
 
     #[test]
     fn after_omega_the_paddle_shatters_first() {
-        assert_eq!(part_at(0.0, true), Some((Part::Shatter, 0.0)));
-        assert_eq!(part_at(SHATTER + 0.5, true), Some((Part::Congrats, 0.5)));
+        assert_eq!(part_at(0.0, true), Some((Part::Unplug, 0.0)));
+        assert_eq!(part_at(UNPLUG + 0.5, true), Some((Part::Congrats, 0.5)));
         // il resto è il finale normale, spostato della parte in più
-        assert_eq!(schedule(true)[7].1, schedule(false)[7].1 + SHATTER);
+        assert_eq!(schedule(true)[7].1, schedule(false)[7].1 + UNPLUG);
         for (a, b) in schedule(true)[1..].iter().zip(&schedule(false)[1..]) {
-            assert_eq!((a.0, a.1), (b.0, b.1 + SHATTER));
+            assert_eq!((a.0, a.1), (b.0, b.1 + UNPLUG));
         }
     }
 
