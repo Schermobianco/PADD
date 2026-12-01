@@ -2035,7 +2035,10 @@ LZ_FL0  = 129 * TV_HZ / 60
 LZ_FL1  = 142 * TV_HZ / 60
 .assert LZ_NET0 + 2 * LZ_NET_UNITS <= LZ_SC0 .and LZ_SC0 + 12 <= LZ_SC2 .and LZ_SC2 + 12 <= LZ_FL0 .and LZ_FL1 < COUNT_FRAMES, error, "campo al laser: tempi del conto"
 
-; A = colore di mezzeria e punteggi: bianco, o col campo al laser quello dell'avversario. X cambia.
+; A = colore di mezzeria e punteggi: bianco, o col campo al laser quello dell'avversario. Contro
+; ARCADE il campo resta bianco (sul campo il suo giallo è troppo) ma il laser c'è: COL_WHITE + $10,
+; bianco nella memoria colore (che tiene i 4 bit bassi) e diverso da COL_WHITE, che per laser_hide,
+; laser_cd e laser_go vuol dire "niente campo al laser". X cambia.
 .proc field_col
     lda #COL_WHITE
     ldx opt_laser
@@ -2051,8 +2054,12 @@ on: ldx ch_level
     bcs done
     lda rung_kind,x
     tax
+    beq arcade
     lda kind_col,x
 done:
+    rts
+arcade:
+    lda #COL_WHITE + $10
     rts
 .endproc
 
