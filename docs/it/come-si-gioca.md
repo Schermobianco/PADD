@@ -24,7 +24,7 @@ opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comin
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
 c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT e le
-sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND e LASER FIELD, schermo
+sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD e STANDS & GLASS, schermo
 intero, punteggi) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
@@ -163,6 +163,11 @@ mosse restano bianchi. Spento, il campo resta bianco come sempre. Sul C64 c'è i
 (**LASER FIELD** nella pagina **GRAPHICS** del menu) ma non gli sfondi, e il campo si compone senza
 penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla volta, poi il lampo.
 
+Sul PC e nel browser, con **STANDS & GLASS** acceso (e uno sfondo), il campo è una lastra di vetro
+nello spazio: mezzeria, racchette, palla e punteggi ci si riflettono, scuri e a retino. Sotto, lungo
+il bordo in basso, galleggiano due navi tribuna col pubblico, tenute in posizione da piccoli razzi
+di manovra; a ogni punto il pubblico esulta con un boato e fa la ola dal lato di chi ha segnato.
+
 - **Punti arcade**: colpi, scatti riusciti, SUPER e punti segnati, con un moltiplicatore che sale
   negli scambi lunghi (fino a ×8); a ogni livello vinto un premio, più un premio doppio per la
   partita perfetta, se l'avversario non ha fatto punti.
@@ -208,7 +213,9 @@ penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla vol
   successivo della scala, fino al GUARDIAN: un lampo bianco, il nome della forma nuova per un
   secondo, la sua racchetta, i suoi bonus e la sua sezione della canzone. La rete segue il basso
   della musica. Si gioca a 7 punti, senza continue né sfidanti. Se lo batti prendi 50.000 punti (più
-  il premio della partita perfetta), la sua racchetta si spezza nelle sette degli avversari e il
+  il premio della partita perfetta) e gli si stacca la spina: sul PC e nel browser la spina salta via
+  dalla presa con una scintilla e il suo rack, alla deriva nello spazio, si spegne pezzo per pezzo
+  fino all'occhio (sul MiSTer e sul C64 la sua racchetta si spezza nelle sette degli avversari); il
   finale si chiude con OMEGA DEFEATED; in classifica il livello è ALL+. Se perdi vedi il finale
   normale.
 - **Allenamento**: arrivati al finale almeno una volta, in NEXT il menu ha anche **OPPONENT** (sul

@@ -47,6 +47,7 @@ different aspect ratio, black bars appear (`game.keep_aspect`) instead of stretc
 | `game.white_level` | `100` | brightness of white in percent (menu: 100, 87, 75, 62), the whole picture in proportion |
 | `game.zoom` | `100` | thickness of ball and paddles in percent, collisions included (menu **ZOOM**: 100, 125, 150, 175, 200), for small screens; paddle height and playfield stay the same |
 | `game.background` | `75` | intensity of the opponent backgrounds in the NEXT ladder, in percent (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = no background |
+| `game.stands` | `true` | stands and glass in matches with a background (menu **STANDS & GLASS**): the stand ships with the crowd under the field, the reflection in the glass and the roar at every point |
 | `game.laser_field` | `true` | laser field in the NEXT ladder (menu **LASER FIELD**): centre line and scores in the opponent's colour, composed by a laser pen during the countdown; with `false` they stay white |
 | `game.scores_upright` | `true` | scores upright at the top (menu **SCORES: UPRIGHT**); with `false` they face the players sitting at the sides of a table (**FACING**) |
 | `colors.accent` | `[255, 210, 37]` | accent colour (the attract yellow): the selected menu item; in NEXT only: menu title, title and cursor of the picks, name of the activated power-up, reserve arrow, TELEPORT portals, STEER wheel and limit marks, SUPER capsule and ball, BULLET capsule and the paddle border of whoever armed it |

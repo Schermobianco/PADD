@@ -47,12 +47,28 @@ crea il commit e il tag `vX.Y.Z`.
   avversario, il ritratto, il nome disegnato e le tre voci del SID come tracce di oscilloscopio una
   sotto l'altra, nel colore del personaggio. OMEGA ha il suo logo, la sezione che suona e le tracce
   nel suo viola, con lo sfondo nel colore della forma della sezione; il finale i sette ritratti.
+- PC e web, **tribune e vetro** (voce del menu **STANDS & GLASS** nella pagina VIDEO,
+  `game.stands`): nelle partite con lo sfondo il campo diventa una lastra di vetro nello spazio.
+  Sotto, lungo il bordo in basso, galleggiano due navi tribuna col pubblico (alieni e caschi; una
+  coi colori dell'avversario), con paraurti a strisce, ponte di comando, luci di bordo e razzi di
+  manovra che le tengono in posizione; a ogni punto la ola parte dal lato di chi ha segnato, con i
+  flash e i razzi tutti insieme. Mezzeria, racchette, palla e punteggi si riflettono nel vetro. In
+  stile Neo Geo: colori pieni, niente trasparenze (il riflesso è scuro e a retino a scacchi). Con
+  BACKGROUND a 0 non ci sono neanche le tribune.
+- PC e web, **boato del pubblico** a ogni punto con le tribune accese: un muro di voci, applausi
+  e qualche fischio, sintetizzati (`paddws-sid`, crowd.rs), al volume degli effetti.
+- PC e web, **nuova fine di OMEGA**: al posto della racchetta che si spezzava, due illustrazioni a
+  16 colori. La spina di OMEGA strappata dalla presa con una scintilla viola, poi il suo rack da
+  supercomputer alla deriva nello spazio che si spegne: i circuiti in tre scatti, poi l'occhio, piano,
+  con due sussulti, e la scritta DISCONNECTED. Le immagini restano quelle, cambiano solo i colori,
+  come sulle schede arcade.
 
 ### Cambiato
 - PC e web, **menu a pagine**: nel menu principale restano modalità, giocatori o avversario,
   difficoltà, mouse come spinner e le azioni; le opzioni sono raggruppate in **CRT EFFECTS**
   (il filtro CRT e le sue regolazioni, prima CRT FILTER e la pagina CRT SETTINGS), **VIDEO**
-  (luminosità del bianco, ZOOM, BACKGROUND e LASER FIELD in NEXT, schermo intero, punteggi) e
+  (luminosità del bianco, ZOOM, BACKGROUND, LASER FIELD e STANDS & GLASS in NEXT, schermo intero,
+  punteggi) e
   **AUDIO** (volumi e suoni dell'attract).
 - MiSTer, **OSD a pagine**: nella prima pagina restano modalità, avversario, jukebox, giocatori,
   Free Play, difficoltà e salvataggio della classifica; il resto va nelle pagine *Graphics*
@@ -101,6 +117,8 @@ crea il commit e il tag `vX.Y.Z`.
   salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
+- PC e web: in NEXT, con YOU WIN e CPU WINS, sotto la scritta restava la palla ferma al centro del
+  campo dopo l'ultimo punto.
 - Tutte le versioni (PC, web, MiSTer, C64): uno scatto mentre il TELEPORT teneva la racchetta sul
   punto d'arrivo poteva portarla avanti oltre una palla già passata, che si perdeva, e il punto
   d'arrivo cambiato faceva saltare di nuovo il TELEPORT. Ora, da quando il TELEPORT tiene la
