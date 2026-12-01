@@ -23,8 +23,8 @@ With a coin, or in Free Play, Start opens the menu (on the MiSTer it starts the 
 with the OSD options); each match costs one credit, even with two players. The match begins after a
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
-difficulty and the other options, grouped in three pages: **GRAPHICS** (white level, ZOOM, in NEXT
-BACKGROUND and LASER FIELD, full screen, scores), **CRT EFFECTS** (the CRT filter and its settings)
+difficulty and the other options, grouped in three pages: **CRT EFFECTS** (the CRT filter and its
+settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND and LASER FIELD, full screen, scores)
 and **AUDIO** (music and effects volumes, attract sound); BACK or Esc go back to the menu. The
 choices are kept for next time. The first time, the
 game starts in NEXT (on the C64 at every power-on). If you go back to the menu during a match,
@@ -189,7 +189,9 @@ column at a time, then the flash.
   two from the start, just join during the introduction of the first level; with two credits (or in
   Free Play) there is also player 2's Start in the attract mode (on PC `2` or the second gamepad, on
   the Deck their knob): on the MiSTer the duel starts right away, on PC you go through the menu and
-  PLAY starts with the duel (not on the C64). The champion's duels
+  PLAY starts with the duel (not on the C64). On PC player 2 can also join in the menu (PLAY
+  becomes **P1 VS P2**) and in the paddle and power-up picks before the first match, with their
+  Start or a click of their mouse or knob. The champion's duels
   won in a row count: **n WINS** appears at the end of the duel on the winner's side and in the
   introductions on their side (whoever beats the champion starts again from 1).
 - **Ending**: after beating the last opponent come CONGRATULATIONS and the voice "YOU WIN!", the
@@ -220,10 +222,12 @@ column at a time, then the flash.
   in `localStorage`, on the MiSTer in the high-score file, on the C64 in the cartridge flash.
 - **Jukebox**: once you beat OMEGA, or enter BAS as your initials in the high-score table, the
   menu also has **JUKEBOX** (on the MiSTer the *Jukebox* entry of the OSD, shown only when
-  unlocked). It plays the themes of the seven opponents, the ending and OMEGA, with three
-  oscilloscopes, one per SID voice: up and down change track, fire stops and restarts it, Esc (on
-  the C64 RUN/STOP) goes back to the menu. On the C64 the waves are rebuilt from what the player
-  writes to the SID.
+  unlocked). It plays the themes of the seven opponents, the ending and OMEGA. On PC, web and MiSTer
+  each track has its own room: the opponent's animated background, the portrait, the name and the
+  three SID voices as oscilloscope traces in the character's colour (OMEGA in its purple, with the
+  section being played); on the C64 three oscilloscopes side by side. Up and down change track,
+  fire stops and restarts it, Esc (on the C64 RUN/STOP) goes back to the menu. On the C64 the waves
+  are rebuilt from what the player writes to the SID.
 - **Voice**: in the introduction a digitised "SID-style" voice announces the opponent's name (on the
   C64 and MiSTer with the trick of the SID volume register; on the C64 from the cartridge). On PC,
   web and MiSTer the same voice also says the name of the paddle just confirmed in the pick, over
@@ -277,7 +281,7 @@ and are meant for the 8580.
 | forward dash (EVO, NEXT) | `D` | `←` |
 | NEXT: select / activate the power-up | `F` / `C` | `.` / `-` |
 | NEXT: STRAIGHT SHOT / RISING STRIKE | `S` `W` + `D` / `W` `S` + `D` | `↓` `↑` + `←` / `↑` `↓` + `←` |
-| mouse as a spinner (option) | vertical movement = position, left = dash, right / middle = select / use the power-up | — |
+| mouse as a spinner (option) | vertical movement = position, left = dash, wheel = select the power-up, right = use the power-up | with DOUBLE the second mouse, like the first |
 
 Double tap up or down = fast acceleration. `5` coin, `Enter` / `Space` / `1` Start, `P` pause,
 `Esc` menu and quit, `F11` full screen, `C` CRT filter (not during NEXT).
@@ -294,15 +298,25 @@ selects and **C** (X or Y) uses the power-up, as in the HOW TO PLAY; **Start** p
 **A** resumes and **B** goes back to the menu. USB arcade sticks and cabinet encoder boards, which
 have no analog stick, work too (see [rust/README.en.md](../../rust/README.en.md#gamepads-and-arcade-sticks)).
 
-**Mouse as a spinner** (PC and web, menu **MOUSE SPINNER: ON** or `mouse.spinner` in the
+**Mouse as a spinner** (PC and web, menu **MOUSE SPINNER: SINGLE** or `mouse.spinner` in the
 configuration, off by default): the mouse becomes the left player's knob, like the cabinet's
 encoder. The cursor stays captured in the window (on Windows it is released when the window goes to
 the background) and the vertical movement takes the paddle to the matching height:
 `mouse.travel_pixels` pixels of mouse for the whole travel. Left click = forward dash (and Start,
-confirm in the menu), right = select the power-up, middle (wheel) = use the power-up; special moves
+confirm in the menu), wheel = select the power-up (one notch or one swipe is one step), right (or
+middle) = use the power-up; special moves
 as with the spinner. In the menus the movement picks the item and the click uses it. The right
 player stays on the keyboard. In the browser the cursor is captured with Pointer Lock after the
 first click on the page; `Esc` releases it and another click captures it again.
+
+**Two mice** (Windows and Linux PCs, menu **MOUSE SPINNER: DOUBLE** or also `mouse.two_mice`): with two
+mice connected, or a laptop trackpad and a mouse, each one is a player's knob, with its own
+buttons; on a trackpad a tap is the dash, a two-finger tap uses the power-up and a two-finger
+scroll selects it. The middle button does not count here: some mice's software sends it back to
+Windows without saying which mouse it comes from. The first one that moves (or clicks) belongs to the left player, the second to the right
+one; **SWAP MICE** in the menu swaps them. On Linux the game needs permission to read the devices in
+`/dev/input` (the `input` group: the Deck image already has it). It cannot work in the browser: the
+browser merges all the mice into one.
 
 ### Raspberry Pi cabinet
 

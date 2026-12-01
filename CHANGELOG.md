@@ -39,12 +39,20 @@ crea il commit e il tag `vX.Y.Z`.
   senza sfondi (non c'è né memoria né tempo di frame).
 - Sfondi e campo al laser sono solo grafica, con un generatore casuale loro: la partita non cambia.
   Con l'easter egg RED campo al laser e sfondi sono tutti rossi, qualunque sia l'avversario.
+- PC, web e MiSTer: anche la **sfida tra due giocatori** ha sfondo e campo al laser, quelli
+  dell'avversario di cui suona il tema (scelto a caso a ogni sfida). A GAME OVER lo sfondo si spegne
+  insieme alla mezzeria, prima che le racchette si accorcino: sopra lo sfondo non restano riquadri
+  neri.
+- PC, web e MiSTer, **nuovo JUKEBOX**: ogni brano ha la sua stanza, con lo sfondo animato del suo
+  avversario, il ritratto, il nome disegnato e le tre voci del SID come tracce di oscilloscopio una
+  sotto l'altra, nel colore del personaggio. OMEGA ha il suo logo, la sezione che suona e le tracce
+  nel suo viola, con lo sfondo nel colore della forma della sezione; il finale i sette ritratti.
 
 ### Cambiato
 - PC e web, **menu a pagine**: nel menu principale restano modalità, giocatori o avversario,
-  difficoltà, mouse come spinner e le azioni; le opzioni sono raggruppate in **GRAPHICS**
-  (luminosità del bianco, ZOOM, BACKGROUND e LASER FIELD in NEXT, schermo intero, punteggi),
-  **CRT EFFECTS** (il filtro CRT e le sue regolazioni, prima CRT FILTER e la pagina CRT SETTINGS) e
+  difficoltà, mouse come spinner e le azioni; le opzioni sono raggruppate in **CRT EFFECTS**
+  (il filtro CRT e le sue regolazioni, prima CRT FILTER e la pagina CRT SETTINGS), **VIDEO**
+  (luminosità del bianco, ZOOM, BACKGROUND e LASER FIELD in NEXT, schermo intero, punteggi) e
   **AUDIO** (volumi e suoni dell'attract).
 - MiSTer, **OSD a pagine**: nella prima pagina restano modalità, avversario, jukebox, giocatori,
   Free Play, difficoltà e salvataggio della classifica; il resto va nelle pagine *Graphics*
@@ -63,6 +71,34 @@ crea il commit e il tag `vX.Y.Z`.
 - C64: la cifra del conto alla rovescia non cancella più la mezzeria accanto a sé: i suoi caratteri
   vuoti non si scrivono (nella cartuccia col campo girato restava un buco a destra della cifra,
   anche a sinistra dell'1; in quella orizzontale la mezzeria accanto all'1).
+- PC: con il mouse come spinner (o gli encoder del cabinato), dopo il menu aperto con Esc e
+  RESUME la racchetta restava quasi ferma: il menu usava la manopola per le sue voci e la partita
+  non la rimetteva per sé. Ora la riprende, dalla posizione della racchetta.
+- PC, **due mouse**: con MOUSE SPINNER a **DOUBLE** due mouse (o il trackpad del portatile e un mouse)
+  fanno ognuno da manopola di un giocatore, con i propri tasti; il primo che si muove è del
+  giocatore di sinistra, **SWAP MICE** li scambia (`mouse.two_mice`). Su Windows con Raw Input,
+  su Linux dai dispositivi di `/dev/input`; nel browser non si può. La voce diventa OFF / SINGLE /
+  DOUBLE.
+- PC e web, mouse come spinner: la rotella seleziona il bonus (uno scatto o una passata di due dita
+  sul trackpad è un passo) e il destro lo usa; prima il destro selezionava e il centrale usava. Il
+  centrale usa ancora il bonus con un mouse solo; con due no, perché il software di certi mouse lo
+  rimanda a Windows senza il dispositivo e arriverebbe all'altro giocatore.
+- NEXT: il giocatore 2 può entrare anche prima della prima partita, nelle scelte di racchetta e
+  bonus (PC, web e MiSTer) e sul PC anche nel menu (PLAY diventa **P1 VS P2**), con il suo Start
+  (tasto 2 o joystick 2) o il clic del suo mouse o della sua manopola; paga come uno sfidante e la
+  scalata comincia con la sfida.
+- PC, web e MiSTer: **RUSH**, il pilota agitato, non vibra più di continuo (lo sprite si impastava):
+  la nave sta ferma e ogni tanto fa un tic di un pixel in avanti, a intervalli irregolari, e il
+  postbruciatore è sempre su di giri, con una fiamma che salta di lunghezza. Lo sprite di RUSH è
+  ridisegnato.
+- PC, web e MiSTer: il logo di **OMEGA** ha le righe, il sigillo e l'ombra nel suo viola invece che
+  rossi.
+- Campo al laser contro **ARCADE** (PC, web, MiSTer e C64): mezzeria e punteggi restano bianchi (il suo
+  giallo sul campo era troppo); su PC e MiSTer la penna che li disegna resta gialla, sul C64 si
+  compongono a scatti come per gli altri.
+- PC e web: con il mouse come spinner il suono del TELEPORT ripartiva a ogni tick fino al colpo
+  (il mouse riportava la racchetta altrove e il core la rimetteva sul punto d'arrivo con un altro
+  salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
 - Tutte le versioni (PC, web, MiSTer, C64): uno scatto mentre il TELEPORT teneva la racchetta sul

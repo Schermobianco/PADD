@@ -23,9 +23,9 @@ Con un gettone, o in Free Play, Start apre il menu (sul MiSTer avvia subito la p
 opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comincia dopo un conto
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
-c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **GRAPHICS** (luminosità del bianco,
-ZOOM, in NEXT BACKGROUND e LASER FIELD, schermo intero, punteggi), **CRT EFFECTS** (il filtro CRT e
-le sue regolazioni) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
+c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT e le
+sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND e LASER FIELD, schermo
+intero, punteggi) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
 **RESUME** la riprende.
@@ -187,7 +187,9 @@ penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla vol
   dall'inizio basta entrare nella presentazione del primo livello; con due crediti (o in Free Play)
   c'è anche lo Start del giocatore 2 nell'attract (sul PC `2` o il secondo gamepad, sul Deck la sua
   manopola): sul MiSTer parte subito la sfida, sul PC si passa dal menu e PLAY comincia con la
-  sfida (sul C64 non c'è). Le sfide vinte di fila dal
+  sfida (sul C64 non c'è). Sul PC il giocatore 2 può entrare anche nel menu (PLAY diventa
+  **P1 VS P2**) e nelle scelte di racchetta e bonus prima della prima partita, con il suo Start o
+  il clic del suo mouse o della sua manopola. Le sfide vinte di fila dal
   campione contano: **n WINS** compare a fine sfida dalla parte di chi ha vinto e nelle
   presentazioni dalla sua parte (chi batte il campione riparte da 1).
 - **Finale**: battuto l'ultimo avversario arrivano CONGRATULATIONS e la voce "YOU WIN!", la
@@ -219,9 +221,12 @@ penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla vol
   MiSTer nel file della classifica, sul C64 nella flash della cartuccia.
 - **Jukebox**: battendo OMEGA, o scrivendo BAS come iniziali in classifica, il menu ha anche
   **JUKEBOX** (sul MiSTer la voce *Jukebox* dell'OSD, che compare solo sbloccata). Suona i temi
-  dei sette avversari, il finale e OMEGA, con tre oscilloscopi, uno per voce del SID: su e giù
-  cambiano brano, il fuoco lo ferma e lo fa ripartire, Esc (sul C64 RUN/STOP) torna al menu. Sul
-  C64 le onde si ricostruiscono da quello che il player scrive nel SID.
+  dei sette avversari, il finale e OMEGA. Su PC, web e MiSTer ogni brano ha la sua stanza: lo
+  sfondo animato del suo avversario, il ritratto, il nome e le tre voci del SID come tracce di
+  oscilloscopio nel colore del personaggio (OMEGA nel suo viola, con la sezione che suona); sul C64
+  tre oscilloscopi affiancati. Su e giù cambiano brano, il fuoco lo ferma e lo fa ripartire, Esc
+  (sul C64 RUN/STOP) torna al menu. Sul C64 le onde si ricostruiscono da quello che il player
+  scrive nel SID.
 - **Voce**: nella presentazione una voce digitalizzata "da SID" annuncia il nome dell'avversario
   (su C64 e MiSTer con il trucco del registro del volume del SID; sul C64 dalla cartuccia). Su PC,
   web e MiSTer la stessa voce dice anche il nome della racchetta appena confermata nella scelta,
@@ -274,7 +279,7 @@ del SID (il basso di HAMMER, il titolo, TITAN, il finale) e sono pensate per l'8
 | scatto in avanti (EVO, NEXT) | `D` | `←` |
 | NEXT: seleziona / attiva il bonus | `F` / `C` | `.` / `-` |
 | NEXT: STRAIGHT SHOT / RISING STRIKE | `S` `W` + `D` / `W` `S` + `D` | `↓` `↑` + `←` / `↑` `↓` + `←` |
-| mouse come spinner (opzione) | movimento verticale = posizione, sinistro = scatto, destro / centrale = seleziona / usa il bonus | — |
+| mouse come spinner (opzione) | movimento verticale = posizione, sinistro = scatto, rotella = seleziona il bonus, destro = usa il bonus | con DOUBLE il secondo mouse, come il primo |
 
 Doppio tocco su o giù = accelerazione rapida. `5` gettone, `Invio` / `Spazio` / `1` Start,
 `P` pausa, `Esc` menu e uscita, `F11` schermo intero, `C` filtro CRT (non durante NEXT).
@@ -292,15 +297,24 @@ in pausa **A** riprende e **B** torna al menu. Funzionano anche gli stick arcade
 encoder dei cabinati, che non hanno la levetta analogica (vedi
 [rust/README.md](../../rust/README.md#gamepad-e-stick-arcade)).
 
-**Mouse come spinner** (PC e web, menu **MOUSE SPINNER: ON** o `mouse.spinner` nella
+**Mouse come spinner** (PC e web, menu **MOUSE SPINNER: SINGLE** o `mouse.spinner` nella
 configurazione, spento di default): il mouse diventa la manopola del giocatore di sinistra, come
 l'encoder del cabinato. Il cursore resta catturato nella finestra (su Windows si libera quando la
 finestra passa in secondo piano) e il movimento verticale porta la racchetta all'altezza
 corrispondente: `mouse.travel_pixels` pixel di mouse per tutta la corsa. Clic sinistro = scatto in
-avanti (e Start, conferma nel menu), destro = seleziona il bonus, centrale (rotella) = usa il
-bonus; mosse speciali come con lo spinner. Nei menu il movimento sceglie la voce e il clic la
+avanti (e Start, conferma nel menu), rotella = seleziona il bonus (uno scatto o una passata è un
+passo), destro (o centrale) = usa il bonus; mosse speciali come con lo spinner. Nei menu il movimento sceglie la voce e il clic la
 usa. Il giocatore di destra resta sulla tastiera. Nel browser il cursore si cattura con il
 Pointer Lock dopo il primo clic sulla pagina; `Esc` lo rilascia e un altro clic lo riprende.
+
+**Due mouse** (PC Windows e Linux, menu **MOUSE SPINNER: DOUBLE** o anche `mouse.two_mice`): con due
+mouse collegati, o il trackpad del portatile e un mouse, ognuno fa da manopola di un giocatore,
+con i suoi tasti; sul trackpad il tocco è lo scatto, il tocco con due dita usa il bonus e lo
+scorrimento a due dita lo seleziona. Il centrale qui non conta: il software di certi mouse lo
+rimanda a Windows senza dire da quale mouse arriva. Il primo che si muove (o fa clic) è del giocatore di sinistra, il secondo di
+quello di destra; **SWAP MICE** nel menu li scambia. Su Linux serve il permesso di leggere i
+dispositivi di `/dev/input` (gruppo `input`: nell'immagine del Deck c'è già). Nel browser non si
+può: il browser fonde tutti i mouse in uno.
 
 ### Cabinato Raspberry Pi
 

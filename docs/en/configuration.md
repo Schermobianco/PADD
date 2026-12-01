@@ -19,7 +19,7 @@ ignored (the Python version reports them in the log); the Rust version adds new 
 with their defaults.
 Sizes and speeds are given for the 800×480 reference resolution and scaled to `resolution`. The
 menu changes and saves mode and players, difficulty, mouse as a spinner and, in its pages, white
-level, zoom, backgrounds and laser field (in NEXT), full screen and scores (**GRAPHICS** page), CRT
+level, zoom, backgrounds and laser field (in NEXT), full screen and scores (**VIDEO** page), CRT
 filter and its parameters (**CRT EFFECTS** page), music and effects volumes and attract sound
 (**AUDIO** page).
 
@@ -51,6 +51,7 @@ different aspect ratio, black bars appear (`game.keep_aspect`) instead of stretc
 | `game.scores_upright` | `true` | scores upright at the top (menu **SCORES: UPRIGHT**); with `false` they face the players sitting at the sides of a table (**FACING**) |
 | `colors.accent` | `[255, 210, 37]` | accent colour (the attract yellow): the selected menu item; in NEXT only: menu title, title and cursor of the picks, name of the activated power-up, reserve arrow, TELEPORT portals, STEER wheel and limit marks, SUPER capsule and ball, BULLET capsule and the paddle border of whoever armed it |
 | `mouse.spinner` | `false` | the mouse as the left player's spinner (menu **MOUSE SPINNER**); ignored with the cabinet encoders |
+| `mouse.two_mice` | `false` | with the spinner on, two mice (or trackpad and mouse), one per player (**MOUSE SPINNER: DOUBLE**; Windows and Linux PCs, not in the browser) |
 | `mouse.travel_pixels` | `1000` | mouse movement in pixels to take the paddle from one edge to the other |
 | `game.vsync`, `game.keep_aspect`, `game.serve_delay` | | vertical sync, black bars, wait before the serve |
 | `crt_effects.resolution_scale` | `2.5` | Rust version: lines emulated by the CRT filter: 3 × playfield height / value (576 at 480 lines; menu **LINES**: 240, 288, 360, 480, 576, 720). The old default, `1.0`, is changed to `2.5` automatically |
