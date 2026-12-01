@@ -175,6 +175,15 @@ pub fn only(paint: &ArtPaint, roles: &[usize]) -> ArtPaint {
     p
 }
 
+/// `paint` con il rosso (e la sua ombra, più scura) nel colore `color`: il logo di OMEGA nel suo
+/// viola.
+pub fn tint_red(paint: &ArtPaint, color: Color) -> ArtPaint {
+    let mut p = *paint;
+    p[RED_ROLE] = Some(color);
+    p[DARK_RED_ROLE] = Some(Color::new(color.r * 0.45, color.g * 0.45, color.b * 0.45, 1.0));
+    p
+}
+
 /// `paint` con bianco e giallo scambiati (i lampeggi).
 pub fn swap_white_yellow(paint: &ArtPaint) -> ArtPaint {
     let mut p = *paint;

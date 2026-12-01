@@ -240,12 +240,14 @@ impl Default for Encoder {
 }
 
 /// Il mouse come spinner del giocatore 1 (PC e browser): il movimento verticale muove la racchetta
-/// come la manopola del cabinato, sinistro = click (scatto), destro = SELEZIONA, centrale = USA.
-/// Spento di default; si cambia anche dal menu (MOUSE SPINNER).
+/// come la manopola del cabinato, sinistro = click (scatto), rotella = SELEZIONA, destro = USA.
+/// Spento di default; si cambia anche dal menu (MOUSE SPINNER: OFF, SINGLE, DOUBLE).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Mouse {
     pub spinner: bool,
+    /// con lo spinner acceso, due mouse (o trackpad e mouse): uno per giocatore (DOUBLE, solo su PC)
+    pub two_mice: bool,
     /// pixel di movimento del mouse per portare la racchetta da un bordo all'altro
     pub travel_pixels: f64,
 }
@@ -254,6 +256,7 @@ impl Default for Mouse {
     fn default() -> Self {
         Self {
             spinner: false,
+            two_mice: false,
             travel_pixels: 1000.0,
         }
     }
@@ -910,6 +913,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
         set(&mut data, "crt_effects", key, tidy(v));
     }
     set(&mut data, "mouse", "spinner", cfg.mouse.spinner);
+    set(&mut data, "mouse", "two_mice", cfg.mouse.two_mice);
     write_json(path, &data);
 }
 
@@ -1230,8 +1234,9 @@ mod tests {
         assert_eq!(data["mouse"]["spinner"], false);
         assert_eq!(data["mouse"]["travel_pixels"], 1000.0);
         cfg.mouse.spinner = true;
+        cfg.mouse.two_mice = true;
         save_preferences(&path, &cfg);
-        assert!(load(&path).mouse.spinner);
+        assert!(load(&path).mouse.spinner && load(&path).mouse.two_mice);
         let _ = fs::remove_file(path);
     }
 }

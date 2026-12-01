@@ -12,8 +12,9 @@
 //! ciclo di gioco, che li decodifica in `poll`. La decodifica (`Knob`) non dipende dai GPIO.
 //!
 //! Su PC e nel browser il mouse può fare da spinner del giocatore 1 (`Encoders::mouse`): il suo
-//! movimento verticale gira la manopola di sinistra come un encoder ottico e i tre pulsanti sono
-//! il click, SELEZIONA e USA. Il mouse lo legge `mouse.rs`; qui arriva solo `MouseFrame`.
+//! movimento verticale gira la manopola di sinistra come un encoder ottico, il sinistro è il
+//! click, la rotella SELEZIONA e il destro USA. Con due mouse (PC) il secondo fa lo stesso con la manopola di
+//! destra. Il mouse lo legge `mouse.rs`; qui arriva solo `MouseFrame`.
 
 use crate::config;
 
@@ -214,13 +215,14 @@ fn pins(cfg: &config::Encoder) -> Vec<(u32, usize, Role)> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MouseFrame {
     pub dy: f32,
-    /// sinistro: click (scatto in avanti), destro: SELEZIONA, centrale (rotella): USA
+    /// sinistro: click (scatto in avanti), rotella: SELEZIONA, destro: USA
     pub click: bool,
     pub select: bool,
     pub activate: bool,
 }
 
-/// I due encoder con i loro pulsanti, oppure il mouse come manopola del giocatore 1.
+/// I due encoder con i loro pulsanti, oppure il mouse come manopola del giocatore 1 (o due mouse,
+/// uno per giocatore).
 pub struct Encoders {
     knobs: [Knob; 2],
     /// giri di manopola per attraversare il campo
@@ -230,22 +232,26 @@ pub struct Encoders {
     lines: Vec<(u32, usize, Role)>,
     /// None con il mouse
     gpio: Option<gpio::Lines>,
-    /// mouse: frazione di pixel non ancora contata
-    mouse_rest: Option<f32>,
+    /// mouse: frazione di pixel non ancora contata, per manopola
+    mouse_rest: Option<[f32; 2]>,
+    /// due mouse: anche la manopola di destra
+    two_mice: bool,
 }
 
 impl Encoders {
-    /// Il mouse come spinner del giocatore 1: `travel_pixels` pixel di movimento verticale per
-    /// portare la racchetta da un bordo all'altro (un "giro" della manopola).
-    pub fn mouse(travel_pixels: f64) -> Self {
+    /// Il mouse come spinner del giocatore 1 (con `two_mice` anche un secondo mouse per il
+    /// giocatore 2): `travel_pixels` pixel di movimento verticale per portare la racchetta da un
+    /// bordo all'altro (un "giro" della manopola).
+    pub fn mouse(travel_pixels: f64, two_mice: bool) -> Self {
         let notch = (travel_pixels / NOTCHES_PER_TURN as f64).round() as i32;
         Self {
-            knobs: [Knob::continuous(notch), Knob::new(NOTCHES_PER_TURN as u32)],
+            knobs: [Knob::continuous(notch), Knob::continuous(notch)],
             turns_per_travel: 1.0,
             levels: Vec::new(),
             lines: Vec::new(),
             gpio: None,
-            mouse_rest: Some(0.0),
+            mouse_rest: Some([0.0; 2]),
+            two_mice,
         }
     }
 
@@ -254,9 +260,18 @@ impl Encoders {
         self.mouse_rest.is_some()
     }
 
-    /// Il giocatore ha una manopola: con il mouse solo il primo.
+    /// Mouse come spinner: quanti (1 o 2; 0 con gli encoder del cabinato).
+    pub fn mice(&self) -> u8 {
+        match (self.is_mouse(), self.two_mice) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        }
+    }
+
+    /// Il giocatore ha una manopola: con un mouse solo il primo.
     pub fn has_knob(&self, player: usize) -> bool {
-        player == 0 || !self.is_mouse()
+        player == 0 || !self.is_mouse() || self.two_mice
     }
 
     /// Apre gli encoder se abilitati in configurazione; None se disabilitati o non disponibili.
@@ -282,6 +297,7 @@ impl Encoders {
                     lines,
                     gpio: Some(gpio),
                     mouse_rest: None,
+                    two_mice: false,
                 };
                 // si parte dai livelli reali: un encoder ottico può fermarsi in qualunque stato
                 for player in 0..2 {
@@ -327,22 +343,25 @@ impl Encoders {
         self.knobs[player].counter
     }
 
-    /// Eventi dall'ultimo frame; `now` in secondi (per la pressione lunga), `mouse` il mouse del
-    /// frame (conta solo se fa da spinner).
-    pub fn poll(&mut self, now: f64, mouse: MouseFrame) -> Vec<Event> {
+    /// Eventi dall'ultimo frame; `now` in secondi (per la pressione lunga), `mice` i mouse del
+    /// frame per giocatore (contano solo se fanno da spinner; il secondo solo con due mouse).
+    pub fn poll(&mut self, now: f64, mice: [MouseFrame; 2]) -> Vec<Event> {
         let mut events = Vec::new();
         if let Some(rest) = &mut self.mouse_rest {
-            // pixel interi alla manopola, i resti al frame dopo; il click arriva alla pressione
-            let total = *rest + mouse.dy;
-            let whole = total.trunc();
-            *rest = total - whole;
-            let actions = [
-                self.knobs[0].advance(whole as i32).map(Action::Rotate),
-                mouse.click.then_some(Action::Click),
-                mouse.select.then_some(Action::Select),
-                mouse.activate.then_some(Action::Activate),
-            ];
-            events.extend(actions.into_iter().flatten().map(|action| Event { player: 0, action }));
+            let players = if self.two_mice { 2 } else { 1 };
+            for (player, mouse) in mice.iter().enumerate().take(players) {
+                // pixel interi alla manopola, i resti al frame dopo; il click arriva alla pressione
+                let total = rest[player] + mouse.dy;
+                let whole = total.trunc();
+                rest[player] = total - whole;
+                let actions = [
+                    self.knobs[player].advance(whole as i32).map(Action::Rotate),
+                    mouse.click.then_some(Action::Click),
+                    mouse.select.then_some(Action::Select),
+                    mouse.activate.then_some(Action::Activate),
+                ];
+                events.extend(actions.into_iter().flatten().map(|action| Event { player, action }));
+            }
             return events;
         }
         let edges = self.gpio.as_mut().map(gpio::Lines::edges).unwrap_or_default();
@@ -546,32 +565,51 @@ mod tests {
     #[test]
     fn the_mouse_turns_the_left_knob_and_its_buttons_are_click_select_and_use() {
         // 1000 pixel di mouse per tutta la corsa di 400: 50 pixel per tacca da 20
-        let mut enc = Encoders::mouse(1000.0);
+        let mut enc = Encoders::mouse(1000.0, false);
         let scale = enc.travel_scale(400);
         enc.configure(0, 400, scale, 200);
         let moved = |dy| MouseFrame {
             dy,
             ..Default::default()
         };
+        let one = |f| [f, MouseFrame::default()];
         let rotate = |v| vec![Event {
             player: 0,
             action: Action::Rotate(v),
         }];
-        assert_eq!(enc.poll(0.0, moved(25.0)), rotate(210));
+        assert_eq!(enc.poll(0.0, one(moved(25.0))), rotate(210));
         // i pezzi di pixel e di tacca si accumulano
-        assert!(enc.poll(0.0, moved(1.2)).is_empty());
-        assert!(enc.poll(0.0, moved(1.3)).is_empty());
-        assert_eq!(enc.poll(0.0, moved(0.5)), rotate(211));
+        assert!(enc.poll(0.0, one(moved(1.2))).is_empty());
+        assert!(enc.poll(0.0, one(moved(1.3))).is_empty());
+        assert_eq!(enc.poll(0.0, one(moved(0.5))), rotate(211));
         // al fine corsa si ferma e tornando indietro riparte subito
-        assert_eq!(enc.poll(0.0, moved(5000.0)), rotate(400));
-        assert_eq!(enc.poll(0.0, moved(-50.0)), rotate(380));
+        assert_eq!(enc.poll(0.0, one(moved(5000.0))), rotate(400));
+        assert_eq!(enc.poll(0.0, one(moved(-50.0))), rotate(380));
+        // con un mouse solo il secondo non conta
+        assert!(enc.poll(0.0, [MouseFrame::default(), moved(500.0)]).is_empty());
         let pressed = MouseFrame {
             click: true,
             activate: true,
             ..Default::default()
         };
-        let actions: Vec<Action> = enc.poll(0.0, pressed).into_iter().map(|e| e.action).collect();
+        let actions: Vec<Action> = enc.poll(0.0, one(pressed)).into_iter().map(|e| e.action).collect();
         assert_eq!(actions, [Action::Click, Action::Activate]);
-        assert!(enc.is_mouse() && enc.has_knob(0) && !enc.has_knob(1));
+        assert!(enc.is_mouse() && enc.has_knob(0) && !enc.has_knob(1) && enc.mice() == 1);
+    }
+
+    #[test]
+    fn with_two_mice_the_second_turns_the_right_knob() {
+        let mut enc = Encoders::mouse(1000.0, true);
+        let scale = enc.travel_scale(400);
+        enc.configure(0, 400, scale, 200);
+        let p2 = MouseFrame {
+            dy: -25.0,
+            click: true,
+            ..Default::default()
+        };
+        let events = enc.poll(0.0, [MouseFrame::default(), p2]);
+        let want = [Action::Rotate(190), Action::Click].map(|action| Event { player: 1, action });
+        assert_eq!(events, want);
+        assert!(enc.has_knob(1) && enc.mice() == 2 && enc.value(0) == 200);
     }
 }

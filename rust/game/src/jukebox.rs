@@ -1,5 +1,6 @@
-//! JUKEBOX (voce del menu, sbloccata battendo OMEGA o con le iniziali BAS): i temi del gioco con
-//! tre oscilloscopi, uno per voce del SID, come i visualizzatori delle musiche chiptune.
+//! JUKEBOX (voce del menu, sbloccata battendo OMEGA o con le iniziali BAS): i temi del gioco, ognuno
+//! nella stanza del suo avversario (sfondo animato, ritratto, nome) con le tre voci del SID come
+//! tracce di oscilloscopio, come i visualizzatori delle musiche chiptune (`Jukebox::draw`).
 //!
 //! Brani: i sette temi degli avversari nell'ordine della scala, il finale e OMEGA, che passa da
 //! una sezione alla successiva ogni due giri (da OMEGA0 a OMEGA6, poi da capo). Su e giù scelgono
@@ -9,11 +10,14 @@
 use macroquad::prelude::*;
 use paddws_core::challenge::{LEVELS, RUNGS};
 
+use crate::backdrop::{Backdrop, Theme};
 use crate::challenge_ui::{T1, scale};
 use crate::encoder::Action;
 use crate::gamepad::Control;
 use crate::input::{self, PadKeys};
 use crate::next_ui::unit;
+use crate::paddle_ui::{PORTRAIT_H, PORTRAIT_W, at};
+use crate::render::ArtPart;
 use crate::scenes::{App, Menu, Scene, Song};
 use crate::scope;
 use crate::touch;
@@ -99,6 +103,18 @@ pub struct Jukebox {
     played: f64,
     sections: [f64; LEVELS],
     knobs_ready: bool,
+    /// lo sfondo animato dell'avversario del brano (niente per il finale), e la forma di OMEGA
+    /// già vista (quando cambia lo sfondo si guasta, come in partita)
+    backdrop: Option<Backdrop>,
+    omega_seen: Option<u8>,
+}
+
+/// Di chi è il brano, per la grafica: un avversario, OMEGA nella sua sezione, o il finale.
+#[derive(Clone, Copy, PartialEq)]
+enum Look {
+    Kind(paddws_core::PaddleKind),
+    Omega(u8),
+    Ending,
 }
 
 impl Jukebox {
@@ -109,6 +125,8 @@ impl Jukebox {
             played: 0.0,
             sections: omega_sections(),
             knobs_ready: false,
+            backdrop: None,
+            omega_seen: None,
         }
     }
 
@@ -134,6 +152,34 @@ impl Jukebox {
         self.playing.then(|| song_of(self.track, self.played, &self.sections))
     }
 
+    /// Di chi è il brano scelto (anche fermo).
+    fn look(&self) -> Look {
+        match song_of(self.track, self.played, &self.sections) {
+            Song::Theme(kind) => Look::Kind(kind),
+            Song::Omega(form) => Look::Omega(form),
+            _ => Look::Ending,
+        }
+    }
+
+    /// Colore del brano (tracce e scritte): quello dell'avversario, il viola di OMEGA in tutte le
+    /// sezioni, il giallo di accento per il finale.
+    fn accent(&self, app: &App) -> [u8; 3] {
+        match self.look() {
+            Look::Kind(kind) => app.assets.portraits.accent_rgb(kind),
+            Look::Omega(_) => app.assets.portraits.omega_accent(),
+            Look::Ending => app.cfg.colors.accent,
+        }
+    }
+
+    /// Colore dello sfondo: come `accent`, ma per OMEGA quello della forma della sezione, come lo
+    /// sfondo di OMEGA in partita.
+    fn backdrop_accent(&self, app: &App) -> [u8; 3] {
+        match self.look() {
+            Look::Omega(form) => app.assets.portraits.accent_rgb(RUNGS[form as usize].kind),
+            _ => self.accent(app),
+        }
+    }
+
     fn choose(&mut self, track: usize) {
         (self.track, self.played, self.playing) = (track % TRACKS, 0.0, true);
     }
@@ -144,6 +190,33 @@ impl Jukebox {
         }
         if self.playing {
             self.played += dt;
+        }
+        // lo sfondo del brano: nuovo quando cambia l'avversario, guasto quando OMEGA cambia forma
+        let look = self.look();
+        let theme = match look {
+            Look::Kind(kind) => Some(Theme::Kind(kind)),
+            Look::Omega(_) => Some(Theme::Omega),
+            Look::Ending => None,
+        };
+        if self.backdrop.as_ref().map(Backdrop::theme) != theme {
+            self.backdrop = theme.map(|t| Backdrop::new(t, 0x000D_15C0));
+        }
+        let form = match look {
+            Look::Omega(f) => Some(f),
+            _ => None,
+        };
+        if form.is_some()
+            && self.omega_seen.is_some()
+            && form != self.omega_seen
+            && let Some(b) = &mut self.backdrop
+        {
+            b.morph();
+        }
+        self.omega_seen = form;
+        let accent = self.backdrop_accent(app);
+        let wide = app.renderer.world_w / unit(app);
+        if let Some(b) = &mut self.backdrop {
+            b.update(dt as f32, wide, accent);
         }
         // encoder: la manopola sceglie il brano, il click ferma, la pressione lunga esce
         if let Some(enc) = &mut app.encoders
@@ -190,47 +263,83 @@ impl Jukebox {
         None
     }
 
+    /// La stanza del brano: lo sfondo animato del suo avversario, il ritratto a sinistra, il nome
+    /// a destra con la posizione, sotto le tre voci del SID come tracce di oscilloscopio una sotto
+    /// l'altra nel colore del personaggio (per OMEGA della forma della sezione; per il finale la
+    /// sfilata dei sette). Coordinate del campo 320x240 (`at`), al centro anche sullo schermo largo.
     pub fn draw(&self, app: &App) {
         let r = &app.renderer;
         let (sc, u) = (scale(app), unit(app));
         let colors = &app.cfg.colors;
-        let (white, gray, accent) = (App::color(colors.white), App::color(colors.lgray), App::color(colors.accent));
+        let (white, gray, yellow) = (App::color(colors.white), App::color(colors.lgray), App::color(colors.accent));
         r.fill(BLACK);
+        let look = self.look();
+        let rgb = self.accent(app);
+        let accent = Color::from_rgba(rgb[0], rgb[1], rgb[2], 255);
+        if let Some(b) = &self.backdrop {
+            b.draw(r.world_w, r.world_h, self.backdrop_accent(app), 0.8);
+        }
         let font = &app.assets.font_text;
-        let text = |s: &str, y: f32, color: Color| r.text_centered(s, font, T1 * sc, r.world_w / 2.0, y * sc, 0.0, color);
-        text("JUKEBOX", 64.0, accent);
-        // il brano, con le frecce del cambio, e la sua posizione
-        let name = match self.song() {
-            Some(Song::Omega(k)) => format!("< OMEGA {} >", k + 1),
-            _ => format!("< {} >", track_name(self.track)),
+        let text = |s: &str, x: f32, y: f32, color: Color| {
+            let p = at(app, x, y);
+            r.text_centered(s, font, T1 * sc, p.x, p.y, 0.0, color);
         };
-        text(&name, 120.0, white);
-        text(&format!("{}/{TRACKS}", self.track + 1), 150.0, gray);
-        // tre oscilloscopi affiancati, uno per voce
-        let w = r.world_w;
-        let gap = 12.0 * u;
-        let box_w = ((w - 4.0 * gap) / 3.0).min(110.0 * u);
-        let box_h = 70.0 * u;
-        let top = 190.0 * sc;
+        text("JUKEBOX", 160.0, 14.0, yellow);
+        // il personaggio: ritratto a sinistra, nome a destra (il finale: i sette in fila)
+        let paint = crate::titles::paint(colors);
+        let portrait = |texture: &Texture2D, x: f32, y: f32, w: f32, h: f32| {
+            let corner = at(app, x, y);
+            let params = DrawTextureParams {
+                dest_size: Some(vec2(w, h) * u),
+                ..Default::default()
+            };
+            draw_texture_ex(texture, corner.x, corner.y, WHITE, params);
+        };
+        let name_c = at(app, 214.0, 52.0);
+        match look {
+            Look::Kind(kind) => {
+                portrait(app.assets.portraits.big(kind), 14.0, 32.0, PORTRAIT_W, PORTRAIT_H);
+                r.art_centered(app.assets.titles.name(kind), 1.0, name_c.x, name_c.y, 0.0, ArtPart::Whole, &paint);
+            }
+            Look::Omega(form) => {
+                portrait(&app.assets.portraits.omega_big, 14.0, 32.0, PORTRAIT_W, PORTRAIT_H);
+                // il logo con il sigillo e le righe nel viola di OMEGA invece che rossi
+                let omega_paint = crate::titles::tint_red(&paint, crate::next_ui::omega_color(app));
+                r.art_centered(&app.assets.titles.omega, 1.0, name_c.x, name_c.y, 0.0, ArtPart::Whole, &omega_paint);
+                text(&format!("SECTION {}  {}", form + 1, RUNGS[form as usize].kind.name()), 214.0, 98.0, accent);
+            }
+            Look::Ending => {
+                for (i, rung) in RUNGS.iter().enumerate() {
+                    let (w, h) = (PORTRAIT_W * 0.4, PORTRAIT_H * 0.4);
+                    let y = 40.0 + (i % 2) as f32 * 30.0;
+                    portrait(app.assets.portraits.big(rung.kind), 6.0 + i as f32 * 15.0, y, w, h);
+                }
+                text(track_name(self.track), 214.0, 52.0, yellow);
+            }
+        }
+        // (la grafica di OMEGA, con il sigillo, è più alta dei nomi)
+        let nav_y = if matches!(look, Look::Omega(_)) { 84.0 } else { 76.0 };
+        text(&format!("<  {}/{TRACKS}  >", self.track + 1), 214.0, nav_y, white);
+        // le tre voci, una sotto l'altra, senza riquadri: la riga di base tenue e la traccia piena
         let gain = crate::music::VOLUME * crate::config::volume_gain(app.cfg.game.music_volume);
-        let points = (box_w / u) as usize;
-        let dim = Color::from_rgba(0x3A, 0x3A, 0x3A, 255);
+        let (x0, x1) = (116.0, 308.0);
+        let points = (x1 - x0) as usize;
+        let base = Color::new(accent.r, accent.g, accent.b, 0.3);
         for v in 0..3 {
-            let x0 = w / 2.0 + (v as f32 - 1.0) * (box_w + gap) - box_w / 2.0;
-            draw_rectangle_lines(x0, top, box_w, box_h, u, dim);
-            let mid = top + box_h / 2.0;
-            draw_rectangle(x0 + u, mid, box_w - 2.0 * u, u, dim);
+            let mid = 120.0 + v as f32 * 28.0;
+            let a = at(app, x0, mid);
+            draw_rectangle(a.x, a.y, (x1 - x0) * u, u, base);
+            text(&format!("{}", v + 1), 108.0, mid + 1.0, gray);
             let trace = match scope::read(&app.sid_music, v).filter(|_| self.playing) {
                 Some((x, rate)) => scope::trace(&x, rate, scope::SCOPE_FULL * gain, points),
                 None => vec![0.0; points],
             };
-            let half = box_h / 2.0 - 3.0 * u;
+            let half = 12.0 * u;
             for (k, pair) in trace.windows(2).enumerate() {
-                let xa = x0 + u + k as f32 * (box_w - 2.0 * u) / (points - 1) as f32;
-                let xb = x0 + u + (k + 1) as f32 * (box_w - 2.0 * u) / (points - 1) as f32;
-                draw_line(xa, mid - pair[0] * half, xb, mid - pair[1] * half, u, accent);
+                let xa = a.x + k as f32 * (x1 - x0) * u / (points - 1) as f32;
+                let xb = a.x + (k + 1) as f32 * (x1 - x0) * u / (points - 1) as f32;
+                draw_line(xa, a.y - pair[0] * half, xb, a.y - pair[1] * half, u, accent);
             }
-            r.text_centered(&format!("VOICE {}", v + 1), font, T1 * sc, x0 + box_w / 2.0, top + box_h + 20.0 * sc, 0.0, gray);
         }
         let state = if !self.playing {
             "STOPPED"
@@ -239,12 +348,12 @@ impl Jukebox {
         } else {
             "PLAYING"
         };
-        text(state, 380.0, if self.playing { white } else { gray });
+        text(state, 160.0, 206.0, if self.playing { white } else { gray });
         if app.touch {
-            text("TAP TOP: NEXT   BOTTOM: STOP", 420.0, gray);
-            text("MENU", r.world_h / sc - 25.0, white);
+            text("TAP TOP: NEXT   BOTTOM: STOP", 160.0, 224.0, gray);
+            text("MENU", 160.0, 236.0, white);
         } else {
-            text("UP DOWN TO CHOOSE, FIRE TO STOP", 420.0, gray);
+            text("UP DOWN TO CHOOSE, FIRE TO STOP", 160.0, 224.0, gray);
         }
     }
 }

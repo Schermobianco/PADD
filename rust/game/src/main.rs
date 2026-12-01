@@ -16,6 +16,7 @@ mod jukebox;
 mod laser;
 mod mouse;
 mod moves_ui;
+mod multimouse;
 mod music;
 mod next_ui;
 mod paddle_ui;
@@ -362,7 +363,7 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
             app.toggle_crt();
         }
         // encoder del cabinato o mouse come spinner: eventi del frame per la scena
-        let mouse = app.mouse.frame(app.mouse_spinner());
+        let mouse = app.mouse.frame(app.mouse_mice());
         app.knob_events = app.encoders.as_mut().map(|e| e.poll(get_time(), mouse)).unwrap_or_default();
         // si gioca con il touch (non con il mouse): niente scritte dei tasti, comandi da toccare
         app.touch |= !touches().is_empty();
@@ -842,7 +843,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             Scene::Menu(menu)
         }),
         ("2_menu_graphics", |app| {
-            // la pagina GRAPHICS in NEXT (con sfondi e campo al laser), sulla voce BACKGROUND
+            // la pagina VIDEO in NEXT (con sfondi e campo al laser), sulla voce BACKGROUND
             let mut menu = menu_page(app, Page::Graphics);
             menu.show_item(app, "BACKGROUND");
             Scene::Menu(menu)

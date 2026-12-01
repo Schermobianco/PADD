@@ -535,6 +535,7 @@ dependencies = [
  "fontdue",
  "gilrs",
  "gpiocdev",
+ "libc",
  "macroquad",
  "paddws-core",
  "paddws-sid",

@@ -14,6 +14,7 @@ use paddws_core::{
 use crate::attract::{self, Attract, AttractArt, Hud};
 use crate::backdrop::{Backdrop, Theme};
 use crate::laser;
+use crate::multimouse;
 use crate::challenge_ui::{self, Challenger, Clear, Continue, Initials, Intro, Run, Scores, Warning};
 use crate::config::{self, Config, CrtKnob, Rgb};
 use crate::encoder::{self, Action, Encoders};
@@ -324,23 +325,36 @@ impl App {
         self.encoders.as_ref().is_some_and(Encoders::is_mouse)
     }
 
+    /// Mouse come spinner: 0 spento, 1 del giocatore 1, 2 uno per giocatore.
+    pub fn mouse_mice(&self) -> u8 {
+        self.encoders.as_ref().map_or(0, Encoders::mice)
+    }
+
     /// Encoder all'avvio: quelli del cabinato se ci sono, altrimenti il mouse se fa da spinner.
     pub fn open_encoders(cfg: &Config) -> Option<Encoders> {
+        let two = cfg.mouse.two_mice && multimouse::available();
         let enc = Encoders::open(&cfg.encoder)
-            .or_else(|| cfg.mouse.spinner.then(|| Encoders::mouse(cfg.mouse.travel_pixels)));
+            .or_else(|| cfg.mouse.spinner.then(|| Encoders::mouse(cfg.mouse.travel_pixels, two)));
         touch::set_mouse_spinner(enc.as_ref().is_some_and(Encoders::is_mouse));
         enc
     }
 
-    /// Accende o spegne il mouse come spinner (voce del menu) e salva la scelta. Con gli encoder
-    /// del cabinato il mouse non serve e la voce non c'è.
-    fn set_mouse_spinner(&mut self, on: bool) {
+    /// Mouse come spinner (voce del menu): `mice` 0 spento, 1 del giocatore 1, 2 uno per
+    /// giocatore (dove i mouse si leggono uno per uno); salva la scelta. Con gli encoder del
+    /// cabinato il mouse non serve e la voce non c'è.
+    fn set_mouse_mice(&mut self, mice: u8) {
         if self.encoders.as_ref().is_some_and(|e| !e.is_mouse()) {
             return;
         }
-        self.cfg.mouse.spinner = on;
-        self.encoders = on.then(|| Encoders::mouse(self.cfg.mouse.travel_pixels));
-        touch::set_mouse_spinner(on);
+        let mice = if multimouse::available() { mice.min(2) } else { mice.min(1) };
+        self.cfg.mouse.spinner = mice > 0;
+        if mice > 0 {
+            self.cfg.mouse.two_mice = mice == 2;
+        }
+        self.encoders = (mice > 0).then(|| Encoders::mouse(self.cfg.mouse.travel_pixels, mice == 2));
+        // i due mouse si riassegnano: il primo che si muove è del giocatore 1
+        self.mouse.forget();
+        touch::set_mouse_spinner(mice > 0);
         config::save_preferences(&self.config_path, &self.cfg);
     }
 
@@ -822,7 +836,7 @@ enum Item {
     Crt,
     /// apre la pagina CRT EFFECTS
     CrtSettings,
-    /// apre la pagina GRAPHICS (bianco, zoom, sfondi, campo al laser, schermo intero, punteggi)
+    /// apre la pagina VIDEO (bianco, zoom, sfondi, campo al laser, schermo intero, punteggi)
     Graphics,
     /// apre la pagina AUDIO (volumi e suoni dell'attract)
     Audio,
@@ -834,8 +848,11 @@ enum Item {
     Back,
     /// punteggi dritti o rivolti ai giocatori (tavolo)
     Scores,
-    /// il mouse come spinner del giocatore 1: non con il touch né con gli encoder del cabinato
+    /// il mouse come spinner (OFF, SINGLE, DOUBLE con un mouse per giocatore): non con il touch né con
+    /// gli encoder del cabinato
     MouseSpinner,
+    /// con due mouse: scambia quello del giocatore 1 con quello del giocatore 2
+    MouseSwap,
     /// riprende la partita lasciata per il menu (`App::suspended`)
     Resume,
     Play,
@@ -921,7 +938,7 @@ impl Page {
     fn heading(self) -> &'static str {
         match self {
             Page::Main => "MAIN MENU",
-            Page::Graphics => "GRAPHICS",
+            Page::Graphics => "VIDEO",
             Page::Crt => "CRT EFFECTS",
             Page::Audio => "AUDIO",
         }
@@ -930,8 +947,8 @@ impl Page {
 
 /// Menu principale a ruota: la voce scelta al centro, gialla e grande, le altre sopra e sotto su un
 /// rullo, sempre più piccole e scure con la distanza. Su e giù (o la manopola, o il dito) girano la
-/// ruota, sinistra e destra cambiano il valore, Invio (o Start, A, il click) conferma. GRAPHICS, CRT
-/// EFFECTS e AUDIO aprono una pagina sulla stessa ruota (`page`) con le loro opzioni; Esc (o B) e
+/// ruota, sinistra e destra cambiano il valore, Invio (o Start, A, il click) conferma. CRT EFFECTS,
+/// VIDEO e AUDIO aprono una pagina sulla stessa ruota (`page`) con le loro opzioni; Esc (o B) e
 /// BACK tornano al menu principale.
 pub struct Menu {
     items: Vec<Item>,
@@ -997,9 +1014,12 @@ impl Menu {
             Page::Audio => return vec![Item::MusicVolume, Item::EffectsVolume, Item::AttractSound, Item::Back],
         }
         let mut items = mode_items(app.next, app.cfg.game.training);
-        items.extend([Item::Difficulty, Item::Graphics, Item::CrtSettings, Item::Audio]);
+        items.extend([Item::Difficulty, Item::CrtSettings, Item::Graphics, Item::Audio]);
         if !app.touch && (app.encoders.is_none() || app.mouse_spinner()) {
             items.push(Item::MouseSpinner);
+            if app.mouse_mice() == 2 {
+                items.push(Item::MouseSwap);
+            }
         }
         if resume {
             items.push(Item::Resume);
@@ -1192,7 +1212,7 @@ impl Menu {
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
             Item::CrtSettings => "CRT EFFECTS".into(),
-            Item::Graphics => "GRAPHICS".into(),
+            Item::Graphics => "VIDEO".into(),
             Item::Audio => "AUDIO".into(),
             Item::CrtKnob(knob) => {
                 let v = app.cfg.crt_effects.level(knob, app.renderer.world_h).round().max(0.0) as u32;
@@ -1207,8 +1227,16 @@ impl Menu {
             Item::CrtDefaults => "DEFAULTS".into(),
             Item::Back => "BACK".into(),
             Item::Scores => format!("SCORES : {}", if app.cfg.game.scores_upright { "UPRIGHT" } else { "FACING" }),
-            Item::MouseSpinner => format!("MOUSE SPINNER : {}", on_off(app.mouse_spinner())),
+            // (DOUBLE, un mouse per giocatore, solo dove i mouse si leggono uno per uno: non nel browser)
+            Item::MouseSpinner => {
+                format!("MOUSE SPINNER : {}", ["OFF", "SINGLE", "DOUBLE"][usize::from(app.mouse_mice())])
+            }
+            Item::MouseSwap => "SWAP MICE".into(),
             Item::Resume => "RESUME".into(),
+            // NEXT con il giocatore 2 già entrato: la scalata comincia con la sfida
+            Item::Play if app.next && app.duel_start && !(app.opponent.is_some() && app.cfg.game.training) => {
+                "PLAY : P1 VS P2".into()
+            }
             Item::Play => "PLAY".into(),
             Item::Jukebox => "JUKEBOX".into(),
             Item::Quit => "QUIT".into(),
@@ -1299,7 +1327,13 @@ impl Menu {
                 app.cfg.game.scores_upright = !app.cfg.game.scores_upright;
                 config::save_preferences(&app.config_path, &app.cfg);
             }
-            Item::MouseSpinner => app.set_mouse_spinner(!app.mouse_spinner()),
+            Item::MouseSpinner => {
+                // OFF -> SINGLE -> DOUBLE -> OFF (senza DOUBLE dove i mouse non si separano)
+                let n: i32 = if multimouse::available() { 3 } else { 2 };
+                let mice = (i32::from(app.mouse_mice()) + if step < 0 { -1 } else { 1 }).rem_euclid(n);
+                app.set_mouse_mice(mice as u8);
+            }
+            Item::MouseSwap => app.mouse.swap(),
             _ => return false,
         }
         true
@@ -1336,6 +1370,9 @@ impl Menu {
                 // si torna in pausa: si riprende con un tocco (o Start), quando si è pronti
                 play.suspend = false;
                 play.paused = true;
+                // il menu ha usato gli encoder (e il mouse come spinner) per le sue voci: si
+                // rimettono per la partita, altrimenti la racchetta resterebbe quasi ferma
+                play.knobs_ready = false;
                 Scene::Game(play)
             }),
             // NEXT: la scalata, o l'allenamento contro l'avversario di OPPONENT; prima la
@@ -1391,9 +1428,24 @@ impl Menu {
         {
             enc.configure(0, n as i32 - 1, 1, self.selected as i32);
         }
+        // NEXT: il giocatore 2 può entrare già qui con il suo Start (tasto 2, click della sua
+        // manopola o del suo mouse): PLAY comincia la scalata con la sfida tra i due
+        let training = app.opponent.is_some() && app.cfg.game.training;
+        let p2_joined = app.next && !app.duel_start && !training && challenge_ui::joins_before_match(app);
+        if p2_joined {
+            app.duel_start = true;
+            app.play(Event::Hit);
+        }
         for e in app.knob_events.clone() {
             match e.action {
-                Action::Rotate(v) => self.select(v.max(0) as usize),
+                // (il click con cui il giocatore 2 è entrato non usa la voce)
+                Action::Click if p2_joined && e.player == 1 => {}
+                Action::Rotate(v) => {
+                    self.select(v.max(0) as usize);
+                    // tutte e due le manopole ripartono dalla voce nuova: girando l'altra la ruota
+                    // non salta alla voce dove quella era rimasta
+                    self.knobs_ready = false;
+                }
                 Action::Click => confirm = true,
                 _ => {}
             }
@@ -1406,7 +1458,7 @@ impl Menu {
             self.select(self.selected + 1);
         }
         let item = self.items[self.selected];
-        let had_mouse = app.mouse_spinner();
+        let had_mouse = app.mouse_mice();
         if input::pressed(KeyCode::Right) || input::pressed(KeyCode::D) {
             Self::change(app, item, 1);
         } else if input::pressed(KeyCode::Left) || input::pressed(KeyCode::A) {
@@ -1416,7 +1468,7 @@ impl Menu {
         if confirm && let Some(scene) = self.use_item(app) {
             return Some(scene);
         }
-        if app.mouse_spinner() != had_mouse {
+        if app.mouse_mice() != had_mouse {
             self.knobs_ready = false; // il mouse appena acceso riparte dalla voce scelta
         }
         self.refresh_items(app);
@@ -1783,10 +1835,11 @@ pub struct Play {
     /// secondi dall'ultimo colpo dell'HAMMER (la sua rete vibra subito dopo)
     hammer_net: f64,
     /// tema della sfida della CHALLENGE tra due giocatori: quello di un avversario, a caso (dal seme
-    /// della partita, che il core usa per altro: la partita non cambia)
+    /// della partita, che il core usa per altro: la partita non cambia); sfondo e campo al laser
+    /// della sfida sono i suoi
     theme: PaddleKind,
-    /// sfondo dell'avversario nella scalata contro la CPU (`backdrop`), anche con BACKGROUND a 0
-    /// (così si accende subito se lo si cambia dal menu)
+    /// sfondo dell'avversario nella scalata contro la CPU, o del tema nella sfida (`backdrop`), anche
+    /// con BACKGROUND a 0 (così si accende subito se lo si cambia dal menu)
     backdrop: Option<Backdrop>,
     /// scintille della penna del campo al laser (`laser`)
     sparks: laser::Sparks,
@@ -1910,6 +1963,8 @@ impl Play {
         game.set_super_moves(true);
         let mut play = Self::with_match(app, game, Vec::new());
         play.duel = Some(level);
+        // sfondo e campo al laser dell'avversario di cui suona il tema
+        play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
         play
     }
 
@@ -2214,11 +2269,14 @@ impl Play {
     fn read_knobs(&mut self, app: &mut App) -> bool {
         let Some(enc) = &mut app.encoders else { return false };
         if !std::mem::replace(&mut self.knobs_ready, true) {
-            // corsa di ciascuna manopola: le racchette di NEXT possono avere altezze diverse
+            // corsa di ciascuna manopola: le racchette di NEXT possono avere altezze diverse; si
+            // parte da dove è la racchetta (al centro a inizio partita, altrove ripresa dal menu)
             for (player, pad) in self.game.paddles.iter().enumerate() {
-                let travel = paddws_core::fixed::floor(self.game.params.height - pad.height);
+                let h = self.game.params.height;
+                let travel = paddws_core::fixed::floor(h - pad.height);
+                let at = paddws_core::fixed::floor(h - pad.y - pad.height / 2).clamp(0, travel);
                 let scale = enc.travel_scale(travel);
-                enc.configure_one(player, 0, travel, scale, travel / 2);
+                enc.configure_one(player, 0, travel, scale, at);
             }
         }
         let knob = [0, 1].map(|p| enc.has_knob(p).then(|| enc.value(p)));
@@ -2231,13 +2289,16 @@ impl Play {
                 self.controls[side as usize].gesture.track(value as f32, now);
             }
         }
-        // mouse spinner con BLASTER: clic rapido = colpo singolo, tasto sinistro tenuto premuto = raggio continuo
-        if app.cfg.mouse.spinner
-            && sides.contains(&Side::Left)
-            && self.game.paddle_kind(Side::Left) == Some(PaddleKind::Blaster)
-        {
-            let c = &mut self.controls[0];
-            if is_mouse_button_down(MouseButton::Left) {
+        // mouse spinner con BLASTER: clic rapido = colpo singolo, tasto sinistro tenuto premuto = raggio
+        // continuo (con due mouse anche per il giocatore 2)
+        let mice = enc.mice();
+        for &side in sides {
+            let player = side as usize;
+            if usize::from(mice) <= player || self.game.paddle_kind(side) != Some(PaddleKind::Blaster) {
+                continue;
+            }
+            let c = &mut self.controls[player];
+            if app.mouse.held(player) {
                 let start = *c.mouse_hold.get_or_insert(now);
                 if now - start >= 0.14 {
                     c.fire_hold = true;
@@ -2505,7 +2566,10 @@ impl Play {
                     let u = h / 240.0;
                     b.hit(to_f32(self.game.ball.x) / u, (h - to_f32(self.game.ball.y)) / u);
                 }
-                if !self.demo || app.cfg.game.attract_sound {
+                // TELEPORT: si sente solo il salto vero, non i ritorni sul punto d'arrivo che il
+                // mouse o lo spinner provocano a ogni tick (`NextFx::new_jump`)
+                let repeat = event == Event::Teleport && !self.fx.as_ref().is_some_and(|f| f.new_jump);
+                if (!self.demo || app.cfg.game.attract_sound) && !repeat {
                     sound.add(event);
                     if event == Event::SpecialHit
                         && let Some(special) = self.game.next.as_ref().and_then(|n| n.special_flight)
@@ -2623,12 +2687,23 @@ impl Play {
         let bullet = next_ui::bullet_time(&self.game);
         let blurred = bullet.is_some() && r.begin_blur();
         let white = next_ui::slowed_color(white, bullet.is_some(), white, App::color(colors.lgray));
+        // fine partita: secondi dall'inizio (dopo il lampo del punto) e, con GAME OVER, il campo
+        // che si spegne (`attract::net_off`, `attract::pads_left`)
+        let over = self
+            .game_over
+            .map(|left| (app.attract.game_over_seconds() - left - FLASH_TIME).max(0.0));
+        let field_off = over.filter(|_| self.over_texts().0 == Some("game_over"));
         // sfondo dell'avversario sotto tutto, all'intensità di BACKGROUND (più tenue nel bullet time,
-        // e sfocato con il resto); OMEGA nel colore della forma che ha
+        // e sfocato con il resto); OMEGA nel colore della forma che ha. Con GAME OVER si spegne
+        // insieme alla mezzeria, prima che le racchette si accorcino: le racchette e le scritte si
+        // tolgono con riquadri neri, che sullo sfondo si vedrebbero
         if let Some(b) = &self.backdrop {
             let k = f32::from(app.cfg.game.background.min(100)) / 100.0;
             let k = if bullet.is_some() { k * 0.5 } else { k };
-            b.draw(w, h, self.backdrop_accent(app, b.theme()), k);
+            let k = k * (1.0 - field_off.map_or(0.0, attract::net_off));
+            if k > 0.0 {
+                b.draw(w, h, self.backdrop_accent(app, b.theme()), k);
+            }
         }
         // mezzeria e punteggi: nel colore dell'avversario con LASER FIELD (grigi nel bullet time),
         // composti dalla penna laser nel conto alla rovescia, con il lampo finale
@@ -2640,12 +2715,6 @@ impl Play {
         };
         let field = lerp_color(field, WHITE, laser_e.map_or(0.0, laser::flash) * 0.7);
         let net_end = laser_e.map_or(h, |e| laser::net_end(e, h));
-        // fine partita: secondi dall'inizio (dopo il lampo del punto) e, con GAME OVER, il campo
-        // che si spegne (`attract::net_off`, `attract::pads_left`)
-        let over = self
-            .game_over
-            .map(|left| (app.attract.game_over_seconds() - left - FLASH_TIME).max(0.0));
-        let field_off = over.filter(|_| self.over_texts().0 == Some("game_over"));
         let net_off = field_off.map_or(0.0, attract::net_off) * h;
         // linea tratteggiata centrale (in NEXT la COMETA ne spazza i trattini)
         let dash = (10.0 * s).floor().max(1.0);
@@ -2781,9 +2850,14 @@ impl Play {
         }
         // penna laser e scintille (le scintille finiscono di spegnersi anche dopo il via)
         let u = h / 240.0;
-        self.sparks.draw(u, field);
+        // (la penna nel colore dell'avversario anche quando il campo resta bianco, come con ARCADE)
+        let ink = match self.pen_accent(app) {
+            Some(c) if bullet.is_none() => lerp_color(c, WHITE, laser_e.map_or(0.0, laser::flash) * 0.7),
+            _ => field,
+        };
+        self.sparks.draw(u, ink);
         if let Some(p) = laser_e.and_then(|e| laser::pen(e, w, h, &self.score_spots(app))) {
-            laser::draw_head(p, u, field);
+            laser::draw_head(p, u, ink);
         }
         if let Some(fx) = &self.fx {
             fx.draw_hud(app, &self.game);
@@ -2890,11 +2964,13 @@ impl Play {
         (*level != OMEGA_LEVEL).then(|| RUNGS[*level].kind)
     }
 
-    /// Di chi è lo sfondo: dell'avversario della scalata contro la CPU (anche OMEGA e l'allenamento),
-    /// come la sua rete; niente nella demo e nelle sfide tra due giocatori.
+    /// Di chi è lo sfondo (e il colore del campo al laser): dell'avversario della scalata contro la
+    /// CPU (anche OMEGA e l'allenamento), come la sua rete; nelle sfide tra due giocatori quello
+    /// dell'avversario a caso di cui suona il tema (`theme`); niente nella demo.
     fn backdrop_theme(&self) -> Option<Theme> {
         match self.net_kind() {
             Some(kind) => Some(Theme::Kind(kind)),
+            None if self.duel.is_some() && !self.demo => Some(Theme::Kind(self.theme)),
             None => (self.omega() && !self.demo && self.duel.is_none()).then_some(Theme::Omega),
         }
     }
@@ -2903,6 +2979,15 @@ impl Play {
     /// scalata; None: bianchi come sempre. Con l'easter egg RED tutti rossi: il giallo di accento, che
     /// lo scambio dei colori (`App::set_egg`) disegna rosso.
     fn field_accent(&self, app: &App) -> Option<Color> {
+        // ARCADE: il suo giallo sul campo è troppo; mezzeria e punteggi restano bianchi (la penna no)
+        let pen = self.pen_accent(app)?;
+        let arcade = !app.egg && self.backdrop_theme() == Some(Theme::Kind(PaddleKind::Arcade));
+        Some(if arcade { App::color(app.cfg.colors.white) } else { pen })
+    }
+
+    /// Colore della penna del campo al laser e delle sue scintille: quello dell'avversario (con LASER
+    /// FIELD acceso e uno sfondo; con l'easter egg il giallo di accento, che diventa rosso).
+    fn pen_accent(&self, app: &App) -> Option<Color> {
         if !app.cfg.game.laser_field {
             return None;
         }

@@ -107,7 +107,8 @@ impl Device {
 enum Button {
     Left,
     Right,
-    Middle,
+    /// la rotella (SELEZIONA)
+    Wheel,
 }
 
 /// Scritta di un tasto della tastiera: lettera o freccia (dx, dy).
@@ -225,8 +226,8 @@ fn legend(device: Device, two_players: bool) -> Vec<(Icon, &'static str)> {
         ],
         Device::Mouse => vec![
             (Icon::Mouse(Button::Left), "DASH"),
-            (Icon::Mouse(Button::Right), "SELECT"),
-            (Icon::Mouse(Button::Middle), "USE"),
+            (Icon::Mouse(Button::Wheel), "SELECT"),
+            (Icon::Mouse(Button::Right), "USE"),
         ],
         Device::Keyboard => vec![(key(2), "DASH"), (key(3), "SELECT"), (key(4), "USE")],
         Device::Touch => vec![(Icon::Tap, "2ND FINGER = DASH"), (Icon::Capsule, "TAP BONUS = USE")],
@@ -638,11 +639,11 @@ fn mouse(px: &Px, (cx, cy): (i32, i32), button: Option<Button>, lit: bool, ink: 
                 };
                 px.shape((body.0, body.1, body.2, split), inside, Some(c), None);
             }
-            Button::Middle => px.rect(cx - 1, cy - 6, cx + 1, cy - 3, c),
+            Button::Wheel => px.rect(cx - 1, cy - 6, cx + 1, cy - 3, c),
         }
     }
     px.rect(body.0 + 1, split, body.2 - 1, split, CAP_EDGE);
-    if button != Some(Button::Middle) {
+    if button != Some(Button::Wheel) {
         px.rect(cx, body.1 + 1, cx, split - 1, CAP_EDGE);
         // rotella
         px.rect(cx, cy - 6, cx, cy - 4, rgb(60, 60, 65));

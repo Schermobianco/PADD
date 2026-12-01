@@ -823,10 +823,16 @@ fn kind_ops(kind: PaddleKind, h: f32, a: &Anim, boost: Boost) -> Ops {
             sprite(&mut r, ship, h, plain);
             let p = tq % 4;
             let fz = flicker(a.t);
+            // il pilota agitato: anche da fermo il postbruciatore è su di giri, con una fiamma che
+            // salta di lunghezza in modo irregolare (un hash della posa) e ogni tanto uno sbuffo
+            let rev = {
+                let h = (tq as u32).wrapping_mul(0x9E37_79B9) >> 27;
+                [0, 0, 1, 1, 2, 3, 0, 1, 2, 0, 1, 3, 0, 2, 1, 0][(h & 15) as usize]
+            };
             let fl: usize = if a.dashing {
                 [11, 13, 12, 14][p]
             } else {
-                [5, 7, 6, 8][p] + if moving { 2 } else { 0 }
+                [5, 7, 6, 8][p] + rev + if moving { 2 } else { 0 }
             };
             let lean = if a.dashing {
                 0.0
@@ -1237,9 +1243,26 @@ impl PaddlePick {
         }
     }
 
+    /// Il giocatore 2 entra prima della prima partita (`challenge_ui::joins_before_match`): la
+    /// scalata comincia con la sfida e scelgono tutti e due; P1 ritrova la racchetta che aveva
+    /// (`left`: indice e già confermata).
+    pub fn joined(app: &App, left: (usize, bool)) -> Self {
+        let mut pick = Self::opening_duel(app);
+        (pick.cursor[0], pick.chosen[0]) = left;
+        pick
+    }
+
     pub fn update(&mut self, app: &mut App, dt: f64) -> Option<Scene> {
         if input::pressed(KeyCode::Escape) {
             return Some(Scene::Menu(Menu::new(app)));
+        }
+        // scalata da solo, prima della prima partita: può ancora entrare il giocatore 2
+        if self.duel.is_none()
+            && crate::challenge_ui::ladder_at_start(app)
+            && crate::challenge_ui::joins_before_match(app)
+        {
+            app.play(Event::Hit);
+            return Some(Scene::Paddles(Self::joined(app, (self.cursor[0], self.chosen[0]))));
         }
         if let Some(t) = &mut self.ready {
             *t -= dt;

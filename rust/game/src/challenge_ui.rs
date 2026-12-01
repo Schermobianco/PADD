@@ -319,6 +319,21 @@ fn challenger(app: &mut App, free: Side, held: bool) -> bool {
     true
 }
 
+/// Prima della prima partita della scalata (menu di NEXT, scelta di racchetta e bonus; chi chiama
+/// controlla di essere lì): il giocatore 2 preme il suo Start (tasto 2, click del suo encoder o
+/// mouse) e paga come uno sfidante (`challenger`); true se entra. La scalata comincia allora con
+/// la sfida tra i due.
+pub fn joins_before_match(app: &mut App) -> bool {
+    insert_coin(app);
+    challenger(app, Side::Right, false)
+}
+
+/// La scalata appena cominciata, prima della prima partita (non l'allenamento): qui il giocatore
+/// 2 può ancora entrare con `joins_before_match`.
+pub fn ladder_at_start(app: &App) -> bool {
+    app.run.as_ref().is_some_and(|r| r.level == 0 && !r.training && r.side == Side::Left && r.wins == 0)
+}
+
 /// Partita contro la CPU in corso (`total`: punti arcade fin qui; `held`: sul touch un dito tenuto
 /// per `HOLD_SECONDS` nella zona dello sfidante, `Play::read_join`): se entra uno sfidante la
 /// partita si interrompe e i punti fatti restano.
@@ -909,7 +924,14 @@ impl<'a> Stage<'a> {
     /// Il nome centrato in (x, y) di disegno, ruotato di `rotation`, nei colori `paint`; `part`
     /// ne disegna solo un pezzo (una lettera), al suo posto.
     fn name(&self, x: f32, y: f32, rotation: f32, part: ArtPart, paint: &ArtPaint) {
-        self.app.renderer.art_centered(self.name_art(), 1.0, x, y, rotation, part, paint);
+        let paint = self.name_paint(paint);
+        self.app.renderer.art_centered(self.name_art(), 1.0, x, y, rotation, part, &paint);
+    }
+
+    /// I colori del nome: quelli dati, ma il logo di OMEGA ha il sigillo e le righe nel suo viola
+    /// invece che rossi.
+    fn name_paint(&self, paint: &ArtPaint) -> ArtPaint {
+        if self.omega { titles::tint_red(paint, crate::next_ui::omega_color(self.app)) } else { *paint }
     }
 
     /// Primo frame dello schermo VS: subito, o per OMEGA dopo le forme e il sigillo.
@@ -1024,11 +1046,13 @@ impl<'a> Stage<'a> {
             let theirs = if self.duel { side == 1 } else { side != me };
             let delay = if theirs { VS_THEIRS } else { 0.0 };
             if f >= VS_NAME_AT + delay {
-                let art = if theirs && !self.duel { self.name_art() } else { app.assets.titles.name(kind) };
+                let mine = !(theirs && !self.duel);
+                let art = if mine { app.assets.titles.name(kind) } else { self.name_art() };
+                let paint = if mine { self.paint } else { self.name_paint(&self.paint) };
                 let name_y = vs_name_y(app.assets.portraits.art_base());
                 let half = art.w / 2.0 + 2.0;
                 let c = at((PORTRAIT_X[side] + PORTRAIT_W / 2.0).clamp(half, 320.0 - half), name_y);
-                r.art_centered(art, 1.0, c.x, c.y, 0.0, ArtPart::Whole, &self.paint);
+                r.art_centered(art, 1.0, c.x, c.y, 0.0, ArtPart::Whole, &paint);
             }
             let t0 = VS_TAG_AT + delay;
             if f >= t0 {

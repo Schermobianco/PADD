@@ -190,6 +190,25 @@ const BURST_SECONDS: f64 = 0.3;
 const KICK_SECONDS: f64 = 0.3;
 const KICK_FLASH_SECONDS: f64 = 0.07;
 const KICK_SHAKE_SECONDS: f64 = 0.15;
+
+/// RUSH, il pilota agitato che non sta fermo: la nave è ferma e ogni tanto fa un tic, un pixel
+/// arcade in avanti per due frame, a volte due di fila, a intervalli irregolari (circa uno al
+/// secondo). Il tick (240 al secondo) si divide in quarti di secondo: in uno su cinque c'è un tic
+/// (doppio una volta su quattro), nel punto scelto da un hash del quarto e del lato. Spostamento
+/// in pixel arcade (0 o 1) verso l'avversario.
+fn rush_twitch(tick: u64, side: usize) -> f32 {
+    const SLOT: u64 = 60;
+    const TIC: u64 = 8;
+    let mut h = ((tick / SLOT) ^ ((side as u64) << 40)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    h ^= h >> 29;
+    if h % 10 >= 2 {
+        return 0.0;
+    }
+    let start = (h >> 8) % 24;
+    let k = tick % SLOT;
+    let tic = |at: u64| (at..at + TIC).contains(&k);
+    if tic(start) || ((h >> 16) & 3 == 0 && tic(start + 20)) { 1.0 } else { 0.0 }
+}
 /// Coda della palla con boost, curva, STEER e SLOW: posizioni dei tick precedenti (240 al secondo,
 /// quindi 0,1 s), larghe quanto la palla, che sfumano dal grigio al nero.
 const TRAIL_TICKS: usize = 24;
@@ -632,6 +651,16 @@ impl Pick {
         if input::pressed(KeyCode::Escape) {
             return Some(Scene::Menu(Menu::new(app)));
         }
+        // scalata da solo, prima della prima partita: entra il giocatore 2, si torna alla scelta
+        // della racchetta (per la sua; P1 tiene la sua), poi i bonus di tutti e due
+        if self.duel.is_none()
+            && crate::challenge_ui::ladder_at_start(app)
+            && crate::challenge_ui::joins_before_match(app)
+        {
+            app.play(Event::Hit);
+            let left = app.paddles[0].map_or(0, |k| k as usize);
+            return Some(Scene::Paddles(paddle_ui::PaddlePick::joined(app, (left, true))));
+        }
         if let Some(t) = &mut self.ready {
             *t -= dt;
             if *t <= 0.0 {
@@ -844,6 +873,13 @@ pub struct NextFx {
     trail: VecDeque<(f32, f32)>,
     /// salto del TELEPORT in corso: y di partenza (l'avanzamento segue la palla)
     warp: [Option<f32>; 2],
+    /// TELEPORT di questa palla già saltato (fino al colpo o al punto): il core segnala un salto
+    /// ogni volta che rimette la racchetta sul punto d'arrivo da lontano, e con il mouse o lo
+    /// spinner, che la riportano altrove a ogni tick, lo fa di continuo; si anima e si sente solo
+    /// il primo
+    jumped: [bool; 2],
+    /// in questo tick è partito un salto del TELEPORT (il suo suono, `Play`)
+    pub new_jump: bool,
     label: Option<(String, f64)>,
     /// spostamento dei trattini della mezzeria spazzati dalla COMETA, per trattino
     dash_kick: Vec<f32>,
@@ -891,6 +927,8 @@ impl NextFx {
         Self {
             trail: VecDeque::new(),
             warp: [None; 2],
+            jumped: [false; 2],
+            new_jump: false,
             label: None,
             dash_kick: Vec::new(),
             counts: [0; 2],
@@ -1132,13 +1170,19 @@ impl NextFx {
         // TELEPORT: salta la racchetta verso cui va la palla, dalla y del tick precedente; il
         // salto finisce quando la racchetta è uscita, al colpo o al punto
         let toward = if b.vx < 0 { 0 } else { 1 };
-        if events.has(Event::Teleport) && self.warp[toward].is_none() {
+        self.new_jump = events.has(Event::Teleport) && !self.jumped[toward];
+        if self.new_jump {
             self.warp[toward] = Some(self.pad_last[toward]);
+            self.jumped[toward] = true;
         }
         for (side, warp) in self.warp.iter_mut().enumerate() {
+            let over = side != toward || n.players[side].armed != Some(Bonus::Teleport);
             let out = warp_progress(field_share(game, side), pad_share(game, side)).1 >= 1.0;
-            if side != toward || n.players[side].armed != Some(Bonus::Teleport) || out {
+            if over || out {
                 *warp = None;
+            }
+            if over {
+                self.jumped[side] = false;
             }
         }
         for (side, pad) in game.paddles.iter().enumerate() {
@@ -1627,13 +1671,10 @@ impl NextFx {
             });
             return;
         }
-        // RUSH vibra appena, a casa e avanzato: avanti e indietro di mezzo pixel arcade
+        // RUSH, il pilota agitato: ogni tanto un tic in avanti (`rush_twitch`), di un pixel arcade
+        // intero (lo sprite resta sulla sua griglia e si legge)
         let x = if pl.kind == Some(PaddleKind::Rush) {
-            x + if (game.tick / 8).is_multiple_of(2) {
-                u / 2.0
-            } else {
-                -u / 2.0
-            }
+            x + front * u * rush_twitch(game.tick, side)
         } else {
             x
         };
@@ -1993,6 +2034,27 @@ mod omega_tests {
     use super::*;
     use paddws_core::challenge::OMEGA;
 
+    /// RUSH: tic di un pixel intero, irregolari, fra 45 e 100 al minuto, mai più di due in un
+    /// quarto di secondo; i due lati non scattano insieme.
+    #[test]
+    fn rush_twitches_now_and_then_by_a_whole_pixel() {
+        for side in 0..2 {
+            let mut tics = 0;
+            let mut was = 0.0;
+            for tick in 0..240 * 60 {
+                let x = rush_twitch(tick, side);
+                assert!(x == 0.0 || x == 1.0);
+                if x > was {
+                    tics += 1;
+                }
+                was = x;
+            }
+            assert!((45..=100).contains(&tics), "lato {side}: {tics} tic al minuto");
+        }
+        let same = (0..240 * 60).filter(|&t| rush_twitch(t, 0) != rush_twitch(t, 1)).count();
+        assert!(same > 1000);
+    }
+
     /// Il nome della forma nuova compare solo quando la racchetta di OMEGA cambia tipo, non
     /// all'inizio della partita, e sparisce dopo `MORPH_NAME_SECONDS`.
     #[test]
@@ -2014,6 +2076,32 @@ mod omega_tests {
         assert!(fx.morph_name.is_some());
         fx.update(0.02);
         assert!(fx.morph_name.is_none());
+    }
+
+    /// TELEPORT: dei salti che il core segnala mentre tiene la racchetta (con il mouse a ogni tick)
+    /// si sente e si anima solo il primo; dopo il colpo il TELEPORT successivo di nuovo.
+    #[test]
+    fn only_the_first_teleport_jump_of_a_ball_sounds() {
+        let params = paddws_core::Params::new(&paddws_core::Tuning::default());
+        let loadout = [Bonus::Smash, Bonus::Teleport, Bonus::Slow];
+        let mut m = Match::new_next_paddles(params, [loadout; 2], [None, None], 5);
+        m.ball.vx = -m.ball.vx.abs();
+        m.next.as_mut().unwrap().players[0].armed = Some(Bonus::Teleport);
+        let mut jump = Events::default();
+        jump.add(Event::Teleport);
+        let mut fx = NextFx::new();
+        fx.after_tick(&m, jump, 1.0);
+        assert!(fx.new_jump);
+        for _ in 0..5 {
+            fx.after_tick(&m, jump, 1.0);
+            assert!(!fx.new_jump);
+        }
+        // colpo: il bonus è usato, la palla torna indietro; poi un altro TELEPORT
+        m.next.as_mut().unwrap().players[0].armed = None;
+        fx.after_tick(&m, Events::default(), 1.0);
+        m.next.as_mut().unwrap().players[0].armed = Some(Bonus::Teleport);
+        fx.after_tick(&m, jump, 1.0);
+        assert!(fx.new_jump);
     }
 
     /// ARCADE: il doppio clic su USE a riserva vuota avvia l'animazione del gettone (0,5 s).

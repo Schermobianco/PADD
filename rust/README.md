@@ -26,7 +26,8 @@ browser restano nel `localStorage`. Chiavi e valori in [Configurazione](../docs/
 
 Sinistra `W` / `S` e `D` per lo scatto, destra `↑` / `↓` e `←`. `5` gettone, `Invio` Start, `P`
 pausa, `Esc` menu e uscita, `F11` schermo intero, `C` filtro CRT. Il mouse può fare da manopola
-del giocatore di sinistra (**MOUSE SPINNER: ON** nel menu).
+del giocatore di sinistra (**MOUSE SPINNER: SINGLE** nel menu), e con due mouse (o trackpad e mouse)
+ognuno la manopola di un giocatore (**DOUBLE**).
 
 ## Gamepad e stick arcade
 
@@ -112,4 +113,5 @@ cd ..; .venv\Scripts\python -m pytest -q python
 
 `cmd /c check_onforge.bat` fa gli stessi controlli su forge con i file come sono ora, senza commit.
 Per la diagnostica: `PADDWS_NO_GPU_SYNC=1` toglie l'attesa della GPU dopo ogni frame,
-`PADDWS_STARTUP_TIMES` stampa i tempi dell'avvio, `PADDWS_MOUSE_TOUCH` fa del mouse un dito.
+`PADDWS_STARTUP_TIMES` stampa i tempi dell'avvio, `PADDWS_MOUSE_TOUCH` fa del mouse un dito,
+`PADDWS_MICE_LOG` stampa i movimenti e i pulsanti di ogni mouse con MOUSE SPINNER a DOUBLE.

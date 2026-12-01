@@ -26,7 +26,8 @@ in the browser they stay in `localStorage`. Keys and values in [Configuration](.
 
 Left `W` / `S` and `D` to dash, right `↑` / `↓` and `←`. `5` coin, `Enter` Start, `P` pause,
 `Esc` menu and quit, `F11` fullscreen, `C` CRT filter. The mouse can act as the left player's knob
-(**MOUSE SPINNER: ON** in the menu).
+(**MOUSE SPINNER: SINGLE** in the menu), and with two mice (or trackpad and mouse) each one is a
+player's knob (**DOUBLE**).
 
 ## Gamepads and arcade sticks
 
@@ -112,4 +113,5 @@ cd ..; .venv\Scripts\python -m pytest -q python
 
 `cmd /c check_onforge.bat` runs the same checks on forge with the files as they are now, no commit.
 For diagnostics: `PADDWS_NO_GPU_SYNC=1` turns off the GPU wait after each frame,
-`PADDWS_STARTUP_TIMES` prints startup timings, `PADDWS_MOUSE_TOUCH` turns the mouse into a finger.
+`PADDWS_STARTUP_TIMES` prints startup timings, `PADDWS_MOUSE_TOUCH` turns the mouse into a finger,
+`PADDWS_MICE_LOG` prints each mouse's movements and buttons with MOUSE SPINNER set to DOUBLE.
