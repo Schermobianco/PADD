@@ -8,7 +8,7 @@
      gamepad.js; preferenze e classifica restano nel localStorage: storage.js. Sui
      dispositivi touch il primo tocco porta a schermo intero e lo schermo resta acceso: fullscreen.js.
      Il gioco parte anche senza rete e si installa come app: sw.js (service worker). -->
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>PADD WS</title>
@@ -89,7 +89,10 @@
         window.addEventListener("error", (e) => show(e.message || String(e.error)));
         window.addEventListener("unhandledrejection", (e) => show("promise: " + e.reason));
         if (typeof WebAssembly === "undefined") {
-            show("WebAssembly non disponibile in questo browser (su iPhone e iPad: modalità di isolamento?)");
+            // nella lingua del browser, come install.html
+            show((navigator.language || "").toLowerCase().startsWith("it")
+                ? "WebAssembly non disponibile in questo browser (su iPhone e iPad: modalità di isolamento?)"
+                : "WebAssembly is not available in this browser (on iPhone and iPad: Lockdown Mode?)");
         }
     })();
 </script>

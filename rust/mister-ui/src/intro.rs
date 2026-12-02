@@ -137,6 +137,11 @@ pub fn draw(r: &Regs, d: &mut Dl) {
         crate::omega::warning(r, d);
         return;
     }
+    // la scheda dell'avversario prima dello schermo VS (story.rs)
+    if field(r.w[2], 31, 1) != 0 {
+        crate::story::card(r, d);
+        return;
+    }
     let ch = Ch::new(r);
     let omega = ch.level == OMEGA_LEVEL && !ch.duel;
     let f = r.frame.min(511);

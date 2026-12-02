@@ -92,7 +92,7 @@ reg [1:0]  op = OP_IDLE;
 wire       busy = op != OP_IDLE;
 assign stall = reg_area && (busy || (is_draw && pending));
 wire       accept = cpu_wr && is_draw && !busy && !pending;
-wire [15:0] back_base = front ? GROUPS[15:0] : 16'd0;     // banco nascosto
+wire [15:0] back_base = front ? 16'd0 : GROUPS[15:0];     // banco nascosto (il video legge l'altro, `raddr`)
 reg [3:0]  col = 4'd0;
 reg [4:0]  dens = 5'd16;
 
@@ -143,8 +143,10 @@ wire signed [11:0] n_dy = {{2{n_y1[9]}}, n_y1} - {{2{ly[9]}}, ly};
 wire signed [11:0] n_adx = n_dx[11] ? -n_dx : n_dx;
 wire signed [11:0] n_ady = n_dy[11] ? -n_dy : n_dy;
 wire signed [12:0] e2 = {lerr, 1'b0};
-wire               step_x = e2 >= {ldy[11], ldy};
-wire               step_y = e2 <= {ldx[11], ldx};
+// i confronti con segno: una concatenazione è sempre senza segno e renderebbe senza segno tutto il
+// confronto (con ldy negativo nessun passo, e il motore fermo per sempre sulla linea)
+wire               step_x = e2 >= $signed({ldy[11], ldy});
+wire               step_y = e2 <= $signed({ldx[11], ldx});
 wire               l_end = lx == lx1 && ly == ly1;
 wire               l_in = lx >= 10'sd0 && lx < 10'sd320 && ly >= 10'sd0 && ly < 10'sd240;
 wire [7:0]         l_y8 = ly[7:0];

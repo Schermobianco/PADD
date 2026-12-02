@@ -38,6 +38,7 @@ use crate::paddle_ui::{
 use crate::platform;
 use crate::render::{ArtPaint, ArtPart, PixelArt, TEXT_1X};
 use crate::scenes::{App, Menu, Play, START_KEYS, Scene};
+use crate::story::CardScene;
 use crate::titles;
 use crate::touch;
 
@@ -546,18 +547,22 @@ pub struct Intro {
     announced: bool,
     /// sfida tra due giocatori: poi la sfida, nessun avversario da annunciare né sfidanti
     duel: bool,
+    /// prima dello schermo VS la scheda dell'avversario (`story::CardScene`), che Start salta
+    card: Option<CardScene>,
 }
 
 impl Intro {
     pub fn new(app: &App) -> Self {
         app.play(Event::Boost);
         let length = if app.run.as_ref().is_some_and(Run::omega) { OMEGA_INTRO_SECONDS } else { INTRO_SECONDS };
+        let card = app.run.as_ref().map(|run| CardScene::new(card_kind(run), app.seed >> 9));
         Self {
             length,
             left: length,
             hold: Hold::default(),
             announced: false,
             duel: false,
+            card,
         }
     }
 
@@ -567,13 +572,22 @@ impl Intro {
         Self {
             announced: true,
             duel: true,
+            card: None,
             ..Self::new(app)
         }
     }
 
-    /// Per la verifica automatica: porta la presentazione a `seconds` dall'inizio.
+    /// Per la verifica automatica: porta la presentazione a `seconds` dall'inizio, scheda saltata.
     pub fn skip_to(&mut self, seconds: f64) {
+        self.card = None;
         self.left = self.length - seconds;
+    }
+
+    /// Per la verifica automatica: la scheda dell'avversario a `frames` frame dall'inizio.
+    pub fn card_at(&mut self, frames: i32) {
+        if let Some(card) = &mut self.card {
+            card.f = frames;
+        }
     }
 
     /// Come il MiSTer, il nome dell'avversario si ferma quando la presentazione finisce (saltata,
@@ -601,6 +615,21 @@ impl Intro {
             if challenger(app, free, held) {
                 return Some(Scene::Challenger(Challenger::new(app)));
             }
+        }
+        // la scheda dell'avversario: il tempo dello schermo VS aspetta che finisca (o che Start la salti)
+        if let Some(card) = &mut self.card {
+            let run = app.run.as_ref().expect("CHALLENGE senza partita");
+            let accent = card_accent(app, run);
+            let done = card.update(app, dt, accent);
+            let skip = card.f >= CARD_SKIP_AFTER
+                && match free {
+                    Some(free) => champion_start(app, free, tap),
+                    None => start_pressed(app),
+                };
+            if done || skip {
+                self.card = None;
+            }
+            return None;
         }
         let before = ((self.length - self.left) * 60.0) as f32;
         self.left -= dt;
@@ -645,6 +674,17 @@ impl Intro {
     pub fn draw(&self, app: &App) {
         let r = &app.renderer;
         let run = app.run.as_ref().expect("CHALLENGE senza partita");
+        if let Some(card) = &self.card {
+            let kind = card_kind(run);
+            let mirror = kind.is_some() && kind == app.paddles[run.side as usize];
+            card.draw(app, kind, mirror, card_accent(app, run));
+            if !run.training
+                && let Some(free) = free_side(app)
+            {
+                draw_join_hint(app, free);
+            }
+            return;
+        }
         r.fill(BLACK);
         let f = ((self.length - self.left) * 60.0).floor() as f32;
         let st = Stage::new(app, run, f, self.duel);
@@ -691,6 +731,23 @@ impl Intro {
         draw_wins(app, run.wins, x, 22.0 * sc, 0.0);
     }
 }
+
+/// L'avversario della scheda prima del VS: quello del livello, None per OMEGA.
+fn card_kind(run: &Run) -> Option<PaddleKind> {
+    (!run.omega()).then(|| RUNGS[run.level].kind)
+}
+
+/// Il colore della scheda: quello dell'avversario, il viola di OMEGA.
+fn card_accent(app: &App, run: &Run) -> [u8; 3] {
+    match card_kind(run) {
+        Some(kind) => app.assets.portraits.accent_rgb(kind),
+        None => app.assets.portraits.omega_accent(),
+    }
+}
+
+/// La scheda si salta con Start solo dopo questi frame, come le schermate della scalata sul MiSTer
+/// (CH_SKIP_FRAMES): niente salti per sbaglio.
+const CARD_SKIP_AFTER: i32 = 60;
 
 // Presentazione: righe (unità a 480 righe) della scala, del livello, del centro della racchetta,
 // del motto (da qui 4 pixel arcade più in basso, `Stage::tag_row`; il nome sta subito sopra,
@@ -1126,8 +1183,10 @@ impl<'a> Stage<'a> {
 /// Allarme prima di OMEGA: schermo nero e la targa WARNING! che lampeggia (`WARNING_BLINKS` volte,
 /// accesa `WARNING_ON` e spenta `WARNING_OFF` secondi), poi resta accesa fino a `WARNING_SECONDS`;
 /// la canzone del continue fa da sirena (`Scene::music`).
-const WARNING_SECONDS: f64 = 3.5;
+const WARNING_SECONDS: f64 = 5.5;
 const WARNING_ON: f64 = 0.5;
+/// Riga (unità a 480 righe) dell'ultima scritta della storia sotto la targa.
+const WARNING_LINES_Y: f32 = 360.0;
 const WARNING_OFF: f64 = 0.25;
 const WARNING_BLINKS: f64 = 3.0;
 
@@ -1181,6 +1240,10 @@ impl Warning {
             let art = &app.assets.titles.warning;
             r.art_centered(art, 1.0, r.world_w / 2.0, r.world_h / 2.0, 0.0, ArtPart::Whole, &paint);
         }
+        // finiti i lampeggi, le due righe della storia (`warning`) sotto la targa
+        let f = ((self.t - (WARNING_ON + WARNING_OFF) * WARNING_BLINKS) * 60.0) as i32;
+        let accent = crate::next_ui::omega_color(app);
+        crate::story::draw_lines(app, &app.assets.story.spec.warning, f, WARNING_LINES_Y, accent);
     }
 }
 
@@ -2079,6 +2142,12 @@ mod tests {
         assert_eq!(level_label(LEVELS as u8), "LV7");
         assert_eq!(level_label(LEVELS as u8 + 1), "ALL");
         assert_eq!(level_label(SCORE_LEVEL_OMEGA), "ALL+");
+    }
+
+    #[test]
+    fn the_warning_lasts_as_on_the_mister() {
+        let spec = crate::story::Story::load_spec();
+        assert_eq!((WARNING_SECONDS * 60.0) as i32, spec.warning_frames);
     }
 
     #[test]

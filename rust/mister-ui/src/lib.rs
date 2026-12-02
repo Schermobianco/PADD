@@ -27,6 +27,7 @@ mod omega;
 pub mod pal;
 mod pick;
 mod space;
+mod story;
 pub mod regs;
 pub mod win;
 
@@ -236,6 +237,7 @@ impl Ui {
             omega::morph_name(r, &om, d, regs::field(r.w[2], 15, 1) != 0);
         }
         match r.mode {
+            regs::M_STORY => story::intro(r, d),
             regs::M_BOOT..=regs::M_TITLE => attract::draw(r, d),
             regs::M_INTRO => intro::draw(r, d),
             regs::M_PICK => pick::draw(r, d),

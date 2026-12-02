@@ -8,8 +8,9 @@
 // possono ripetere senza stacchi); le altre hanno un secondo di coda per il rilascio.
 // Con "voice", per la verifica della voce della CHALLENGE: la presentazione (canzone dell'intro) con il
 // nome di ogni avversario detto dal SID come in pong_top (0,43 s dopo l'inizio, intro_voice_<nome>.wav),
-// una presentazione saltata a 0,8 s (intro_voice_stop.wav) e gli effetti del bullet time di NEXT
-// (<effetto>_slow.wav).
+// una presentazione saltata a 0,8 s (intro_voice_stop.wav), gli effetti del bullet time di NEXT
+// (<effetto>_slow.wav) e il secondo SID (crowd.wav, come `paddws-sid crowd`): un punto a 1 s, due a 5 e
+// 6,2 s, l'urlo STRAIGHT SHOT a 10,7 s, il punto finale a 12,2 s e YOU WIN 0,3 s dopo.
 
 #include <cstdint>
 #include <cstdio>
@@ -79,6 +80,7 @@ struct Sim {
         top.mode_8580 = mode_8580;
         top.song = 0; top.trigger = 0; top.events = 0;
         top.slow = 0; top.voice_go = 0; top.voice_id = 0; top.voice_stop = 0;
+        top.call_go = 0; top.call_id = 0; top.crowd_go = 0;
         top.reset = 1;
         run(100, nullptr);
         top.reset = 0;
@@ -136,6 +138,28 @@ int main(int argc, char **argv) {
             sim.top.slow = 0;
             sim.run((uint64_t)(1.2 * CLK_HZ), &out);
             write_wav(dir + "/" + fx[i] + "_slow.wav", out);
+        }
+        {
+            // il secondo SID: boato del pubblico e voci di partita (VOICE_STRAIGHT 7, VOICE_YOU_WIN 11)
+            Sim sim;
+            sim.reset(mode);
+            std::vector<int16_t> out;
+            auto pulse = [&](bool crowd, int call) {
+                if (crowd) sim.top.crowd_go = 1;
+                if (call >= 0) { sim.top.call_go = 1; sim.top.call_id = call; }
+                sim.run(1, &out);
+                sim.top.crowd_go = 0;
+                sim.top.call_go = 0;
+            };
+            auto secs = [&](double s) { sim.run((uint64_t)(s * CLK_HZ), &out); };
+            secs(1.0); pulse(true, -1);
+            secs(4.0); pulse(true, -1);
+            secs(1.2); pulse(true, -1);
+            secs(4.5); pulse(false, 7);
+            secs(1.5); pulse(true, -1);
+            secs(0.3); pulse(false, 11);
+            secs(4.5);
+            write_wav(dir + "/crowd.wav", out);
         }
         return 0;
     }

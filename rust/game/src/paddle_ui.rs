@@ -622,7 +622,7 @@ fn kind_ops(kind: PaddleKind, h: f32, a: &Anim, boost: Boost) -> Ops {
         }
         PaddleKind::Titan => {
             // COLOSSUS: corazzata pesante con due grandi pod motori posteriori, fiamme booster coniche
-            // affusolate e nucleo incandescente (l'ombra staccata la mette draw_paddle)
+            // affusolate e nucleo incandescente
             sprite(&mut r, ship, h, plain);
             for (idx, e) in ship.engines.iter().enumerate() {
                 let (nz, y, rows) = nozzle(e, k);
@@ -974,12 +974,6 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
         }
     }
 
-    // parallasse verticale (-1 in cima, +1 in fondo; 0 nell'anteprima): usata dalla prospettiva 2.5D di TITAN
-    let par = if s.preview {
-        0.0
-    } else {
-        ((cy / r.world_h - 0.5) * 2.0).clamp(-1.0, 1.0)
-    };
     // booster accesi dallo scatto in avanti, con la distanza da casa in pixel arcade
     let boost = s.dash.map_or(Boost::default(), |(from, fade)| Boost::new(fade, (cx - from).abs() / kx));
     let ops = kind_ops(kind, h, &s.anim, boost);
@@ -1045,24 +1039,11 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
         Role::Black => BLACK,
     };
 
-    // ombra portata sotto tutto: per TITAN è molto più staccata e profonda (effetto altezza 2.5D),
-    // tranne quando ruota con il SUPER (evita l'ombra lontana che gira attorno allo scafo)
-    if kind == PaddleKind::Titan && angle == 0.0 {
-        let far_shadow = Color::from_rgba(26, 26, 38, 175);
-        let mid_shadow = Color::from_rgba(40, 40, 52, 115);
-        let sy_far = 3.5 - par * 1.5;
-        let sy_mid = 2.0 - par * 0.8;
-        for op in ops.0.iter().chain(&ops.1) {
-            fill(op, far_shadow, -4.5, sy_far, false);
-        }
-        for op in ops.0.iter().chain(&ops.1) {
-            fill(op, mid_shadow, -2.5, sy_mid, false);
-        }
-    } else {
-        let shadow = rgb(48, 48, 58);
-        for op in ops.0.iter().chain(&ops.1) {
-            fill(op, shadow, -1.0, 1.0, false);
-        }
+    // ombra portata sotto tutto, 1 pixel verso il retro e in basso (per tutte le navi: l'ombra staccata
+    // del TITAN è tolta, il vetro ha il riflesso)
+    let shadow = rgb(48, 48, 58);
+    for op in ops.0.iter().chain(&ops.1) {
+        fill(op, shadow, -1.0, 1.0, false);
     }
     for op in &ops.0 {
         fill(op, color(role_of(op)), 0.0, 0.0, true);

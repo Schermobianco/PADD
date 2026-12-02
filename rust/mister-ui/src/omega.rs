@@ -6,9 +6,9 @@
 //! qui si calcolano solo gli spostamenti dei trattini (scritti in pong_top, `map::NET`).
 
 use crate::assets::{IMG_NAME, IMG_WARNING};
-use crate::dl::{CLASS_A, CLASS_C, Dl, text_w};
+use crate::dl::{CLASS_A, CLASS_C, Dl};
 use crate::map;
-use crate::pal::{BLACK, TL, TL_OMEGA};
+use crate::pal::{BLACK, TL};
 use crate::regs::{Omega, Regs};
 
 const W: i32 = 320;
@@ -31,6 +31,8 @@ pub fn warning(r: &Regs, d: &mut Dl) {
         let img = &IMG_WARNING;
         d.img((W - img.w as i32) / 2, (240 - img.h as i32) / 2, img, TL);
     }
+    // finiti i lampeggi, le due righe della storia
+    crate::story::warning(r, d);
 }
 
 
@@ -166,22 +168,14 @@ pub fn morph_name(r: &Regs, o: &Omega, d: &mut Dl, cpu_left: bool) {
 
 // ------------------------------------------------------------------ finale speciale
 
-/// Fine di OMEGA battuto (Part::Unplug di ending_ui.rs, 7 s): le due illustrazioni le disegna lo sfondo
-/// (bg.rs, `Bg::unplug`), qui solo DISCONNECTED, scritto un carattere ogni 3 frame nel viola di OMEGA
-/// dopo che il rack si è spento.
-pub const UNPLUG: i32 = 420;
-/// Frame in cui la presa lascia il posto al rack, e quello in cui comincia DISCONNECTED.
-pub const RACK_AT: i32 = 108;
-const DISCONNECTED_AT: i32 = RACK_AT + 192;
+/// Fine di OMEGA battuto (Part::Unplug di ending_ui.rs, 8,5 s): le due illustrazioni le disegna lo sfondo
+/// (bg.rs, `Bg::unplug`), qui le righe della storia (story.rs): la spina staccata per riavviarlo, poi il
+/// rack che governava anche le camere stagne, alla deriva.
+pub const UNPLUG: i32 = crate::assets::story::UNPLUG_FRAMES;
+/// Frame in cui la presa lascia il posto al rack.
+pub const RACK_AT: i32 = crate::assets::story::RACK_AT;
 
 #[inline(never)]
 pub fn unplug(o: &Omega, d: &mut Dl) {
-    let at = o.shatter;
-    if at < DISCONNECTED_AT {
-        return;
-    }
-    let t = b"DISCONNECTED";
-    let n = (((at - DISCONNECTED_AT) / 3) as usize).min(t.len());
-    d.class = CLASS_A;
-    d.text((W - text_w(t)) / 2, 218, &t[..n], TL_OMEGA + 4, 0);
+    crate::story::unplug(d, o.shatter);
 }

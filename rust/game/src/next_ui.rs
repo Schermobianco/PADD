@@ -1617,14 +1617,22 @@ impl NextFx {
                 omega_color(app)
             }
         });
+        let pl = &n.players[side];
+        // colpita dal laser del BLASTER (rallentata): il corpo bianco del verde dei suoi laser a tratti, come il C64,
+        // con il ritmo del lampeggio del bonus armato; i segni restano nel colore del personaggio, e un
+        // corpo grigio (bullet time dell'avversario) o giallo resta com'è
+        let zapped = (pl.laser_slow > 0 && blink && !cold).then(|| app.assets.portraits.accent(PaddleKind::Blaster));
         let make_look = |kind: Option<PaddleKind>, color: Color| {
-            let mut look = paddle_ui::look(app, kind, color);
+            let body = match zapped {
+                Some(z) if color == white => z,
+                _ => color,
+            };
+            let mut look = paddle_ui::look(app, kind, body);
             if let Some(m) = omega_mark {
                 look.mark = m;
             }
             look
         };
-        let pl = &n.players[side];
         let front = if side == 0 { 1.0 } else { -1.0 };
         // TELEPORT armato con la palla in arrivo oltre la metà campo: il core tiene la racchetta sul
         // punto d'arrivo rimettendocela a ogni tick, ma il movimento che intanto riceve resta nella
@@ -1703,17 +1711,6 @@ impl NextFx {
             0.0
         };
         let body_rot = |color: Color, rot: f32| {
-            // avversario colpito dal laser del BLASTER: lieve alone verde che segnala il rallentamento
-            if pl.laser_slow > 0 {
-                let pulse = 0.5 + 0.5 * ((game.tick as f32 / hz) * 28.0).sin();
-                let laser = app.assets.portraits.accent(PaddleKind::Blaster);
-                let cy = r.screen_y(y);
-                let zap = Color {
-                    a: 0.25 + 0.35 * pulse,
-                    ..laser
-                };
-                draw_rectangle_lines(x - pw * 0.5 - 2.0 * u, cy - ph * 0.5 - 2.0 * u, pw + 4.0 * u, ph + 4.0 * u, u, zap);
-            }
             let shape = Shape {
                 kind: pl.kind,
                 x,

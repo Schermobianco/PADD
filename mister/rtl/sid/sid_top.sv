@@ -16,6 +16,12 @@ module sid_top
 	input   [7:0] data_in,
 	output  [7:0] data_out,
 
+	// PaddWS: il secondo chip ha un bus di scrittura suo (cs[1] è ignorato), così i due player
+	// scrivono insieme
+	input         we_r,
+	input   [4:0] addr_r,
+	input   [7:0] data_in_r,
+
 	input  [12:0] fc_offset_l,
 	input   [7:0] pot_x_l,
 	input   [7:0] pot_y_l,
@@ -33,10 +39,13 @@ module sid_top
 	input [N-1:0] mode,
 	input [(N*2)-1:0] cfg,
 
-	// PaddWS: volume di ogni voce, 64 = 1 (sid_voice), uguale per i due chip
+	// PaddWS: volume di ogni voce, 64 = 1 (sid_voice); _r per il secondo chip
 	input   [6:0] gain_1,
 	input   [6:0] gain_2,
 	input   [6:0] gain_3,
+	input   [6:0] gain_1_r,
+	input   [6:0] gain_2_r,
+	input   [6:0] gain_3_r,
 
 	input         ld_clk,
 	input  [11:0] ld_addr,
@@ -107,7 +116,7 @@ generate
 			.att_dec(Voice_1_Att_dec[i]),
 			.sus_rel(Voice_1_Sus_Rel[i]),
 			.osc_msb_in(voice_3_PA_MSB[i]),
-			.gain(gain_1),
+			.gain(i ? gain_1_r : gain_1),
 			.osc_msb_out(voice_1_PA_MSB[i]),
 			.voice_out(voice_1[i]),
 			._st_out(_st_out[i*3+0]),
@@ -129,7 +138,7 @@ generate
 			.att_dec(Voice_2_Att_dec[i]),
 			.sus_rel(Voice_2_Sus_Rel[i]),
 			.osc_msb_in(voice_1_PA_MSB[i]),
-			.gain(gain_2),
+			.gain(i ? gain_2_r : gain_2),
 			.osc_msb_out(voice_2_PA_MSB[i]),
 			.voice_out(voice_2[i]),
 			._st_out(_st_out[i*3+1]),
@@ -151,7 +160,7 @@ generate
 			.att_dec(Voice_3_Att_dec[i]),
 			.sus_rel(Voice_3_Sus_Rel[i]),
 			.osc_msb_in(voice_2_PA_MSB[i]),
-			.gain(gain_3),
+			.gain(i ? gain_3_r : gain_3),
 			.osc_msb_out(voice_3_PA_MSB[i]),
 			.voice_out(voice_3[i]),
 			.osc_out(Misc_Osc3[i]),
@@ -165,7 +174,10 @@ generate
 		
 		always @(posedge clk) Fc_offset[i] <= i ? fc_offset_r : fc_offset_l;
 
-		// Register Decoding
+		// Register Decoding (PaddWS: il secondo chip, i = 1, dal bus del suo player)
+		wire       wr_i   = i ? we_r : (cs[i] & we);
+		wire [4:0] addr_i = i ? addr_r : addr;
+		wire [7:0] din_i  = i ? data_in_r : data_in;
 		always @(posedge clk) begin
 			if (reset) begin
 				Voice_1_Freq[i]    <= 0;
@@ -187,35 +199,35 @@ generate
 				Filter_Res_Filt[i] <= 0;
 				Filter_Mode_Vol[i] <= 0;
 			end
-			else if(cs[i]) begin
-				if (we) begin
-					bus_data[i] <= data_in;
-					case (addr)
-						5'h00: Voice_1_Freq[i][7:0] <= data_in;
-						5'h01: Voice_1_Freq[i][15:8]<= data_in;
-						5'h02: Voice_1_Pw[i][7:0]   <= data_in;
-						5'h03: Voice_1_Pw[i][11:8]  <= data_in[3:0];
-						5'h04: Voice_1_Control[i]   <= data_in;
-						5'h05: Voice_1_Att_dec[i]   <= data_in;
-						5'h06: Voice_1_Sus_Rel[i]   <= data_in;
-						5'h07: Voice_2_Freq[i][7:0] <= data_in;
-						5'h08: Voice_2_Freq[i][15:8]<= data_in;
-						5'h09: Voice_2_Pw[i][7:0]   <= data_in;
-						5'h0a: Voice_2_Pw[i][11:8]  <= data_in[3:0];
-						5'h0b: Voice_2_Control[i]   <= data_in;
-						5'h0c: Voice_2_Att_dec[i]   <= data_in;
-						5'h0d: Voice_2_Sus_Rel[i]   <= data_in;
-						5'h0e: Voice_3_Freq[i][7:0] <= data_in;
-						5'h0f: Voice_3_Freq[i][15:8]<= data_in;
-						5'h10: Voice_3_Pw[i][7:0]   <= data_in;
-						5'h11: Voice_3_Pw[i][11:8]  <= data_in[3:0];
-						5'h12: Voice_3_Control[i]   <= data_in;
-						5'h13: Voice_3_Att_dec[i]   <= data_in;
-						5'h14: Voice_3_Sus_Rel[i]   <= data_in;
-						5'h15: Filter_Fc[i][2:0]    <= data_in[2:0];
-						5'h16: Filter_Fc[i][10:3]   <= data_in;
-						5'h17: Filter_Res_Filt[i]   <= data_in;
-						5'h18: Filter_Mode_Vol[i]   <= data_in;
+			else if(wr_i || (!i && cs[i])) begin
+				if (wr_i) begin
+					bus_data[i] <= din_i;
+					case (addr_i)
+						5'h00: Voice_1_Freq[i][7:0] <= din_i;
+						5'h01: Voice_1_Freq[i][15:8]<= din_i;
+						5'h02: Voice_1_Pw[i][7:0]   <= din_i;
+						5'h03: Voice_1_Pw[i][11:8]  <= din_i[3:0];
+						5'h04: Voice_1_Control[i]   <= din_i;
+						5'h05: Voice_1_Att_dec[i]   <= din_i;
+						5'h06: Voice_1_Sus_Rel[i]   <= din_i;
+						5'h07: Voice_2_Freq[i][7:0] <= din_i;
+						5'h08: Voice_2_Freq[i][15:8]<= din_i;
+						5'h09: Voice_2_Pw[i][7:0]   <= din_i;
+						5'h0a: Voice_2_Pw[i][11:8]  <= din_i[3:0];
+						5'h0b: Voice_2_Control[i]   <= din_i;
+						5'h0c: Voice_2_Att_dec[i]   <= din_i;
+						5'h0d: Voice_2_Sus_Rel[i]   <= din_i;
+						5'h0e: Voice_3_Freq[i][7:0] <= din_i;
+						5'h0f: Voice_3_Freq[i][15:8]<= din_i;
+						5'h10: Voice_3_Pw[i][7:0]   <= din_i;
+						5'h11: Voice_3_Pw[i][11:8]  <= din_i[3:0];
+						5'h12: Voice_3_Control[i]   <= din_i;
+						5'h13: Voice_3_Att_dec[i]   <= din_i;
+						5'h14: Voice_3_Sus_Rel[i]   <= din_i;
+						5'h15: Filter_Fc[i][2:0]    <= din_i[2:0];
+						5'h16: Filter_Fc[i][10:3]   <= din_i;
+						5'h17: Filter_Res_Filt[i]   <= din_i;
+						5'h18: Filter_Mode_Vol[i]   <= din_i;
 					endcase
 				end
 				else begin

@@ -18,12 +18,16 @@
 //!
 //! Voci "da SID" (`voice`), come in pong_sid.v: il nome dell'avversario (`say`) prende il SID con
 //! il trucco di $D418, e intanto le scritture del player si saltano (la canzone continua a contare)
-//! e gli effetti del SID (`effect`) aspettano la fine; le voci di partita
-//! (`call`) si sommano all'uscita come `(campione - 8) << 11`, sopra musica ed effetti. Volumi
-//! (`set_volume`, `set_fx_volume`) come i guadagni per voce del MiSTer: voci 1 e 2 della musica, la 3
-//! degli effetti mentre ne suona uno; con il nome dell'avversario le voci 2 e 3, che ne danno il DC,
-//! degli effetti; le voci di partita degli effetti. Gli eventi delle voci cadono al ciclo giusto
-//! anche dentro un campione d'uscita.
+//! e gli effetti del SID (`effect`) aspettano la fine. Volumi (`set_volume`, `set_fx_volume`) come i
+//! guadagni per voce del MiSTer: voci 1 e 2 della musica, la 3 degli effetti mentre ne suona uno; con il
+//! nome dell'avversario le voci 2 e 3, che ne danno il DC, degli effetti. Gli eventi delle voci cadono
+//! al ciclo giusto anche dentro un campione d'uscita.
+//!
+//! Secondo SID (`sid2`), sommato all'uscita come nel core: le voci di partita (`call`, `call_name`) con
+//! lo stesso trucco di $D418 (musica ed effetti del primo continuano; una voce nuova interrompe quella
+//! in corso) e il boato del pubblico a ogni punto (`crowd`, `roar`), un passo ogni millisecondo. Mentre
+//! una voce di partita ha il chip, il boato conta ma non scrive. Tutte le sue voci hanno il volume degli
+//! effetti.
 //!
 //! Ricampionamento: ogni campione d'uscita è la media dei cicli del SID che copre (22 o 23 a
 //! 44,1 kHz), come la registrazione del core simulato (`mister/sim/sid/render.cpp`): un filtro
@@ -35,10 +39,10 @@
 //! circolare per voce. Solo lettura: le scritture del player e il suono restano gli stessi.
 
 use crate::chip::{CLOCK_HZ, Sid};
-use crate::crowd::Crowd;
 use crate::player::Player;
+use crate::roar::{ROAR_STEP_CYCLES, Roar};
 use crate::rom::Rom;
-use crate::voice::{Call, CallVoice, NameVoice, VoiceRom};
+use crate::voice::{Call, NameVoice, VoiceRom};
 
 /// Cicli del SID per passo del player: 50 Hz.
 pub const STEP_CYCLES: u32 = 20_000;
@@ -46,10 +50,6 @@ pub const STEP_CYCLES: u32 = 20_000;
 pub const FAST_STEP_CYCLES: u32 = 16_000;
 /// Uscita a 16 bit del SID in [-1, 1].
 const SCALE: f32 = 1.0 / 32768.0;
-/// Voce di partita: `(campione - 8) << 11` sulla scala a 16 bit del SID, come in pong_top.v.
-const CALL_SCALE: f32 = 2048.0 * SCALE;
-/// Cicli del SID per passo del boato del pubblico (`crowd`): 31.250 Hz.
-const CROWD_CYCLES: u32 = 32;
 
 /// Campioni tenuti per voce dagli oscilloscopi (`Scope`): circa 370 ms a 44,1 kHz.
 pub const SCOPE_LEN: usize = 1 << 14;
@@ -114,7 +114,6 @@ pub struct Music {
     fx_volume: f32,
     voices: VoiceRom,
     name: NameVoice,
-    call: CallVoice,
     /// effetto chiesto mentre il nome dell'avversario ha il SID: parte alla fine
     pending_fx: Option<(u16, bool)>,
     /// passi fatti (per le prove)
@@ -126,11 +125,12 @@ pub struct Music {
     /// gate della voce 1 (il basso) acceso, e i campioni delle note nuove non ancora ritirate
     bass_gate: bool,
     bass_notes: Vec<u64>,
-    /// boato del pubblico a ogni punto, sommato all'uscita come le voci di partita: il suo campione
-    /// e i cicli del SID verso il passo dopo
-    crowd: Crowd,
-    crowd_out: i32,
-    crowd_cycles: u32,
+    /// il secondo SID, con il boato del pubblico (`roar`) e i cicli al suo prossimo passo, e le voci
+    /// di partita con il trucco di $D418 (`call2`), che intanto hanno il chip
+    sid2: Sid,
+    roar: Roar,
+    until_roar: i64,
+    call2: NameVoice,
 }
 
 impl Music {
@@ -152,16 +152,16 @@ impl Music {
             fx_volume: 1.0,
             voices: VoiceRom::builtin(),
             name: NameVoice::default(),
-            call: CallVoice::default(),
             pending_fx: None,
             steps: 0,
             scope: None,
             samples: 0,
             bass_gate: false,
             bass_notes: Vec::new(),
-            crowd: Crowd::new(),
-            crowd_out: 0,
-            crowd_cycles: 0,
+            sid2: Sid::new(),
+            roar: Roar::new(),
+            until_roar: 0,
+            call2: NameVoice::default(),
         }
     }
 
@@ -265,21 +265,29 @@ impl Music {
         self.name.on()
     }
 
-    /// Voce di partita, sommata all'uscita: interrompe quella in corso.
+    /// Voce di partita sul secondo SID: interrompe quella in corso.
     pub fn call(&mut self, call: Call) {
         let id = self.voices.call_id(call);
-        self.call.start(&self.voices, id);
+        self.call_id(id);
     }
 
-    /// Un punto con le tribune: il boato del pubblico, sommato all'uscita al volume degli effetti.
+    /// Voce di partita `id` della ROM delle voci: sul secondo SID, sopra quella in corso; il boato
+    /// intanto tace e poi riprende.
+    fn call_id(&mut self, id: u8) {
+        let sid2 = &mut self.sid2;
+        self.call2.restart(&self.voices, id, &mut |r, v| sid2.write(r, v));
+        self.roar.lost_chip();
+    }
+
+    /// Un punto con le tribune: il boato del pubblico sul secondo SID, al volume degli effetti.
     pub fn crowd(&mut self) {
-        self.crowd.trigger();
+        self.roar.trigger();
     }
 
-    /// Il nome della racchetta `id` (`PaddleKind`) sommato all'uscita come le voci di partita, senza
-    /// il trucco di $D418: la musica continua. Interrompe la voce di partita in corso.
+    /// Il nome della racchetta `id` (`PaddleKind`) sul secondo SID come le voci di partita: la musica
+    /// continua. Interrompe la voce di partita in corso.
     pub fn call_name(&mut self, id: u8) {
-        self.call.start(&self.voices, id);
+        self.call_id(id);
     }
 
     pub fn voices(&self) -> &VoiceRom {
@@ -292,6 +300,7 @@ impl Music {
         let name = self.name.on();
         let third = if name || self.player.effect_playing() { fx } else { music };
         self.sid.set_gains([music, if name { fx } else { music }, third]);
+        self.sid2.set_gains([fx; 3]);
     }
 
     pub fn steps(&self) -> u64 {
@@ -335,30 +344,30 @@ impl Music {
                 self.until_fx += STEP_CYCLES as i64;
             }
         }
+        if self.until_roar <= 0 {
+            let sid2 = &mut self.sid2;
+            self.roar.step(!self.call2.on(), &mut |r, v| sid2.write(r, v));
+            self.until_roar += ROAR_STEP_CYCLES as i64;
+        }
         self.until_step -= n as i64;
         self.until_fx -= n as i64;
-        // il boato del pubblico: un passo ogni 32 cicli, il campione resta fino al passo dopo
-        self.crowd_cycles += n;
-        while self.crowd_cycles >= CROWD_CYCLES {
-            self.crowd_cycles -= CROWD_CYCLES;
-            self.crowd_out = self.crowd.step();
-        }
+        self.until_roar -= n as i64;
         if n == 0 {
             return 0.0;
         }
         // l'uscita di ogni voce si somma dal campione prima
         self.sid.take_voice_out();
         // i cicli del campione, spezzati agli eventi delle voci
-        let (mut left, mut sum, mut call) = (n, 0i64, 0i64);
+        let (mut left, mut sum) = (n, 0i64);
         while left > 0 {
-            let k = left.min(self.name.until()).min(self.call.until());
-            sum += self.sid.clock(k);
-            call += self.call.offset() as i64 * k as i64;
+            let k = left.min(self.name.until()).min(self.call2.until());
+            sum += self.sid.clock(k) + self.sid2.clock(k);
             left -= k;
             let was = self.name.on();
             let sid = &mut self.sid;
             self.name.advance(k, &self.voices, &mut |r, v| sid.write(r, v));
-            self.call.advance(k, &self.voices);
+            let sid2 = &mut self.sid2;
+            self.call2.advance(k, &self.voices, &mut |r, v| sid2.write(r, v));
             if was && !self.name.on() {
                 self.update_gains();
                 if let Some((events, slow)) = self.pending_fx.take() {
@@ -370,8 +379,7 @@ impl Music {
             let out = self.sid.take_voice_out();
             scope.push(out.map(|v| v as f32 * SCALE / n as f32));
         }
-        (sum as f32 * SCALE + call as f32 * CALL_SCALE * self.fx_volume) / n as f32
-            + self.crowd_out as f32 * SCALE * self.fx_volume
+        sum as f32 * SCALE / n as f32
     }
 
     /// Campioni mono in `out`.
@@ -483,7 +491,7 @@ mod tests {
         assert_eq!(normal, fast);
     }
 
-    /// Voce di partita: si somma all'uscita e segue il volume degli effetti.
+    /// Voce di partita sul secondo SID: suona, e segue il volume degli effetti.
     #[test]
     fn voce_di_partita() {
         let mut m = Music::new(44_100);

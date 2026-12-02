@@ -240,6 +240,10 @@ pub fn draw(r: &Regs, om: &Omega, d: &mut Dl) {
         (r.w[38].wrapping_add(r.w[39])) & 0xFF_FFFF,
     ];
     let scroll = (r.w[44] & 1023) as i32;
+    // dopo i fuochi del campione, il finale del personaggio (story.rs)
+    if crate::story::ending(r, d) {
+        return;
+    }
     d.class = CLASS_A;
 
     if part == P_CHAMPION {

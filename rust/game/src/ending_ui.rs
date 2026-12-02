@@ -1,18 +1,18 @@
 //! Finale della CHALLENGE, quando si batte l'ultimo avversario: CONGRATULATIONS e la voce "YOU
 //! WIN!", la sfilata dei sette avversari battuti con il timbro DEFEATED, il punteggio finale che
 //! sale, "YOU ARE THE PADD WS CHAMPION" con i fuochi d'artificio, i titoli di coda e THE END; poi
-//! le iniziali della classifica. Start salta tutto e va dritto alle iniziali.
+//! le iniziali della classifica. Dopo il campione, prima dei titoli, il finale del personaggio del
+//! giocatore (`Part::Story`, `story::draw_ending`). Start salta tutto e va dritto alle iniziali.
 //!
 //! Dopo OMEGA (`Run::omega_won`) prima di tutto il finale speciale (`Part::Unplug`): due illustrazioni
-//! a 16 colori (`assets/ending`), la spina di OMEGA strappata dalla presa e il suo rack alla deriva
-//! nello spazio che si spegne, animate solo con la tavolozza come sulle schede arcade; in fondo,
+//! a 16 colori (`assets/ending`), la spina di OMEGA strappata dalla presa per riavviarlo e il suo
+//! rack, che governava anche le camere stagne, alla deriva nello spazio che si spegne, animate solo
+//! con la tavolozza come sulle schede arcade, con le righe della storia (`omega_ending`); in fondo,
 //! sotto THE END, OMEGA DEFEATED. Il premio del campione è sempre quello del GUARDIAN.
 //!
 //! Colori: solo bianco, giallo (l'accento) e rosso, senza sfumature: le scintille dei fuochi si
 //! diradano invece di scurirsi. Tempi e disegni come le anteprime approvate (`ending.py`,
 //! `fireworks.py`), con le misure di uno schermo alto 480 scalate con `App::scale`.
-
-use std::cell::RefCell;
 
 use macroquad::prelude::*;
 use paddws_core::challenge::{LEVELS, RUNGS, SCORE_LEVEL_OMEGA, Score};
@@ -24,6 +24,7 @@ use crate::input;
 use crate::next_ui::unit;
 use crate::paddle_ui::{self, Anim, Look, Shape, draw_paddle_stretched};
 use crate::scenes::{App, START_KEYS, Scene};
+use crate::story::{Art, Canvas};
 use crate::touch;
 
 /// Durata di ogni parte (s): congratulazioni, sfilata, punteggio, campione con i fuochi; i titoli
@@ -32,10 +33,15 @@ const CONGRATS: f64 = 3.5;
 const PARADE: f64 = 9.0;
 const SCORE: f64 = 9.0;
 const CHAMPION: f64 = 7.0;
+/// Finale del personaggio (`story.json`, `ending_frames`).
+const STORY: f64 = 6.5;
 const THE_END: f64 = 4.5;
-/// Finale speciale dopo OMEGA (`draw_unplug`): 7 secondi, la presa fino al frame `RACK_AT`, poi il rack.
-const UNPLUG: f64 = 7.0;
-const RACK_AT: i32 = 108;
+/// Finale speciale dopo OMEGA (`Unplug::draw`): 8,5 secondi, la presa fino al frame `RACK_AT`, poi il
+/// rack; le righe della presa da `PLUG_TYPE_AT`, quelle del rack `RACK_TYPE_AT` frame dopo lo stacco.
+const UNPLUG: f64 = 8.5;
+const RACK_AT: i32 = 210;
+const PLUG_TYPE_AT: i32 = 14;
+const RACK_TYPE_AT: i32 = 36;
 /// "YOU WIN!" (e la sua voce) un secondo dopo CONGRATULATIONS.
 const YOU_WIN_AT: f64 = 1.0;
 /// Sfilata: un avversario al secondo, il timbro mezzo secondo dopo.
@@ -141,40 +147,43 @@ pub enum Part {
     Parade,
     Score,
     Champion,
+    /// il finale del personaggio del giocatore
+    Story,
     Credits,
     TheEnd,
 }
 
 /// Inizio di ogni parte (s) e, nell'ultima posizione, fine del finale; con `omega` prima di tutto
 /// la spina di OMEGA strappata (altrimenti la parte dura 0).
-fn schedule(omega: bool) -> [(Part, f64); 8] {
+fn schedule(omega: bool) -> [(Part, f64); 9] {
     let credits = credits_seconds() + CREDITS_HOLD;
     let unplug = if omega { UNPLUG } else { 0.0 };
-    let starts = [unplug, CONGRATS, PARADE, SCORE, CHAMPION, credits, THE_END];
+    let starts = [unplug, CONGRATS, PARADE, SCORE, CHAMPION, STORY, credits, THE_END];
     let parts = [
         Part::Unplug,
         Part::Congrats,
         Part::Parade,
         Part::Score,
         Part::Champion,
+        Part::Story,
         Part::Credits,
         Part::TheEnd,
     ];
-    let mut out = [(Part::TheEnd, 0.0); 8];
+    let mut out = [(Part::TheEnd, 0.0); 9];
     let mut t = 0.0;
     for (i, (part, len)) in parts.into_iter().zip(starts).enumerate() {
         out[i] = (part, t);
         t += len;
     }
-    out[7] = (Part::TheEnd, t); // fine
+    out[8] = (Part::TheEnd, t); // fine
     out
 }
 
 /// Parte al tempo `t` e da quanto è cominciata; None a finale concluso.
 fn part_at(t: f64, omega: bool) -> Option<(Part, f64)> {
     let s = schedule(omega);
-    (t < s[7].1).then(|| {
-        let i = s[..7].iter().rposition(|&(_, start)| t >= start).unwrap_or(0);
+    (t < s[8].1).then(|| {
+        let i = s[..8].iter().rposition(|&(_, start)| t >= start).unwrap_or(0);
         (s[i].0, t - s[i].1)
     })
 }
@@ -463,8 +472,10 @@ pub struct Ending {
     omega: bool,
     unplug: Option<Unplug>,
     sparked: bool,
-    /// astronave scelta dal giocatore vincitore (per il salto iperspaziale e `THE END`)
+    /// astronave scelta dal giocatore vincitore (per il salto iperspaziale, il suo finale e `THE END`)
     winner: PaddleKind,
+    /// la tela delle illustrazioni del finale del personaggio
+    canvas: Canvas,
 }
 
 impl Ending {
@@ -474,6 +485,7 @@ impl Ending {
     pub fn new(app: &mut App, guardian_points: u16) -> Self {
         let run = app.run.as_mut().expect("finale senza CHALLENGE");
         let winner = app.paddles[run.side as usize].unwrap_or(PaddleKind::Arcade);
+        debug_assert_eq!((STORY * 60.0) as i32, app.assets.story.spec.ending_frames, "durata di Part::Story");
         let (win, perfect) = Score::win_bonus(LEVELS - 1, guardian_points);
         let score = run.score;
         run.score = run.score.saturating_add(win + perfect);
@@ -498,6 +510,7 @@ impl Ending {
             unplug: omega.then(Unplug::new),
             sparked: false,
             winner,
+            canvas: Canvas::default(),
         }
     }
 
@@ -583,6 +596,7 @@ impl Ending {
                 text(app, "YOU ARE THE", T1, 380.0, white);
                 text(app, "PADD WS CHAMPION", T1, 408.0, yellow);
             }
+            Part::Story => crate::story::draw_ending(app, &self.canvas, self.winner, (at * 60.0) as i32),
             Part::Credits => self.draw_credits(app, at, white, yellow),
             Part::TheEnd => {
                 draw_the_end_ship(app, at, self.winner, white, yellow);
@@ -884,22 +898,6 @@ fn draw_the_end_ship(app: &App, at: f64, winner: PaddleKind, white: Color, yello
     );
 }
 
-/// Un'illustrazione a palette (`assets/ending`): 320x240 indici e i 16 colori.
-struct Art {
-    idx: Vec<u8>,
-    pal: Vec<[u8; 3]>,
-}
-
-impl Art {
-    fn new(bytes: &[u8]) -> Self {
-        let (w, h, idx) = crate::render::decode_indexed(bytes);
-        assert_eq!((w, h), (ART_W, ART_H), "illustrazione del finale a 320x240");
-        Self { idx, pal: crate::render::decode_palette(bytes) }
-    }
-}
-
-const ART_W: usize = 320;
-const ART_H: usize = 240;
 /// Ultimi 5 colori della presa: la scintilla e la spia; nel rack 10-12 circuiti e LED, 13-15 l'occhio.
 const PLUG_SPARK: std::ops::Range<usize> = 11..16;
 const RACK_CIRCUITS: std::ops::Range<usize> = 10..13;
@@ -911,7 +909,7 @@ const RACK_EYE: std::ops::Range<usize> = 13..16;
 struct Unplug {
     plug: Art,
     rack: Art,
-    screen: RefCell<(Image, Texture2D)>,
+    canvas: Canvas,
 }
 
 fn mix(a: [u8; 3], b: [u8; 3], k: f32) -> [u8; 3] {
@@ -936,24 +934,22 @@ const WHITE8: [u8; 3] = [255, 255, 255];
 
 impl Unplug {
     fn new() -> Self {
-        let image = Image::gen_image_color(ART_W as u16, ART_H as u16, BLACK);
-        let texture = Texture2D::from_image(&image);
-        texture.set_filter(FilterMode::Nearest);
         Self {
             plug: Art::new(include_bytes!("../../../assets/ending/omega_plug.png")),
             rack: Art::new(include_bytes!("../../../assets/ending/omega_rack.png")),
-            screen: RefCell::new((image, texture)),
+            canvas: Canvas::default(),
         }
     }
 
     /// La tavolozza della presa al frame `f`: un lampo bianco di 2 frame, poi la scintilla (e la
-    /// spia) che sfarfalla e in un secondo e mezzo si spegne.
+    /// spia) che sfarfalla e in due secondi e mezzo cala senza spegnersi: la presa resta a schermo
+    /// per le righe, e spenti i raggi neri sulla parete sembrerebbero crepe.
     fn plug_palette(&self, f: i32) -> Vec<[u8; 3]> {
         if f < 2 {
             return vec![WHITE8; self.plug.pal.len()];
         }
         let mut pal = self.plug.pal.clone();
-        let k = ((f - 20) as f32 / 70.0).clamp(0.0, 1.0);
+        let k = ((f - 20) as f32 / 150.0).clamp(0.0, 0.45);
         let flick = (f >> 1) % 3;
         for i in PLUG_SPARK {
             let mut c = self.plug.pal[i];
@@ -1004,30 +1000,16 @@ impl Unplug {
             // alla deriva: un pixel su e giù
             (&self.rack, self.rack_palette(t), (t / 45) % 2)
         };
-        let mut screen = self.screen.borrow_mut();
-        let (image, texture) = &mut *screen;
-        for y in 0..ART_H {
-            let sy = (y as i32 - dy).clamp(0, ART_H as i32 - 1) as usize;
-            for x in 0..ART_W {
-                let c = pal[usize::from(art.idx[sy * ART_W + x]) % pal.len()];
-                image.set_pixel(x as u32, y as u32, Color::from_rgba(c[0], c[1], c[2], 255));
+        self.canvas.draw(app, &art.idx, &pal, dy);
+        // le righe della storia: alla presa il riavvio, al rack le camere stagne
+        let lines = &app.assets.story.spec.omega_ending;
+        let omega = crate::next_ui::omega_color(app);
+        if f < RACK_AT {
+            if f < RACK_AT - 6 {
+                crate::story::draw_lines(app, &lines.plug, f - PLUG_TYPE_AT, crate::story::BOTTOM, omega);
             }
-        }
-        texture.update(image);
-        let r = &app.renderer;
-        let h = r.world_h;
-        let w = h * ART_W as f32 / ART_H as f32;
-        draw_texture_ex(
-            texture,
-            (r.world_w - w) / 2.0,
-            0.0,
-            WHITE,
-            DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() },
-        );
-        // DISCONNECTED, scritta un carattere alla volta, nel viola di OMEGA
-        if f >= RACK_AT + 192 {
-            let n = (((f - RACK_AT - 192) / 3) as usize).min(12);
-            text(app, &"DISCONNECTED"[..n], T1, 444.0, crate::next_ui::omega_color(app));
+        } else {
+            crate::story::draw_lines(app, &lines.rack, f - RACK_AT - RACK_TYPE_AT, crate::story::BOTTOM, omega);
         }
     }
 }
@@ -1103,11 +1085,17 @@ mod tests {
         assert_eq!(part_at(CONGRATS + 0.5, false).map(|p| p.0), Some(Part::Parade));
         assert_eq!(part_at(CONGRATS + PARADE, false).map(|p| p.0), Some(Part::Score));
         assert_eq!(part_at(CONGRATS + PARADE + SCORE + 1.0, false).map(|p| p.0), Some(Part::Champion));
-        let end = schedule(false)[7].1;
+        let end = schedule(false)[8].1;
         assert_eq!(part_at(end - 0.1, false).map(|p| p.0), Some(Part::TheEnd));
         assert_eq!(part_at(end, false), None);
-        // titoli lenti: un paio di righe al secondo, il finale tra i 45 s e il minuto
-        assert!((45.0..62.0).contains(&end), "{end}");
+        // il finale del personaggio fra il campione e i titoli
+        assert_eq!(part_at(CONGRATS + PARADE + SCORE + CHAMPION + 0.1, false).map(|p| p.0), Some(Part::Story));
+        let spec = crate::story::Story::load_spec();
+        assert_eq!(STORY, f64::from(spec.ending_frames) / 60.0);
+        // la fine di OMEGA dura come sul MiSTer (pong_story.vh)
+        assert_eq!(((UNPLUG * 60.0) as i32, RACK_AT), (spec.unplug_frames, spec.rack_at));
+        // titoli lenti: un paio di righe al secondo, il finale intorno al minuto
+        assert!((50.0..70.0).contains(&end), "{end}");
     }
 
     #[test]
@@ -1115,7 +1103,7 @@ mod tests {
         assert_eq!(part_at(0.0, true), Some((Part::Unplug, 0.0)));
         assert_eq!(part_at(UNPLUG + 0.5, true), Some((Part::Congrats, 0.5)));
         // il resto è il finale normale, spostato della parte in più
-        assert_eq!(schedule(true)[7].1, schedule(false)[7].1 + UNPLUG);
+        assert_eq!(schedule(true)[8].1, schedule(false)[8].1 + UNPLUG);
         for (a, b) in schedule(true)[1..].iter().zip(&schedule(false)[1..]) {
             assert_eq!((a.0, a.1), (b.0, b.1 + UNPLUG));
         }

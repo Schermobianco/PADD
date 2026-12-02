@@ -44,17 +44,24 @@
 // player resta $D417 = 0 e $D418 = $0F, così la prima nota nel filtro dopo la voce riscrive tutto
 // (taglio, $D417, $D418), anche se il tema è partito mentre la voce si spegneva.
 //
-// Voci di partita (urla delle mosse speciali, READY e GO della CHALLENGE, YOU WIN della vittoria
-// contro la CPU e del finale della CHALLENGE): dalla stessa ROM, con un
-// secondo player che non tocca il SID. Esce come campione a 4 bit (`call_level`) che pong_top somma
-// all'uscita audio, così musica ed effetti continuano; una voce nuova interrompe quella in corso.
+// Secondo SID (sid_top con DUAL = 1: tre voci in più, il filtro a turni con il primo), con un bus di
+// scrittura suo e l'uscita sommata a quella del primo:
+// - voci di partita (urla delle mosse speciali, READY e GO della CHALLENGE, YOU WIN e PERFECT, il nome
+//   della racchetta nella scelta): dalla stessa ROM delle voci, sul secondo porto, con il trucco di
+//   $D418 come il nome dell'avversario ma sul chip 2 (stesse scritture, stessi tempi), così musica ed
+//   effetti del chip 1 continuano. Una voce nuova interrompe quella in corso: a riposo o mentre il DC
+//   scende riparte da capo, se no continua con i campioni nuovi sopra il DC già acceso (`restart` di
+//   NameVoice in rust/sid/src/voice.rs);
+// - il boato del pubblico a ogni punto con le tribune (roar.v, rust/sid/src/roar.rs) sulle tre voci del
+//   chip 2; mentre una voce di partita ha il chip il boato conta ma non scrive, poi riscrive tutto.
+// Le voci del chip 2 hanno tutte il volume degli effetti.
 //
 // Volumi della musica e degli effetti (opzioni dell'OSD, `music_vol` e `fx_vol`: il passo, 0 = 100%,
 // 10 = 0%): un guadagno per voce del SID (`vol_gain`, 64 = 1, il quadrato del volume come nel gioco
 // Rust) che scala l'inviluppo (rtl/sid/sid_voice.sv), quindi non il DC delle voci e non il $D418.
-// Le voci 1 e 2 sono della musica; la voce 3 degli effetti mentre ne suona uno (`active[3]`), se no
-// della musica; con la voce digitalizzata le voci 2 e 3, che ne danno il DC, degli effetti. Le voci
-// di partita prendono il guadagno degli effetti in pong_top (`fx_gain`). Con il passo 0 i guadagni
+// Nel chip 1 le voci 1 e 2 sono della musica; la voce 3 degli effetti mentre ne suona uno
+// (`active[3]`), se no della musica; con la voce digitalizzata le voci 2 e 3, che ne danno il DC, degli
+// effetti. Le tre voci del chip 2 (voci di partita e boato) sono degli effetti. Con il passo 0 i guadagni
 // sono 64 e tutto è come prima: anche chi lascia a zero gli ingressi (render.cpp, writes.cpp).
 
 `timescale 1ns / 1ps
@@ -78,16 +85,14 @@ module pong_sid #(
     input  wire [3:0]  voice_id,
     input  wire        voice_stop,
     output wire        voice_on,      // la voce ha il SID (anche durante attacco e rilascio)
-    // voce di partita: impulso di partenza con il numero (VOICE_* di sid_voices.vh) e campione in
-    // corso (8 = silenzio), da sommare all'uscita
+    // voce di partita sul chip 2: impulso di partenza con il numero (VOICE_* di sid_voices.vh)
     input  wire        call_go,
     input  wire [3:0]  call_id,
-    output reg  [3:0]  call_level,
-    // volumi: passo dell'OSD, 0 = 100% .. 10 = 0% (oltre il 10: 0%); guadagno degli effetti per le
-    // voci di partita
+    // boato del pubblico sul chip 2: impulso a ogni punto
+    input  wire        crowd_go,
+    // volumi: passo dell'OSD, 0 = 100% .. 10 = 0% (oltre il 10: 0%)
     input  wire [3:0]  music_vol,
     input  wire [3:0]  fx_vol,
-    output reg  [6:0]  fx_gain,
     output wire signed [15:0] sample,
     output wire [47:0] scope          // oscilloscopi delle tre voci (sid_filter), {3, 2, 1}, 16 bit con segno
 );
@@ -720,40 +725,143 @@ always @(posedge clk) begin
     end
 end
 
-// ------------------------------------------------------------------ voce di partita
+// ------------------------------------------------------------------ voce di partita (chip 2)
 
 // secondo porto di lettura della ROM delle voci (le M10K ne hanno due): nessuna memoria in più
 reg [14:0] caddr = 15'd0;
 reg [7:0]  cdata = 8'd0;
 always @(posedge clk) cdata <= vrom[caddr];
 
+reg [2:0]  cstate = V_IDLE;
+reg [3:0]  cstep = 4'd0;
+reg [21:0] ctimer = 22'd0;
 reg [12:0] cleft = 13'd0;         // campioni rimasti
-reg [11:0] ctimer = 12'd0;
 reg        clo = 1'b0;            // prossimo campione nel nibble basso
-initial call_level = 4'd8;
+reg        we2 = 1'b0;            // scrittura della voce sul bus del chip 2
+reg [4:0]  addr2 = 5'd0;
+reg [7:0]  data2 = 8'd0;
+wire       call_ok = call_go && voice_len(call_id) != 12'd0;
+wire       call_free = cstate == V_IDLE;
 
 always @(posedge clk) begin
+    we2 <= 1'b0;
     if (reset) begin
-        cleft <= 13'd0;
-        call_level <= 4'd8;
-    end else if (call_go && voice_len(call_id) != 12'd0) begin
+        cstate <= V_IDLE;
+    end else if (call_ok) begin
         caddr <= voice_start(call_id);
         cleft <= {voice_len(call_id), 1'b0};
         clo <= 1'b0;
-        ctimer <= 12'd2;                // il primo byte: due cicli per la lettura della ROM
-    end else if (ctimer != 12'd0) begin
-        ctimer <= ctimer - 12'd1;
-    end else if (cleft == 13'd0) begin
-        call_level <= 4'd8;
-    end else begin
-        // un campione ogni V_DIV cicli, come la voce del SID
-        call_level <= clo ? cdata[3:0] : cdata[7:4];
-        if (clo) caddr <= caddr + 15'd1;
-        clo <= !clo;
-        cleft <= cleft - 13'd1;
-        ctimer <= V_DIV[11:0] - 12'd1;
-    end
+        // a riposo o mentre il DC scende: da capo; se no solo i campioni nuovi
+        if (cstate == V_IDLE || cstate == V_REL || cstate == V_DONE) begin
+            cstep <= 4'd0;
+            cstate <= V_SETUP;
+        end else if (cstate == V_PLAY && ctimer < 22'd2)
+            ctimer <= 22'd2;               // il primo campione nuovo: due cicli per la lettura della ROM
+    end else case (cstate)
+        V_IDLE: ;
+        // rilascio della voce 1 a zero (il muro del boato si spegne in pochi ms invece di restare nel
+        // DAC), voce 1 spenta, volume a metà, voci 2 e 3 a DC costante con il gate chiuso, filtro spento
+        V_SETUP: begin
+            we2 <= 1'b1;
+            case (cstep)
+                4'd0: begin addr2 <= 5'h06; data2 <= 8'h00; end
+                4'd1: begin addr2 <= 5'h0B; data2 <= 8'h48; end
+                4'd2: begin addr2 <= 5'h12; data2 <= 8'h48; end
+                4'd3: begin addr2 <= 5'h04; data2 <= 8'h00; end
+                4'd4: begin addr2 <= 5'h18; data2 <= 8'h08; end
+                4'd5: begin addr2 <= 5'h0C; data2 <= 8'h60; end
+                4'd6: begin addr2 <= 5'h0D; data2 <= 8'hF4; end
+                4'd7: begin addr2 <= 5'h13; data2 <= 8'h60; end
+                4'd8: begin addr2 <= 5'h14; data2 <= 8'hF4; end
+                default: begin addr2 <= 5'h17; data2 <= 8'h00; end
+            endcase
+            cstep <= cstep + 4'd1;
+            ctimer <= 22'd100;
+            if (cstep == 4'd9) begin
+                cstep <= 4'd0;
+                cstate <= V_GATE;
+            end
+        end
+        // gate aperto sulle voci 2 e 3: il DC sale con l'attacco
+        V_GATE: begin
+            if (ctimer != 22'd0)
+                ctimer <= ctimer - 22'd1;
+            else begin
+                we2 <= 1'b1;
+                addr2 <= cstep[0] ? 5'h12 : 5'h0B;
+                data2 <= 8'h49;
+                cstep <= cstep + 4'd1;
+                if (cstep[0]) begin
+                    ctimer <= V_PRE_CYCLES;
+                    cstate <= V_PRE;
+                end
+            end
+        end
+        V_PRE: begin
+            ctimer <= ctimer - 22'd1;
+            if (ctimer == 22'd0) begin
+                ctimer <= 22'd0;           // il primo campione subito
+                cstate <= V_PLAY;
+            end
+        end
+        // un campione ogni V_DIV cicli: il volume del chip 2
+        V_PLAY: begin
+            if (cleft == 13'd0) begin
+                cstep <= 4'd0;
+                cstate <= V_END;
+            end else if (ctimer == 22'd0) begin
+                we2 <= 1'b1;
+                addr2 <= 5'h18;
+                data2 <= {4'h0, clo ? cdata[3:0] : cdata[7:4]};
+                if (clo) caddr <= caddr + 15'd1;
+                clo <= !clo;
+                cleft <= cleft - 13'd1;
+                ctimer <= V_DIV - 22'd1;
+            end else
+                ctimer <= ctimer - 22'd1;
+        end
+        // volume di nuovo a metà, gate chiuso: il DC scende con il rilascio
+        V_END: begin
+            we2 <= 1'b1;
+            case (cstep)
+                4'd0: begin addr2 <= 5'h18; data2 <= 8'h08; end
+                4'd1: begin addr2 <= 5'h0B; data2 <= 8'h48; end
+                default: begin addr2 <= 5'h12; data2 <= 8'h48; end
+            endcase
+            cstep <= cstep + 4'd1;
+            ctimer <= V_REL_CYCLES;
+            if (cstep == 4'd2) cstate <= V_REL;
+        end
+        V_REL: begin
+            ctimer <= ctimer - 22'd1;
+            if (ctimer == 22'd0) begin
+                cstep <= 4'd0;
+                cstate <= V_DONE;
+            end
+        end
+        // voci 2 e 3 spente, volume al massimo: il chip 2 torna al boato
+        default: begin
+            we2 <= 1'b1;
+            case (cstep)
+                4'd0: begin addr2 <= 5'h0B; data2 <= 8'h00; end
+                4'd1: begin addr2 <= 5'h12; data2 <= 8'h00; end
+                default: begin addr2 <= 5'h18; data2 <= 8'h0F; end
+            endcase
+            cstep <= cstep + 4'd1;
+            if (cstep == 4'd2) cstate <= V_IDLE;
+        end
+    endcase
 end
+
+// ------------------------------------------------------------------ boato del pubblico (chip 2)
+
+wire       rwe;
+wire [4:0] raddr2;
+wire [7:0] rdata2;
+roar crowd_roar (
+    .clk(clk), .reset(reset), .trigger(crowd_go), .free(call_free), .lost(call_ok), .on(),
+    .we(rwe), .addr(raddr2), .data(rdata2)
+);
 
 // ------------------------------------------------------------------ volumi
 
@@ -775,8 +883,7 @@ function [6:0] vol_gain(input [3:0] step);
     endcase
 endfunction
 
-reg [6:0] music_gain = 7'd64;
-initial fx_gain = 7'd64;
+reg [6:0] music_gain = 7'd64, fx_gain = 7'd64;
 reg [6:0] gain_2 = 7'd64, gain_3 = 7'd64;
 always @(posedge clk) begin
     music_gain <= vol_gain(music_vol);
@@ -785,9 +892,9 @@ always @(posedge clk) begin
     gain_3 <= voice_on || active[3] ? fx_gain : music_gain;
 end
 
-wire [17:0] sid_audio;
+wire [17:0] sid_audio, sid_audio2;
 
-sid_top #(.MULTI_FILTERS(0), .DUAL(0)) sid (
+sid_top #(.MULTI_FILTERS(0), .DUAL(1)) sid (
     .reset(reset),
     .clk(clk),
     .ce_1m(ce_1m),
@@ -796,6 +903,10 @@ sid_top #(.MULTI_FILTERS(0), .DUAL(0)) sid (
     .addr(addr),
     .data_in(data),
     .data_out(),
+    // chip 2: la voce di partita, se no il boato (mai insieme: il boato scrive solo a voce ferma)
+    .we_r(we2 | rwe),
+    .addr_r(we2 ? addr2 : raddr2),
+    .data_in_r(we2 ? data2 : rdata2),
     .fc_offset_l(13'd0),
     .pot_x_l(8'd0),
     .pot_y_l(8'd0),
@@ -805,21 +916,27 @@ sid_top #(.MULTI_FILTERS(0), .DUAL(0)) sid (
     .pot_x_r(8'd0),
     .pot_y_r(8'd0),
     .ext_in_r(18'd0),
-    .audio_r(),
+    .audio_r(sid_audio2),
     .scope(scope),
-    .filter_en(1'b1),
-    .mode(mode_8580),
-    .cfg(2'd0),
+    .filter_en(2'b11),
+    .mode({mode_8580, mode_8580}),
+    .cfg(4'd0),
     .gain_1(music_gain),
     .gain_2(gain_2),
     .gain_3(gain_3),
+    .gain_1_r(fx_gain),
+    .gain_2_r(fx_gain),
+    .gain_3_r(fx_gain),
     .ld_clk(clk),
     .ld_addr(12'd0),
     .ld_data(16'd0),
     .ld_wr(1'b0)
 );
 
-// guadagno 2 (le tre voci insieme arrivano a circa un terzo della scala), con saturazione
-assign sample = sid_audio[17] == sid_audio[16] ? sid_audio[16:1] : {sid_audio[17], {15{~sid_audio[17]}}};
+// i due chip insieme, guadagno 2 (le tre voci di un chip arrivano a circa un terzo della scala), con
+// saturazione
+wire [18:0] sid_sum = {sid_audio[17], sid_audio} + {sid_audio2[17], sid_audio2};
+assign sample = (sid_sum[18:16] == 3'b000 || sid_sum[18:16] == 3'b111) ? sid_sum[16:1] :
+                {sid_sum[18], {15{~sid_sum[18]}}};
 
 endmodule

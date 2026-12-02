@@ -12,6 +12,7 @@ mod gamepad;
 mod gesture;
 mod space;
 mod stands;
+mod story;
 mod input;
 mod jukebox;
 mod laser;
@@ -74,6 +75,8 @@ Scorciatoie di prova (la configurazione non cambia):
   --level N               la scalata NEXT dal livello N (1-7), come se fosse fatta tutta da lì
                           (battuto il GUARDIAN a HARD o EXPERT arriva OMEGA)
   --omega                 dritto all'allarme di OMEGA, come dopo il GUARDIAN
+  --ending NOME           dritto al finale della scalata con il personaggio NOME (arcade, titan,
+                          hammer, twist, blaster, rush, guardian); con --omega quello dopo OMEGA battuto
   --jukebox               dritto al JUKEBOX";
 
 #[derive(Default)]
@@ -90,6 +93,8 @@ struct Args {
     level: Option<usize>,
     omega: bool,
     jukebox: bool,
+    /// dritto al finale con questo personaggio (con `omega`: dopo OMEGA battuto)
+    ending: Option<paddws_core::PaddleKind>,
 }
 
 fn parse_args() -> Args {
@@ -119,6 +124,13 @@ fn parse_args() -> Args {
                 args.level = Some(n);
             }
             "--omega" => args.omega = true,
+            "--ending" => {
+                let name = value().to_uppercase();
+                let kind = paddws_core::PaddleKind::ALL.into_iter().find(|k| k.name() == name);
+                args.ending = Some(kind.unwrap_or_else(|| {
+                    exit_with("--ending: arcade, titan, hammer, twist, blaster, rush o guardian")
+                }));
+            }
             "--jukebox" => args.jukebox = true,
             "--version" => {
                 println!("paddws {}", env!("CARGO_PKG_VERSION"));
@@ -206,6 +218,8 @@ fn load_assets() -> Assets {
         titles: titles::Titles::load(),
         // ritratti della scelta della racchetta: vedi `portraits`
         portraits: portraits::Portraits::load(),
+        // testi e illustrazioni della storia: vedi `story`
+        story: story::Story::load(),
     }
 }
 
@@ -280,6 +294,7 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         music: None,
         sid_music,
         egg: false,
+        story_turn: false,
         suspended: None,
         config_path,
         cfg,
@@ -323,7 +338,17 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
     let mut bench: Option<(Instant, f64, Vec<f64>)> = None;
     let mut first_frame = true;
     // scorciatoie di prova
-    if let Some(n) = args.level {
+    if let Some(kind) = args.ending {
+        // il finale come battuto il GUARDIAN 5 a 2 con la racchetta `kind` (con --omega: OMEGA battuto)
+        app.next = true;
+        app.paddles = [Some(kind), None];
+        let mut run = challenge_ui::Run::new();
+        run.level = paddws_core::challenge::LEVELS - 1;
+        run.score = 100_000;
+        run.omega_won = args.omega;
+        app.run = Some(run);
+        scene = Scene::Ending(ending_ui::Ending::new(&mut app, 2));
+    } else if let Some(n) = args.level {
         // la scalata da quel livello, come fatta tutta da lì: si sceglie la racchetta
         app.next = true;
         let mut run = challenge_ui::Run::new();
@@ -556,6 +581,28 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         intro.skip_to(at - 0.5);
         Scene::Intro(intro)
     }
+    // storia: la scheda dell'avversario del livello `level` (da 0; il giocatore ha `mine`) a `frames`
+    // frame, contati i 30 del ciclo qui sotto
+    fn card_at(app: &mut App, level: usize, mine: paddws_core::PaddleKind, frames: i32) -> Scene {
+        challenge(app, level);
+        app.paddles = [Some(mine), None];
+        let mut intro = challenge_ui::Intro::new(app);
+        intro.card_at(frames - 30);
+        Scene::Intro(intro)
+    }
+    // storia: il finale del personaggio `kind`, `at` secondi dopo il suo inizio
+    fn story_ending(app: &mut App, kind: paddws_core::PaddleKind, at: f64) -> Scene {
+        challenge(app, paddws_core::challenge::LEVELS - 1);
+        app.paddles = [Some(kind), None];
+        let mut e = ending_ui::Ending::new(app, 2);
+        e.skip_to(ending_ui::Part::Story, at - 0.5);
+        Scene::Ending(e)
+    }
+    // storia: la pagina `page` dell'introduzione dell'attract, a `frames` frame dal suo inizio
+    fn story_intro(app: &mut App, page: usize, frames: i32) -> Scene {
+        app.run = None;
+        Scene::Story(story::Intro::at(page, frames - 30, &app.assets.story.spec))
+    }
     // fine partita con questi punti a `at` secondi dall'inizio, dopo i 30 frame del ciclo (`cpu`:
     // contro la CPU)
     fn over_at(app: &mut App, score: [u16; 2], cpu: bool, at: f64) -> Scene {
@@ -668,7 +715,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.set_egg(true);
         scene
     }
-    let shots: [(&str, MakeScene); 147] = [
+    let shots: [(&str, MakeScene); 168] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -1104,6 +1151,39 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         ("8_intro_3_hammer", |app| intro_at(app, 2, 0.85)),
         ("8_intro_3_hammer_name", |app| intro_at(app, 2, 1.25)),
         ("8_intro_4_titan", |app| intro_at(app, 3, 0.8)),
+        // storia: introduzione dell'attract, schede degli avversari (anche la copia di OMEGA contro il
+        // proprio personaggio e OMEGA), finali dei personaggi
+        ("s_intro_1_glass", |app| story_intro(app, 0, 200)),
+        ("s_intro_2_crowds", |app| story_intro(app, 1, 200)),
+        ("s_intro_3_omega", |app| story_intro(app, 2, 240)),
+        ("s_intro_4_group", |app| story_intro(app, 3, 200)),
+        ("s_card_1_arcade", |app| card_at(app, 0, K::Titan, 200)),
+        ("s_card_1_arcade_mirror", |app| card_at(app, 0, K::Arcade, 200)),
+        ("s_card_2_twist", |app| card_at(app, 1, K::Arcade, 200)),
+        ("s_card_3_hammer", |app| card_at(app, 2, K::Arcade, 200)),
+        ("s_card_4_titan", |app| card_at(app, 3, K::Arcade, 200)),
+        ("s_card_5_blaster", |app| card_at(app, 4, K::Arcade, 200)),
+        ("s_card_6_rush", |app| card_at(app, 5, K::Arcade, 200)),
+        ("s_card_7_guardian", |app| card_at(app, 6, K::Arcade, 200)),
+        ("s_card_8_omega", |app| {
+            omega_run(app);
+            let mut intro = challenge_ui::Intro::new(app);
+            intro.card_at(200 - 30);
+            Scene::Intro(intro)
+        }),
+        ("s_ending_1_arcade", |app| story_ending(app, K::Arcade, 5.0)),
+        ("s_ending_2_twist", |app| story_ending(app, K::Twist, 5.0)),
+        ("s_ending_3_hammer", |app| story_ending(app, K::Hammer, 5.0)),
+        ("s_ending_4_titan", |app| story_ending(app, K::Titan, 5.0)),
+        ("s_ending_5_blaster", |app| story_ending(app, K::Blaster, 5.0)),
+        ("s_ending_6_rush", |app| story_ending(app, K::Rush, 5.0)),
+        ("s_ending_7_guardian", |app| story_ending(app, K::Guardian, 5.0)),
+        ("c_omega_1_warning_lines", |app| {
+            challenge(app, paddws_core::challenge::LEVELS - 1);
+            let mut w = challenge_ui::Warning::new(app, 2);
+            w.skip_to(4.5 - 0.5);
+            Scene::Warning(w)
+        }),
         ("8_intro_4_titan_name", |app| intro_at(app, 3, 1.65)),
         ("8_intro_5_blaster", |app| intro_at(app, 4, 0.45)),
         ("8_intro_5_blaster_caps", |app| intro_at(app, 4, 1.75)),
@@ -1179,9 +1259,9 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             omega_run(app);
             Scene::Clear(challenge_ui::Clear::new(app, 0))
         }),
-        ("c_omega_7_unplug", |app| omega_ending(app, E::Unplug, 0.2)),
-        ("c_omega_7_rack", |app| omega_ending(app, E::Unplug, 2.0)),
-        ("c_omega_7_rack_off", |app| omega_ending(app, E::Unplug, 5.4)),
+        ("c_omega_7_unplug", |app| omega_ending(app, E::Unplug, 2.4)),
+        ("c_omega_7_rack", |app| omega_ending(app, E::Unplug, 5.5)),
+        ("c_omega_7_rack_off", |app| omega_ending(app, E::Unplug, 8.6)),
         ("c_omega_7_parade", |app| omega_ending(app, E::Parade, 8.0)),
         ("c_omega_8_the_end", |app| omega_ending(app, E::TheEnd, 0.2)),
         ("c_omega_9_training", |app| {

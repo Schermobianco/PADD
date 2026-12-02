@@ -20,7 +20,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/sid/sid_filter.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sid/sid_envelope.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sid/sid_dac.sv
 set_global_assignment -name VERILOG_FILE rtl/pong_sid.v
-set_global_assignment -name VERILOG_FILE rtl/crowd.v
+set_global_assignment -name VERILOG_FILE rtl/roar.v
 set_global_assignment -name VERILOG_FILE rtl/pong_top.v
 set_global_assignment -name SDC_FILE PaddWS.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE PaddWS.sv

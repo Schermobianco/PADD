@@ -148,8 +148,7 @@ localparam [6:0] OM_MARK = 7'd81, OM_MARK_DARK = 7'd82, OM_MARK_LIGHT = 7'd87;
 localparam [6:0] P_SHADOW = 7'd83, P_WHITE_SH = 7'd84, P_GRAY_SH = 7'd85, P_ACCENT_SH = 7'd86,
                  P_GRAY = 7'd89, P_GRAY_LIGHT = 7'd90, P_DARK = 7'd91, P_DARK_DEEP = 7'd92,
                  P_MARK = 7'd93, P_RGHOST1 = 7'd114, P_RGHOST2 = 7'd115, P_RGHOST3 = 7'd116,
-                 P_WALL = 7'd117, P_WALL_LIGHT = 7'd118, P_WALL1 = 7'd119, P_WALL2 = 7'd120,
-                 P_SHADOW_TITAN = 7'd121;   // ombra del TITAN, più scura come sul PC
+                 P_WALL = 7'd117, P_WALL_LIGHT = 7'd118, P_WALL1 = 7'd119, P_WALL2 = 7'd120;
 // TWIST: inclinazione a gradini (fino a circa 20 gradi) dalla velocità della racchetta
 localparam signed [31:0] TILT1 = P_PAD_MAX_SPEED / 6, TILT2 = P_PAD_MAX_SPEED / 2,
                          TILT3 = P_PAD_MAX_SPEED * 5 / 6;
@@ -233,7 +232,6 @@ function [23:0] pal(input [6:0] i);
             OM_MARK_DARK: pal = PD_OM_MARK_DARK;
             OM_MARK_LIGHT: pal = PD_OM_MARK_LIGHT;
             P_SHADOW:     pal = PD_SHADOW;
-            P_SHADOW_TITAN: pal = PD_SHADOW_TITAN;
             P_WHITE_SH:   pal = PD_WHITE_SH;
             P_GRAY_SH:    pal = PD_GRAY_SH;
             P_ACCENT_SH:  pal = PD_ACCENT_SH;
@@ -408,8 +406,7 @@ reg        kshot [0:7];               // colpi del BLASTER, 4 * lato + posto
 reg [9:0]  ksx [0:7];
 reg [9:0]  ksy [0:7];
 reg [2:0]  kammo [0:1];               // colpi nel caricatore
-reg        kslow [0:1];               // rallentata dal laser del BLASTER (alone verde)
-reg        kpulse = 1'b0;             // fase del suo lampeggio (64 tick)
+reg        kzap [0:1];                // rallentata dal laser del BLASTER, nella fase accesa del lampeggio
 reg [1:0]  kfade [0:1];               // RUSH: intensità delle immagini dello scatto
 reg signed [11:0] kg [0:5];           // RUSH: colonna sinistra delle immagini, 3 * lato + (k - 1)
 reg signed [11:0] gd;
@@ -624,7 +621,6 @@ always @(posedge clk) begin
         pcx[1] <= px_of(pad1_x);
         pcy[1] <= H - px_of(pad1_y);
         angle <= tick[5:0];
-        kpulse <= tick[5];
         spin_sin <= sin_q8(tick[5:0]);
         spin_cos <= sin_q8(tick[5:0] + 6'd16);
         for (i = 0; i < 2; i = i + 1) begin
@@ -634,7 +630,8 @@ always @(posedge clk) begin
             kt[i] <= top_row(i ? pad1_y : pad0_y, kind_px_h(nxt ? (i ? kind1[2:0] : kind0[2:0]) : K_NONE));
             ktilt[i] <= twist_tilt(i ? pad1_motion : pad0_motion);
             kammo[i] <= i ? kind1[10:8] : kind0[10:8];
-            kslow[i] <= nxt && (i ? kind1[11] : kind0[11]);
+            // colpita dal laser del BLASTER: corpo verde a tratti, come il C64 (ritmo di kgray)
+            kzap[i] <= nxt && (i ? kind1[11] : kind0[11]) && !tick[4];
             // RUSH: immagini a 1/4, 1/2 e 3/4 della strada da casa a dove si trova
             kfade[i] <= i ? rush_fade[3:2] : rush_fade[1:0];
             gd = left_col(i ? pad1_x : pad0_x) - left_col(i ? P_WIDTH - P_PAD_START_POS : P_PAD_START_POS);
@@ -967,12 +964,10 @@ function [3:0] kind_px(input p, input [2:0] kind, input signed [11:0] u0, input 
                 end
             end
             K_TITAN: begin
-                // COLOSSUS: corazzata pesante con ombra staccata sul campo (lo sprite 4 pixel indietro e 3
-                // in basso, non durante la rotazione del SUPER) e due pod motori con booster conici
+                // COLOSSUS: corazzata pesante con due pod motori con booster conici (l'ombra staccata sul
+                // campo è tolta: il vetro ha il riflesso)
                 base = sp_px(K_TITAN, u, v);
                 fill = base;
-                if (base == KR_NONE && !spin[p] && sp_px(K_TITAN, u + 4, v - 3) != KR_NONE)
-                    fill = KR_SHADOW;
                 for (c = 0; c < 2; c = c + 1)
                     if (c < sp_eng_n(K_TITAN)) begin
                         nx = sp_eng_x(K_TITAN, c);
@@ -1266,13 +1261,16 @@ endfunction
 // trasformazione, e grigi o gialli come il corpo quando lo sono)
 function [6:0] kr_col(input [3:0] r, input p);
     reg [2:0] b;
-    reg       om;
+    reg       om, z;
     begin
         b = mmax[p] ? (bcold[p] ? 3'd1 : 3'd2) : kgray[p] ? 3'd1 : 3'd0;
         om = omega_pad[p] && b == 3'd0;
+        // colpita dal laser del BLASTER: il corpo bianco nel verde del BLASTER (il suo verde scuro dove è
+        // in ombra), se non è grigio o giallo; i segni restano
+        z = kzap[p] && b == 3'd0;
         case (r)
-            KR_BODY:       kr_col = (b == 3'd0) ? WHITE : (b == 3'd1) ? GRAY : ACCENT;
-            KR_SHADE:      kr_col = (b == 3'd0) ? P_WHITE_SH : (b == 3'd1) ? P_GRAY_SH : P_ACCENT_SH;
+            KR_BODY:       kr_col = z ? kind_pal(K_BLASTER, KR_MARK) : (b == 3'd0) ? WHITE : (b == 3'd1) ? GRAY : ACCENT;
+            KR_SHADE:      kr_col = z ? kind_pal(K_BLASTER, KR_MARK_DARK) : (b == 3'd0) ? P_WHITE_SH : (b == 3'd1) ? P_GRAY_SH : P_ACCENT_SH;
             KR_MARK:       kr_col = om ? (omega_flash ? WHITE : OM_MARK) : P_MARK + 7'd3 * kd[p];
             KR_MARK_DARK:  kr_col = om ? (omega_flash ? P_GRAY_LIGHT : OM_MARK_DARK) : P_MARK + 7'd3 * kd[p] + 7'd1;
             KR_MARK_LIGHT: kr_col = om ? (omega_flash ? WHITE : OM_MARK_LIGHT) : P_MARK + 7'd3 * kd[p] + 7'd2;
@@ -1281,7 +1279,7 @@ function [6:0] kr_col(input [3:0] r, input p);
             KR_DARK:       kr_col = P_DARK;
             KR_DARK_DEEP:  kr_col = P_DARK_DEEP;
             KR_SIGNAL:     kr_col = ACCENT;
-            KR_SHADOW:     kr_col = (kd[p] == K_TITAN) ? P_SHADOW_TITAN : P_SHADOW;
+            KR_SHADOW:     kr_col = P_SHADOW;
             default:       kr_col = BLACK;
         endcase
     end
@@ -1557,15 +1555,6 @@ always @(*) begin
             kin[k] = kx >= 0 && kx < PW && kr >= 0 && kr < $signed({2'b0, kh[k]});
         end
         for (p = 0; p < 2; p = p + 1) begin
-            // colpita dal laser del BLASTER: riquadro verde a 2 pixel dal rettangolo della racchetta,
-            // sotto l'astronave, che pulsa (come body_rot di next_ui.rs)
-            lx = $signed({2'b0, x}) - kl[p];
-            ly = $signed({2'b0, y}) - kt[p];
-            if (kslow[p] && lx >= -2 && lx <= PW + 1 && ly >= -2 && ly <= $signed({2'b0, kh[p]}) + 1 &&
-                (lx == -2 || lx == PW + 1 || ly == -2 || ly == $signed({2'b0, kh[p]}) + 1)) begin
-                on = 1'b1;
-                col = kpulse ? kind_pal(K_BLASTER, KR_MARK) : kind_pal(K_BLASTER, KR_MARK_DARK);
-            end
             if (rv_on && rv_p == p) begin
                 on = 1'b1;
                 col = rv_col;

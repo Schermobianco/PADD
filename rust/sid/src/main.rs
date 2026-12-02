@@ -6,15 +6,22 @@
 //! paddws-sid compare CANZONE RIF.wav [--save OUT.wav]
 //! paddws-sid compare voice:NOME RIF.wav [--save OUT.wav]
 //! paddws-sid compare fx:EFFETTO[_slow] RIF.wav [--save OUT.wav]
+//! paddws-sid compare crowd RIF.wav [--save OUT.wav]
 //! paddws-sid bench
+//! paddws-sid crowd CARTELLA
 //! ```
+//!
+//! `crowd` registra il boato del pubblico del secondo SID (un punto, poi due punti a 1,2 s l'uno
+//! dall'altro, poi l'urlo STRAIGHT SHOT e il punto finale con YOU WIN), da solo e sopra il tema di
+//! HAMMER: `boato.wav` e `boato_musica.wav`.
 //!
 //! `voice:NOME` (il nome di un avversario in minuscolo, o `stop`) rifà le prove della voce della
 //! CHALLENGE di `mister/sim/sid/render.cpp` (`render.ps1 CARTELLA -Voice`, file
 //! `intro_voice_NOME.wav`): il jingle della presentazione e la voce al frame 26 a 60 Hz; con `stop`
 //! la voce di ARCADE fermata a 0,8 s, poi il silenzio e l'effetto del colpo. `fx:EFFETTO` (`wall`,
 //! `hit`, `boost`, `score`, `coin`, `move`, `special`; con `_slow` rallentato) è l'effetto da solo
-//! dal reset, come i file `EFFETTO.wav` e `EFFETTO_slow.wav` di render.cpp.
+//! dal reset, come i file `EFFETTO.wav` e `EFFETTO_slow.wav` di render.cpp. `crowd` è la scena del
+//! secondo SID (boato e voci di partita, come il comando `crowd`) del file `crowd.wav` di render.cpp.
 //!
 //! CANZONE è il numero (da 1) o il nome di `sid_music.vh` in minuscolo (`title`, `theme_hammer`...).
 //! Le registrazioni di riferimento (mono, 16 bit, 44,1 kHz, dall'inizio della canzone) le fa
@@ -24,7 +31,7 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use paddws_sid::Music;
+use paddws_sid::{Call, Music};
 
 const RATE: u32 = 44_100;
 
@@ -48,10 +55,12 @@ fn main() -> ExitCode {
         ),
         Some("compare") if args.len() >= 3 => compare(&args[1], &args[2], value("--save")),
         Some("bench") => bench(),
+        Some("crowd") if args.len() >= 2 => crowd(&args[1]),
         _ => Err(
             "uso: paddws-sid render CANZONE OUT.wav [--fast] [--slow] [--seconds S] [--rate HZ]\n\
                   \x20     paddws-sid compare CANZONE|voice:NOME|fx:EFFETTO RIF.wav [--save OUT.wav]\n\
-                  \x20     paddws-sid bench"
+                  \x20     paddws-sid bench\n\
+                  \x20     paddws-sid crowd CARTELLA"
                 .into(),
         ),
     };
@@ -69,6 +78,52 @@ fn song(music: &Music, name: &str) -> Result<u8, String> {
         "canzone {name:?} sconosciuta: {}",
         music.rom().names.join(", ")
     ))
+}
+
+/// La scena del boato (vedi l'inizio del file) a `rate` Hz, sopra la canzone `song` se c'è. Come in
+/// render.cpp, prima 40 ms che non si registrano (il reset del core: i passi del boato restano allineati).
+fn crowd_scene(rate: u32, song: Option<u8>) -> Vec<f32> {
+    let mut m = Music::new(rate);
+    let mut skip = vec![0.0; rate as usize / 25];
+    m.render(&mut skip);
+    if let Some(n) = song {
+        m.set_song(n);
+    }
+    let mut out = Vec::new();
+    let mut part = |m: &mut Music, seconds: f64| {
+        let mut buf = vec![0.0; (seconds * rate as f64) as usize];
+        m.render(&mut buf);
+        out.extend_from_slice(&buf);
+    };
+    part(&mut m, 1.0);
+    m.crowd();
+    part(&mut m, 4.0);
+    m.crowd();
+    part(&mut m, 1.2);
+    m.crowd();
+    part(&mut m, 4.5);
+    // un urlo in partita, poi il punto finale con YOU WIN subito dopo
+    m.call(Call::Straight);
+    part(&mut m, 1.5);
+    m.crowd();
+    part(&mut m, 0.3);
+    m.call(Call::YouWin);
+    part(&mut m, 4.5);
+    out
+}
+
+/// Il boato del pubblico in due registrazioni (vedi l'inizio del file).
+fn crowd(dir: &str) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{dir}: {e}"))?;
+    for music in [false, true] {
+        let song = if music { Some(song(&Music::new(RATE), "theme_hammer")?) } else { None };
+        let out = crowd_scene(RATE, song);
+        let name = format!("{dir}/boato{}.wav", if music { "_musica" } else { "" });
+        let peak = out.iter().fold(0.0f32, |a, s| a.max(s.abs()));
+        println!("{name}: picco {peak:.3}, rms {:.4}", rms(&out));
+        write_wav(&name, &out, RATE)?;
+    }
+    Ok(())
 }
 
 fn render(name: &str, out: &str, fast: bool, slow: bool, seconds: Option<f64>, rate: u32) -> Result<(), String> {
@@ -298,6 +353,10 @@ fn compare(name: &str, reference: &str, save: Option<String>) -> Result<(), Stri
         voice_scene(voice, rate, want.len())?
     } else if let Some(fx) = name.strip_prefix("fx:") {
         fx_scene(fx, rate, want.len())?
+    } else if name == "crowd" {
+        let mut got = crowd_scene(rate, None);
+        got.resize(want.len(), 0.0);
+        got
     } else {
         let mut music = Music::new(rate);
         let n = song(&music, name)?;

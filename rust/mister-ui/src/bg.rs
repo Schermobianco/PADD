@@ -309,6 +309,8 @@ pub struct Bg {
     ripples: [[i32; 3]; RIPPLES],
     /// OMEGA: frame di inizio e durata del prossimo guasto a caso
     glitch: [i32; 2],
+    /// illustrazione della storia (story.rs) in scrittura o a schermo
+    pic: crate::story::Unpack,
 }
 
 impl Default for Bg {
@@ -328,6 +330,7 @@ impl Bg {
             hits: 0,
             ripples: [[0, 0, -1000]; RIPPLES],
             glitch: [120, 10],
+            pic: crate::story::Unpack::new(),
         }
     }
 
@@ -341,8 +344,16 @@ impl Bg {
             unplug(om.shatter, p);
             self.theme = 255;
             self.on = true;
+            self.pic.drop();
             return;
         }
+        // la storia: le illustrazioni dell'introduzione e del finale del personaggio (story.rs)
+        if let Some((img, f, k)) = crate::story::picture(r) {
+            self.on = self.pic.show(img, f, k, p);
+            self.theme = 255;
+            return;
+        }
+        self.pic.drop();
         // nel JUKEBOX lo sfondo del brano c'è sempre, a tre quarti (come sul PC)
         let jukebox = field(r.w[45], 8, 1) != 0;
         let level = if jukebox { 3 } else { field(r.w[46], 13, 3).min(4) };
@@ -846,10 +857,10 @@ fn rgb(r: u32, g: u32, b: u32) -> u32 {
 }
 
 /// Tavolozza della presa al frame `f`: un lampo bianco di 2 frame, poi la scintilla e la spia (colori
-/// 11-15) che sfarfallano e in un secondo e mezzo si spengono (`plug_palette` di ending_ui.rs).
+/// 11-15) che sfarfallano e in due secondi e mezzo calano senza spegnersi (`plug_palette` di ending_ui.rs).
 fn plug_palette(f: i32) -> [u32; 16] {
     let mut pal = art::PLUG_PAL;
-    let k = ((f - 20) * 256 / 70).clamp(0, 256);
+    let k = ((f - 20) * 256 / 150).clamp(0, 115);
     let flick = (f >> 1) % 3;
     for (i, c) in pal.iter_mut().enumerate().skip(11) {
         let mut v = art::PLUG_PAL[i];
@@ -936,6 +947,16 @@ fn theme_of(r: &Regs) -> Option<u8> {
         };
     }
     let ch = r.w[2];
+    // demo di NEXT e della scalata (uis[28] bit 8-9 >= 2): lo sfondo della racchetta di destra, che
+    // pong_top mette in theme_any all'inizio della demo
+    if r.mode == regs::M_DEMO {
+        let th = field(r.w[46], 29, 3) as u8;
+        return (field(r.w[28], 8, 2) >= 2 && th < 7).then_some(th);
+    }
+    // la scheda dell'avversario prima dello schermo VS (story.rs): il suo cielo
+    if r.mode == regs::M_INTRO && field(ch, 31, 1) != 0 {
+        return Some(if field(r.w[45], 9, 1) != 0 { OMEGA } else { field(ch, 3, 3) as u8 });
+    }
     let (active, duel) = (field(ch, 16, 1) != 0, field(ch, 17, 1) != 0);
     let nxt = field(r.w[28], 11, 1) != 0;
     if !active || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {

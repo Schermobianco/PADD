@@ -9,9 +9,9 @@
 //!   salta le sue scritture). Il DC sale con l'attacco in 70 ms prima della voce e scende con il
 //!   rilascio in 120 ms dopo, per non fare il colpo all'inizio e alla fine. Le scritture sono
 //!   quelle di pong_sid.v, nello stesso ordine.
-//! - **Voci di partita** (`CallVoice`: urla delle mosse, READY, GO, YOU WIN, PERFECT): un secondo
-//!   player che non tocca il SID; il campione a 4 bit si somma all'uscita (`Music`), così musica ed
-//!   effetti continuano. Una voce nuova interrompe quella in corso.
+//! - **Voci di partita** (urla delle mosse, READY, GO, YOU WIN, PERFECT, il nome della racchetta nella
+//!   scelta): la stessa `NameVoice` sul secondo SID (`Music`), così musica ed effetti del primo
+//!   continuano. Una voce nuova interrompe quella in corso (`NameVoice::restart`).
 //!
 //! Campioni a `VOICE_RATE` Hz (5000: un campione ogni 200 cicli), due per byte, prima il nibble
 //! alto; 8 = silenzio.
@@ -247,6 +247,32 @@ impl NameVoice {
         self.timer = GATE_CYCLES;
     }
 
+    /// Voce di partita sul secondo SID: parte la voce `id` anche sopra quella in corso. A riposo, o
+    /// mentre il DC scende, da capo (preparazione, attacco); durante la preparazione cambia solo la
+    /// voce; durante i campioni i campioni nuovi continuano da dove sono, sopra il DC già acceso.
+    /// Da capo prima azzera il rilascio della voce 1 ($D406): il muro di voci del boato si spegne in
+    /// pochi millisecondi, durante l'attacco del DC, invece di restare nel DAC (l'ultimo valore del
+    /// rumore, casuale) a cambiare la forza della voce.
+    pub fn restart(&mut self, rom: &VoiceRom, id: u8, w: &mut impl Writes) {
+        let (start, count) = rom.span(id);
+        if count == 0 {
+            return;
+        }
+        match self.state {
+            State::Idle | State::Rel => {
+                self.state = State::Idle;
+                w.write(0x06, 0x00);
+                self.start(rom, id, w);
+            }
+            State::Gate | State::Pre | State::Play => {
+                self.start = start;
+                self.next = 0;
+                self.count = count;
+                self.stop = false;
+            }
+        }
+    }
+
     /// Fine della presentazione (saltata, o arriva uno sfidante): la voce si ferma e il DC scende.
     pub fn stop(&mut self, w: &mut impl Writes) {
         self.stop = true;
@@ -313,62 +339,6 @@ impl NameVoice {
     }
 }
 
-/// Voce di partita: il campione a 4 bit da sommare all'uscita.
-#[derive(Clone, Debug, Default)]
-pub struct CallVoice {
-    on: bool,
-    level: u8,
-    timer: u32,
-    start: usize,
-    next: u32,
-    count: u32,
-}
-
-impl CallVoice {
-    /// Campione in corso meno il silenzio (-8..7).
-    pub fn offset(&self) -> i32 {
-        if self.on { self.level as i32 - 8 } else { 0 }
-    }
-
-    /// Cicli al prossimo campione (`u32::MAX` a riposo).
-    pub fn until(&self) -> u32 {
-        if self.on { self.timer } else { u32::MAX }
-    }
-
-    /// Parte la voce `id`, anche sopra quella in corso.
-    pub fn start(&mut self, rom: &VoiceRom, id: u8) {
-        let (start, count) = rom.span(id);
-        if count == 0 {
-            return;
-        }
-        self.start = start;
-        self.next = 0;
-        self.count = count;
-        self.on = true;
-        self.sample(rom);
-    }
-
-    pub fn advance(&mut self, k: u32, rom: &VoiceRom) {
-        if !self.on {
-            return;
-        }
-        self.timer -= k.min(self.timer);
-        if self.timer == 0 {
-            if self.next == self.count {
-                self.on = false;
-            } else {
-                self.sample(rom);
-            }
-        }
-    }
-
-    fn sample(&mut self, rom: &VoiceRom) {
-        self.level = rom.sample(self.start, self.next);
-        self.next += 1;
-        self.timer = rom.period;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -424,18 +394,31 @@ mod tests {
         assert_eq!(&writes[writes.len() - 3..], &[(0x18, 0x08), (0x0B, 0x48), (0x12, 0x48)]);
     }
 
+    /// Voce di partita sopra un'altra: durante i campioni la nuova continua dal campione dopo, senza
+    /// preparazione; durante il rilascio riparte da capo.
     #[test]
-    fn voce_di_partita() {
+    fn voce_di_partita_interrotta() {
         let rom = VoiceRom::builtin();
-        let mut c = CallVoice::default();
-        c.start(&rom, rom.call_id(Call::Go));
-        let (_, count) = rom.span(rom.call_id(Call::Go));
-        let mut cycles = 0u64;
-        while c.until() != u32::MAX {
-            cycles += c.until() as u64;
-            c.advance(c.until(), &rom);
+        let mut v = NameVoice::default();
+        let mut writes = Vec::new();
+        v.restart(&rom, 9, &mut |r: u8, x: u8| writes.push((r, x)));
+        v.advance(GATE_CYCLES, &rom, &mut |r: u8, x: u8| writes.push((r, x)));
+        v.advance(PRE_CYCLES, &rom, &mut |r: u8, x: u8| writes.push((r, x)));
+        assert_eq!(v.state, State::Play);
+        let before = writes.len();
+        v.restart(&rom, 10, &mut |r: u8, x: u8| writes.push((r, x)));
+        assert_eq!(writes.len(), before);
+        let (start, count) = rom.span(10);
+        assert_eq!((v.start, v.next, v.count), (start, 0, count));
+        // fino al rilascio, poi di nuovo da capo
+        while v.state != State::Rel {
+            let k = v.until();
+            v.advance(k, &rom, &mut |r: u8, x: u8| writes.push((r, x)));
         }
-        assert_eq!(cycles, count as u64 * 200);
-        assert_eq!(c.offset(), 0);
+        let before = writes.len();
+        v.restart(&rom, 9, &mut |r: u8, x: u8| writes.push((r, x)));
+        assert_eq!(writes.len(), before + 10);
+        assert_eq!(writes[before], (0x06, 0x00));
+        assert_eq!(v.state, State::Gate);
     }
 }

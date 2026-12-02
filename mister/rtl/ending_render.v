@@ -4,7 +4,8 @@
 // 1 la sfilata degli avversari (i sette della scala, poi OMEGA), uno al secondo, con il timbro DEFEATED
 // mezzo secondo dopo (OMEGA non battuto arriva in sagoma, senza timbro);
 // 2 il punteggio: SCORE che sale in 3 s, CHAMPION BONUS in 1 s, poi TOTAL;
-// 3 YOU ARE THE PADD WS CHAMPION con i fuochi d'artificio;
+// 3 YOU ARE THE PADD WS CHAMPION con i fuochi d'artificio e, da END_STORY_AT, senza fuochi, il finale del
+// personaggio del giocatore (la storia, Part::Story di ending_ui.rs: lo disegna il firmware);
 // 4 i titoli di coda, che salgono dal basso; 5 THE END (lampeggia).
 //
 // Qui restano i tempi (parti, battute della sfilata, conteggi, scorrimento dei titoli: pong_top ne usa
@@ -207,11 +208,11 @@ always @(posedge clk) begin
         if (part_n == P_SCORE && pf_n == END_LEN2 - 1) begin
             plot_go <= 1'b1;
             plot_n <= 7'd0;
-        end else if (part_n == P_CHAMPION && pf_n[1:0] == 2'd3) begin
+        end else if (part_n == P_CHAMPION && pf_n < END_STORY_AT && pf_n[1:0] == 2'd3) begin
             plot_go <= 1'b1;
             plot_n <= pf_n[8:2] + 7'd1;
         end
-        if (part_n == P_CHAMPION && pf_n[1:0] == 2'd0) front <= !front;
+        if (part_n == P_CHAMPION && pf_n < END_STORY_AT && pf_n[1:0] == 2'd0) front <= !front;
     end
 end
 
@@ -235,7 +236,7 @@ reg  [2:0]  fq = 3'd0;
 reg         q_fw = 1'b0;
 always @(posedge clk) begin
     fq <= fb[fa];
-    q_fw <= active && part == P_CHAMPION && x < 9'd320 && y < 9'd240;
+    q_fw <= active && part == P_CHAMPION && pf < END_STORY_AT && x < 9'd320 && y < 9'd240;
 end
 always @(posedge clk)
     rgb <= (q_fw && fq != 3'd0) ? fw_rgb(fq) : BLACK;

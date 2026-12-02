@@ -814,6 +814,179 @@ def unplug_consts() -> list[str]:
     return out
 
 
+# ------------------------------------------------------------------ storia
+
+# Illustrazioni della storia nella ROM del firmware, compresse: pixel a 4 bit uno dopo l'altro, in
+# gettoni di byte. Un byte c < 0x80: c + 1 pixel letterali, che seguono due per byte (il primo nei 4 bit
+# alti). Un byte c >= 0x80: una copia di ((c >> 2) & 31) + 3 pixel da d pixel prima, con d =
+# ((c & 3) << 8) | il byte dopo (1-1023). Il decodificatore del firmware (rust/mister-ui/src/story.rs)
+# tiene gli ultimi 1024 pixel in un anello e scrive l'immagine nello sfondo a pezzi, qualche riga per frame.
+STORY_WIN = 1023
+STORY_MIN, STORY_MAX = 3, 34
+STORY_INKS = {"white": 0, "yellow": 1, "accent": 2, "omega": 3}
+STORY_ANIMS = {"none": 0, "cycle": 1, "pulse": 2, "shine": 3}
+STORY_KINDS = ["arcade", "titan", "hammer", "twist", "blaster", "rush", "guardian"]
+
+
+def story_pack(px: list[int]) -> bytes:
+    """Comprime i pixel (vedi sopra): avido, con le posizioni recenti di ogni terna di pixel."""
+    out = bytearray()
+    lit: list[int] = []
+    heads: dict[tuple[int, int, int], list[int]] = {}
+
+    def flush() -> None:
+        while lit:
+            run = lit[:128]
+            del lit[:128]
+            out.append(len(run) - 1)
+            for k in range(0, len(run), 2):
+                out.append((run[k] << 4) | (run[k + 1] if k + 1 < len(run) else 0))
+
+    def remember(at: int) -> None:
+        if at + 2 < len(px):
+            heads.setdefault((px[at], px[at + 1], px[at + 2]), []).append(at)
+
+    i, n = 0, len(px)
+    while i < n:
+        best, best_d = 0, 0
+        if i + 2 < n:
+            cands = heads.get((px[i], px[i + 1], px[i + 2]), [])
+            for j in reversed(cands[-64:]):
+                d = i - j
+                if d > STORY_WIN:
+                    break
+                ln = 0
+                while ln < STORY_MAX and i + ln < n and px[j + ln] == px[i + ln]:
+                    ln += 1
+                if ln > best:
+                    best, best_d = ln, d
+                    if ln == STORY_MAX:
+                        break
+        if best >= STORY_MIN:
+            flush()
+            out.append(0x80 | ((best - STORY_MIN) << 2) | (best_d >> 8))
+            out.append(best_d & 0xFF)
+            for k in range(i, i + best):
+                remember(k)
+            i += best
+        else:
+            lit.append(px[i])
+            remember(i)
+            i += 1
+    flush()
+    return bytes(out)
+
+
+def story_unpack(data: bytes, n: int) -> list[int]:
+    """Il decodificatore del firmware, per controllare la compressione."""
+    px: list[int] = []
+    k = 0
+    while len(px) < n:
+        c = data[k]
+        k += 1
+        if c < 0x80:
+            run = c + 1
+            for j in range(run):
+                b = data[k + j // 2]
+                px.append(b >> 4 if j % 2 == 0 else b & 15)
+            k += (run + 1) // 2
+        else:
+            ln = ((c >> 2) & 31) + STORY_MIN
+            d = ((c & 3) << 8) | data[k]
+            k += 1
+            for _ in range(ln):
+                px.append(px[-d])
+    return px
+
+
+def story_consts() -> list[str]:
+    """La storia (assets/story/story.json, rust/game/src/story.rs): testi, tempi e illustrazioni compresse
+    per rust/mister-ui/src/story.rs; scrive anche rtl/gen/pong_story.vh con i tempi per pong_top."""
+    import json
+    spec = json.loads((ROOT / "assets" / "story" / "story.json").read_text(encoding="utf-8"))
+    names = ["intro_glass", "intro_omega", "intro_group"] + [f"ending_{k}" for k in STORY_KINDS]
+
+    def text(s: str) -> str:
+        assert len(s) <= 36 and all(" " <= c <= "Z" or c in "'!?.,:%-" for c in s), s
+        return 'b"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    def lines(ls: list) -> str:
+        return "&[" + ", ".join(f"({STORY_INKS[c]}, {text(s)})" for c, s in ls) + "]"
+
+    out = ["", "/// Storia (assets/story/story.json; tools/gen_mister_ui.py, `story_consts`).", "pub mod story {",
+           "    /// colori delle righe: bianco, giallo, colore del personaggio, viola di OMEGA",
+           "    pub const WHITE: u8 = 0;", "    pub const YELLOW: u8 = 1;", "    pub const ACCENT: u8 = 2;",
+           "    pub const OMEGA: u8 = 3;", "    pub type Line = (u8, &'static [u8]);"]
+    for key in ("char_frames", "type_at", "card_type_at", "page_frames", "card_frames", "ending_frames",
+                "unplug_frames", "rack_at", "warning_frames", "fade_in", "fade_out"):
+        out.append(f"    pub const {key.upper()}: i32 = {spec[key]};")
+    # illustrazioni
+    total = 0
+    for idx, name in enumerate(names):
+        im = Image.open(ROOT / "assets" / "story" / f"{name}.png")
+        assert im.mode == "P" and im.size == (320, 240), name
+        px = list(im.getdata())
+        assert max(px) < 16, name
+        data = story_pack(px)
+        assert story_unpack(data, len(px)) == px, name
+        total += len(data)
+        pal = im.getpalette()[:48]
+        cols = [(pal[3 * i] << 16) | (pal[3 * i + 1] << 8) | pal[3 * i + 2] for i in range(16)]
+        groups = sorted(((g["range"][0], g["range"][1], STORY_ANIMS[g["anim"]])
+                         for g in spec["images"][name].values()), key=lambda g: g[0])
+        out.append(f"    pub const {name.upper()}: usize = {idx};")
+        out.append(f"    pub const {name.upper()}_PAL: [u32; 16] = [" + ", ".join(f"0x{c:06X}" for c in cols) + "];")
+        out.append(f"    pub const {name.upper()}_GROUPS: &[(u8, u8, u8)] = &[" +
+                   ", ".join(f"({a}, {b}, {m})" for a, b, m in groups) + "];")
+        out.append(f"    pub static {name.upper()}_DATA: [u8; {len(data)}] = [")
+        for k in range(0, len(data), 24):
+            out.append("        " + " ".join(f"{b}," for b in data[k:k + 24]))
+        out.append("    ];")
+    out.append(f"    /// le illustrazioni: dati compressi ({total} byte in tutto), tavolozza e gruppi di colori animati")
+    out.append("    pub type Image = (&'static [u8], [u32; 16], &'static [(u8, u8, u8)]);")
+    out.append("    pub static IMAGES: [Image; %d] = [" % len(names))
+    for name in names:
+        u = name.upper()
+        out.append(f"        (&{u}_DATA, {u}_PAL, {u}_GROUPS),")
+    out.append("    ];")
+    # testi
+    pages = spec["intro"]
+    out.append(f"    /// pagine dell'introduzione: illustrazione (-1 nessuna) e righe")
+    out.append(f"    pub const INTRO: [(i32, &[Line]); {len(pages)}] = [")
+    for pg in pages:
+        img = names.index(pg["image"]) if pg["image"] else -1
+        out.append(f"        ({img}, {lines(pg['lines'])}),")
+    out.append("    ];")
+    order = STORY_KINDS + ["omega"]
+    cards = spec["cards"]
+    out.append("    /// schede: mestiere, casa e frase (PaddleKind, poi OMEGA)")
+    out.append("    pub const JOB: [&[u8]; 8] = [" + ", ".join(text("JOB: " + cards[k]["job"]) for k in order) + "];")
+    out.append("    pub const HOME: [&[u8]; 8] = [" + ", ".join(text("HOME: " + cards[k]["home"]) for k in order) + "];")
+    out.append("    pub const QUOTE: [[&[u8]; 2]; 8] = [" + ", ".join(
+        "[" + ", ".join(text(q) for q in cards[k]["quote"]) + "]" for k in order) + "];")
+    assert all(len(cards[k]["quote"]) == 2 for k in order) and len(spec["mirror"]) == 2
+    out.append("    pub const MIRROR: [&[u8]; 2] = [" + ", ".join(text(q) for q in spec["mirror"]) + "];")
+    out.append(f"    pub const WARNING: &[Line] = {lines(spec['warning'])};")
+    out.append(f"    pub const PLUG: &[Line] = {lines(spec['omega_ending']['plug'])};")
+    out.append(f"    pub const RACK: &[Line] = {lines(spec['omega_ending']['rack'])};")
+    out.append("    /// finali dei personaggi (PaddleKind)")
+    out.append("    pub const ENDING: [&[Line]; 7] = [" + ", ".join(lines(spec["endings"][k]) for k in STORY_KINDS) + "];")
+    out.append("}")
+    pages_frames = spec["page_frames"] * len(pages)
+    assert pages_frames < 2048 and spec["unplug_frames"] < 512 and spec["warning_frames"] < 2048
+    (OUT / "pong_story.vh").write_text(
+        "// Generato da tools/gen_mister_ui.py (assets/story/story.json): non modificare a mano.\n"
+        "// Tempi della storia in frame (rust/game/src/story.rs).\n"
+        f"localparam [10:0] STORY_INTRO_FRAMES = 11'd{pages_frames};   // introduzione dell'attract (M_STORY)\n"
+        f"localparam [10:0] STORY_CARD_FRAMES = 11'd{spec['card_frames']};   // scheda dell'avversario (M_INTRO)\n"
+        f"localparam [10:0] STORY_WARNING_FRAMES = 11'd{spec['warning_frames']};   // allarme di OMEGA\n"
+        f"localparam integer STORY_ENDING_FRAMES = {spec['ending_frames']};   // finale del personaggio\n"
+        f"localparam [8:0]  STORY_UNPLUG_FRAMES = 9'd{spec['unplug_frames']};   // fine di OMEGA\n",
+        encoding="ascii", newline="\n")
+    print(f"storia: {len(names)} illustrazioni, {total} byte compresse")
+    return out
+
+
 def rust_name(name: str) -> str:
 
     return "IMG_" + name.upper()
@@ -934,6 +1107,7 @@ def main() -> None:
     lines += space_consts()
     lines += bg_consts()
     lines += unplug_consts()
+    lines += story_consts()
     lines.append("/// Cifre dei punteggi (22x22), dalla 0 alla 9.")
     lines.append("pub const IMG_SCORE: [Img; 10] = [" + ", ".join(rust_name(f"score_{d}") for d in range(10)) + "];")
     lines += game_consts()

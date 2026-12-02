@@ -856,6 +856,22 @@ impl Renderer {
         self.pixel_glyphs(text, font, u, origin, rotation, color);
     }
 
+    /// I primi `shown` caratteri di `text`, dritti, dove starebbero con `text` intero centrato su
+    /// (cx, cy): la scritta che esce una lettera alla volta resta ferma (la storia, `story.rs`). Con
+    /// un font non a pixel, il pezzo centrato.
+    #[allow(clippy::too_many_arguments)] // testo, pezzo, posizione, dimensione e colore sono tutti necessari
+    pub fn text_typed(&self, text: &str, shown: usize, font: &GameFont, size: f32, cx: f32, cy: f32, color: Color) {
+        let part: String = text.chars().take(shown).collect();
+        let Some(pixel) = &font.pixel else {
+            self.text_centered(&part, font, size, cx, cy, 0.0, color);
+            return;
+        };
+        let Some((l, t, r, b)) = pixel.ink(text) else { return };
+        let u = self.pixel_unit(pixel, size);
+        let origin = self.snap(vec2(cx - (l + r) / 2.0 * u.x, cy - (t + b) / 2.0 * u.y));
+        self.pixel_glyphs(&part, pixel, u, origin, 0.0, color);
+    }
+
     /// Testo centrato su (cx, cy) come `text_centered`, dritto, ma solo fra le righe `y0` e `y1` di
     /// disegno: le scritte che si aprono come un televisore senza un riquadro nero intorno (sopra lo
     /// sfondo). Solo per il font a pixel; con un altro font il testo è intero.

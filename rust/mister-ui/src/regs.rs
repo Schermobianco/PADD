@@ -39,7 +39,8 @@ use crate::{Port, map};
 
 pub const M_BOOT: u32 = 0;
 pub const M_STRIPES: u32 = 1;
-pub const M_LOGO: u32 = 2;
+/// la storia nell'attract (story.rs), dopo il titolo un giro sì e uno no
+pub const M_STORY: u32 = 2;
 pub const M_TITLE: u32 = 3;
 pub const M_DEMO: u32 = 4;
 pub const M_GAME: u32 = 5;

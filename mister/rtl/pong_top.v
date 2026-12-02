@@ -118,6 +118,7 @@ module pong_top #(
 
 `include "pong_params.vh"
 `include "pong_attract.vh"
+`include "pong_story.vh"
 `include "sid_music.vh"
 `include "sid_voices.vh"
 
@@ -129,7 +130,8 @@ localparam [4:0]   TAP_HOLD_FRAMES = 5'd8;      // il primo tocco dura al massim
 localparam [1:0]   DEMO_DIFFICULTY = 2'd1;
 localparam [10:0]  COUNTDOWN_FRAMES = 11'd180;  // 3, 2, 1 prima del primo servizio
 
-localparam [3:0] M_BOOT = 4'd0, M_STRIPES = 4'd1, M_LOGO = 4'd2, M_TITLE = 4'd3,
+// M_STORY: la storia nell'attract (rust/game/src/story.rs, Intro), dopo il titolo un giro sì e uno no
+localparam [3:0] M_BOOT = 4'd0, M_STRIPES = 4'd1, M_STORY = 4'd2, M_TITLE = 4'd3,
                  M_DEMO = 4'd4, M_GAME = 4'd5, M_GAME_OVER = 4'd6, M_PICK = 4'd7,
                  // CHALLENGE: presentazione, livello superato, continue, iniziali, classifica
                  M_INTRO = 4'd8, M_CLEAR = 4'd9, M_CONT = 4'd10, M_INITIALS = 4'd11, M_SCORES = 4'd12,
@@ -152,9 +154,9 @@ localparam [10:0]  CH_OMEGA_INTRO_FRAMES = 11'd300;   // 5 s quella di OMEGA (OM
 localparam [10:0]  CH_VS_LAND = 11'd22;
 localparam [10:0]  CH_VS_STAMP = 11'd31;
 localparam [10:0]  CH_OMEGA_VS_AT = 11'd150;
-// allarme prima di OMEGA (Warning di rust/game/src/challenge_ui.rs): 3,5 s, la targa accesa 0,5 s e
-// spenta 0,25 s per tre volte, poi ferma; un colpo a ogni accensione
-localparam [10:0]  CH_WARNING_FRAMES = 11'd210;
+// allarme prima di OMEGA (Warning di rust/game/src/challenge_ui.rs): 5,5 s, la targa accesa 0,5 s e
+// spenta 0,25 s per tre volte, poi ferma con le due righe della storia; un colpo a ogni accensione
+localparam [10:0]  CH_WARNING_FRAMES = STORY_WARNING_FRAMES;
 localparam [10:0]  CH_WARNING_PERIOD = 11'd45;
 localparam [10:0]  CH_CLEAR_FRAMES = 11'd240;
 localparam [10:0]  CH_CONT_FRAMES = 11'd600;    // 10 s per continuare
@@ -488,7 +490,7 @@ function [10:0] mode_frames(input [3:0] m);
     case (m)
         M_BOOT:    mode_frames = AT_BOOT_FRAMES;
         M_STRIPES: mode_frames = AT_STRIPES_FRAMES;
-        M_LOGO:    mode_frames = AT_LOGO_FRAMES;
+        M_STORY:   mode_frames = STORY_INTRO_FRAMES;
         M_TITLE:   mode_frames = AT_TITLE_FRAMES;
         M_DEMO:    mode_frames = AT_DEMO_FRAMES;
         M_SCORES:  mode_frames = CH_SCORES_FRAMES;
@@ -539,6 +541,11 @@ reg [2:0]  ch_level = 3'd0;             // 0-6 la scala, 7 OMEGA (CH_OMEGA_LEVEL
 reg        ch_clean = 1'b0;
 reg        omega_warn = 1'b0;
 reg        omega_won = 1'b0;
+// la scheda dell'avversario (story.rs, CardScene), la prima parte di M_INTRO prima dello schermo VS:
+// a ogni presentazione della scalata, non prima della sfida tra due giocatori
+reg        ch_card = 1'b0;
+// l'attract mostra la storia (M_STORY) dopo il titolo un giro sì e uno no: tocca a lei
+reg        story_turn = 1'b0;
 wire       omega_lvl = ch_level == CH_OMEGA_LEVEL[2:0];
 wire       omega_open = ch_clean && !train && difficulty >= 2'd2;
 reg [8:0]  ch_lo = 9'd0;              // bonus e racchetta scelti dal giocatore (il campione)
@@ -695,6 +702,7 @@ always @(posedge clk) begin
         match_morph <= 2'b00;                            // OMEGA solo dalla sua presentazione
         omega_warn <= 1'b0;
         omega_won <= 1'b0;
+        ch_card <= 1'b0;
         ch_side <= 1'b0;                                 // in CHALLENGE si comincia a sinistra
         duel <= duel_start;
         howto_seen <= 2'b00;
@@ -760,17 +768,25 @@ always @(posedge clk) begin
         // due giocatori lo schermo VS con tutti e due, poi la sfida
         mode <= M_INTRO;
         mframe <= 11'd0;
+        ch_card <= !duel;
         if (!duel) begin
             ch_lo <= loadout_of(pick_mask[0]);
             ch_kind <= kind_cur[0];
         end
     end else if (mode == M_INTRO && omega_warn && ((frame_start && mframe >= CH_WARNING_FRAMES) ||
                                                   ((a_press || start_press) && mframe >= CH_SKIP_FRAMES))) begin
-        // fine dell'allarme: la presentazione di OMEGA
+        // fine dell'allarme: la scheda di OMEGA, poi la sua presentazione
         omega_warn <= 1'b0;
+        ch_card <= 1'b1;
         mframe <= 11'd0;
         blink <= 6'd0;
-    end else if (mode == M_INTRO && !omega_warn && ((frame_start && mframe >= (omega_lvl ? CH_OMEGA_INTRO_FRAMES : CH_INTRO_FRAMES)) ||
+    end else if (mode == M_INTRO && ch_card && ((frame_start && mframe >= STORY_CARD_FRAMES) ||
+                                               ((a_press || start_press) && mframe >= CH_SKIP_FRAMES))) begin
+        // fine della scheda dell'avversario: lo schermo VS
+        ch_card <= 1'b0;
+        mframe <= 11'd0;
+        blink <= 6'd0;
+    end else if (mode == M_INTRO && !omega_warn && !ch_card && ((frame_start && mframe >= (omega_lvl ? CH_OMEGA_INTRO_FRAMES : CH_INTRO_FRAMES)) ||
                                                    ((a_press || start_press || (duel && side_start[1])) && mframe >= CH_SKIP_FRAMES))) begin
         // (il VS della sfida lo salta anche il tasto 2, lo Start del giocatore 2, come SIDE_START su PC)
         // partita del livello: racchetta, bonus e livello della CPU, velocità della palla; il
@@ -812,6 +828,7 @@ always @(posedge clk) begin
         end else begin
             ch_level <= ch_level + 3'd1;
             mode <= M_INTRO;
+            ch_card <= 1'b1;
         end
     end else if (mode == M_ENDING && (end_done || (start_press && end_skip_ok))) begin
         // finale concluso o saltato con Start: iniziali se il punteggio entra in classifica
@@ -828,6 +845,7 @@ always @(posedge clk) begin
         if (!free_play) credits <= credits - 4'd1;
         ch_clean <= 1'b0;
         mode <= M_INTRO;
+        ch_card <= 1'b1;
         mframe <= 11'd0;
     end else if (mode == M_CONT && !cont_over && frame_start && mframe >= CH_CONT_FRAMES) begin
         // niente continue: GAME OVER, la partita è finita davvero
@@ -861,6 +879,7 @@ always @(posedge clk) begin
             if (duel) begin
                 // iniziali del campione che ha perso la sfida: la scalata riprende con lo sfidante
                 mode <= M_INTRO;
+                ch_card <= 1'b1;
                 duel <= 1'b0;
                 duel_end <= 1'b1;
                 duel_champ <= 1'b0;
@@ -922,6 +941,7 @@ always @(posedge clk) begin
             ch_letter <= 6'd0;
         end else begin
             mode <= M_INTRO;
+            ch_card <= 1'b1;
             duel <= 1'b0;
             duel_end <= 1'b1;
             duel_champ <= duel_w == ch_side;
@@ -942,7 +962,9 @@ always @(posedge clk) begin
             next_frame = 11'd0;
             case (mode)
                 M_BOOT: next_mode = M_TITLE;
-                M_TITLE: next_mode = M_SCORES;           // dopo il titolo la classifica, poi la demo
+                // dopo il titolo la storia (un giro sì e uno no), la classifica, poi la demo
+                M_TITLE: next_mode = story_turn ? M_SCORES : M_STORY;
+                M_STORY: next_mode = M_SCORES;
                 M_SCORES: next_mode = ch_scores_attract ? M_DEMO : M_TITLE;
                 // CHALLENGE: livello vinto (l'ultimo: il finale) o continue; demo e GAME OVER tornano
                 // al titolo (la fine della sfida tra due giocatori è qui sopra)
@@ -957,6 +979,7 @@ always @(posedge clk) begin
                 ch_scores_attract <= 1'b1;
                 ch_highlight <= 4'd15;
             end
+            if (mode == M_TITLE) story_turn <= !story_turn;
             // battuto il GUARDIAN con la scala fatta tutta: l'allarme di OMEGA
             if (mode == M_GAME_OVER && next_mode == M_INTRO) begin
                 ch_level <= CH_OMEGA_LEVEL[2:0];
@@ -1011,7 +1034,7 @@ always @(posedge clk) begin
             attract_auto <= 1'b0;
         end
         // schermo VS: un colpo quando si posano i ritratti, il punto quando si posa il VS
-        if (mode == M_INTRO && !omega_warn &&
+        if (mode == M_INTRO && !omega_warn && !ch_card &&
             (next_frame == (omega_lvl && !duel ? CH_OMEGA_VS_AT : 11'd0) + CH_VS_LAND ||
              next_frame == (omega_lvl && !duel ? CH_OMEGA_VS_AT : 11'd0) + CH_VS_STAMP)) begin
             attract_sound <= next_frame == (omega_lvl && !duel ? CH_OMEGA_VS_AT : 11'd0) + CH_VS_LAND ? SND_PONG : 8'h08;
@@ -2114,7 +2137,10 @@ end
 // lampo bianco (frame 129-141). Con l'easter egg il giallo dello scambio, che diventa rosso.
 // tema della sfida tra due: un avversario a caso, scelto all'inizio della partita (theme_song, più sotto)
 reg  [2:0] theme_roll = 3'd0, theme_any = 3'd0;
-wire        laser_on = laser_field && ch_active && nxt && (mode == M_GAME || mode == M_GAME_OVER);
+// demo di NEXT e della scalata: come una partita contro la racchetta di destra (sfondo, tribune, campo
+// al laser nel suo colore), il cui tipo sta in theme_any (preso all'inizio della demo, più sotto)
+wire        demo_next = mode == M_DEMO && demo_kind >= DEMO_NEXT;
+wire        laser_on = laser_field && nxt && ((ch_active && (mode == M_GAME || mode == M_GAME_OVER)) || demo_next);
 function [23:0] kind_accent(input [2:0] k);
     case (k)
         3'd0: kind_accent = 24'hFFD21E;   // ARCADE
@@ -2130,8 +2156,8 @@ endfunction
 wire [10:0] laser_f = mframe;
 wire        laser_counting = laser_on && counting;
 // (ARCADE: il suo giallo sul campo è troppo, la mezzeria resta bianca; la penna dei punteggi no)
-wire [2:0]  laser_kind = duel ? theme_any : rung_kind(ch_level);
-wire [23:0] laser_rgb = egg ? 24'hFFD225 : (omega_lvl && !duel) ? 24'hE040FF :
+wire [2:0]  laser_kind = (duel || demo_next) ? theme_any : rung_kind(ch_level);
+wire [23:0] laser_rgb = egg ? 24'hFFD225 : (omega_lvl && !duel && !demo_next) ? 24'hE040FF :
                         (laser_kind == 3'd0) ? 24'hFFFFFF : kind_accent(laser_kind);
 wire        laser_flash = laser_counting && laser_f >= 11'd129 && laser_f < 11'd142;
 // righe della mezzeria già disegnate: niente prima del frame 15, tutte dal frame 82
@@ -2200,8 +2226,8 @@ wire [23:0] end_rgb;
 // (fuochi d'artificio; scritte, KO e sfilata dallo schermo a oggetti)
 // Dopo OMEGA battuto, prima del finale la sua fine speciale (Part::Unplug di ending_ui.rs: la spina
 // strappata e il rack che si spegne, UNPLUG_FRAMES frame, disegnati dal firmware nello sfondo con
-// shat_f): ending_render parte dopo
-localparam [8:0] UNPLUG_FRAMES = 9'd420;
+// shat_f, con le righe della storia): ending_render parte dopo
+localparam [8:0] UNPLUG_FRAMES = STORY_UNPLUG_FRAMES;
 reg  [8:0]  shat_f = 9'd0;
 always @(posedge clk)
     if (mode != M_ENDING) shat_f <= 9'd0;
@@ -2248,7 +2274,7 @@ bg_render backdrop (
     .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata), .ui_front(ui_status[0]), .stall(bg_stall),
     .active(bg_active), .px_on(bg_px), .px_rgb(bg_rgb)
 );
-wire        bg_show = bg_px && (mode == M_GAME || mode == M_GAME_OVER);
+wire        bg_show = bg_px && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
 // colpi di racchetta per lo sfondo del GUARDIAN (un'onda dallo scudo a ogni colpo): quanti, mezza riga
 // della palla al colpo e lato (la racchetta sinistra rimanda la palla verso destra)
 reg  [3:0]  bg_hits = 4'd0;
@@ -2393,7 +2419,7 @@ always @(posedge clk) flash_q <= flash_count != 2'd0 || hit_flash;
 // scrive alla fine del pixel (ce_pix) e si legge all'inizio, 4 righe prima (la riga dopo nel giro).
 wire        st_px;
 wire [23:0] st_rgb;
-wire        glass_on = stands_on && bg_active && (mode == M_GAME || mode == M_GAME_OVER);
+wire        glass_on = stands_on && bg_active && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
 wire        obj_on = (next_opaque && !over_off) || !game_bg;
 wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb;
 wire [2:0]  vm5 = vc % 9'd5;
@@ -2419,8 +2445,10 @@ wire [7:0]  ghost_r = ghost_q[8:6] * 8'd14, ghost_g = ghost_q[5:3] * 8'd14, ghos
 wire [23:0] ghost_rgb = {ghost_r, ghost_g, ghost_b};
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
+// lo sfondo fuori dalla partita: nel JUKEBOX, nella storia dell'attract e nella scheda dell'avversario
+wire        story_bg = jb_on || mode == M_STORY || (mode == M_INTRO && ch_card);
 assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
-                     ((jb_on && ui_idx == 8'd0 && bg_px) ? bg_rgb : ui_full) :
+                     ((story_bg && ui_idx == 8'd0 && bg_px) ? bg_rgb : ui_full) :
                  // finale: lo schermo a oggetti sopra i fuochi d'artificio; nella fine di OMEGA lo
                  // sfondo (le sue illustrazioni)
                  (mode == M_ENDING) ? ((ui_idx != 8'd0) ? ui_rgb : bg_px ? bg_rgb : end_rgb) :
@@ -2487,7 +2515,8 @@ reg  [4:0] theme_song = SID_SONG_THEME0;
 wire [2:0] omega_form = (score_me >= 16'd6) ? 3'd6 : score_me[2:0];
 always @(posedge clk) begin
     theme_roll <= (theme_roll == 3'd6) ? 3'd0 : theme_roll + 3'd1;
-    if (match_reset) theme_any <= theme_roll;
+    // nella demo il tipo della racchetta di destra (sfondo e colori della demo di NEXT e della scalata)
+    if (match_reset) theme_any <= (mode == M_DEMO) ? match_kinds[5:3] : theme_roll;
     theme_song <= (omega_lvl && !duel) ? SID_SONG_OMEGA0 + {2'd0, omega_form} :
                   SID_SONG_THEME0 + {2'd0, duel ? theme_any : rung_kind(ch_level)};
 end
@@ -2508,7 +2537,7 @@ wire [4:0] sid_song = ch_join || music_off ? 5'd0 :
                       mode == M_CONT ? (cont_over ? SID_SONG_GAME_OVER : SID_SONG_CONTINUE) :
                       mode == M_ENDING ? SID_SONG_ENDING :
                       mode == M_INITIALS ? SID_SONG_CHAMPION :
-                      mode == M_PICK || mode == M_HOWTO || ((mode == M_TITLE ||
+                      mode == M_PICK || mode == M_HOWTO || ((mode == M_TITLE || mode == M_STORY ||
                                           (mode == M_SCORES && ch_scores_attract)) && !attract_mute) ||
                       (mode == M_SCORES && !ch_scores_attract)
                           ? (egg ? SID_SONG_ENDING : SID_SONG_TITLE) : 5'd0;   // easter egg: il finale
@@ -2537,12 +2566,11 @@ end
 // e "GO!" al via, al posto del suo effetto. "YOU WIN!" quando un giocatore batte la CPU (Classic, EVO,
 // NEXT e i livelli della CHALLENGE), con la scritta del GAME OVER; dopo l'ultimo livello la dice invece
 // il finale, un secondo dopo CONGRATULATIONS!. "PERFECT!" al suo posto quando un giocatore vince
-// senza punti dell'avversario, anche in due; nella scelta della racchetta il suo nome. Non passano
-// per il SID: musica ed effetti continuano.
+// senza punti dell'avversario, anche in due; nella scelta della racchetta il suo nome. Le dice il
+// secondo SID (pong_sid): musica ed effetti del primo continuano.
 reg        call_go = 1'b0;
 reg  [3:0] call_id = VOICE_READY;
-wire [3:0] call_level;
-wire [6:0] fx_gain;                    // volume degli effetti (pong_sid), 64 = 1: anche per le voci di partita
+wire       crowd_go;                   // boato del pubblico (più sotto, con le tribune)
 wire       human_win = game_over_now && mode == M_GAME && two && (!match_cpu || ((score0 >= score1) != ch_cpu_left)) &&
                        !(ch_active && !duel && !train && ch_level == CH_LEVELS - 1);
 wire       you_win = human_win && match_cpu && !over_zero;
@@ -2582,31 +2610,22 @@ pong_sid #(.ROM_FILE(SID_ROM), .VOICE_FILE(VOICE_ROM)) sid (
     .slow(sfx_slow),
     .music_fast(music_fast),
     .music_slow(bul_on),
-    .voice_go(frame_start && mode == M_INTRO && !omega_warn && !duel && mframe == CH_VOICE_FRAME),
+    .voice_go(frame_start && mode == M_INTRO && !omega_warn && !ch_card && !duel && mframe == CH_VOICE_FRAME),
     .voice_id(omega_lvl ? VOICE_OMEGA : {1'b0, rung_kind(ch_level)}),
     .voice_stop(mode != M_INTRO),
     .voice_on(),
     .call_go(call_go),
     .call_id(call_id),
-    .call_level(call_level),
+    .crowd_go(crowd_go),
     .music_vol(music_vol),
     .fx_vol(fx_vol),
-    .fx_gain(fx_gain),
     .sample(sid_sample),
     .scope(sid_scope_v)
 );
 
-// Uscita: il SID (con il nome dell'avversario già nel suo volume, $D418) più le voci di partita a 4
-// bit tenute (±16.384: sopra effetti e musica del SID) e il boato del pubblico (crowd.v, più sotto con
-// le tribune), tutti e due per il volume degli effetti (fx_gain / 64), con entrambi i filtri. Somma a
-// 20 bit e saturazione.
-wire signed [17:0] crowd_sample;
-wire signed [17:0] call_add = (($signed({1'b0, call_level}) - 18'sd8) * $signed({1'b0, fx_gain})) <<< 5;
-wire signed [25:0] crowd_mul = crowd_sample * $signed({1'b0, fx_gain});
-wire signed [19:0] crowd_add = crowd_mul[25:6];
-wire signed [19:0] audio_mix = {{4{sid_sample[15]}}, sid_sample} + {{2{call_add[17]}}, call_add} + crowd_add;
-assign audio = (audio_mix[19:15] == 5'b00000 || audio_mix[19:15] == 5'b11111) ? audio_mix[15:0] :
-               {audio_mix[19], {15{~audio_mix[19]}}};
+// Uscita: i due SID di pong_sid, già sommati e saturati (il nome dell'avversario nel volume del primo,
+// voci di partita e boato del pubblico nel secondo).
+assign audio = sid_sample;
 
 // ------------------------------------------------------------- OMEGA in partita
 //
@@ -2624,18 +2643,18 @@ always @(posedge clk) begin
     st_s0 <= score0;
     st_s1 <= score1;
 end
-wire        st_point = mode == M_GAME && (score0 > st_s0 || score1 > st_s1);
-wire [23:0] st_acc = egg ? 24'hFFD225 : (omega_lvl && !duel) ? kind_accent(omega_kind) : kind_accent(laser_kind);
+// un punto, anche nelle demo di NEXT e della scala (come il PC: ola e boato)
+wire        st_point = (mode == M_GAME || demo_next) && (score0 > st_s0 || score1 > st_s1);
+wire [23:0] st_acc = egg ? 24'hFFD225 : (omega_lvl && !duel && !demo_next) ? kind_accent(omega_kind) : kind_accent(laser_kind);
 stands_render stands (
     .clk(clk), .ce_pix(ce_pix), .hc(hc), .vc(vc),
     .on(glass_on), .acc(st_acc), .fade(st_fade), .point(st_point), .point_left(score0 > st_s0),
     .px_on(st_px), .px_rgb(st_rgb)
 );
 
-// boato del pubblico a ogni punto con le tribune accese (come il PC: non nella demo, che non è M_GAME)
-crowd roar (
-    .clk(clk), .reset(reset), .trigger(st_point && glass_on), .sample(crowd_sample)
-);
+// boato del pubblico a ogni punto con le tribune accese (secondo SID, pong_sid), nella demo solo con
+// i suoni dell'attract
+assign crowd_go = st_point && glass_on && !(attract_mute && mode == M_DEMO);
 
 reg  [2:0]  omega_kind_q = 3'd0;
 reg  [7:0]  morph_age = 8'hFF;
@@ -2734,7 +2753,7 @@ always @(posedge clk) begin
             uis[0] <= {3'd0, want_next, egg, upright, free_play, credits, blink, mframe, mode};
             uis[1] <= {14'd0, cur_iy[8:0], cur_ix[8:0]};
             // scalata: livello e avversario, lato, sfida, allenamento, continue
-            uis[2] <= {1'b0, ch_cont_sub, ch_cont_digit, cont_over, ch_perfect, train, duel, ch_active, ch_side,
+            uis[2] <= {ch_card, ch_cont_sub, ch_cont_digit, cont_over, ch_perfect, train, duel, ch_active, ch_side,
                        rung_loadout(ch_level), rung_kind(ch_level), ch_level};
             uis[3] <= {4'd0, ch_mult, ch_score};
             uis[4] <= {4'd0, ch_highlight, ch_best_r};

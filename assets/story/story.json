@@ -1,0 +1,441 @@
+{
+  "comment": "Storia di PADD WS (docs/it/storia.md): testi delle scene e illustrazioni a 16 colori, comuni a PC, web e MiSTer (tools/gen_mister_ui.py). Colori delle righe: white, yellow (l'accento del gioco), accent (il colore del personaggio della scena), omega. Righe al massimo di 36 caratteri. Tempi in frame a 60 Hz, fissi per ogni scena (pong_top.v li conta allo stesso modo): le lettere escono una ogni char_frames frame da type_at. unplug_frames e rack_at: la fine di OMEGA (la presa fino a rack_at, poi il rack); warning_frames: l'allarme prima di OMEGA. Le illustrazioni sono ferme: entrano dal nero in fade_in frame ed escono in fade_out alla fine della scena (non fra due pagine con la stessa illustrazione).",
+  "char_frames": 2,
+  "type_at": 30,
+  "card_type_at": 12,
+  "page_frames": 300,
+  "card_frames": 270,
+  "ending_frames": 390,
+  "unplug_frames": 510,
+  "rack_at": 210,
+  "warning_frames": 330,
+  "fade_in": 30,
+  "fade_out": 20,
+  "intro": [
+    {
+      "image": "intro_glass",
+      "lines": [
+        [
+          "yellow",
+          "SOMEWHERE IN DEEP SPACE"
+        ],
+        [
+          "white",
+          "FLOATS A PADDLE FIELD OF PURE GLASS."
+        ]
+      ]
+    },
+    {
+      "image": "intro_glass",
+      "lines": [
+        [
+          "white",
+          "CROWDS COME FROM EVERY GALAXY"
+        ],
+        [
+          "yellow",
+          "TO WATCH THE ULTIMATE TOURNAMENT!"
+        ]
+      ]
+    },
+    {
+      "image": "intro_omega",
+      "lines": [
+        [
+          "white",
+          "THE TOURNAMENT IS RUN BY OMEGA,"
+        ],
+        [
+          "omega",
+          "THE ULTIMATE MACHINE!"
+        ],
+        [
+          "white",
+          "IT HAS NEVER BLINKED. NOT ONCE."
+        ]
+      ]
+    },
+    {
+      "image": "intro_group",
+      "lines": [
+        [
+          "white",
+          "EVERY YEAR, SEVEN CHALLENGERS"
+        ],
+        [
+          "yellow",
+          "ANSWER THE CALL OF THE GLASS!"
+        ]
+      ]
+    }
+  ],
+  "cards": {
+    "arcade": {
+      "job": "FIXES ARCADE CABINETS",
+      "home": "THE COIN-OP ROUTE",
+      "quote": [
+        "I'VE GOT COINS FOR EVERY CONTINUE!",
+        "...AND A HOLE IN MY POCKET."
+      ]
+    },
+    "titan": {
+      "job": "TOWS MOONS",
+      "home": "ORBIT OF THE ORANGE GIANT",
+      "quote": [
+        "I MOVED A MOON ALL BY MYSELF!",
+        "IT ONLY TOOK ELEVEN YEARS."
+      ]
+    },
+    "hammer": {
+      "job": "BREAKS ASTEROIDS",
+      "home": "THE RED BELT",
+      "quote": [
+        "MY SHOTS CAN SPLIT A PLANET!",
+        "...MOSTLY SMALL ONES."
+      ]
+    },
+    "twist": {
+      "job": "WORMHOLE COURIER",
+      "home": "THE VIOLET SPIRAL",
+      "quote": [
+        "I CAN BEND SPACE ITSELF!",
+        "I STILL CAN'T FOLD A MAP."
+      ]
+    },
+    "blaster": {
+      "job": "SERGEANT OF THE GREEN FLEET",
+      "home": "WHEREVER THE FLEET PARKS",
+      "quote": [
+        "MY FLEET HAS NEVER LOST A BATTLE!",
+        "IT HAS NEVER FOUND ONE, EITHER."
+      ]
+    },
+    "rush": {
+      "job": "HYPERSPACE RACER",
+      "home": "HYPERSPACE LANE 9",
+      "quote": [
+        "I BROKE THE SPEED OF LIGHT!",
+        "I'M STILL PAYING THE FINE."
+      ]
+    },
+    "guardian": {
+      "job": "KEEPER OF THE GLASS",
+      "home": "THE HEX SHIELD",
+      "quote": [
+        "NOTHING GETS PAST MY WALL!",
+        "LUNCH BREAK IS FROM 12 TO 1."
+      ]
+    },
+    "omega": {
+      "job": "RUNS THE TOURNAMENT",
+      "home": "INSIDE THE MACHINE",
+      "quote": [
+        "FOOLISH PLAYER! I AM ALL OF THEM!",
+        "PREPARE TO BE DELETED!"
+      ]
+    }
+  },
+  "mirror": [
+    "OMEGA MADE A COPY OF YOU!",
+    "IT EVEN COPIED YOUR BAD HABITS."
+  ],
+  "warning": [
+    [
+      "white",
+      "A NEW CHALLENGER? NO..."
+    ],
+    [
+      "omega",
+      "THE MACHINE ITSELF WANTS TO PLAY!"
+    ]
+  ],
+  "endings": {
+    "arcade": [
+      [
+        "accent",
+        "ARCADE TYPED THE WINNING INITIALS"
+      ],
+      [
+        "white",
+        "AT THE TOP OF THE TABLE, FOREVER!"
+      ],
+      [
+        "white",
+        "...A A A. THE STICK WAS STUCK."
+      ]
+    ],
+    "titan": [
+      [
+        "accent",
+        "TITAN IS TOWING THE GLASS CUP HOME!"
+      ],
+      [
+        "white",
+        "EXPECTED ARRIVAL: IN NINE YEARS."
+      ]
+    ],
+    "hammer": [
+      [
+        "accent",
+        "HAMMER CELEBRATED WITH ONE SWING!"
+      ],
+      [
+        "white",
+        "THE GLASS CUP WAS IN THE WAY."
+      ]
+    ],
+    "twist": [
+      [
+        "accent",
+        "TWIST HAD ONE LAST PARCEL:"
+      ],
+      [
+        "white",
+        "TO: THE PADD WS CHAMPION."
+      ],
+      [
+        "white",
+        "IT WAS THE CUP. SIGNED FOR!"
+      ]
+    ],
+    "blaster": [
+      [
+        "accent",
+        "THE GREEN FLEET'S FIRST VICTORY!"
+      ],
+      [
+        "white",
+        "IT WAS A TABLE GAME. IT COUNTS."
+      ]
+    ],
+    "rush": [
+      [
+        "accent",
+        "RUSH WON IN RECORD TIME!"
+      ],
+      [
+        "white",
+        "THE ONLY PHOTO IS A BLUE BLUR."
+      ]
+    ],
+    "guardian": [
+      [
+        "accent",
+        "GUARDIAN WON THE GLASS CUP"
+      ],
+      [
+        "white",
+        "AND NOW GUARDS IT DAY AND NIGHT."
+      ],
+      [
+        "white",
+        "NOBODY HAS SEEN IT SINCE."
+      ]
+    ]
+  },
+  "omega_ending": {
+    "plug": [
+      [
+        "white",
+        "THE ULTIMATE MACHINE HAS FALLEN!"
+      ],
+      [
+        "yellow",
+        "TIME FOR A REBOOT! UNPLUG IT!"
+      ]
+    ],
+    "rack": [
+      [
+        "omega",
+        "OMEGA ALSO RAN THE AIRLOCKS!"
+      ],
+      [
+        "white",
+        "NOBODY READ THE MANUAL."
+      ]
+    ]
+  },
+  "images": {
+    "intro_glass": {
+      "glass": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "crowd": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_omega": {
+      "eye": {
+        "range": [
+          7,
+          12
+        ],
+        "anim": "none"
+      },
+      "glass": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_group": {
+      "red": {
+        "range": [
+          7,
+          8
+        ],
+        "anim": "none"
+      },
+      "orange": {
+        "range": [
+          8,
+          9
+        ],
+        "anim": "none"
+      },
+      "gold": {
+        "range": [
+          9,
+          10
+        ],
+        "anim": "none"
+      },
+      "green": {
+        "range": [
+          10,
+          11
+        ],
+        "anim": "none"
+      },
+      "cyan": {
+        "range": [
+          11,
+          12
+        ],
+        "anim": "none"
+      },
+      "blue": {
+        "range": [
+          12,
+          14
+        ],
+        "anim": "none"
+      },
+      "purple": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_arcade": {
+      "gold": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "screen": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_titan": {
+      "planet": {
+        "range": [
+          9,
+          14
+        ],
+        "anim": "none"
+      },
+      "cup": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_hammer": {
+      "glow": {
+        "range": [
+          9,
+          13
+        ],
+        "anim": "none"
+      },
+      "shard": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_twist": {
+      "portal": {
+        "range": [
+          7,
+          13
+        ],
+        "anim": "none"
+      },
+      "box": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_blaster": {
+      "green": {
+        "range": [
+          9,
+          14
+        ],
+        "anim": "none"
+      },
+      "vest": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_rush": {
+      "streak": {
+        "range": [
+          11,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_guardian": {
+      "hex": {
+        "range": [
+          10,
+          16
+        ],
+        "anim": "none"
+      }
+    }
+  }
+}

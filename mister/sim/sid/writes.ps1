@@ -28,7 +28,7 @@ function Record([string]$arg, [string]$path) {
 Push-Location $dir
 try {
     $log = & verilator_bin --cc --exe -O3 -Wno-fatal -Wno-lint -Wno-style '-GROM_FILE=\"../../rtl/gen/sid_music.hex\"' '-GVOICE_FILE=\"../../rtl/gen/sid_voices.hex\"' `
-        '-I../../rtl/gen' --top-module pong_sid --Mdir obj_writes -o writes.exe ../../rtl/pong_sid.v stub_sid.v writes.cpp 2>&1 |
+        '-I../../rtl/gen' --top-module pong_sid --Mdir obj_writes -o writes.exe ../../rtl/pong_sid.v ../../rtl/roar.v stub_sid.v writes.cpp 2>&1 |
         ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) { $log; exit 1 }
     $log = & mingw32-make -s -C obj_writes -j8 -f Vpong_sid.mk OPT_FAST=-O2 OPT_SLOW=-O1 OPT_GLOBAL=-O2 2>&1 |

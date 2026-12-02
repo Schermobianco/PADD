@@ -27,6 +27,7 @@ Solo bianco, giallo e rosso, come su PC.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 from pathlib import Path
 
@@ -107,7 +108,11 @@ def credits_seconds() -> float:
     return (20.0 + 240.0 + credits_layout()[-1][2]) / CREDITS_SPEED
 
 
-PART_LEN = [frames(CONGRATS), frames(PARADE), frames(SCORE), frames(CHAMPION),
+# dopo i fuochi del campione, nella stessa parte, il finale del personaggio (assets/story/story.json,
+# Part::Story di ending_ui.rs): END_STORY_AT frame dall'inizio della parte, fuochi spenti
+STORY_FRAMES = json.loads((Path(__file__).resolve().parent.parent / "assets" / "story" / "story.json")
+                          .read_text(encoding="utf-8"))["ending_frames"]
+PART_LEN = [frames(CONGRATS), frames(PARADE), frames(SCORE), frames(CHAMPION) + STORY_FRAMES,
             frames(credits_seconds() + CREDITS_HOLD), frames(THE_END)]
 CRED_SMAX = round((20.0 + 240.0 + credits_layout()[-1][2]) / 2)    # pixel di scorrimento a 320x240
 
@@ -557,6 +562,7 @@ def main() -> None:
          *[f"localparam integer END_LEN{i} = {n};" for i, n in enumerate(PART_LEN)],
          f"localparam integer END_TOTAL = {sum(PART_LEN)};",
          f"localparam integer END_YOU_WIN_AT = {frames(YOU_WIN_AT)};",
+         f"localparam integer END_STORY_AT = {frames(CHAMPION)};   // nella parte del campione: il finale del personaggio",
          f"localparam integer END_SKIP_AFTER = {frames(SKIP_AFTER)};",
          f"localparam integer END_BEAT = {frames(STAMP_AFTER)};   // sfilata: un avversario ogni 2 battute, il timbro alla seconda",
          f"localparam integer END_SCORE_COUNT = {frames(SCORE_COUNT)};",

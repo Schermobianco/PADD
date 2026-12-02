@@ -22,7 +22,7 @@ mister/sim/rv/*
 !mister/sim/rv/tb_rv_top.v
 !mister/sim/rv/rv.ps1
 mister/sim/sid/obj_writes/
-mister/sim/sid/obj_crowd/
+mister/sim/sid/obj_roar/
 
 # configurazione locale della macchina forge (build_onforge.bat)
 forge.local.psd1

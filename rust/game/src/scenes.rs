@@ -62,6 +62,7 @@ pub struct Assets {
     pub font_score: GameFont,
     pub titles: crate::titles::Titles,
     pub portraits: crate::portraits::Portraits,
+    pub story: crate::story::Story,
 }
 
 /// Effetti del SID: i bit degli eventi di `paddws_sid::player::effect_of` (come `sid_events` di
@@ -263,6 +264,8 @@ pub struct App {
     /// easter egg (iniziali "RED", `challenge_ui::egg_after`): fino allo spegnimento, mai nella
     /// configurazione
     pub egg: bool,
+    /// l'attract dopo il titolo mostra la storia un giro sì e uno no (`story::Intro`): tocca a lei
+    pub story_turn: bool,
     /// partita lasciata per il menu (pausa, Esc, encoder): la voce RESUME la riprende
     pub suspended: Option<Box<Play>>,
 }
@@ -513,6 +516,8 @@ pub enum Scene {
     /// l'allarme prima di OMEGA
     Warning(Warning),
     Jukebox(Jukebox),
+    /// la storia nell'attract, dopo il titolo un giro sì e uno no
+    Story(crate::story::Intro),
 }
 
 impl Scene {
@@ -535,6 +540,7 @@ impl Scene {
             Scene::Ending(s) => s.update(app, dt),
             Scene::Warning(s) => s.update(app, dt),
             Scene::Jukebox(s) => s.update(app, dt),
+            Scene::Story(s) => s.update(app, dt),
         }
     }
 
@@ -562,7 +568,7 @@ impl Scene {
 
     fn scene_music(&self, app: &App) -> Option<Song> {
         match self {
-            Scene::Attract(_) | Scene::Scores(_) => app.cfg.game.attract_sound.then_some(Song::Title),
+            Scene::Attract(_) | Scene::Scores(_) | Scene::Story(_) => app.cfg.game.attract_sound.then_some(Song::Title),
             // il menu e le scelte che seguono suonano il titolo come l'attract: ATTRACT SOUND
             // spegne anche loro
             Scene::Menu(_) | Scene::Pick(_) | Scene::Paddles(_) | Scene::HowTo(_) => {
@@ -615,7 +621,7 @@ impl Scene {
         };
         match self {
             // nell'attract lo Start del secondo gamepad è quello del giocatore 2 (`coin_and_start`)
-            Scene::Attract(_) | Scene::Scores(_) | Scene::Demo(_) => input::pad_keys(|slot, c| match c {
+            Scene::Attract(_) | Scene::Scores(_) | Scene::Demo(_) | Scene::Story(_) => input::pad_keys(|slot, c| match c {
                 Control::A | Control::Start => Some(challenge_ui::SIDE_START[slot.min(1)]),
                 Control::Select => Some(KeyCode::Key5),
                 _ => None,
@@ -672,6 +678,7 @@ impl Scene {
             Scene::Scores(s) => s.draw(app),
             Scene::Ending(s) => s.draw(app),
             Scene::Warning(s) => s.draw(app),
+            Scene::Story(s) => s.draw(app),
             Scene::Jukebox(s) => s.draw(app),
         }
     }
@@ -683,7 +690,8 @@ impl Scene {
 pub(crate) const START_KEYS: [KeyCode; 4] = [KeyCode::Enter, KeyCode::KpEnter, KeyCode::Space, KeyCode::Key1];
 
 /// Moneta con il tasto 5 (come nei core arcade), Start per giocare se c'è credito o in Free Play.
-/// Dopo il titolo l'attract mostra la classifica di CHALLENGE, poi la demo.
+/// Dopo il titolo l'attract mostra la storia (un giro sì e uno no), la classifica di CHALLENGE,
+/// poi la demo.
 fn update_attract(attract: &mut Attract, app: &mut App, dt: f64) -> Option<Scene> {
     if input::pressed(KeyCode::Escape) {
         app.quit = true;
@@ -699,7 +707,14 @@ fn update_attract(attract: &mut Attract, app: &mut App, dt: f64) -> Option<Scene
             app.play(event);
         }
     }
-    (title && attract.phase != attract::Phase::Title).then(|| Scene::Scores(Scores::attract()))
+    (title && attract.phase != attract::Phase::Title).then(|| {
+        app.story_turn = !app.story_turn;
+        if app.story_turn {
+            Scene::Story(crate::story::Intro::new())
+        } else {
+            Scene::Scores(Scores::attract())
+        }
+    })
 }
 
 /// Gettone (tasto 5) e Start nell'attract e nella classifica: Start va al menu. Con due crediti
@@ -1826,6 +1841,9 @@ pub struct Play {
     cpus: Vec<Cpu>,
     /// demo dell'attract: niente comandi, conto alla rovescia e fine partita
     demo: bool,
+    /// demo di NEXT e della scalata: la racchetta di destra, di cui sono lo sfondo, le tribune e il
+    /// colore del campo al laser (come una partita contro quell'avversario)
+    demo_kind: Option<PaddleKind>,
     /// encoder: impostati per la partita, e posizione delle manopole (pixel dal bordo alto; con il
     /// mouse come spinner solo quella del giocatore 1)
     knobs_ready: bool,
@@ -1913,6 +1931,7 @@ impl Play {
             countdown: COUNTDOWN_TIME,
             cpus,
             demo: false,
+            demo_kind: None,
             knobs_ready: false,
             knob: None,
             challenge: None,
@@ -1995,6 +2014,7 @@ impl Play {
         };
         let mut params = Params::new(&tuning);
         let mut right_level = DEMO_DIFFICULTY;
+        let mut right = None;
         let mut game = if mode >= DemoMode::Next {
             let mut loadouts = [random_loadout(&mut rng), random_loadout(&mut rng)];
             let mut kinds = [random_kind(&mut rng), random_kind(&mut rng)];
@@ -2008,6 +2028,7 @@ impl Play {
                 kinds[1] = Some(rung.kind);
                 right_level = rung.cpu;
             }
+            right = kinds[1];
             Match::new_next_paddles(params.clone(), loadouts, kinds, app.seed)
         } else {
             Match::new(params.clone(), 2, mode == DemoMode::Evo, app.seed)
@@ -2020,6 +2041,11 @@ impl Play {
         let mut play = Self::with_match(app, game, cpus);
         play.demo = true;
         play.countdown = 0.0;
+        // NEXT e scalata come le partite vere: lo sfondo dell'avversario di destra, le tribune e il
+        // campo al laser nel suo colore (CLASSIC ed EVO restano classiche, come quando si giocano)
+        play.demo_kind = right;
+        play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
+        play.stands = play.backdrop.as_ref().map(|_| Stands::new());
         play
     }
 
@@ -2600,7 +2626,8 @@ impl Play {
                     if let Some(s) = &mut self.stands {
                         s.point(self.game.score[0] > before[0]);
                     }
-                    if !self.demo && self.glass_on(app) {
+                    // il pubblico esulta anche nella demo, se l'attract ha i suoni
+                    if (!self.demo || app.cfg.game.attract_sound) && self.glass_on(app) {
                         app.sid_music.crowd();
                     }
                     if self.game.players == 1 {
@@ -3013,8 +3040,12 @@ impl Play {
 
     /// Di chi è lo sfondo (e il colore del campo al laser): dell'avversario della scalata contro la
     /// CPU (anche OMEGA e l'allenamento), come la sua rete; nelle sfide tra due giocatori quello
-    /// dell'avversario a caso di cui suona il tema (`theme`); niente nella demo.
+    /// dell'avversario a caso di cui suona il tema (`theme`); nella demo di NEXT e della scalata
+    /// quello della racchetta di destra (`demo_kind`).
     fn backdrop_theme(&self) -> Option<Theme> {
+        if self.demo {
+            return self.demo_kind.map(Theme::Kind);
+        }
         match self.net_kind() {
             Some(kind) => Some(Theme::Kind(kind)),
             None if self.duel.is_some() && !self.demo => Some(Theme::Kind(self.theme)),

@@ -4,11 +4,12 @@
 localparam integer END_LEN0 = 210;
 localparam integer END_LEN1 = 540;
 localparam integer END_LEN2 = 540;
-localparam integer END_LEN3 = 420;
+localparam integer END_LEN3 = 810;
 localparam integer END_LEN4 = 1526;
 localparam integer END_LEN5 = 270;
-localparam integer END_TOTAL = 3506;
+localparam integer END_TOTAL = 3896;
 localparam integer END_YOU_WIN_AT = 60;
+localparam integer END_STORY_AT = 420;   // nella parte del campione: il finale del personaggio
 localparam integer END_SKIP_AFTER = 30;
 localparam integer END_BEAT = 30;   // sfilata: un avversario ogni 2 battute, il timbro alla seconda
 localparam integer END_SCORE_COUNT = 180;
