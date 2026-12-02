@@ -529,7 +529,7 @@ dependencies = [
 
 [[package]]
 name = "paddws"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 dependencies = [
  "embed-resource",
  "fontdue",
@@ -548,7 +548,7 @@ dependencies = [
 
 [[package]]
 name = "paddws-c64"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 dependencies = [
  "paddws-core",
  "paddws-sid",
@@ -556,11 +556,11 @@ dependencies = [
 
 [[package]]
 name = "paddws-core"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 
 [[package]]
 name = "paddws-mister-fw"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 dependencies = [
  "paddws-core",
  "paddws-mister-ui",
@@ -568,15 +568,15 @@ dependencies = [
 
 [[package]]
 name = "paddws-mister-ui"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 
 [[package]]
 name = "paddws-sid"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 
 [[package]]
 name = "paddws-trace"
-version = "4.8.0"
+version = "4.8.0-beta.1"
 dependencies = [
  "paddws-core",
  "paddws-mister-fw",
