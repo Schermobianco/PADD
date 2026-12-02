@@ -86,9 +86,9 @@ The spaceships, as they appear on the THE END screen of the ending:
 |---|---|---|
 | **ARCADE** | more capsules: they start every 3-4 s instead of 4-5 and two out of three go to it (if the opponent is not ARCADE); shorter pause between two power-ups; with an empty reserve a double click on USE (within 0.4 s) calls a capsule towards it right away, unless one is already on its way | shorter (0.8) |
 | **TITAN** | taller (1.2) | slower (0.8) |
-| **HAMMER** | shots leave faster (×1.25, if the ball doesn't already have a boost) | slow (0.75) |
+| **HAMMER** | shots leave faster (×1.4); with the dash that intercepts the ball the two boosts multiply (×1.5 × 1.4 = ×2.1) | slow (0.75) |
 | **TWIST** | passes three quarters of its vertical speed to the ball, up to about 60 degrees: hitting while moving gives angle; it tilts with its speed | — |
-| **BLASTER** | slightly taller (1.1) and it shoots two green laser beams from its wing guns: a magazine of 6 shots, shown by the green on the ship, which goes dark from the top with each shot (it reloads 3 s after the first shot); holding the button turns close shots into a continuous beam. The shots collect capsules, even those heading for the opponent, and when they hit the opponent's paddle they slow it to half speed for 2 s (meanwhile the paddle flashes green) | no forward dash: that button shoots |
+| **BLASTER** | slightly taller (1.1) and it shoots two green laser beams from its wing guns: a magazine of 6 shots, shown by the green on the ship, which goes dark from the top with each shot (it reloads 3 s after the first shot); holding the button turns close shots into a continuous beam. The shots collect capsules, even those heading for the opponent, and when they hit the opponent's paddle they slow it down for 3 s: a quarter of its speed for the first second, then half (meanwhile the paddle flashes green) | no forward dash: that button shoots |
 | **RUSH** | longer forward dash (×1.5), which catches the ball more often; from the forward position shots leave faster (×1.15, also with the dash that intercepts the ball) and closer to the opponent; the forward paddle is also quicker (×1.15) | shorter (0.85) |
 | **GUARDIAN** | a 5-section wall behind the paddle, one per match: each missed ball bounces off the section at the ball's height, which then disappears | shorter (0.8) |
 
@@ -254,8 +254,9 @@ every point, on the single SID.
   in the menu (on the MiSTer *Music volume: 0%*, which turns off all music); on the C64 the theme
   comes with the voice, from the cartridge.
 
-The ladder is tuned for an average player with a joystick (they almost always win the first level,
-and beat the boss about one time in four). The difficulty in the menu changes the ball speed and
+The ladder climbs gently in its first half and gets tough in the second: with a joystick on NORMAL a
+good player almost always wins the first four levels and beats the boss about one time in two. The
+difficulty in the menu changes the ball speed and
 the opponents' skill: on HARD each one plays like the next one up the ladder, on EXPERT like the one
 two places up (the GUARDIAN gets two extra levels of its own), on EASY like the one before. If you
 finish it on one coin at NORMAL, HARD and EXPERT are the real challenge; with a spinner or paddles

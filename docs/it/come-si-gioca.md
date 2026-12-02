@@ -84,9 +84,9 @@ Le astronavi, come compaiono nella schermata THE END del finale:
 |---|---|---|
 | **ARCADE** | più capsule: partono ogni 3-4 s invece di 4-5 e due su tre vanno a lui (se l'avversario non è ARCADE); pausa più breve tra due bonus; con la riserva vuota un doppio clic su USE (entro 0,4 s) chiama subito una capsula verso di sé, se non ne sta già arrivando una | più corta (0,8) |
 | **TITAN** | più alta (1,2) | più lenta (0,8) |
-| **HAMMER** | i tiri partono più veloci (×1,25, se la palla non ha già un boost) | lenta (0,75) |
+| **HAMMER** | i tiri partono più veloci (×1,4); con lo scatto che intercetta la palla i due boost si moltiplicano (×1,5 × 1,4 = ×2,1) | lenta (0,75) |
 | **TWIST** | passa alla palla tre quarti della sua velocità verticale, fino a circa 60 gradi: colpendo in movimento si dà angolo; si inclina con la velocità | — |
-| **BLASTER** | un po' più alta (1,1) e spara due fasci laser verdi dai cannoni alari: caricatore di 6 colpi, mostrato dal verde dell'astronave, che si spegne dall'alto a ogni colpo (si ricarica 3 s dopo il primo colpo); tenendo premuto il tasto i colpi vicini diventano un raggio continuo. I colpi raccolgono le capsule, anche quelle dirette all'avversario, e se prendono la racchetta avversaria la rallentano a metà per 2 s (intanto la racchetta lampeggia di verde) | niente scatto in avanti: spara con quel tasto |
+| **BLASTER** | un po' più alta (1,1) e spara due fasci laser verdi dai cannoni alari: caricatore di 6 colpi, mostrato dal verde dell'astronave, che si spegne dall'alto a ogni colpo (si ricarica 3 s dopo il primo colpo); tenendo premuto il tasto i colpi vicini diventano un raggio continuo. I colpi raccolgono le capsule, anche quelle dirette all'avversario, e se prendono la racchetta avversaria la rallentano per 3 s: il primo secondo a un quarto della velocità, poi a metà (intanto la racchetta lampeggia di verde) | niente scatto in avanti: spara con quel tasto |
 | **RUSH** | scatto in avanti più lungo (×1,5), che prende la palla più spesso; dalla posizione avanzata i tiri partono più veloci (×1,15, anche lo scatto che intercetta la palla) e più vicini all'avversario; la racchetta avanzata è anche più rapida (×1,15) | più corta (0,85) |
 | **GUARDIAN** | un muro a 5 settori dietro la racchetta, uno per partita: ogni palla mancata rimbalza sul settore all'altezza della palla, che poi sparisce | più corta (0,8) |
 
@@ -251,8 +251,8 @@ con gli applausi, sull'unico SID.
   (sul MiSTer *Music volume: 0%*, che spegne tutte le musiche); sul C64 il tema arriva con la voce,
   dalla cartuccia.
 
-La scala è tarata per un giocatore medio con il joystick (vince il primo livello quasi sempre, il
-boss circa una volta su quattro). La difficoltà del menu sposta la velocità della palla e la bravura
+La scala cresce piano nella prima metà e si fa dura nella seconda: con il joystick a NORMAL chi gioca
+bene vince quasi sempre i primi quattro livelli e batte il boss circa una volta su due. La difficoltà del menu sposta la velocità della palla e la bravura
 degli avversari: a HARD ognuno gioca come quello dopo di lui, a EXPERT come quello due posti dopo
 (il GUARDIAN ha due livelli in più tutti suoi), a EASY come quello prima. Chi la finisce con un
 gettone a NORMAL trova la sfida vera a HARD ed EXPERT; con spinner o paddle conviene comunque

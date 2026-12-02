@@ -91,6 +91,21 @@ crea il commit e il tag `vX.Y.Z`.
   muro lo chiude. Senza fischi, e su un SID solo.
 
 ### Cambiato
+- Tutte le versioni (PC, web, MiSTer, C64): **NEXT più difficile da NORMAL in su**: nella seconda
+  metà della scalata (TITAN, BLASTER, RUSH e GUARDIAN, e i livelli del GUARDIAN a HARD ed EXPERT) la
+  CPU sbaglia meno la mira, manca meno palle, reagisce prima e usa più spesso bonus e scatto. Con il
+  giocatore simulato esperto, a NORMAL il boss si batte una volta su due invece di due su tre, a HARD
+  una su tre (prima una su due), a EXPERT poco più di una su quattro (prima quasi due su cinque). La
+  prima metà della scalata non cambia; a EASY gli ultimi tre avversari, che giocano con il livello di
+  quello prima di loro, sono un po' più bravi anche loro.
+- Tutte le versioni (PC, web, MiSTer, C64): **il laser del BLASTER rallenta di più**: la racchetta
+  colpita resta stordita per un secondo a un quarto della velocità, poi va a metà per altri due (3 s
+  in tutto, prima 2 s a metà). Su PC il vecchio valore scritto in `padd_config.json` passa da solo
+  al nuovo.
+- Tutte le versioni (PC, web, MiSTer, C64): **HAMMER colpisce più forte**: i suoi tiri partono a
+  ×1,4 invece di ×1,25, e con lo scatto che intercetta la palla i due boost si moltiplicano (×2,1,
+  il tiro più forte dopo la SMASH) invece di valere solo quello dello scatto. Su PC il vecchio valore
+  scritto in `padd_config.json` passa da solo al nuovo.
 - PC, web e MiSTer: le **voci di partita** (urla delle mosse speciali, READY e GO, YOU WIN, PERFECT, il
   nome della racchetta nella scelta) le dice il secondo SID con il trucco di $D418, come il nome
   dell'avversario: musica ed effetti continuano sul primo. Una voce nuova interrompe quella in corso;
