@@ -1,4 +1,5 @@
 PADD WS - versione web (browser, telefoni e tablet Android e iOS)
+(in English: README.txt)
 
 Il gioco va aperto da un server web: con un doppio clic su index.html il browser non carica
 paddws.wasm. Il modo più semplice, con Python installato, dentro questa cartella:
