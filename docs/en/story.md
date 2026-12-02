@@ -1,9 +1,5 @@
 # The story of PADD WS
 
-PADD WS is whitescreen's paddle tournament: WS stands for *whitescreen*, the author's nickname. The
-game tells its story like a 90s arcade game: shouted rivalries, exclamation marks, "THE ULTIMATE
-TOURNAMENT!". Then the last line deflates it all with a joke.
-
 The story is on PC, in the browser, on the MiSTer and on the Commodore 64. On the C64 the
 illustrations are multicolor bitmaps, still, coming in and out by cells; the opponent card is on a
 black background (the C64 has no backdrops) and on all four cartridges these screens are
