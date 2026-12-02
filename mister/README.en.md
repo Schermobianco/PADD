@@ -59,7 +59,8 @@ reaching the ending; *Secret* is OMEGA, and until it is unlocked it changes noth
 (*Jukebox*, hidden until unlocked; with *On* the core shows only the jukebox), Free Play,
 difficulty and high-score saving. The rest is in four pages: *Graphics* (white level, scores
 upright or facing the players for a table, the opponent's background in the NEXT ladder,
-*Background* 25-100% or *Off*, and the laser field, *Laser field*), *Audio* (music and effects
+*Background* 25-100% or *Off*, the laser field, *Laser field*, and the stands with the reflection in
+the glass, *Stands & glass*), *Audio* (music and effects
 volume, attract sounds, SID 8580 or 6581), *Controls* (joystick, paddle or spinner, and spinner
 speed) and *Video* (aspect ratio and scandoubler). Scanlines and filters are the MiSTer's own.
 
@@ -120,7 +121,8 @@ To see the whole core there is the frame simulator, built with Verilator:
 .\mister\sim\frames\frames.ps1 next 1300 1400-1420
 ```
 
-It rebuilds the model only when the RTL has changed, runs at about 3.5 frames per second and saves
+It rebuilds the model only when the RTL has changed, runs at about 0.4-0.8 frames per second (the
+DDR3 is simulated cycle by cycle: start as late as you can) and saves
 PPM images in `mister/sim/frames/`. On the first frame of a match it saves a checkpoint that later
 runs start from; `-f` ignores it, `-u` makes the text upright. The most useful scenarios:
 
@@ -138,6 +140,9 @@ runs start from; `-f` ignores it, `-u` makes the text upright. The most useful s
 - `nvram`: the SD high scores and unlock with a fake `hps_io`;
 - `omega`, `jukebox`: OMEGA from the GUARDIAN's GAME OVER on HARD up to the ending, and the
   jukebox;
+- `story`, `endstory`, `card`, `unplug`: the story, jumping straight into the scene: the attract
+  intro, the ending of character `PONG_KIND`, the opponent card of level `PONG_LEVEL` and OMEGA's
+  end; `demonext`: the NEXT demo (`PONG_DEMO=2`) or the ladder one (3);
 - `win`, `perfect`, `paddle`, `spin`, `mute`, `music`: end of match, paddle and spinner, audio.
 
 The full list, with what each scenario checks, is at the top of `sim/frames/frames.cpp`.
@@ -152,7 +157,10 @@ Other test benches, slower or more specific:
   against the traces from `run.ps1`, cycle by cycle, with the timing of each tick (all of them:
   about an hour);
 - `.\mister\sim\sid\render.ps1 FOLDER [-Voice]`: songs, effects and voices of the SID as WAV
-  files, the reference for the Rust SID (`paddws-sid compare`);
+  files, the reference for the Rust SID (`paddws-sid compare`); with `-Voice` also the second SID,
+  roar and match voices (`crowd.wav`);
+- `.\mister\sim\sid\roar.ps1`: the roar's writes to the second SID's registers, the reference for
+  the Rust roar;
 - `.\mister\sim\sid\writes.ps1`: the player's writes to the SID registers, the reference for the
   Rust player and the C64 one.
 
@@ -173,7 +181,9 @@ folder given by `PADDWS_COMPILERS`.
 - `rtl/rom_cache.v`, `rtl/ddr_arb.v`, `rtl/gfx_ddr.v`: the DDR3 (loading from the `.mra`, cache of the
   firmware ROM, graphics copies).
 - `rtl/sid_scope.v`: the SID voices for the OMEGA net and the jukebox oscilloscopes.
-- `rtl/pong_sid.v` and `rtl/sid/`: music player and voices, with the SID from the MiSTer C64 core.
+- `rtl/pong_sid.v` and `rtl/sid/`: music player and voices, with the SID from the MiSTer C64 core,
+  doubled: the second one says the match voices and makes the crowd roar (`rtl/roar.v`).
+- `rtl/stands_render.v`: the stand ships with the crowd under the field and the wave.
 - `rtl/ch_nvram.v`: the SD high scores.
 - `sim/`: traces, frame simulator, test benches for the processor and the SID.
 

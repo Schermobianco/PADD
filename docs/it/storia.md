@@ -52,6 +52,11 @@ una copia costruita da OMEGA: «OMEGA MADE A COPY OF YOU! / IT EVEN COPIED YOUR 
   camere stagne: il suo rack finisce alla deriva nello spazio («OMEGA ALSO RAN THE AIRLOCKS! /
   NOBODY READ THE MANUAL.»).
 
+| | | |
+|---|---|---|
+| ![Introduzione: il campo di vetro nello spazio](../screenshots/story-intro.png) | ![Scheda dell'avversario: BLASTER](../screenshots/story-card.png) | ![Finale di HAMMER](../screenshots/story-ending.png) |
+| L'introduzione nell'attract | La scheda di BLASTER prima dello schermo VS | Il finale di HAMMER |
+
 ## I finali
 
 | | |

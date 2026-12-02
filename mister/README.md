@@ -61,8 +61,8 @@ sbloccato arrivando al finale; *Secret* è OMEGA, e finché non è sbloccato non
 jukebox (*Jukebox*, nascosto finché non è sbloccato; con *On* il core mostra solo il jukebox),
 Free Play, la difficoltà e il salvataggio della classifica. Il resto è in quattro pagine:
 *Graphics* (luminosità del bianco, punteggi dritti o rivolti ai giocatori per il tavolo, sfondo
-dell'avversario nella scalata di NEXT, *Background* 25-100% o *Off*, e campo al laser, *Laser
-field*), *Audio* (volumi di musica ed effetti, suoni dell'attract, SID 8580 o 6581), *Controls*
+dell'avversario nella scalata di NEXT, *Background* 25-100% o *Off*, campo al laser, *Laser
+field*, e tribune col riflesso nel vetro, *Stands & glass*), *Audio* (volumi di musica ed effetti, suoni dell'attract, SID 8580 o 6581), *Controls*
 (joystick, paddle o spinner, e la velocità dello spinner) e *Video* (proporzioni e scandoubler).
 Scanline e filtri sono quelli del MiSTer.
 
@@ -122,7 +122,8 @@ Per vedere il core completo c'è il simulatore dei frame, con Verilator:
 .\mister\sim\frames\frames.ps1 next 1300 1400-1420
 ```
 
-Ricompila il modello solo se l'RTL è cambiato, va a circa 3,5 frame al secondo e salva le immagini
+Ricompila il modello solo se l'RTL è cambiato, va a circa 0,4-0,8 frame al secondo (la DDR3 è
+simulata ciclo per ciclo: conviene partire il più avanti possibile) e salva le immagini
 PPM in `mister/sim/frames/`. Al primo frame di partita salva un checkpoint, da cui ripartono le
 esecuzioni seguenti; `-f` lo ignora, `-u` mette le scritte dritte. Gli scenari più utili:
 
@@ -139,6 +140,9 @@ esecuzioni seguenti; `-f` lo ignora, `-u` mette le scritte dritte. Gli scenari p
 - `duelstart`: la sfida subito dall'attract, con due crediti e lo Start del giocatore 2;
 - `nvram`: la classifica e lo sblocco sulla SD con un `hps_io` finto;
 - `omega`, `jukebox`: OMEGA dal GAME OVER del GUARDIAN a HARD fino al finale, e il jukebox;
+- `story`, `endstory`, `card`, `unplug`: la storia, entrando subito nella scena: l'introduzione
+  dell'attract, il finale del personaggio `PONG_KIND`, la scheda dell'avversario del livello
+  `PONG_LEVEL` e la fine di OMEGA; `demonext`: la demo di NEXT (`PONG_DEMO=2`) o della scalata (3);
 - `win`, `perfect`, `paddle`, `spin`, `mute`, `music`: fine partita, paddle e spinner, audio.
 
 L'elenco completo, con quello che ogni scenario controlla, è in testa a `sim/frames/frames.cpp`.
@@ -152,7 +156,10 @@ Altri banchi di prova, più lenti o più specifici:
 - `.\mister\sim\rv\rv.ps1 [-Traces trace,...] [-Ticks N]`: il VexRiscv vero con il firmware contro
   le tracce di `run.ps1`, ciclo per ciclo, con i tempi di ogni tick (tutte: circa un'ora);
 - `.\mister\sim\sid\render.ps1 CARTELLA [-Voice]`: canzoni, effetti e voci del SID in WAV, i
-  riferimenti del SID Rust (`paddws-sid compare`);
+  riferimenti del SID Rust (`paddws-sid compare`); con `-Voice` anche il secondo SID, boato e voci
+  di partita (`crowd.wav`);
+- `.\mister\sim\sid\roar.ps1`: le scritture del boato nei registri del secondo SID, il riferimento
+  del boato Rust;
 - `.\mister\sim\sid\writes.ps1`: le scritture del player nei registri del SID, il riferimento del
   player Rust e di quello del C64.
 
@@ -173,7 +180,9 @@ indicata da `PADDWS_COMPILERS`.
 - `rtl/rom_cache.v`, `rtl/ddr_arb.v`, `rtl/gfx_ddr.v`: la DDR3 (caricamento dal `.mra`, cache della
   ROM del firmware, copie della grafica).
 - `rtl/sid_scope.v`: le voci del SID per la rete di OMEGA e gli oscilloscopi del jukebox.
-- `rtl/pong_sid.v` e `rtl/sid/`: player musicale e voci, con il SID del core C64 del MiSTer.
+- `rtl/pong_sid.v` e `rtl/sid/`: player musicale e voci, con il SID del core C64 del MiSTer, in
+  doppio: il secondo dice le voci di partita e fa il boato del pubblico (`rtl/roar.v`).
+- `rtl/stands_render.v`: le navi tribuna col pubblico sotto il campo e la ola.
 - `rtl/ch_nvram.v`: la classifica sulla SD.
 - `sim/`: tracce, simulatore dei frame, banchi di prova del processore e del SID.
 

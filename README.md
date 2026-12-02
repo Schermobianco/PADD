@@ -16,7 +16,9 @@ la stessa identica partita.
 <p align="center"><img src="docs/badges/powered-by-sid.svg" alt="Powered by SID 6581 / 8580" width="250"></p>
 
 Musica, effetti e voci escono da un SID, il chip sonoro del Commodore 64: quello vero sul C64,
-quello del core C64 sul MiSTer e un SID scritto in Rust su PC, Raspberry e web.
+quello del core C64 sul MiSTer e un SID scritto in Rust su PC, Raspberry e web. Su PC, Raspberry,
+web e MiSTer c'è anche un secondo SID, come nei C64 con due chip, per le voci della partita e il
+boato del pubblico.
 
 ## Gioca subito
 
@@ -32,11 +34,13 @@ rete: **<https://schermobianco.github.io/PaddWS/install.html>**.
 | ![Titolo dell'attract con NEXT, con il filtro CRT](docs/screenshots/attract-crt.jpg) | ![NEXT: scelta della racchetta con i personaggi](docs/screenshots/next-paddles.png) |
 | Titolo dell'attract con NEXT, con il filtro CRT | NEXT: scelta della racchetta, con i personaggi |
 | ![NEXT: lo schermo VS della scalata](docs/screenshots/challenge-intro.png) | ![NEXT: BLASTER contro GUARDIAN nella scalata](docs/screenshots/next-kinds.png) |
-| La scalata: lo schermo VS prima di ogni avversario | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni e il campo blu |
-| ![La scalata: lo sfondo dell'avversario e il campo al laser](docs/screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](docs/screenshots/laser-field.png) |
-| La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER) e il campo nel suo colore | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| La scalata: lo schermo VS prima di ogni avversario | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni, il campo blu e le tribune |
+| ![La scalata: lo sfondo dell'avversario, il campo al laser e le tribune](docs/screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](docs/screenshots/laser-field.png) |
+| La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER), il campo nel suo colore e le navi tribuna col pubblico sotto il vetro | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| ![La storia: l'introduzione nell'attract](docs/screenshots/story-intro.png) | ![La storia: la scheda dell'avversario prima del VS](docs/screenshots/story-card.png) |
+| La storia: l'introduzione nell'attract, il campo di vetro nello spazio | La storia: la scheda dell'avversario prima dello schermo VS (BLASTER) |
 | ![Core MiSTer: titolo](docs/screenshots/mister-title.png) | ![Core MiSTer: la scalata con lo sfondo e il campo al laser](docs/screenshots/mister-game.png) |
-| Core MiSTer a 320×240: titolo dopo il gettone | Core MiSTer: la scalata con lo sfondo dell'avversario e il campo al laser (ARCADE) |
+| Core MiSTer a 320×240: titolo dopo il gettone | Core MiSTer: la scalata con lo sfondo dell'avversario, il campo al laser e le tribune (ARCADE) |
 | ![Commodore 64, cartuccia verticale: lo schermo VS](docs/screenshots/c64-vertical-challenge.png) | ![Commodore 64, cartuccia orizzontale: lo schermo VS](docs/screenshots/c64-challenge.png) |
 | Commodore 64, cartuccia verticale (campo girato): lo schermo VS della scalata | Commodore 64, cartuccia orizzontale: lo schermo VS della scalata |
 | ![Commodore 64, cartuccia verticale: partita NEXT](docs/screenshots/c64-vertical-next.png) | ![Commodore 64, cartuccia orizzontale: partita NEXT](docs/screenshots/c64-next.png) |
@@ -56,7 +60,10 @@ Altre schermate in [Come si gioca](docs/it/come-si-gioca.md#schermate).
   con una sequenza di comandi;
 - finita la scalata si sblocca l'allenamento contro l'avversario che si vuole;
 - chi la finisce a HARD o EXPERT senza continue trova OMEGA, il boss segreto che diventa tutti
-  gli altri, e battendolo sblocca il jukebox con i temi del gioco.
+  gli altri, e battendolo sblocca il jukebox con i temi del gioco;
+- c'è una storia, raccontata come negli arcade anni '90: il torneo su una lastra di vetro nello
+  spazio diretto da OMEGA, la scheda di ogni avversario e il finale del proprio personaggio
+  ([La storia](docs/it/storia.md)).
 
 Ci sono anche **CLASSIC**, il Pong di sempre (in due, contro la CPU o da soli contro un muro), ed
 **EVO**, in due o contro la CPU, dove la palla colpita al centro della racchetta si potenzia e lo
@@ -116,6 +123,7 @@ nelle release): parte nel gioco in circa 8 secondi e si spegne togliendo la corr
 
 - [Come si gioca](docs/it/come-si-gioca.md): modalità, bonus, racchette, mosse speciali, la scalata di NEXT,
   suono, comandi di ogni versione.
+- [La storia](docs/it/storia.md): l'ambientazione, i personaggi, le loro frasi e i finali.
 - [Configurazione](docs/it/configurazione.md): `padd_config.json`, difficoltà, parametri di NEXT,
   cabinato Raspberry Pi.
 - [Sviluppo](docs/it/sviluppo.md): struttura, compilazione, test e verifiche, release.

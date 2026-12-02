@@ -58,7 +58,7 @@ destra; chi gioca da solo con un gamepad lo usa da qualunque lato. La tastiera r
 ```
 core/       paddws-core: logica no_std, solo interi (Q16.16), tick a 240 Hz; il modello di riferimento
 game/       paddws: il gioco, con macroquad (web/ è la sua pagina per il browser)
-sid/        paddws-sid: SID e player della musica in tempo reale; strumento render | compare | bench
+sid/        paddws-sid: i due SID, il player della musica e il boato in tempo reale; strumento render | compare | crowd | bench
 trace/      paddws-trace: parametri e tracce per il MiSTer, statistiche tra CPU e umani simulati
 c64/        paddws-c64: banco di prova del C64, esegue il 6502 e lo confronta con il core
 mister-fw/  firmware RISC-V del core MiSTer (tools/gen_mister_fw.py) e il suo banco di prova paddws-fw-sim

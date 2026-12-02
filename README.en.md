@@ -16,7 +16,9 @@ everywhere it plays exactly the same match.
 <p align="center"><img src="docs/badges/powered-by-sid.svg" alt="Powered by SID 6581 / 8580" width="250"></p>
 
 Music, sound effects and voices come from a SID, the Commodore 64 sound chip: the real one on the
-C64, the one from the C64 core on the MiSTer and a SID written in Rust on PC, Raspberry and web.
+C64, the one from the C64 core on the MiSTer and a SID written in Rust on PC, Raspberry and web. On
+PC, Raspberry, web and MiSTer there is also a second SID, like a C64 with two chips, for the match
+voices and the roar of the crowd.
 
 ## Play now
 
@@ -32,11 +34,13 @@ works offline: **<https://schermobianco.github.io/PaddWS/install.html>**.
 | ![Attract mode title with NEXT, with the CRT filter](docs/screenshots/attract-crt.jpg) | ![NEXT: paddle pick with the characters](docs/screenshots/next-paddles.png) |
 | Attract mode title with NEXT, with the CRT filter | NEXT: paddle pick, with the characters |
 | ![NEXT: the ladder's VS screen](docs/screenshots/challenge-intro.png) | ![NEXT: BLASTER against GUARDIAN in the ladder](docs/screenshots/next-kinds.png) |
-| The ladder: the VS screen before each opponent | The ladder: BLASTER against GUARDIAN, with the hexagon shield and the blue field |
-| ![The ladder: the opponent's background and the laser field](docs/screenshots/challenge-backdrop.png) | ![The laser field being composed during the countdown](docs/screenshots/laser-field.png) |
-| The ladder: the opponent's background (HAMMER's asteroids) and the field in its colour | The laser field: during the countdown the pen draws the centre line (BLASTER's fleet) |
+| The ladder: the VS screen before each opponent | The ladder: BLASTER against GUARDIAN, with the hexagon shield, the blue field and the stands |
+| ![The ladder: the opponent's background, the laser field and the stands](docs/screenshots/challenge-backdrop.png) | ![The laser field being composed during the countdown](docs/screenshots/laser-field.png) |
+| The ladder: the opponent's background (HAMMER's asteroids), the field in its colour and the stand ships with the crowd under the glass | The laser field: during the countdown the pen draws the centre line (BLASTER's fleet) |
+| ![The story: the introduction in the attract mode](docs/screenshots/story-intro.png) | ![The story: the opponent card before the VS screen](docs/screenshots/story-card.png) |
+| The story: the introduction in the attract mode, the glass field in space | The story: the opponent card before the VS screen (BLASTER) |
 | ![MiSTer core: title](docs/screenshots/mister-title.png) | ![MiSTer core: the ladder with the background and the laser field](docs/screenshots/mister-game.png) |
-| MiSTer core at 320×240: title after the coin | MiSTer core: the ladder with the opponent's background and the laser field (ARCADE) |
+| MiSTer core at 320×240: title after the coin | MiSTer core: the ladder with the opponent's background, the laser field and the stands (ARCADE) |
 | ![Commodore 64, vertical cartridge: the VS screen](docs/screenshots/c64-vertical-challenge.png) | ![Commodore 64, horizontal cartridge: the VS screen](docs/screenshots/c64-challenge.png) |
 | Commodore 64, vertical cartridge (rotated field): the ladder's VS screen | Commodore 64, horizontal cartridge: the ladder's VS screen |
 | ![Commodore 64, vertical cartridge: NEXT match](docs/screenshots/c64-vertical-next.png) | ![Commodore 64, horizontal cartridge: NEXT match](docs/screenshots/c64-next.png) |
@@ -56,7 +60,9 @@ More screenshots in [How to play](docs/en/how-to-play.md#screenshots).
   performed with a sequence of inputs;
 - finishing the ladder unlocks training against the opponent of your choice;
 - finish it on HARD or EXPERT without continues and you meet OMEGA, the secret boss that becomes
-  all the others; beating it unlocks the jukebox with the game's themes.
+  all the others; beating it unlocks the jukebox with the game's themes;
+- there is a story, told like in a 90s arcade game: the tournament on a glass plate in space run by
+  OMEGA, a card for each opponent and the ending of your own character ([The story](docs/en/story.md)).
 
 There are also **CLASSIC**, good old Pong (two players, against the CPU or alone against a wall),
 and **EVO**, for two players or against the CPU, where a ball hit with the centre of the paddle
@@ -117,6 +123,7 @@ switched off by pulling the plug.
 
 - [How to play](docs/en/how-to-play.md): modes, power-ups, paddles, special moves, the NEXT ladder,
   sound, controls for every version.
+- [The story](docs/en/story.md): the setting, the characters, their lines and the endings.
 - [Configuration](docs/en/configuration.md): `padd_config.json`, difficulty, NEXT parameters,
   Raspberry Pi cabinet.
 - [Development](docs/en/development.md): structure, building, tests and checks, releases.

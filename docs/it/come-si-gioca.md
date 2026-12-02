@@ -86,7 +86,7 @@ Le astronavi, come compaiono nella schermata THE END del finale:
 | **TITAN** | più alta (1,2) | più lenta (0,8) |
 | **HAMMER** | i tiri partono più veloci (×1,25, se la palla non ha già un boost) | lenta (0,75) |
 | **TWIST** | passa alla palla tre quarti della sua velocità verticale, fino a circa 60 gradi: colpendo in movimento si dà angolo; si inclina con la velocità | — |
-| **BLASTER** | un po' più alta (1,1) e spara due fasci laser verdi dai cannoni alari: caricatore di 6 colpi, mostrato dal verde dell'astronave, che si spegne dall'alto a ogni colpo (si ricarica 3 s dopo il primo colpo); tenendo premuto il tasto i colpi vicini diventano un raggio continuo. I colpi raccolgono le capsule, anche quelle dirette all'avversario, e se prendono la racchetta avversaria la rallentano a metà per 2 s (intorno un alone verde; sul C64 la racchetta lampeggia di verde) | niente scatto in avanti: spara con quel tasto |
+| **BLASTER** | un po' più alta (1,1) e spara due fasci laser verdi dai cannoni alari: caricatore di 6 colpi, mostrato dal verde dell'astronave, che si spegne dall'alto a ogni colpo (si ricarica 3 s dopo il primo colpo); tenendo premuto il tasto i colpi vicini diventano un raggio continuo. I colpi raccolgono le capsule, anche quelle dirette all'avversario, e se prendono la racchetta avversaria la rallentano a metà per 2 s (intanto la racchetta lampeggia di verde) | niente scatto in avanti: spara con quel tasto |
 | **RUSH** | scatto in avanti più lungo (×1,5), che prende la palla più spesso; dalla posizione avanzata i tiri partono più veloci (×1,15, anche lo scatto che intercetta la palla) e più vicini all'avversario; la racchetta avanzata è anche più rapida (×1,15) | più corta (0,85) |
 | **GUARDIAN** | un muro a 5 settori dietro la racchetta, uno per partita: ogni palla mancata rimbalza sul settore all'altezza della palla, che poi sparisce | più corta (0,8) |
 
@@ -411,10 +411,14 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | demo nell'attract | modalità scelta | modalità scelta | — | — |
 | musiche del SID | SID in Rust | SID del core C64 | SID vero | — |
 | voci "da SID" | ✓ | ✓ | nome dell'avversario, READY?, GO!, YOU WIN! e PERFECT! | — |
+| secondo SID (voci di partita e boato) | ✓ | ✓ | — (un SID solo) | — |
 | filtro CRT | ✓ | uscita a 15 kHz | — | ✓ |
 | ZOOM (pallina e racchette più spesse) | ✓ | — | — | — |
 | sfondi degli avversari | ✓ | ✓ | — | — |
 | campo al laser | ✓ | ✓ | ✓ (senza penna) | — |
+| tribune e vetro | ✓ | ✓ | — | — |
+| boato del pubblico | ✓ | ✓ | ✓ (sulla voce 3, in NEXT) | — |
+| la storia | ✓ | ✓ | ✓ (illustrazioni a celle) | — |
 | controlli | tastiera, gamepad, mouse, encoder, touch | joystick, paddle, spinner | joystick, paddle | tastiera, encoder |
 
 ## Schermate
@@ -428,17 +432,19 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | ![NEXT: presentazione delle mosse speciali](../screenshots/next-howto.png) | ![NEXT: STRAIGHT SHOT in volo](../screenshots/next-supers.png) |
 | NEXT: HOW TO PLAY, le mosse speciali prima della partita | NEXT: barre delle mosse accanto alle riserve, STRAIGHT SHOT in volo |
 | ![NEXT: scelta della racchetta con i personaggi](../screenshots/next-paddles.png) | ![NEXT: BLASTER contro GUARDIAN nella scalata](../screenshots/next-kinds.png) |
-| NEXT: scelta della racchetta, con i personaggi | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni e il campo blu |
+| NEXT: scelta della racchetta, con i personaggi | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni, il campo blu e le tribune |
 | ![NEXT: lo schermo VS della scalata](../screenshots/challenge-intro.png) | ![NEXT: nuovo sfidante](../screenshots/challenge-challenger.png) |
 | NEXT: lo schermo VS prima dell'ultimo avversario, GUARDIAN | NEXT: entra un secondo giocatore |
-| ![La scalata: lo sfondo dell'avversario e il campo al laser](../screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](../screenshots/laser-field.png) |
-| La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER) e il campo nel suo colore | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| ![La scalata: lo sfondo dell'avversario, il campo al laser e le tribune](../screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](../screenshots/laser-field.png) |
+| La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER), il campo nel suo colore e le navi tribuna col pubblico sotto il vetro | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| ![La storia: l'introduzione nell'attract](../screenshots/story-intro.png) | ![La storia: la scheda dell'avversario prima del VS](../screenshots/story-card.png) |
+| La storia: l'introduzione nell'attract, il campo di vetro nello spazio ([La storia](storia.md)) | La storia: la scheda dell'avversario prima dello schermo VS (BLASTER) |
 | ![Finale: la sfilata degli avversari battuti](../screenshots/ending-parade.png) | ![Finale: l'astronave del campione salta nell'iperspazio](../screenshots/ending-warp.png) |
 | Finale della scalata: gli avversari battuti, timbrati DEFEATED | Finale: tra i fuochi l'astronave del campione salta nell'iperspazio |
 | ![Finale: THE END con l'astronave del campione](../screenshots/ending-the-end.png) | ![Core MiSTer: titolo](../screenshots/mister-title.png) |
 | Finale: THE END con l'illustrazione dell'astronave | Core MiSTer a 320×240: titolo dopo il gettone |
 | ![Core MiSTer: scelta della racchetta](../screenshots/mister-pick.png) | ![Core MiSTer: la scalata con lo sfondo e il campo al laser](../screenshots/mister-game.png) |
-| Core MiSTer: scelta della racchetta, con i personaggi | Core MiSTer: la scalata con lo sfondo dell'avversario e il campo al laser (ARCADE) |
+| Core MiSTer: scelta della racchetta, con i personaggi | Core MiSTer: la scalata con lo sfondo dell'avversario, il campo al laser e le tribune (ARCADE) |
 | ![Commodore 64: titolo](../screenshots/c64-title.png) | ![Commodore 64: scelta dei bonus](../screenshots/c64-pick.png) |
 | Commodore 64: titolo in Free Play (uguale nelle due cartucce) | Commodore 64: scelta dei bonus (la CPU ha già scelto; uguale nelle due cartucce) |
 | ![Commodore 64, cartuccia verticale: scelta della racchetta](../screenshots/c64-vertical-paddles.png) | ![Commodore 64, cartuccia orizzontale: scelta della racchetta](../screenshots/c64-paddles.png) |

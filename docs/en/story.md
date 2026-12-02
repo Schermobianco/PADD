@@ -52,6 +52,11 @@ by OMEGA: "OMEGA MADE A COPY OF YOU! / IT EVEN COPIED YOUR BAD HABITS."
   FALLEN! / TIME FOR A REBOOT! UNPLUG IT!"). Nobody knew OMEGA also ran the airlocks: its rack ends
   up drifting in space ("OMEGA ALSO RAN THE AIRLOCKS! / NOBODY READ THE MANUAL.").
 
+| | | |
+|---|---|---|
+| ![Intro: the glass field in space](../screenshots/story-intro.png) | ![Opponent card: BLASTER](../screenshots/story-card.png) | ![HAMMER's ending](../screenshots/story-ending.png) |
+| The intro in the attract mode | BLASTER's card before the VS screen | HAMMER's ending |
+
 ## The endings
 
 | | |

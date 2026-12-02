@@ -88,7 +88,7 @@ The spaceships, as they appear on the THE END screen of the ending:
 | **TITAN** | taller (1.2) | slower (0.8) |
 | **HAMMER** | shots leave faster (×1.25, if the ball doesn't already have a boost) | slow (0.75) |
 | **TWIST** | passes three quarters of its vertical speed to the ball, up to about 60 degrees: hitting while moving gives angle; it tilts with its speed | — |
-| **BLASTER** | slightly taller (1.1) and it shoots two green laser beams from its wing guns: a magazine of 6 shots, shown by the green on the ship, which goes dark from the top with each shot (it reloads 3 s after the first shot); holding the button turns close shots into a continuous beam. The shots collect capsules, even those heading for the opponent, and when they hit the opponent's paddle they slow it to half speed for 2 s (a green glow around it; on the C64 the paddle flashes green) | no forward dash: that button shoots |
+| **BLASTER** | slightly taller (1.1) and it shoots two green laser beams from its wing guns: a magazine of 6 shots, shown by the green on the ship, which goes dark from the top with each shot (it reloads 3 s after the first shot); holding the button turns close shots into a continuous beam. The shots collect capsules, even those heading for the opponent, and when they hit the opponent's paddle they slow it to half speed for 2 s (meanwhile the paddle flashes green) | no forward dash: that button shoots |
 | **RUSH** | longer forward dash (×1.5), which catches the ball more often; from the forward position shots leave faster (×1.15, also with the dash that intercepts the ball) and closer to the opponent; the forward paddle is also quicker (×1.15) | shorter (0.85) |
 | **GUARDIAN** | a 5-section wall behind the paddle, one per match: each missed ball bounces off the section at the ball's height, which then disappears | shorter (0.8) |
 
@@ -419,10 +419,14 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | attract mode demo | chosen mode | chosen mode | — | — |
 | SID music | SID in Rust | SID of the C64 core | real SID | — |
 | "SID-style" voices | ✓ | ✓ | opponent's name, READY?, GO!, YOU WIN! and PERFECT! | — |
+| second SID (match voices and roar) | ✓ | ✓ | — (one SID only) | — |
 | CRT filter | ✓ | 15 kHz output | — | ✓ |
 | ZOOM (thicker ball and paddles) | ✓ | — | — | — |
 | opponent backgrounds | ✓ | ✓ | — | — |
 | laser field | ✓ | ✓ | ✓ (no pen) | — |
+| stands and glass | ✓ | ✓ | — | — |
+| crowd roar | ✓ | ✓ | ✓ (on voice 3, in NEXT) | — |
+| the story | ✓ | ✓ | ✓ (illustrations by cells) | — |
 | controls | keyboard, gamepad, mouse, encoder, touch | joystick, paddle, spinner | joystick, paddle | keyboard, encoder |
 
 ## Screenshots
@@ -436,17 +440,19 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | ![NEXT: special moves introduction](../screenshots/next-howto.png) | ![NEXT: STRAIGHT SHOT in flight](../screenshots/next-supers.png) |
 | NEXT: HOW TO PLAY, the special moves before the match | NEXT: move meters next to the reserves, STRAIGHT SHOT in flight |
 | ![NEXT: paddle pick with the characters](../screenshots/next-paddles.png) | ![NEXT: BLASTER against GUARDIAN in the ladder](../screenshots/next-kinds.png) |
-| NEXT: paddle pick, with the characters | The ladder: BLASTER against GUARDIAN, with the hexagon shield and the blue field |
+| NEXT: paddle pick, with the characters | The ladder: BLASTER against GUARDIAN, with the hexagon shield, the blue field and the stands |
 | ![NEXT: the ladder's VS screen](../screenshots/challenge-intro.png) | ![NEXT: new challenger](../screenshots/challenge-challenger.png) |
 | NEXT: the VS screen before the last opponent, GUARDIAN | NEXT: a second player joins in |
-| ![The ladder: the opponent's background and the laser field](../screenshots/challenge-backdrop.png) | ![The laser field being composed during the countdown](../screenshots/laser-field.png) |
-| The ladder: the opponent's background (HAMMER's asteroids) and the field in its colour | The laser field: during the countdown the pen draws the centre line (BLASTER's fleet) |
+| ![The ladder: the opponent's background, the laser field and the stands](../screenshots/challenge-backdrop.png) | ![The laser field being composed during the countdown](../screenshots/laser-field.png) |
+| The ladder: the opponent's background (HAMMER's asteroids), the field in its colour and the stand ships with the crowd under the glass | The laser field: during the countdown the pen draws the centre line (BLASTER's fleet) |
+| ![The story: the introduction in the attract mode](../screenshots/story-intro.png) | ![The story: the opponent card before the VS screen](../screenshots/story-card.png) |
+| The story: the introduction in the attract mode, the glass field in space ([The story](story.md)) | The story: the opponent card before the VS screen (BLASTER) |
 | ![Ending: the parade of the beaten opponents](../screenshots/ending-parade.png) | ![Ending: the champion's spaceship jumps into hyperspace](../screenshots/ending-warp.png) |
 | Ladder ending: the beaten opponents, stamped DEFEATED | Ending: among the fireworks the champion's spaceship jumps into hyperspace |
 | ![Ending: THE END with the champion's spaceship](../screenshots/ending-the-end.png) | ![MiSTer core: title](../screenshots/mister-title.png) |
 | Ending: THE END with the spaceship's illustration | MiSTer core at 320×240: title after the coin |
 | ![MiSTer core: paddle pick](../screenshots/mister-pick.png) | ![MiSTer core: the ladder with the background and the laser field](../screenshots/mister-game.png) |
-| MiSTer core: paddle pick, with the characters | MiSTer core: the ladder with the opponent's background and the laser field (ARCADE) |
+| MiSTer core: paddle pick, with the characters | MiSTer core: the ladder with the opponent's background, the laser field and the stands (ARCADE) |
 | ![Commodore 64: title](../screenshots/c64-title.png) | ![Commodore 64: power-up pick](../screenshots/c64-pick.png) |
 | Commodore 64: title in Free Play (the same on both cartridges) | Commodore 64: power-up pick (the CPU has already picked; the same on both cartridges) |
 | ![Commodore 64, vertical cartridge: paddle pick](../screenshots/c64-vertical-paddles.png) | ![Commodore 64, horizontal cartridge: paddle pick](../screenshots/c64-paddles.png) |

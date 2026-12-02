@@ -58,7 +58,7 @@ to the right one; playing alone with one gamepad, it works from either side. The
 ```
 core/       paddws-core: no_std logic, integers only (Q16.16), 240 Hz tick; the reference model
 game/       paddws: the game, built on macroquad (web/ is its browser page)
-sid/        paddws-sid: SID and music player in real time; render | compare | bench tool
+sid/        paddws-sid: the two SIDs, music player and crowd roar in real time; render | compare | crowd | bench tool
 trace/      paddws-trace: MiSTer parameters and traces, statistics for CPU and simulated players
 c64/        paddws-c64: C64 test bench, runs the 6502 code and compares it with the core
 mister-fw/  RISC-V firmware of the MiSTer core (tools/gen_mister_fw.py) and its test bench paddws-fw-sim
