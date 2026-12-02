@@ -57,7 +57,7 @@ crea il commit e il tag `vX.Y.Z`.
 - PC, web e MiSTer, **secondo SID**: un altro chip accanto a quello della musica (nel core il
   `sid_top` in doppio, con il filtro a turni), per il pubblico e le voci di partita.
 - PC, web e MiSTer, **boato del pubblico** a ogni punto con le tribune accese, suonato dalle tre voci
-  del secondo SID: un muro di voci (rumore nel passa-banda, che respira), applausi a raffiche e
+  del secondo SID: un muro di voci (rumore nel passa-banda, con il taglio che si sposta piano), applausi a raffiche e
   qualche fischio che sale e scivola giù, al volume degli effetti. Stesse scritture nei registri su
   PC (`paddws-sid`, roar.rs) e MiSTer (`roar.v`). C'è anche nelle demo di NEXT e della scalata, se
   l'attract ha i suoni.
@@ -87,7 +87,7 @@ crea il commit e il tag `vX.Y.Z`.
   frame al secondo anche sull'NTSC. Dati e codice nei banchi 46-62 della cartuccia
   (`tools/gen_c64_story.py`, `assets/story/c64/`).
 - C64, **boato del pubblico** in tutte le partite NEXT: a ogni punto, finito l'effetto del punto, la
-  voce 3 del SID fa il rumore della folla, con la frequenza che respira e gli applausi; un colpo o un
+  voce 3 del SID fa il rumore della folla, con la frequenza che sale e scende piano e gli applausi; un colpo o un
   muro lo chiude. Senza fischi, e su un SID solo.
 
 ### Cambiato
