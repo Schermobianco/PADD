@@ -17,7 +17,9 @@
 At power-on the attract mode starts: self-test and the title (PADD, stripes and WS still from the first instant, with NEXT being written
 under it in the NEXT game type) with the ball bouncing off everything that is black, the high-score table and a demo match, CPU against CPU, in the chosen
 mode (in the menu on PC, in the OSD on the MiSTer; not on the C64), with the mode name in the
-middle. In NEXT you see the opponent of a random level of the ladder.
+middle. In NEXT you see the opponent of a random level of the ladder. On PC, in the browser and on
+the MiSTer, every other cycle, the title is followed by the story intro (see
+[The story of PADD WS](story.md)).
 
 With a coin, or in Free Play, Start opens the menu (on the MiSTer it starts the match right away
 with the OSD options); each match costs one credit, even with two players. The match begins after a
@@ -138,8 +140,8 @@ MAX; when a RISING STRIKE rises, the CPU needs its reaction time to notice, just
 On the C64 the fire that ends the quarter-circle uses the move if it can start, otherwise the
 selected power-up (the dash is the joystick towards the opponent); with paddles there are no
 gestures and there is no HOW TO PLAY screen. The meter, the icon of
-the armed move, the "P1 MAX STRAIGHT SHOT!" caption and the sounds are there, the shouted voices are
-not (see [c64/README.en.md](../../c64/README.en.md)).
+the armed move and the sounds are there; the move's caption only shows when it starts (its name, in
+yellow, in the shooter's half), the shouted voices are not (see [c64/README.en.md](../../c64/README.en.md)).
 
 ## NEXT: the ladder
 
@@ -149,7 +151,10 @@ different paddle type for each level, its 3 power-ups and an ever stronger CPU, 
 the first level to the GUARDIAN of the final boss. Each opponent makes its own entrance, showing off
 what it can do (the ARCADE catches a volley of capsules, the TITAN grows out of the floor, the
 BLASTER lights up its name by shooting it, the GUARDIAN builds its wall...; on the C64 the same
-entrances in characters, simpler). Matches are NEXT, to 5 points.
+entrances in characters, simpler). Matches are NEXT, to 5 points. On PC, in the browser and on
+the MiSTer the VS screen is preceded by the opponent card: their sky, portrait, job and home and
+their line, typed one letter at a time (Start skips it). The characters' story is in
+[The story of PADD WS](story.md).
 
 On PC, in the browser and on the MiSTer every opponent has its own background, in its colour and always dark and
 slow so that ball and paddles stay readable: scrolling stars (ARCADE), a spiral galaxy (TWIST),
@@ -169,6 +174,8 @@ On PC and in the browser with **STANDS & GLASS** on, on the MiSTer with *Stands 
 (and a background), the field is a glass plate in space: centre line, paddles, ball and scores are
 reflected in it, dark and dithered. Below, along the bottom edge, two stand ships full of spectators
 float in space, kept in place by small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's side.
+On the C64 there are no stands, but in NEXT matches the crowd can be heard: a roar with applause at
+every point, on the single SID.
 
 - **Arcade scoring**: hits, successful dashes, SUPERs and points scored, with a multiplier that
   rises in long rallies (up to ×8); for each level won a prize, plus a double prize for a perfect
@@ -204,7 +211,9 @@ float in space, kept in place by small manoeuvring thrusters; at every point the
   dark), the final score with the champion's prize
   (the win of the last level, plus the perfect match), "YOU ARE THE PADD WS CHAMPION" with
   fireworks, through which the champion's spaceship flies, slows down, charges and jumps into
-  hyperspace, the credits and THE END with the illustration of its spaceship, in about a minute, with its own music; then the initials.
+  hyperspace, the ending of the chosen character (an illustration and two or three lines, on PC,
+  in the browser and on the MiSTer), the credits and THE END with the illustration of its
+  spaceship, in about a minute, with its own music; then the initials.
   Start skips it. The voice "YOU WIN!" is also heard at every match won against the CPU. If the
   winner didn't let the opponent score a single point, PERFECT replaces YOU WIN (or GAME OVER, with
   two players), shouted by the voice.
@@ -215,9 +224,9 @@ float in space, kept in place by small manoeuvring thrusters; at every point the
   the name of the new form for a second, its paddle, its power-ups and its section of the song.
   The net follows the bass of the music. It is played to 7 points, with no continues or
   challengers. If you beat it you get 50,000 points (plus the perfect match prize) and its plug is
-  pulled: on PC, in the browser and on the MiSTer the plug jumps out of the socket with a spark and
-  its rack, drifting in space, shuts down piece by piece down to the eye (on the C64 its paddle
-  shatters into the seven opponents' paddles); the ending closes with OMEGA DEFEATED; in the
+  pulled to reboot it: the plug jumps out of the socket with a spark and its rack, which also ran
+  the airlocks, ends up drifting in space and shuts down piece by piece down to the eye (on the C64
+  the two illustrations are still and the rack switches off at once, by cells); the ending closes with OMEGA DEFEATED; in the
   high-score table the level is ALL+. If you lose you see the normal ending.
 - **Training**: once you have reached the ending, the NEXT menu also has **OPPONENT** (on the
   MiSTer *Opponent* in the OSD, on the C64 the line in place of PLAYERS). LADDER is the ladder;
@@ -238,7 +247,7 @@ float in space, kept in place by small manoeuvring thrusters; at every point the
 - **Voice**: in the introduction a digitised "SID-style" voice announces the opponent's name (on the
   C64 and MiSTer with the trick of the SID volume register; on the C64 from the cartridge). On PC,
   web and MiSTer the same voice also says the name of the paddle just confirmed in the pick, over
-  the music, which keeps playing.
+  the music, which keeps playing: a second SID says it, like the voices shouted during the match.
 - **Opponent themes**: in the match against the CPU each opponent has its own theme, on the first
   two SID voices (the third is left for the effects); the challenge between two players plays the
   theme of a random opponent. They are turned off with **MUSIC VOLUME: 0%**
@@ -257,7 +266,9 @@ it is worth going up anyway.
 Sounds and music go through a **SID** (the Commodore 64 sound chip): on the MiSTer it is the one of
 the C64 core (OSD *Sound*: SID 8580 or SID 6581); on PC, Raspberry and web music, effects and
 voices are played in real time by a SID written in Rust with the same player (`rust/sid`), like the
-MiSTer core.
+MiSTer core. On PC, Raspberry, web and MiSTer there is also a second SID, like a C64 with two chips:
+it says the match voices and makes the crowd roar, while the first one goes on with music and
+effects.
 
 - **MUSIC VOLUME** and **EFFECTS VOLUME** (PC, Raspberry and web; on the MiSTer *Music volume* and
   *Effects volume* in the OSD) set music and effects (voices included) from 0% to 100%, in 10%

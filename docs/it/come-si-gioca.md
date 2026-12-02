@@ -17,7 +17,9 @@
 All'accensione parte l'attract: auto-test e titolo (PADD, strisce e WS fermi fin dal primo istante, con NEXT che si scrive sotto nel tipo
 di partita NEXT) con la pallina che rimbalza su tutto ciò che è nero, la classifica e una partita dimostrativa, CPU contro CPU, nella modalità
 scelta (nel menu sul PC, nell'OSD sul MiSTer; sul C64 non c'è), con il nome della modalità al
-centro. In NEXT si vede l'avversario di un livello a caso della scalata.
+centro. In NEXT si vede l'avversario di un livello a caso della scalata. Sul PC, nel browser e sul
+MiSTer, un giro sì e uno no, dopo il titolo c'è l'introduzione della storia (vedi
+[La storia di PADD WS](storia.md)).
 
 Con un gettone, o in Free Play, Start apre il menu (sul MiSTer avvia subito la partita con le
 opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comincia dopo un conto
@@ -136,8 +138,8 @@ persona.
 
 Sul C64 il fuoco che chiude la mezzaluna usa la mossa se può partire, altrimenti il bonus
 selezionato (lo scatto è il joystick verso l'avversario); con i paddle non ci sono gesti e non c'è
-la schermata HOW TO PLAY. Barra, icona della mossa armata, scritta
-"P1 MAX STRAIGHT SHOT!" e suoni ci sono, le voci urlate no (vedi [c64/README.md](../../c64/README.md)).
+la schermata HOW TO PLAY. Barra, icona della mossa armata e suoni ci sono; la scritta della mossa
+compare solo quando parte (il suo nome, giallo, nella metà di chi la tira), le voci urlate no (vedi [c64/README.md](../../c64/README.md)).
 
 ## NEXT: la scalata
 
@@ -147,7 +149,9 @@ racchetta diverso per livello, i suoi 3 bonus e una CPU sempre più forte, dall'
 livello al GUARDIAN del boss finale. Ogni avversario entra a modo suo, mostrando quello che sa fare
 (l'ARCADE prende al volo una raffica di capsule, il TITAN cresce dal pavimento, il BLASTER accende il
 suo nome a colpi, il GUARDIAN si costruisce il muro...; sul C64 le stesse entrate a caratteri, più
-semplici). Le partite sono NEXT a 5 punti.
+semplici). Le partite sono NEXT a 5 punti. Sul PC, nel browser e sul MiSTer prima dello schermo VS
+c'è la scheda dell'avversario: il suo cielo, il ritratto, mestiere e casa e la sua frase, scritta
+lettera per lettera (Start la salta). La storia dei personaggi è in [La storia di PADD WS](storia.md).
 
 Sul PC, nel browser e sul MiSTer ogni avversario ha il suo sfondo, nel suo colore e sempre scuro e lento perché
 palla e racchette si leggano: stelle che scorrono (ARCADE), una galassia a spirale (TWIST),
@@ -167,6 +171,8 @@ Sul PC e nel browser con **STANDS & GLASS** acceso, sul MiSTer con *Stands & gla
 sfondo), il campo è una lastra di vetro nello spazio: mezzeria, racchette, palla e punteggi ci si
 riflettono, scuri e a retino. Sotto, lungo il bordo in basso, galleggiano due navi tribuna col
 pubblico, tenute in posizione da piccoli razzi di manovra; a ogni punto il pubblico esulta con un boato e fa la ola dal lato di chi ha segnato.
+Sul C64 le tribune non ci sono, ma nelle partite NEXT il pubblico si sente: a ogni punto un boato
+con gli applausi, sull'unico SID.
 
 - **Punti arcade**: colpi, scatti riusciti, SUPER e punti segnati, con un moltiplicatore che sale
   negli scambi lunghi (fino a ×8); a ogni livello vinto un premio, più un premio doppio per la
@@ -202,7 +208,8 @@ pubblico, tenute in posizione da piccoli razzi di manovra; a ogni punto il pubbl
   il punteggio finale con il premio del
   campione (la vittoria dell'ultimo livello, più la partita perfetta), "YOU ARE THE PADD WS
   CHAMPION" con i fuochi d'artificio, tra cui passa l'astronave del campione, che rallenta, carica e
-  salta nell'iperspazio, i titoli di coda e THE END con l'illustrazione della sua astronave, in
+  salta nell'iperspazio, il finale del personaggio scelto (un'illustrazione e due o tre righe, sul
+  PC, nel browser e sul MiSTer), i titoli di coda e THE END con l'illustrazione della sua astronave, in
   circa un minuto, con una
   musica tutta sua; poi le iniziali. Start lo salta. La voce "YOU WIN!" si sente anche a ogni
   partita vinta contro la CPU. Se chi vince non ha lasciato neanche un punto all'avversario, al posto
@@ -213,10 +220,10 @@ pubblico, tenute in posizione da piccoli razzi di manovra; a ogni punto il pubbl
   successivo della scala, fino al GUARDIAN: un lampo bianco, il nome della forma nuova per un
   secondo, la sua racchetta, i suoi bonus e la sua sezione della canzone. La rete segue il basso
   della musica. Si gioca a 7 punti, senza continue né sfidanti. Se lo batti prendi 50.000 punti (più
-  il premio della partita perfetta) e gli si stacca la spina: sul PC, nel browser e sul MiSTer la
-  spina salta via dalla presa con una scintilla e il suo rack, alla deriva nello spazio, si spegne
-  pezzo per pezzo fino all'occhio (sul C64 la sua racchetta si spezza nelle sette degli avversari); il
-  finale si chiude con OMEGA DEFEATED; in classifica il livello è ALL+. Se perdi vedi il finale
+  il premio della partita perfetta) e gli si stacca la spina per riavviarlo: la spina salta via
+  dalla presa con una scintilla e il suo rack, che governava anche le camere stagne, finisce alla
+  deriva nello spazio e si spegne pezzo per pezzo fino all'occhio (sul C64 le due illustrazioni
+  sono ferme e il rack si spegne in un colpo, a celle); il finale si chiude con OMEGA DEFEATED; in classifica il livello è ALL+. Se perdi vedi il finale
   normale.
 - **Allenamento**: arrivati al finale almeno una volta, in NEXT il menu ha anche **OPPONENT** (sul
   MiSTer *Opponent* nell'OSD, sul C64 la riga al posto di PLAYERS). LADDER è la scalata; con uno dei
@@ -237,7 +244,7 @@ pubblico, tenute in posizione da piccoli razzi di manovra; a ogni punto il pubbl
 - **Voce**: nella presentazione una voce digitalizzata "da SID" annuncia il nome dell'avversario
   (su C64 e MiSTer con il trucco del registro del volume del SID; sul C64 dalla cartuccia). Su PC,
   web e MiSTer la stessa voce dice anche il nome della racchetta appena confermata nella scelta,
-  sopra la musica, che non si ferma.
+  sopra la musica, che non si ferma: la dice un secondo SID, come le voci urlate della partita.
 - **Musiche degli avversari**: in partita contro la CPU ogni avversario ha il suo tema, sulle prime
   due voci del SID (la terza resta agli effetti); la sfida tra due giocatori suona il tema di un
   avversario a caso. Si spengono con **MUSIC VOLUME: 0%** nel menu
@@ -255,7 +262,9 @@ salire.
 
 Suoni e musiche passano per un **SID** (il chip del Commodore 64): sul MiSTer è quello del core C64
 (OSD *Sound*: SID 8580 o SID 6581); su PC, Raspberry e web musiche, effetti e voci li suona in
-tempo reale un SID scritto in Rust con lo stesso player (`rust/sid`), come il core MiSTer.
+tempo reale un SID scritto in Rust con lo stesso player (`rust/sid`), come il core MiSTer. Su PC,
+Raspberry, web e MiSTer c'è anche un secondo SID, come nei C64 con due chip: dice le voci della
+partita e fa il boato del pubblico, mentre il primo continua con musica ed effetti.
 
 - **MUSIC VOLUME** ed **EFFECTS VOLUME** (PC, Raspberry e web; sul MiSTer *Music volume* ed
   *Effects volume* nell'OSD) regolano la musica e gli effetti

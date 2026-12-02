@@ -14,8 +14,6 @@ crea il commit e il tag `vX.Y.Z`.
 
 ## [Non rilasciato]
 
-## [4.8.0] - 2026-11-30
-
 ### Aggiunto
 - PC e web, **sfondi degli avversari** nella scalata di NEXT contro la CPU, ognuno nel colore del
   suo avversario, scuri e lenti: stelle in tre strati (ARCADE), galassia a spirale (TWIST),
@@ -56,16 +54,59 @@ crea il commit e il tag `vX.Y.Z`.
   flash e i razzi tutti insieme. Mezzeria, racchette, palla e punteggi si riflettono nel vetro. In
   stile Neo Geo: colori pieni, niente trasparenze (il riflesso è scuro e a retino a scacchi). Con
   BACKGROUND a 0 non ci sono neanche le tribune.
-- PC, web e MiSTer, **boato del pubblico** a ogni punto con le tribune accese: un muro di voci,
-  applausi e qualche fischio, sintetizzati a numeri interi (`paddws-sid`, crowd.rs; nel core
-  `crowd.v`, con gli stessi campioni), al volume degli effetti.
+- PC, web e MiSTer, **secondo SID**: un altro chip accanto a quello della musica (nel core il
+  `sid_top` in doppio, con il filtro a turni), per il pubblico e le voci di partita.
+- PC, web e MiSTer, **boato del pubblico** a ogni punto con le tribune accese, suonato dalle tre voci
+  del secondo SID: un muro di voci (rumore nel passa-banda, che respira), applausi a raffiche e
+  qualche fischio che sale e scivola giù, al volume degli effetti. Stesse scritture nei registri su
+  PC (`paddws-sid`, roar.rs) e MiSTer (`roar.v`). C'è anche nelle demo di NEXT e della scalata, se
+  l'attract ha i suoni.
 - PC, web e MiSTer, **nuova fine di OMEGA**: al posto della racchetta che si spezzava, due
   illustrazioni a 16 colori (sul MiSTer nella DDR3 con il firmware, disegnate nello sfondo). La spina di OMEGA strappata dalla presa con una scintilla viola, poi il suo rack da
   supercomputer alla deriva nello spazio che si spegne: i circuiti in tre scatti, poi l'occhio, piano,
-  con due sussulti, e la scritta DISCONNECTED. Le immagini restano quelle, cambiano solo i colori,
-  come sulle schede arcade.
+  con due sussulti, mentre la storia racconta che la spina è stata staccata per riavviarlo e che
+  OMEGA governava anche le camere stagne. Le immagini restano quelle, cambiano solo i colori, come
+  sulle schede arcade.
+- PC, web e MiSTer, **la storia** ([docs/it/storia.md](docs/it/storia.md)): il torneo su una lastra
+  di vetro nello spazio, diretto da OMEGA, con il premio THE GLASS CUP. Nell'attract, dopo il titolo
+  un giro sì e uno no, un'introduzione in quattro pagine illustrate; prima di ogni schermo VS la scheda
+  dell'avversario (il suo cielo, ritratto, mestiere, casa e la sua frase, scritta lettera per lettera;
+  contro il proprio personaggio la copia di OMEGA); due righe sotto l'allarme di OMEGA; dopo YOU ARE
+  THE PADD WS CHAMPION il finale del personaggio scelto, con la sua illustrazione. Testi e
+  illustrazioni sono comuni (`assets/story`); sul MiSTer le illustrazioni stanno compresse nel
+  firmware.
+- C64, **la storia** come su PC, web e MiSTer, su tutte e quattro le cartucce (anche nelle verticali
+  queste schermate sono orizzontali, come la scelta della racchetta e lo schermo VS): l'introduzione
+  nell'attract, un giro sì e uno no; la scheda dell'avversario prima di ogni presentazione della
+  scala (ritratto multicolor, nome a lettere grandi, mestiere, casa e la sua frase lettera per
+  lettera, su fondo nero; Start la salta dopo un secondo), con la fanfara della presentazione che
+  parte con la scheda; le due righe sotto WARNING!; il finale del personaggio; con OMEGA battuto la
+  spina strappata e il rack alla deriva che si spegne. Le illustrazioni sono bitmap multicolor
+  160x176 ferme, ritagliate immagine per immagine, che entrano ed escono a celle in un ordine a
+  caso; sotto, tre righe di testo con le lettere della ROM. Testi e tempi da `story.json`, a 50
+  frame al secondo anche sull'NTSC. Dati e codice nei banchi 46-62 della cartuccia
+  (`tools/gen_c64_story.py`, `assets/story/c64/`).
+- C64, **boato del pubblico** in tutte le partite NEXT: a ogni punto, finito l'effetto del punto, la
+  voce 3 del SID fa il rumore della folla, con la frequenza che respira e gli applausi; un colpo o un
+  muro lo chiude. Senza fischi, e su un SID solo.
 
 ### Cambiato
+- PC, web e MiSTer: le **voci di partita** (urla delle mosse speciali, READY e GO, YOU WIN, PERFECT, il
+  nome della racchetta nella scelta) le dice il secondo SID con il trucco di $D418, come il nome
+  dell'avversario: musica ed effetti continuano sul primo. Una voce nuova interrompe quella in corso;
+  mentre parla il pubblico tace, e se il punto era appena arrivato (YOU WIN) dopo la voce esulta di
+  nuovo. Prima erano campioni sommati all'uscita.
+- Web: il pacchetto ha le istruzioni anche in inglese (`README.txt` accanto a `LEGGIMI.txt`); la
+  descrizione dell'app installata e la lingua della pagina sono in inglese, come il gioco, e il
+  messaggio di un browser senza WebAssembly segue la lingua del browser, come la pagina di
+  installazione.
+- PC, web e MiSTer: il **TITAN** non ha più l'ombra staccata sul campo (la sua sagoma ripetuta più
+  in basso): ora che il vetro riflette le navi, ha l'ombra di un pixel come le altre.
+- PC, web e MiSTer: una nave colpita dal **laser del BLASTER**, finché è rallentata, lampeggia di
+  verde (il corpo bianco), come sul C64, invece dell'alone verde intorno.
+- PC, web e MiSTer: le **demo dell'attract di NEXT e della scalata** sembrano partite vere, con lo
+  sfondo e il campo al laser dell'avversario di destra, le tribune, la ola a ogni punto e il boato (se
+  l'attract ha i suoni). Le demo CLASSIC ed EVO restano come prima.
 - MiSTer, **il firmware nella DDR3**: codice e costanti del processore RISC-V (`paddws_fw.rom`) stanno
   nella DDR3 come la grafica dei personaggi, caricati dal `.mra` dallo stesso `paddws.zip`, e il
   processore li legge attraverso una cache da 32 KB (`rom_cache.v`); nella memoria dell'FPGA restano
@@ -114,6 +155,12 @@ crea il commit e il tag `vX.Y.Z`.
   la nave sta ferma e ogni tanto fa un tic di un pixel in avanti, a intervalli irregolari, e il
   postbruciatore è sempre su di giri, con una fiamma che salta di lunghezza. Lo sprite di RUSH è
   ridisegnato.
+- C64, **scritte delle mosse speciali** più semplici: il nome della mossa compare in giallo nella
+  metà di chi la tira quando parte, per un secondo, senza i trattini della mossa armata e senza le
+  fasi del colpo. Che la mossa è armata lo dicono, come prima, l'icona accanto alle riserve e la
+  racchetta gialla. Libera spazio per la storia e alleggerisce i frame (il più pesante con le mosse,
+  sul PAL, da 19.195 a 15.707 cicli).
+- C64: l'allarme di OMEGA dura 5,5 secondi come sul PC, con le righe della storia.
 - PC, web e MiSTer: il logo di **OMEGA** ha le righe, il sigillo e l'ombra nel suo viola invece che
   rossi.
 - Campo al laser contro **ARCADE** (PC, web, MiSTer e C64): mezzeria e punteggi restano bianchi (il suo
@@ -1681,8 +1728,7 @@ Ricostruite dalle cartelle di backup in `archive/` (date indicative).
 - **1.5** (2020-08) – versione per Raspberry Pi con encoder rotativi.
 - **1.1 – 1.4** (2020-08) – prime versioni pygame: menu, modalità CLASSIC ed EVO, suoni, splash.
 
-[Non rilasciato]: https://github.com/Schermobianco/PaddWS/compare/v4.8.0...HEAD
-[4.8.0]: https://github.com/Schermobianco/PaddWS/compare/v4.7.1...v4.8.0
+[Non rilasciato]: https://github.com/Schermobianco/PaddWS/compare/v4.7.1...HEAD
 [4.7.1]: https://github.com/Schermobianco/PaddWS/compare/v4.7.0...v4.7.1
 [4.7.0]: https://github.com/Schermobianco/PaddWS/compare/v4.6.5...v4.7.0
 [4.6.5]: https://github.com/Schermobianco/PaddWS/compare/v4.6.4...v4.6.5
