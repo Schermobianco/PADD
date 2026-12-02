@@ -144,8 +144,9 @@ fn ball_paddle_capsules_and_shots_slow_down_but_not_the_owner() {
         assert!(k > 0);
         // la racchetta di chi lo ha attivato va come senza BULLET, quella avversaria rallenta
         assert_eq!(m.paddles[0].y, plain.paddles[0].y, "tick {t}");
+        // (se il colpo del BLASTER la prende, da lì vale il rallentamento del laser, più forte)
         let pad = &m.paddles[1];
-        if pad.y < p.height - pad.height / 2 {
+        if pad.y < p.height - pad.height / 2 && n.players[1].laser_slow == 0 {
             assert_eq!(pad.y - before.paddles[1].y, slowed(pad.speed, k), "tick {t}");
         }
         if t == TICK_HZ / 4 {

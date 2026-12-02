@@ -452,10 +452,14 @@ fn blaster_laser_slows_opponent_paddle_on_hit() {
         }
     }
     assert!(hit, "il laser del BLASTER deve rallentare l'avversario colpito");
+    // prima stordita (un quarto della velocità), poi a metà fino alla fine
+    assert_eq!(m.paddle_slow_shifts()[1], paddws_core::next::PAD_STUNNED);
+    assert_eq!(paddws_core::next::pad_slowed(fixed::int(8), paddws_core::next::PAD_STUNNED), fixed::int(2));
+    let (slow_ticks, stun_ticks) = (m.params.blaster_slow_ticks, m.params.blaster_stun_ticks);
+    idle(&mut m, stun_ticks);
     assert_eq!(m.paddle_slow_shifts()[1], 1);
     // a fine durata il rallentamento sparisce
-    let slow_ticks = m.params.blaster_slow_ticks;
-    idle(&mut m, slow_ticks + 1);
+    idle(&mut m, slow_ticks - stun_ticks + 1);
     assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, 0);
     assert_eq!(m.paddle_slow_shifts()[1], 0);
 }
@@ -639,6 +643,21 @@ fn hammer_shot_is_faster_and_leaves_the_opponent_dash() {
     input.players[1].forward = true;
     assert!(m.step(&input).has(Event::Boost));
     assert_eq!(m.ball.boost, m.params.boost_fwd_mul);
+}
+
+/// Lo scatto dell'HAMMER che intercetta la palla: i due boost si moltiplicano (1,5 × 1,4).
+#[test]
+fn hammer_dash_multiplies_the_boosts() {
+    let mut m = make_kinds([Some(PaddleKind::Hammer), None]);
+    m.next.as_mut().unwrap().spawn_timer = u32::MAX;
+    let pad = &m.paddles[0];
+    m.ball.y = pad.y;
+    m.ball.x = pad.right() + fixed::int(40);
+    m.ball.vx = -m.ball.vx.abs();
+    let mut input = Input::default();
+    input.players[0].forward = true;
+    assert!(m.step(&input).has(Event::Boost));
+    assert_eq!(m.ball.boost, fixed::mul(m.params.boost_fwd_mul, m.params.hammer_mul));
 }
 
 #[test]

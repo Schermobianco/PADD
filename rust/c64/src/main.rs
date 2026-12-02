@@ -4336,7 +4336,8 @@ fn frames(m: &mut Machine) -> bool {
     let mut comet = CometCheck::default();
     let mut rings = 0; // immagini degli aloni di SLOW pronte in partita
     let mut rng = Rng::new(0x1234_5678);
-    let joy = |m: &mut Machine, rng: &mut Rng| {
+    // `release`: fuoco rilasciato in questo frame (vedi `tele_wait`)
+    let joy = |m: &mut Machine, rng: &mut Rng, release: bool| {
         let mut joy = 0xFFu8;
         let diff = fixed::floor(m.read_i32("ball_y", 0)) - fixed::floor(m.read_i32("pad_y", 0));
         // a partita finita (attract, menu e classifica) il joystick resta fermo: il fuoco nelle
@@ -4365,22 +4366,29 @@ fn frames(m: &mut Machine) -> bool {
         }
         // il TELEPORT selezionato si usa subito (B_TELEPORT = 0): il salto deve capitare a
         // prescindere da come va la partita
-        if m.read_u8("state", 0) == 7 && m.read_u8("nx_res", m.read_u8("nx_sel", 0) as u16) == 0 {
+        if m.read_u8("state", 0) == 7 && m.read_u8("nx_res", m.read_u8("nx_sel", 0) as u16) == 0 && !release {
             joy &= !0x10;
         }
         joy
     };
     let mut prev_cycles = 0;
+    // frame con il TELEPORT selezionato e non ancora partito: il bonus parte a una pressione nuova
+    // del fuoco, e la tenuta cominciata mentre il bonus era ancora in pausa non lo farebbe partire
+    // più; dopo 100 frame il fuoco si rilascia un frame su otto (prima no: le partite restano quelle)
+    let mut tele_wait = 0u32;
     for f in 0..50 * 30 + 50 * 60 * 3 {
         // le capsule raccolte dipendono da come va la partita: se il salto non è ancora capitato,
-        // ogni 10 secondi un TELEPORT nella riserva vuota di P1, come preso da una capsula
+        // ogni 10 secondi un TELEPORT nel primo posto della riserva di P1, come preso da una
+        // capsula (anche al posto del bonus che c'era: se il posto resta sempre pieno il salto non
+        // capiterebbe mai), e selezionato, così il giocatore lo usa subito
         if f % 500 == 499
             && warp.frames == 0
             && m.read_u8("state", 0) == 7
             && m.read_u8("m_next", 0) != 0
-            && m.read_u8("nx_res", 0) == 8
+            && m.read_u8("nx_res", 0) != 0
         {
             m.write_u8("nx_res", 0, 0);
+            m.write_u8("nx_sel", 0, 0);
         } else if f % 500 == 499
             && comet.frames == 0
             && m.read_u8("state", 0) == 7
@@ -4391,7 +4399,9 @@ fn frames(m: &mut Machine) -> bool {
             m.write_u8("nx_armed", 0, 5);
             m.write_u8("nx_anim", 0, 2);
         }
-        m.cpu.joy_port2 = joy(m, &mut rng);
+        let tele_sel = m.read_u8("state", 0) == 7 && m.read_u8("nx_res", m.read_u8("nx_sel", 0) as u16) == 0;
+        tele_wait = if tele_sel { tele_wait + 1 } else { 0 };
+        m.cpu.joy_port2 = joy(m, &mut rng, tele_wait > 100 && tele_wait.is_multiple_of(8));
         let c = match frame(m, &mut stats, &mut voiced) {
             Ok(c) => {
                 bullet_frame(m, c, &mut bullet);
@@ -4450,7 +4460,7 @@ fn frames(m: &mut Machine) -> bool {
         }
         m.cpu.joy_port2 = match gesture_joy(m, &mut rng, &mut queue) {
             Some(bits) => !bits,
-            None => joy(m, &mut rng),
+            None => joy(m, &mut rng, false),
         };
         match frame(m, &mut stats, &mut voiced) {
             Ok(c) => moves.check(m, c),
@@ -4487,7 +4497,7 @@ fn frames(m: &mut Machine) -> bool {
         theme_forced.set(true);
         m.call("start_game");
         for _ in 0..50 * 30 + 50 * 60 * 2 {
-            m.cpu.joy_port2 = joy(m, &mut rng);
+            m.cpu.joy_port2 = joy(m, &mut rng, false);
             if m.read_u8("state", 0) == 7
                 && m.read_u8("m_next", 0) != 0
                 && m.read_u8("serve_timer", 0) == 0
@@ -4553,8 +4563,8 @@ fn frames(m: &mut Machine) -> bool {
             }
         }
         m.cpu.joy_port2 = match state {
-            7 | 9 if play => joy(m, &mut rng),
-            9 | 13 => joy(m, &mut rng),
+            7 | 9 if play => joy(m, &mut rng, false),
+            9 | 13 => joy(m, &mut rng, false),
             _ => 0xFF,
         };
         match frame(m, &mut stats, &mut voiced) {
@@ -4621,7 +4631,7 @@ fn frames(m: &mut Machine) -> bool {
         joined |= state == 15;
         let duel = m.read_u8("cg_active", 0) == 2;
         let (p2, p1) = match state {
-            9 if !joined => (joy(m, &mut rng), 0xFF),
+            9 if !joined => (joy(m, &mut rng, false), 0xFF),
             10 if !joined && t % 2 == 0 => (0xFF, !0x10u8),
             9 => (0xFF, joy_right(m, &mut rng)),
             6 | 7 if duel => (0xFF, joy_right(m, &mut rng)),
@@ -4719,7 +4729,7 @@ fn frames(m: &mut Machine) -> bool {
         for f in 0..50 * 60 * 6 {
             let state = m.read_u8("state", 0) as usize;
             seen[state.min(18)] = true;
-            m.cpu.joy_port2 = if state == 7 || state == 13 { joy(m, &mut rng) } else { 0xFF };
+            m.cpu.joy_port2 = if state == 7 || state == 13 { joy(m, &mut rng, false) } else { 0xFF };
             if state == 7 && m.read_u8("serve_timer", 0) == 0 && f % 200 == 0 && m.read_u8("score", 0) < 6 {
                 m.write_i32("ball_x", 0, if rotated() { 196 << 16 } else { 316 << 16 }); // (4 pixel dal bordo destro)
                 m.write_i32("ball_vx", 0, 4 << 16);

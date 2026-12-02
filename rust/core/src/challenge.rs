@@ -39,8 +39,9 @@ pub const LEVELS: usize = 7;
 
 /// I livelli, dal più facile al boss finale: ognuno ha un livello proprio della CPU e la
 /// velocità della palla di una delle difficoltà. Regolati con `paddws-trace --challenge-stats`
-/// perché un giocatore simulato medio con il joystick vinca il primo livello il 95% delle
-/// volte e il boss circa una su quattro.
+/// (joystick): un giocatore simulato medio vince il primo livello il 98% delle volte; dalla
+/// 4.8.0-beta.2 la seconda metà è più dura, e a NORMAL l'esperto simulato batte il RUSH circa sei
+/// volte su dieci e il boss una su due (a HARD una su tre, a EXPERT poco più di una su quattro).
 pub const RUNGS: [Rung; LEVELS] = {
     use Bonus::*;
     use PaddleKind::*;

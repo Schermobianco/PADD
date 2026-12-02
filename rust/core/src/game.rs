@@ -10,7 +10,7 @@
 //! precalcolati in `Params`) e nessuna allocazione.
 
 use crate::fixed::{self, Fx, ONE, mul, mul_recip};
-use crate::next::{self, Next, PaddleKind, Special, slowed};
+use crate::next::{self, Next, PaddleKind, Special, pad_slowed};
 use crate::params::Params;
 use crate::rng::Rng;
 
@@ -245,7 +245,7 @@ impl Paddle {
         }
 
         let half = self.height / 2;
-        let y = self.y + slowed(self.speed, slow);
+        let y = self.y + pad_slowed(self.speed, slow);
         if y < half || y > p.height - half {
             self.y = y.clamp(half, p.height - half);
             self.speed = 0;
@@ -549,7 +549,7 @@ impl Match {
         } else {
             0
         };
-        let step = slowed(step, slow);
+        let step = pad_slowed(step, slow);
         pad.y = if step > 0 {
             pad.y + (goal - pad.y).clamp(-step, step)
         } else {

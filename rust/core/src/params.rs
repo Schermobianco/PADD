@@ -117,7 +117,8 @@ pub struct PaddleTuning {
     pub arcade_height: f64,
     pub titan_height: f64,
     pub titan_speed: f64,
-    /// HAMMER: moltiplicatore della velocità orizzontale per un tiro, se non c'è già un boost
+    /// HAMMER: moltiplicatore della velocità orizzontale per un tiro, anche sopra il boost dello
+    /// scatto (si moltiplicano: 1,5 × 1,4 = 2,1), se non c'è SMASH o SUPER
     pub hammer_multiplier: f64,
     pub hammer_speed: f64,
     /// TWIST: parte della velocità della racchetta che passa alla palla al colpo
@@ -126,13 +127,15 @@ pub struct PaddleTuning {
     pub blaster_speed: f64,
     /// BLASTER: colpi del caricatore, pausa minima tra due colpi (s), ricarica del caricatore
     /// dal primo colpo (s), velocità del colpo (px per tick a 60 Hz), metà della fascia coperta
-    /// dai due fasci laser (px) e durata del rallentamento inflitto all'avversario colpito (s)
+    /// dai due fasci laser (px), durata del rallentamento inflitto all'avversario colpito (s) e, al
+    /// suo inizio, quanto resta stordito (un quarto della velocità, poi metà fino alla fine)
     pub blaster_shots: u32,
     pub blaster_gap_seconds: f64,
     pub blaster_reload_seconds: f64,
     pub blaster_shot_speed: f64,
     pub blaster_band: f64,
     pub blaster_slow_seconds: f64,
+    pub blaster_stun_seconds: f64,
     /// BLASTER: ha lo scatto in avanti e spara con un comando a parte; senza scatto spara con
     /// il tasto dello scatto
     pub blaster_dash: bool,
@@ -163,7 +166,7 @@ impl Default for PaddleTuning {
             arcade_share: 2,
             titan_height: 1.2,
             titan_speed: 0.8,
-            hammer_multiplier: 1.25,
+            hammer_multiplier: 1.4,
             hammer_speed: 0.75,
             twist_transfer: 0.75,
             blaster_height: 1.1,
@@ -173,7 +176,8 @@ impl Default for PaddleTuning {
             blaster_reload_seconds: 3.0,
             blaster_shot_speed: 14.0,
             blaster_band: 26.0,
-            blaster_slow_seconds: 2.0,
+            blaster_slow_seconds: 3.0,
+            blaster_stun_seconds: 1.0,
             blaster_dash: false,
             rush_height: 0.85,
             rush_dash: 1.5,
@@ -484,6 +488,7 @@ pub struct Params {
     pub blaster_shot_speed: Fx,
     pub blaster_band: Fx,
     pub blaster_slow_ticks: u32,
+    pub blaster_stun_ticks: u32,
     pub blaster_dash: bool,
     pub guardian_barrier_x: Fx,
     /// GUARDIAN: y dell'estremo alto del muro (sotto la banda delle riserve, la y cresce verso
@@ -676,6 +681,7 @@ impl Params {
             blaster_shot_speed: speed(k.blaster_shot_speed * bs),
             blaster_band: px(k.blaster_band * sy),
             blaster_slow_ticks: ticks(k.blaster_slow_seconds),
+            blaster_stun_ticks: ticks(k.blaster_stun_seconds.min(k.blaster_slow_seconds)),
             blaster_dash: k.blaster_dash,
             guardian_barrier_x: px(k.guardian_barrier_x * sx),
             guardian_top: fixed::int(guardian_top),

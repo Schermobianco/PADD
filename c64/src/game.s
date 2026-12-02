@@ -509,7 +509,7 @@ _stop:
 _slow:
     mov32 s_v, {pad_speed,x}
     jsr pad_slow_shift_x
-    jsr slow_v
+    jsr slow_pad_v
     add32 {pad_y,x}, {pad_y,x}, s_v
     jmp _moved
 _nodir:
@@ -716,7 +716,7 @@ _store:
     bne :+
     mov32 s_v, {#P_ENC_HAND_STEP}
 :   pla
-    jsr slow_v
+    jsr slow_pad_v
 _step:
     or32 s_v
     jeq _direct

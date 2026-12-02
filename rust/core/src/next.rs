@@ -119,6 +119,16 @@ pub const fn slowed(v: Fx, shift: u32) -> Fx {
     if shift == 0 { v } else { v - (v >> shift) }
 }
 
+/// Rallentamento della racchetta stordita dal laser del BLASTER (`Next::paddle_slow_shift`): due
+/// dimezzamenti di fila, un quarto della velocità. Il bit 7 come nel C64 (`pad_slow_shift_x`).
+pub const PAD_STUNNED: u32 = 0x81;
+
+/// Passo della racchetta con il rallentamento `slow` di `Next::paddle_slow_shift`: uno shift come
+/// `slowed`, oppure `PAD_STUNNED`.
+pub const fn pad_slowed(v: Fx, slow: u32) -> Fx {
+    if slow == PAD_STUNNED { slowed(slowed(v, 1), 1) } else { slowed(v, slow) }
+}
+
 /// Passo di movimento rallentato dal BULLET con eventuale dimezzamento ulteriore (`extra` shift a
 /// destra): `slowed(v, shift) >> extra`. Usato per la palla, che nel BULLET rallenta in modo
 /// adattivo alla propria velocità senza divisioni.
@@ -510,14 +520,18 @@ impl Next {
         }
     }
 
-    /// Shift di rallentamento della racchetta di `side`: BULLET avversario oppure colpo laser del
-    /// BLASTER (-50%, shift 1). Se sono attivi entrambi vince lo shift più forte (1).
+    /// Rallentamento della racchetta di `side` (per `pad_slowed`): colpita dal laser del BLASTER,
+    /// prima stordita (`PAD_STUNNED`, un quarto della velocità per `blaster_stun_ticks`) e poi a
+    /// metà (shift 1); se no lo shift del BULLET avversario. Il laser vince sempre: anche il BULLET
+    /// più forte è la metà.
     pub fn paddle_slow_shift(&self, side: Side, p: &Params) -> u32 {
-        let bullet = self.bullet_shift_for(side, p);
-        if bullet == 1 || self.players[side as usize].laser_slow > 0 {
+        let laser = self.players[side as usize].laser_slow;
+        if laser > p.blaster_slow_ticks - p.blaster_stun_ticks {
+            PAD_STUNNED
+        } else if laser > 0 {
             1
         } else {
-            bullet
+            self.bullet_shift_for(side, p)
         }
     }
 
@@ -1244,9 +1258,9 @@ impl Match {
                 let limit = abs_vx + (abs_vx >> 1) + (abs_vx >> 2);
                 b.vy = (b.vy + mul(paddles[side as usize].motion, p.twist_transfer)).clamp(-limit, limit);
             }
-            // un tiro più veloce, ma solo se la palla non ha già un boost (scatto) e non c'è SMASH o SUPER
-            Some(PaddleKind::Hammer) if b.boost == ONE && !matches!(pl.armed, Some(Bonus::Smash | Bonus::Super)) => {
-                b.boost = p.hammer_mul;
+            // un tiro più forte, anche sopra lo scatto (si moltiplicano), se non c'è SMASH o SUPER
+            Some(PaddleKind::Hammer) if !matches!(pl.armed, Some(Bonus::Smash | Bonus::Super)) => {
+                b.boost = mul(b.boost, p.hammer_mul);
             }
             // dalla posizione avanzata (anche con lo scatto che intercetta la palla) il tiro parte più
             // veloce, se non c'è SMASH o SUPER; il boost è sempre positivo, come in hardware

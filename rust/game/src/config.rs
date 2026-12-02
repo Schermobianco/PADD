@@ -481,6 +481,7 @@ pub struct NextPaddles {
     pub blaster_shot_speed: f64,
     pub blaster_band: f64,
     pub blaster_slow_seconds: f64,
+    pub blaster_stun_seconds: f64,
     pub blaster_dash: bool,
     pub rush_height: f64,
     pub rush_dash: f64,
@@ -512,6 +513,7 @@ impl Default for NextPaddles {
             blaster_shot_speed: t.blaster_shot_speed,
             blaster_band: t.blaster_band,
             blaster_slow_seconds: t.blaster_slow_seconds,
+            blaster_stun_seconds: t.blaster_stun_seconds,
             blaster_dash: t.blaster_dash,
             rush_height: t.rush_height,
             rush_dash: t.rush_dash,
@@ -544,6 +546,7 @@ impl NextPaddles {
             blaster_shot_speed: self.blaster_shot_speed,
             blaster_band: self.blaster_band,
             blaster_slow_seconds: self.blaster_slow_seconds,
+            blaster_stun_seconds: self.blaster_stun_seconds,
             blaster_dash: self.blaster_dash,
             rush_height: self.rush_height,
             rush_dash: self.rush_dash,
@@ -747,6 +750,12 @@ const OLD_MUSIC_KEYS: [&str; 3] = ["music", "sid_sound", "match_music"];
 /// 4.0.0-beta.19 c'era l'opzione SUPER MOVES).
 const OLD_NEXT_KEYS: [&str; 1] = ["super_moves"];
 
+/// Il tiro dell'HAMMER e la durata del rallentamento del laser del BLASTER di prima della
+/// 4.8.0-beta.2: un file che ha ancora questi valori (scritti dal gioco, mai cambiati a mano) prende
+/// quelli nuovi del core, come le altre versioni.
+const OLD_HAMMER_MULTIPLIER: f64 = 1.25;
+const OLD_BLASTER_SLOW_SECONDS: f64 = 2.0;
+
 /// Il file ha ancora solo le chiavi vecchie della musica e una di loro la spegneva.
 fn old_music_off(data: &Value) -> bool {
     let Some(game) = data.get("game").and_then(Value::as_object) else {
@@ -779,6 +788,13 @@ pub fn load(path: &Path) -> Config {
                 }
                 let g = &mut cfg.game;
                 (g.music_volume, g.effects_volume) = (g.music_volume.min(100), g.effects_volume.min(100));
+                let paddles = &mut cfg.next.paddles;
+                if (paddles.hammer_multiplier - OLD_HAMMER_MULTIPLIER).abs() < 1e-9 {
+                    paddles.hammer_multiplier = NextPaddles::default().hammer_multiplier;
+                }
+                if (paddles.blaster_slow_seconds - OLD_BLASTER_SLOW_SECONDS).abs() < 1e-9 {
+                    paddles.blaster_slow_seconds = NextPaddles::default().blaster_slow_seconds;
+                }
                 add_missing(path, &text, &cfg);
                 cfg
             }
@@ -1187,6 +1203,22 @@ mod tests {
         assert_eq!(data["next"]["super_cost"], 16);
         assert_eq!(data["next"]["super_gain_hit"], 2);
         assert!(text.find("smash_multiplier").unwrap() < text.find("super_cost").unwrap());
+        let _ = fs::remove_file(path);
+    }
+
+    /// Il valore dell'HAMMER di prima, scritto nel file dal gioco, passa al nuovo; uno cambiato a mano resta.
+    #[test]
+    fn the_old_hammer_shot_moves_to_the_new_one() {
+        let path = std::env::temp_dir().join(format!("paddws_hammer_{}.json", std::process::id()));
+        fs::write(&path, r#"{"next": {"paddles": {"hammer_multiplier": 1.25}}}"#).unwrap();
+        let t = load(&path).tuning();
+        assert_eq!(t.next.paddles.hammer_multiplier, PaddleTuning::default().hammer_multiplier);
+        fs::write(&path, r#"{"next": {"paddles": {"hammer_multiplier": 1.3}}}"#).unwrap();
+        assert_eq!(load(&path).tuning().next.paddles.hammer_multiplier, 1.3);
+        // lo stesso per il rallentamento del laser del BLASTER
+        fs::write(&path, r#"{"next": {"paddles": {"blaster_slow_seconds": 2.0}}}"#).unwrap();
+        let t = load(&path).tuning();
+        assert_eq!(t.next.paddles.blaster_slow_seconds, PaddleTuning::default().blaster_slow_seconds);
         let _ = fs::remove_file(path);
     }
 

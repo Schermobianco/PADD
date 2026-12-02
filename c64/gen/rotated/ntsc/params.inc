@@ -70,7 +70,7 @@ P_ARCADE_COOLDOWN      = $0000005A   ; ARCADE: pausa tra due bonus
 P_ARCADE_SPAWN         = $000000B4   ; ARCADE: tick tra due capsule
 P_ARCADE_SHARE         = $00000002   ; ARCADE: capsule su 3 che vanno a lui
 P_ARCADE_TAP           = $00000018   ; ARCADE: finestra doppio clic per chiamare un bonus
-P_HAMMER_MUL           = $00014000   ; 
+P_HAMMER_MUL           = $00016666   ; 
 P_RUSH_MUL             = $00012666   ; RUSH: tiro dalla posizione avanzata
 P_TWIST_TRANSFER       = $0000C000   ; 
 P_BLASTER_SHOTS        = $00000006   ; colpi del caricatore
@@ -78,7 +78,8 @@ P_BLASTER_GAP          = $0000000D   ; pausa tra due colpi
 P_BLASTER_RELOAD       = $000000B4   ; ricarica dal primo colpo
 P_SHOT_SPEED           = $0004006D   ; 
 P_BLASTER_BAND         = $000D0000   ; metà della fascia dei due fasci laser
-P_BLASTER_SLOW         = $00000078   ; rallentamento dell'avversario colpito dal laser
+P_BLASTER_SLOW         = $000000B4   ; rallentamento dell'avversario colpito dal laser
+P_BLASTER_STUN         = $0000003C   ; all'inizio del rallentamento, racchetta stordita (un quarto della velocità)
 P_BARRIER_X            = $00050000   ; GUARDIAN: x della barriera (lato sinistro)
 P_PAD_MAX_SPEED        = $0007599A   ; velocità massima della racchetta (grafica di TWIST)
 P_GUARDIAN_X           = $00050000   ; barriera dal bordo
@@ -122,21 +123,21 @@ P_CPU_LEVELS           = 13
 P_CPU_RETURN           = 18   ; tick da avanzata, palla che si allontana, prima di tornare
 P_CPU_BULLET_SHIFT     = 4   ; BULLET con la palla a meno di |dx| << shift
 ; tempo di reazione (tick)
-.define T_CPU_REACTION 18, 15, 14, 12, 20, 18, 16, 16, 15, 15, 14, 13, 12
+.define T_CPU_REACTION 18, 15, 14, 12, 20, 18, 16, 14, 13, 13, 12, 11, 11
 ; usa il rapido
 .define T_CPU_FAST 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1
 ; prevede il punto d'arrivo
 .define T_CPU_PREDICT 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1
 ; scatto: una probabilità su N per tick (0 = mai)
-.define T_CPU_FWD_ODDS 0, 11, 8, 4, 0, 0, 50, 40, 30, 28, 23, 18, 14
+.define T_CPU_FWD_ODDS 0, 11, 8, 4, 0, 0, 50, 40, 30, 23, 19, 16, 14
 ; NEXT: bonus, una probabilità su N per tick
-.define T_CPU_BONUS_ODDS 120, 45, 30, 15, 120, 100, 90, 75, 60, 45, 35, 28, 23
+.define T_CPU_BONUS_ODDS 120, 45, 30, 15, 120, 100, 90, 65, 50, 38, 28, 25, 21
 ; CPU per livello: palle mancate apposta, per mille
-.define T_CPU_MISS $000000C8, $00000140, $0000012C, $000000DC, $000000F0, $000000C8, $000000AF, $000000B9, $000000A0, $000000AA, $00000096, $0000007D, $00000064
+.define T_CPU_MISS $000000C8, $00000140, $0000012C, $000000DC, $000000F0, $000000C8, $000000AF, $00000091, $00000078, $00000078, $00000064, $0000005C, $00000052
 ; errore di mira massimo
-.define T_CPU_MAX_ERROR $000F0000, $00100000, $000E0000, $000C0000, $00110000, $00100000, $000F0000, $000F0000, $000E0000, $000F0000, $000E0000, $000D0000, $000C0000
+.define T_CPU_MAX_ERROR $000F0000, $00100000, $000E0000, $000C0000, $00110000, $00100000, $000F0000, $000D0000, $000C0000, $000C0000, $000B0000, $000B0000, $000A8000
 ; distanza entro cui reagisce
-.define T_CPU_REACT $00640000, $00AA0000, $00B40000, $00C80000, $005A0000, $00640000, $00820000, $008C0000, $00960000, $009C0000, $00A40000, $00AC0000, $00B40000
+.define T_CPU_REACT $00640000, $00AA0000, $00B40000, $00C80000, $005A0000, $00640000, $00820000, $009C0000, $00A60000, $00AC0000, $00B40000, $00B80000, $00BE0000
 ; Q8.24: 1 / velocità massima della palla in Classic ed EVO, per difficoltà
 .define T_CPU_INV_SPEED $0095457E, $006FF40E, $00599004, $004AA2BF
 ; in NEXT

@@ -214,6 +214,11 @@ pub fn params_inc() -> String {
             "rallentamento dell'avversario colpito dal laser",
         ),
         (
+            "P_BLASTER_STUN",
+            p.blaster_stun_ticks as i32,
+            "all'inizio del rallentamento, racchetta stordita (un quarto della velocità)",
+        ),
+        (
             "P_BARRIER_X",
             p.guardian_barrier_x,
             "GUARDIAN: x della barriera (lato sinistro)",

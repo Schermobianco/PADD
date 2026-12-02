@@ -2160,30 +2160,47 @@ bm_dx:  .res 4                  ; e il passo (con s_k + 4 * s_ex di allora in bm
 .segment "CODE"
 .assert P_BULLET_SHIFT < 4 .and P_BULLET_RSHIFT < 4, error, "ball_slowed: s_k in due bit"
 
-; Next::paddle_slow_shift: shift di rallentamento della racchetta X (BULLET avversario oppure
-; shift 1 = -50% quando è stata colpita dal laser del BLASTER). X resta, Z = (A == 0).
+; Next::paddle_slow_shift: rallentamento della racchetta X per slow_pad_v. Colpita dal laser del
+; BLASTER: prima stordita (PAD_STUNNED = $81, un quarto della velocità) per P_BLASTER_STUN tick, poi
+; shift 1 (-50%); se no lo shift del BULLET avversario. Il laser vince sempre (il BULLET più forte è
+; la metà). X resta, Z = (A == 0).
+PAD_STUNNED = $81
+.assert P_BLASTER_STUN <= P_BLASTER_SLOW .and P_BLASTER_SLOW < 256, error, "pad_slow_shift_x: tick del laser in un byte"
 .proc pad_slow_shift_x
+    ldy nx_lslow,x
+    beq bullet
+    lda #1
+    cpy #P_BLASTER_SLOW - P_BLASTER_STUN + 1
+    bcc done
+    lda #PAD_STUNNED
+    bne done
+bullet:
     lda nx_btimer               ; Next::bullet_shift_for, qui dentro: chi ha attivato il BULLET
                                 ; resta a piena velocità
-    beq laser
+    beq done
     cpx nx_bside
     beq own
     cmp #2
     lda #P_BULLET_SHIFT
-    bcc :+
+    bcc done
     lda #P_BULLET_RSHIFT
-:   cmp #1
-    beq done
-    bne laser
+    bne done
 own:
     lda #0
-laser:
-    ldy nx_lslow,x
-    beq done
-    lda #1
 done:
     ora #0
     rts
+.endproc
+
+; s_v = pad_slowed(s_v, A) di Next: con A = PAD_STUNNED due dimezzamenti di fila (un quarto), se no
+; slowed(s_v, A). X resta.
+.proc slow_pad_v
+    cmp #PAD_STUNNED
+    bne slow_v
+    lda #1
+    jsr slow_v
+    lda #1
+    jmp slow_v
 .endproc
 
 ; Next::bullet_shift: shift del BULLET per palla e capsule in A (0 = piena velocità, anche con il
@@ -2396,12 +2413,11 @@ kinds:
 hammer:
     cmp #K_HAMMER
     bne rush
-    ; HAMMER: tiro più veloce se la palla non ha già un boost e non c'è SMASH o SUPER
-    beq32 ball_boost, {#ONE}, :+
-    jmp armed
-:   jsr smash_or_super
-    bcs armed
-    mov32 ball_boost, {#P_HAMMER_MUL}
+    ; HAMMER: tiro più forte, anche sopra lo scatto (i boost si moltiplicano), se non c'è SMASH o SUPER
+    jsr smash_or_super
+    jcs armed
+    mulq16 ball_boost, {#P_HAMMER_MUL}
+    mov32 ball_boost, m_a
     jmp armed
 rush:
     cmp #K_RUSH
