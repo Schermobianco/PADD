@@ -769,13 +769,9 @@ fn supers_ui(m: &mut Machine) -> Result<String, String> {
     }
     let font = m.addr("font_map");
     let ch = |m: &Machine, c: u8| m.cpu.read(font + (c - 32) as u16);
-    let inc = std::fs::read_to_string(c64_dir().join("gen/assets.inc")).unwrap_or_default();
-    let solid = inc_const(&inc, "CH_SOLID").unwrap_or(0) as u8;
-    // scritte delle mosse (sm_labels), nella metà di chi la fa, righe 4 (lettere) e 5 (trattini):
-    // P2 arma una MAX RISING STRIKE con la palla a metà campo che va verso di lui, i trattini (due
-    // righe: BAR_C0) arrivano dal suo lato e poi si accendono; al colpo i blocchi, la scritta gialla,
-    // via dopo un secondo. P1 arma una mossa e la perde (punto): via i trattini.
-    let bar_c0 = assets_supers().0;
+    // scritte delle mosse (sm_labels), semplificate sul C64: niente mentre la mossa è armata; al colpo
+    // il nome giallo nella metà di chi l'ha tirata (riga 4; campo girato: riga 5 per P2, 18 per P1,
+    // centrate nelle 30 colonne dalla 6), via dopo un secondo
     let frames = |m: &mut Machine, n: u32| {
         for _ in 0..n {
             m.cpu.frame_start = Some(m.cpu.cycles);
@@ -788,71 +784,44 @@ fn supers_ui(m: &mut Machine) -> Result<String, String> {
         m.write_u8(name, o, v);
     }
     m.write_i32("ball_vx", 0, 0x0002_0000);
-    // (campo girato: P2 in alto, righe 5 e 6, P1 in basso, righe 18 e 19, centrate nelle 30 colonne
-    // dalla 6; trattini da sinistra per tutti e due)
     let rot = rotated();
     m.write_i32("ball_x", 0, if rot { 100 << 16 } else { 160 << 16 });
-    let title = "MAX RISING STRIKE";
     let (p2_row, p2_col, p1_row, p1_col) = if rot { (5, 6, 18, 8) } else { (4, 21, 4, 4) };
-    let (r4, r5) = (0xC000 + p2_row * 40 + p2_col, 0xC000 + (p2_row + 1) * 40 + p2_col);
-    frames(m, 3);
-    let drawn = |m: &Machine| (0..title.len()).filter(|&i| m.cpu.mem[r5 + i] == bar_c0).count();
-    let first = drawn(m);
-    let from_side = if rot { m.cpu.mem[r5] } else { m.cpu.mem[r5 + title.len() - 1] };
-    if first == 0 || first > 3 || from_side != bar_c0 {
-        return Err(format!("mossa armata: dopo 3 frame {first} trattini, non dal lato giusto"));
-    }
+    let row_empty = |m: &Machine, row: usize| m.cpu.mem[0xC000 + row * 40..0xC000 + row * 40 + 40].iter().all(|&c| c == 0);
+    // P2 arma una MAX RISING STRIKE: nel campo non compare niente
     frames(m, 40);
-    let yellow = (0..title.len()).filter(|&i| m.cpu.read((0xD800 + (p2_row + 1) * 40 + p2_col + i) as u16) & 15 == 7).count();
-    let gaps_ok = title.bytes().enumerate().all(|(i, c)| (c == b' ') == (m.cpu.mem[r5 + i] != bar_c0));
-    if drawn(m) != 15 || !gaps_ok || !(6..=8).contains(&yellow) || m.cpu.mem[r4..r4 + title.len()].iter().any(|&c| c != 0) {
-        return Err(format!(
-            "mossa armata: {} trattini, {yellow} gialli (con la palla a metà campo): riga 5 {:?}, colori {:?}",
-            drawn(m),
-            &m.cpu.mem[r5..r5 + title.len()],
-            (0..title.len()).map(|i| m.cpu.read((0xD800 + (p2_row + 1) * 40 + p2_col + i) as u16) & 15).collect::<Vec<_>>()
-        ));
+    if !row_empty(m, p2_row) || !row_empty(m, p2_row + 1) {
+        return Err("mossa armata: qualcosa nel campo (sul C64 la dicono solo l'icona e la racchetta)".into());
     }
-    // il colpo: la mossa in volo, la palla che va verso P1
+    // il colpo (EV_SPECIAL) con la mossa in volo e la palla che lascia P2: la scritta gialla
+    let title = |m: &Machine, s: &str, row: usize, col: usize| -> bool {
+        let at = 0xC000 + row * 40 + col;
+        s.bytes().enumerate().all(|(i, c)| {
+            let want = if c == b' ' { 0 } else { ch(m, c) };
+            m.cpu.mem[at + i] == want && (c == b' ' || m.cpu.read((0xD800 + row * 40 + col + i) as u16) & 15 == 7)
+        })
+    };
     m.write_u8("sm_arm", 4, 0);
     m.write_u8("sm_fl", 0, 2 + 4);
     m.write_i32("ball_vx", 0, -0x0002_0000);
-    frames(m, 1);
-    let letters: Vec<usize> = title.bytes().enumerate().filter(|&(_, c)| c != b' ').map(|(i, _)| i).collect();
-    if !letters.iter().all(|&i| m.cpu.mem[r4 + i] == solid) {
-        return Err("colpo della mossa: niente blocchi al posto delle lettere".into());
-    }
-    frames(m, 5);
-    let want: Vec<u8> = title.bytes().map(|c| ch(m, c)).collect();
-    if m.cpu.mem[r4..r4 + title.len()] != want[..] || letters.iter().any(|&i| m.cpu.read((0xD800 + p2_row * 40 + p2_col + i) as u16) & 15 != 7) {
-        return Err("colpo della mossa: la scritta non è \"MAX RISING STRIKE\" gialla a destra".into());
-    }
-    frames(m, tv_frames(50));
-    if m.read_u8("mv_st", 1) != 0 || m.cpu.mem[r4..r4 + title.len()].iter().chain(&m.cpu.mem[r5..r5 + title.len()]).any(|&c| c != 0) {
-        return Err("colpo della mossa: la scritta resta dopo un secondo".into());
-    }
-    m.write_u8("sm_arm", 0, 1);
-    m.write_u8("sm_fl", 0, 0);
-    frames(m, 30);
-    let l5 = 0xC000 + (p1_row + 1) * 40 + p1_col;
-    if m.cpu.mem[l5..l5 + 13].iter().filter(|&&c| c as usize == ch_grid_t()).count() != 12 {
-        return Err("STRAIGHT SHOT di P1 armata: non 12 trattini a sinistra".into());
-    }
-    m.write_u8("sm_arm", 0, 0);
-    frames(m, 1);
-    if m.read_u8("mv_st", 0) != 0 || m.cpu.mem[l5..l5 + 13].iter().any(|&c| c != 0) {
-        return Err("mossa persa senza colpo: i trattini restano".into());
-    }
-    // mossa armata e colpo nello stesso tick (racchetta avanti): la mossa armata non si vede mai,
-    // la scritta parte dall'evento del colpo (EV_SPECIAL) con la mossa in volo
-    m.write_u8("sm_fl", 0, 1); // STRAIGHT SHOT di livello 1
-    m.write_i32("ball_vx", 0, 0x0002_0000); // la palla lascia P1
     m.write_u8("events", 1, 0x10);
     frames(m, 1);
     m.write_u8("events", 1, 0);
-    let l4 = 0xC000 + p1_row * 40 + p1_col;
-    if m.read_u8("mv_st", 0) != 2 || m.read_u8("mv_kind", 0) != 1 || m.cpu.mem[l4..l4 + 13].iter().filter(|&&c| c == solid).count() != 12 {
-        return Err("colpo con la mossa nello stesso tick dell'armata: niente scritta STRAIGHT SHOT di P1".into());
+    if !title(m, "MAX RISING STRIKE", p2_row, p2_col) {
+        return Err(format!("colpo della mossa: la scritta non è \"MAX RISING STRIKE\" gialla, riga {p2_row} colonna {p2_col}"));
+    }
+    frames(m, tv_frames(50));
+    if m.read_u8("mv_st", 1) != 0 || !row_empty(m, p2_row) {
+        return Err("colpo della mossa: la scritta resta dopo un secondo".into());
+    }
+    // STRAIGHT SHOT di livello 1 di P1: centrata nelle 17 colonne del suo lato
+    m.write_u8("sm_fl", 0, 1);
+    m.write_i32("ball_vx", 0, 0x0002_0000);
+    m.write_u8("events", 1, 0x10);
+    frames(m, 1);
+    m.write_u8("events", 1, 0);
+    if m.read_u8("mv_st", 0) != 2 || !title(m, "STRAIGHT SHOT", p1_row, p1_col) {
+        return Err("colpo con la STRAIGHT SHOT di P1: niente scritta".into());
     }
     m.write_u8("sm_on", 0, 0);
     // barra: 40 su 64, cioè la prima metà gialla (un settore pieno), poi 8 su 16 (4 pixel) e vuota
@@ -1833,7 +1802,7 @@ fn unlock_ui(m: &mut Machine) -> Result<String, String> {
     };
     m.write_u8("hi_open", 0, 0xFF);
     let next = m.read_u8("hi_next", 0) as usize;
-    ending_start(m, 1000)?;
+    ending_start(m, 1000, false)?;
     let slot = HI_BANK * EF_HALF + next * 128;
     let byte = m.cpu.ef.as_ref().map(|ef| ef.roml[slot + HI_OPEN]).unwrap_or(0xFF);
     if m.read_u8("hi_open", 0) != 0 || m.read_u8("hi_next", 0) as usize != next + 1 || byte != 0 {
@@ -1845,7 +1814,7 @@ fn unlock_ui(m: &mut Machine) -> Result<String, String> {
     }
     close(m)?;
     let after = m.read_u8("hi_next", 0);
-    ending_start(m, 1000)?;
+    ending_start(m, 1000, false)?;
     if m.read_u8("hi_next", 0) != after {
         return Err("al secondo finale si salva di nuovo".into());
     }
@@ -1862,6 +1831,10 @@ const ST_COUNT: u8 = 6;
 const ST_PLAY: u8 = 7;
 const ST_PICK: u8 = 9;
 const ST_INTRO: u8 = 10;
+/// La storia (story.s): introduzione nell'attract, scheda dell'avversario prima della presentazione.
+const ST_STORY: u8 = 2;
+/// Frame al più della scheda dell'avversario (ST_CARD_FRAMES, 225, più la copia del codice).
+const ST_CARD_WAIT: u32 = 260;
 const ST_CLEAR: u8 = 11;
 const ST_INITIALS: u8 = 13;
 const ST_SCORES: u8 = 14;
@@ -1958,8 +1931,21 @@ fn challenger(m: &mut Machine) -> Result<(), String> {
     }
     m.write_u8("cfg_kinds", 0, PaddleKind::Blaster as u8);
     m.call("ch_start");
+    // prima della presentazione la scheda dell'avversario (story.s, scena ST_STORY), poi la
+    // presentazione: al più ST_CARD_WAIT frame
+    step(m, 3);
+    expect("scheda dell'avversario", state(m) as i64, ST_STORY as i64)?;
+    let mut waited = 0;
+    while state(m) == ST_STORY && waited < ST_CARD_WAIT {
+        step(m, 1);
+        waited += 1;
+    }
     step(m, 3);
     expect("scena della presentazione", state(m) as i64, ST_INTRO as i64)?;
+    // da qui la scheda è provata: le prossime presentazioni partono subito (enter_intro salta a
+    // intro_now), il resto della prova guarda la scala
+    let (e, t) = (m.addr("enter_intro") as usize, m.addr("intro_now"));
+    m.cpu.mem[e..e + 3].copy_from_slice(&[0x4C, t as u8, (t >> 8) as u8]);
     // l'invito dal secondo frame dopo il disegno (ch_elapsed)
     settle(m);
     // invito sul lato libero (a destra), quando è acceso
@@ -7625,9 +7611,18 @@ const SID_SONG_ENDING: u8 = 8;
 /// canzone del titolo e quella dell'easter egg delle iniziali (il finale letto dalla cartuccia)
 const SID_SONG_EGG: u8 = 9;
 const SID_SONG_CHAMPION: u8 = 6;
-const EP_CHAMP: u8 = 4;
-const EP_CREDITS: u8 = 5;
-const EP_THEEND: u8 = 6;
+/// Parti del finale (ending.s): con la storia anche EP_UNPLUG (1, la fine di OMEGA) ed EP_STORY (6,
+/// il finale del personaggio).
+const EP_UNPLUG: u8 = 1;
+const EP_CONGRATS: u8 = 2;
+const EP_PARADE: u8 = 3;
+const EP_SCORE: u8 = 4;
+const EP_CHAMP: u8 = 5;
+const EP_STORY: u8 = 6;
+const EP_CREDITS: u8 = 7;
+const EP_THEEND: u8 = 8;
+const EP_CLOSE: u8 = 9;
+const EP_PARTS: usize = EP_CLOSE as usize + 1;
 /// Premi dell'ultimo livello vinto 5 a 0: (CH_WIN + CH_PERFECT) * 7.
 const ENDING_BONUS: u32 = (1000 + 2000) * 7;
 /// Cicli dall'interrupt della riga 250 a quando il raster arriva alla prima riga di caratteri:
@@ -7693,7 +7688,7 @@ fn voice_count(got: &[u8], file: &str) -> Result<usize, String> {
 /// player delle voci del file del primo livello in memoria, come dopo una scala vera (la copia
 /// dalla cartuccia e i primi tre frame della presentazione, che mettono gli NMI del player a
 /// VOICE_GO): ch_after deve portare al finale.
-fn ending_start(m: &mut Machine, score: u32) -> Result<(), String> {
+fn ending_start(m: &mut Machine, score: u32, omega: bool) -> Result<(), String> {
     quiet_inputs(m);
     m.cpu.a = m.read_u8("rung_kind", 0);
     m.call("ef_voice");
@@ -7711,6 +7706,8 @@ fn ending_start(m: &mut Machine, score: u32) -> Result<(), String> {
     }
     m.write_i32("ch_score", 0, score as i32);
     m.write_i32("ch_best", 0, 0);
+    // con OMEGA battuto il finale comincia con la sua fine (story.s, EP_UNPLUG)
+    m.write_u8("ch_omega", 0, omega as u8);
     m.call("ch_after");
     if m.read_u8("state", 0) != ST_ENDING {
         return Err(format!("dopo l'ultimo livello la scena {} invece del finale", m.read_u8("state", 0)));
@@ -7747,8 +7744,8 @@ struct EndingRun {
     worst: u64,
     worst_part: u8,
     /// frame per parte (0-7) e il più pesante di ognuna (con il frame dall'inizio della parte)
-    parts: [u32; 8],
-    part_worst: [(u64, u32); 8],
+    parts: [u32; EP_PARTS],
+    part_worst: [(u64, u32); EP_PARTS],
     /// YOU WIN! intere in $D418
     you_win: usize,
     /// frame con i fuochi a schermo, con i razzi, tipi scoppiati (bit), scambi dei titoli, colori
@@ -7775,8 +7772,8 @@ struct EndingRun {
 /// della sfilata, numeri del punteggio, fuochi, titoli, THE END. Alla fine le iniziali (o la
 /// classifica) con tutto com'era: set di caratteri del programma, registri, sprite, NMI, la
 /// canzone CHAMPION, le tabelle dei quadrati da rifare.
-fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<EndingRun, String> {
-    ending_start(m, score)?;
+fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>, omega: bool) -> Result<EndingRun, String> {
+    ending_start(m, score, omega)?;
     let (yel, red) = (COL_YELLOW, COL_RED);
     // bianco, giallo, rosso, ciano, viola, verde, blu e il cielo multicolore dei fuochi
     let allowed = [
@@ -7806,8 +7803,8 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
     m.cpu.stamp = true;
     let mut f = 0u32;
     while m.read_u8("state", 0) == ST_ENDING {
-        if f > 4000 {
-            return Err("il finale non finisce in 4000 frame".into());
+        if f > 5000 {
+            return Err("il finale non finisce in 5000 frame".into());
         }
         // (il fuoco per due frame: sull'NTSC un frame su sei di scena è saltato, comandi compresi)
         m.cpu.joy_port2 = if fire_at.is_some_and(|a| f == a || f == a + 1) { !0x10 } else { 0xFF };
@@ -7819,11 +7816,11 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
         let c = full_frame(m).map_err(|e| format!("frame {f}, parte {part}, t {}: {e}", m.read_u8("e_t", 0)))?;
         f += 1;
         r.frames += 1;
-        let pw = &mut r.part_worst[part.min(7) as usize];
+        let pw = &mut r.part_worst[part.min(EP_CLOSE) as usize];
         if c > pw.0 {
-            *pw = (c, r.parts[part.min(7) as usize]);
+            *pw = (c, r.parts[part.min(EP_CLOSE) as usize]);
         }
-        r.parts[part.min(7) as usize] += 1;
+        r.parts[part.min(EP_CLOSE) as usize] += 1;
         if c > r.worst {
             r.worst = c;
             r.worst_part = part;
@@ -7848,7 +7845,7 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
         }
         let now = m.read_u8("e_part", 0);
         // (a schermo spento, MODE_OFF nel frame dopo, non si vede niente)
-        if m.read_u8("state", 0) != ST_ENDING || now == 0 || now == 7 || m.read_u8("sh_mode", 0) == 2 {
+        if m.read_u8("state", 0) != ST_ENDING || now == 0 || now == EP_CLOSE || m.read_u8("sh_mode", 0) == 2 {
             continue;
         }
         // colori: celle non vuote dello schermo che si vede, sprite accesi, bordo e sfondo (la
@@ -7871,7 +7868,7 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
                 }
             }
         }
-        let d025_ok = m.cpu.mem[0xD025] & 15 == if now == 6 { COL_GRAY } else { yel };
+        let d025_ok = m.cpu.mem[0xD025] & 15 == if now == EP_THEEND { COL_GRAY } else { yel };
         // (nel campo girato l'astronave della partita, sprite 4-7, vuole il grigio scuro)
         let d026 = m.cpu.mem[0xD026] & 15;
         let d026_ok = d026 == 1 || (rotated() && d026 == COL_DGRAY && on & 0xF0 != 0);
@@ -7946,12 +7943,12 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
             }
         };
         match (now, t) {
-            (1, 10) => {
+            (EP_CONGRATS, 10) => {
                 check(text_at(m, 0xC000, 10, 12, "CONGRATULATIONS!"), "CONGRATULATIONS! non a schermo");
                 check(!end_src.is_empty() && check_glyphs(m, &end_glyphs, "finale").is_ok(), "set del finale senza i glifi della ROM");
             }
-            (1, 60) => check(big_text_at(m, "YOU WIN!", 12, 15), "YOU WIN! non a schermo"),
-            (2, 400) => {
+            (EP_CONGRATS, 60) => check(big_text_at(m, "YOU WIN!", 12, 15), "YOU WIN! non a schermo"),
+            (EP_PARADE, 400) => {
                 // sfilata con i ritratti (parade.s): bitmap a $C000 (sotto l'I/O dalla riga 13), colori a
                 // $F000; otto posti 8x9 celle (colonne 1 + 10k, righe 3 e 14), il nome sotto, il
                 // timbro rosso (righe 6-7 del ritratto) sui sette avversari, OMEGA in sagoma senza
@@ -7965,10 +7962,10 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
                     check(shown > 20, "sfilata: manca un ritratto");
                     check((col..col + 8).any(|c| cell(row + 9, c)), "sfilata: manca un nome");
                     let red = (row + 6..row + 8).all(|r| (col..col + 8).all(|c| m.cpu.mem[0xF000 + r * 40 + c] >> 4 == COL_RED));
-                    check(red == (k < 7), "sfilata: timbro rosso sbagliato");
+                    check(red == (k < 7 || omega), "sfilata: timbro rosso sbagliato");
                 }
             }
-            (3, 440) => {
+            (EP_SCORE, 440) => {
                 check(
                     text_at(m, 0xC000, 8, 11, "SCORE") && text_at(m, 0xC000, 8, 24, &format!("{score:07}")),
                     "punteggio: SCORE sbagliato",
@@ -7984,11 +7981,24 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
                     "punteggio: TOTAL non a schermo",
                 );
             }
-            (4, 100) => check(
+            (EP_CHAMP, 100) => check(
                 text_at(m, 0xC000, 21, 12, "PADD WS CHAMPION") && text_at(m, 0xC000, 19, 14, "YOU ARE THE"),
                 "YOU ARE THE PADD WS CHAMPION non a schermo",
             ),
-            (6, 20) => check(text_at(m, 0xC000, 17, 16, "THE END"), "THE END non a schermo"),
+            (EP_THEEND, 20) => check(text_at(m, 0xC000, 17, 16, "THE END"), "THE END non a schermo"),
+            // la storia (story.s): l'illustrazione entrata (bitmap a $C000, colori a $F000), le
+            // prime lettere nelle righe di testo
+            (EP_STORY, 120) | (EP_UNPLUG, 120) => {
+                let colors = (0..880).filter(|&i| m.cpu.mem[0xF000 + i] != 0).count();
+                let bm = |i: usize| if i >= 0x1000 { m.cpu.under_io[i - 0x1000] } else { m.cpu.mem[0xC000 + i] };
+                let text = (22 * 320..25 * 320).filter(|&i| bm(i) != 0).count();
+                let ok = m.cpu.mem[0xD011] & 0x20 != 0 && m.cpu.mem[0xD018] == 0xC0 && colors >= 200 && text >= 40;
+                let what = format!(
+                    "parte {now}: illustrazione o righe non a schermo ($D011 {:02X}, $D018 {:02X}, {colors} celle colorate, {text} byte di testo)",
+                    m.cpu.mem[0xD011], m.cpu.mem[0xD018]
+                );
+                check(ok, &what);
+            }
             _ => {}
         }
         if now == EP_CREDITS && m.read_u8("e_hold", 0) == 50 {
@@ -8066,7 +8076,21 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>) -> Result<Endin
 /// una volta, i fuochi di tutti i tipi, i titoli con i colori in tempo, l'uscita pulita.
 fn ending_frames(m: &mut Machine) -> Result<String, String> {
     // (un punteggio con il resto della divisione per i 150 frame del conto oltre 255)
-    let r = ending_run(m, 123_456, None)?;
+    // con OMEGA battuto prima la sua fine (la spina e il rack: story.s)
+    let o = ending_run(m, 123_456, None, true)?;
+    if !o.errors.is_empty() || o.parts[1] == 0 || o.worst > frame_cycles() {
+        let mut e = o.errors.clone();
+        e.dedup();
+        return Err(format!(
+            "finale dopo OMEGA: fine di OMEGA in {} frame, frame più lungo {} cicli (parte {}): {}",
+            o.parts[1],
+            o.worst,
+            o.worst_part,
+            e.join("; ")
+        ));
+    }
+    m.write_u8("ch_omega", 0, 0);
+    let r = ending_run(m, 123_456, None, false)?;
     if !r.errors.is_empty() {
         let mut e = r.errors.clone();
         e.dedup();
@@ -8095,7 +8119,7 @@ fn ending_frames(m: &mut Machine) -> Result<String, String> {
     }
     let p = r.parts;
     Ok(format!(
-        "finale: {} frame ({:.1} s: copia {}, CONGRATULATIONS {}, sfilata {}, punteggio {}, fuochi {}, titoli {}, THE END {}, uscita {}), cicli max {} (parte {}); YOU WIN una volta, scintille in {} frame (6 tipi), titoli con {} scambi e i colori prima del raster, solo bianco, giallo e rosso, uscita pulita",
+        "finale: {} frame ({:.1} s: copia {}, fine di OMEGA {}, CONGRATULATIONS {}, sfilata {}, punteggio {}, fuochi {}, finale del personaggio {}, titoli {}, THE END {}, uscita {}), cicli max {} (parte {}); YOU WIN una volta, scintille in {} frame (6 tipi), titoli con {} scambi e i colori prima del raster, solo bianco, giallo e rosso, uscita pulita",
         r.frames,
         r.frames as f64 / 50.0,
         p[0],
@@ -8106,6 +8130,8 @@ fn ending_frames(m: &mut Machine) -> Result<String, String> {
         p[5],
         p[6],
         p[7],
+        p[8],
+        p[9],
         r.worst,
         r.worst_part,
         r.fireworks,
@@ -8249,7 +8275,7 @@ fn over_labels_at(m: &Machine, labels: &[u8], top: u16) -> Result<(), String> {
 }
 
 /// Il finale saltato con il fuoco di chi gioca: prima del mezzo secondo (non salta), durante la
-/// voce, nella sfilata, nei fuochi e nei titoli; ogni volta l'uscita pulita, la voce ferma. Poi
+/// voce, nella sfilata, nei fuochi, nel finale del personaggio e nei titoli; ogni volta l'uscita pulita, la voce ferma. Poi
 /// YOU WIN nel GAME OVER: contro la CPU quando vince chi gioca (Classic, un livello di CHALLENGE),
 /// non quando vince la CPU né all'ultimo livello (la dice il finale). A schermo, centrate: solo
 /// YOU WIN quando vince chi gioca, solo CPU WINS a un livello perso di CHALLENGE (si può ancora
@@ -8257,15 +8283,18 @@ fn over_labels_at(m: &Machine, labels: &[u8], top: u16) -> Result<(), String> {
 /// scadere: GAME OVER, e dopo le iniziali o la classifica.
 fn ending_ui(m: &mut Machine) -> Result<String, String> {
     let mut lines = Vec::new();
+    // (frame di scena; sull'NTSC uno su sei è saltato, quindi un sesto in più)
+    let at_frame = |at: u32| if paddws_c64::ntsc() { at * 6 / 5 } else { at };
     for (at, what) in [
         (20u32, "prima del mezzo secondo"),
         (80, "durante la voce"),
         (700, "nella sfilata"),
-        (1450, "nei fuochi"),
-        (1800, "nei titoli"),
+        (1400, "nei fuochi"),
+        (1600, "nel finale del personaggio"),
+        (2000, "nei titoli"),
     ] {
-        let r = ending_run(m, 54_321, Some(at))?;
-        let skipped = r.frames < 2500;
+        let r = ending_run(m, 54_321, Some(at_frame(at)), false)?;
+        let skipped = r.frames < at_frame(2500);
         if skipped == (at < 25) {
             return Err(format!("fuoco {what} (frame {at}): {} frame", r.frames));
         }

@@ -8,7 +8,10 @@ Q16.16 arithmetic in 6502 identical to `fixed.rs`, and the same parameters as th
 (`Tuning::c64()`). It has Classic, EVO, NEXT with the special moves and the ladder (challengers,
 WINS, training, high scores and unlocks saved in flash), the secret boss OMEGA, the jukebox,
 single player, the CPU, the attract mode (without a demo) and the SID music. The logo in the NEXT
-menu is not there: MAIN MENU stays.
+menu is not there: MAIN MENU stays. The story is there as on PC: the introduction in the attract
+mode, the opponent card before every VS, the lines under WARNING!, every character's ending and
+OMEGA's end, with multicolor bitmap illustrations (still, coming in and out by cells) and the lines
+typed letter by letter; on all four cartridges these screens are horizontal.
 
 There are two cartridges, one for PAL and one for NTSC (with the core parameters at 60 Hz). The
 NTSC one has only been tested in VICE so far.
@@ -173,6 +176,8 @@ almost every match is BLASTER (shots on screen).
   jukebox, in the OMEGA bank of the cartridge.
 - `src/challenge.s`, `src/intro.s`, `src/ending.s` — CHALLENGE with the high score table, the
   opponents' entrances in the introduction, and the ending.
+- `src/story.s` — the story: its code blocks in the cartridge, with the illustrations and lines of
+  `c64/gen/story.bin` (`tools/gen_c64_story.py`, from `assets/story/c64` and `story.json`).
 - `src/play.s` — frame loop, scenes, menu, coins.
 - `src/attract.s`, `src/video.s`, `src/input.s` — attract mode, graphics, controls.
 - `src/rot_video.s`, `src/rot_shots.s` — the rotated field: sprites, mid-screen interrupt, field,

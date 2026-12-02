@@ -27,6 +27,9 @@ Banchi e indirizzi in c64/src/ef.inc:
   canzone, temi per il jukebox, jukebox, entrata nella presentazione), dopo il suo file voce;
 - c64/gen/howto.bin (letto da qui, non è un argomento): la HOW TO PLAY delle mosse speciali, nella
   ROML dei banchi HOWTO_BANK (la bitmap) e HOWTO_BANK + 1 (i colori e quelli dell'easter egg);
+- c64/gen/story.bin e PROGRAMMA.prg.story (non sono argomenti): la storia (tools/gen_c64_story.py,
+  src/story.s), dal banco ST_BANK, ROML e ROMH, con il codice all'inizio del banco ST_BANK +
+  ST_CODE_REL;
 - PROGRAMMA.prg.kpick (accanto al programma, non è un argomento) e c64/gen/kpick.bin: la scelta
   della racchetta con i ritratti, il codice (c64/src/kpick.s, 4 pagine) e poi i dati
   (tools/gen_c64_portraits.py), dal banco KP_BANK, ROML e ROMH; il resto del codice
@@ -96,6 +99,9 @@ KP_BANK = const("KP_BANK", "ef.inc")
 PAD_BANK = const("PAD_BANK", "ef.inc")
 M2_BANK = const("M2_BANK", "ef.inc")
 PAD2_BANK = const("PAD2_BANK", "ef.inc")
+ST_BANK = const("ST_BANK", "ef.inc")
+ST_CODE_REL = const("ST_CODE_REL", "../gen/story.inc")
+STORY = SRC.parent / "gen" / "story.bin"
 PAIRS = SRC.parent / "gen" / "padpairs.bin"
 PADS = None           # (--pads: le pose del campo girato)
 KPICK = SRC.parent / "gen" / "kpick.bin"
@@ -302,6 +308,19 @@ def main() -> None:
         assert PAD_BANK < PAD2_BANK and PAD2_BANK + (len(pairs) - 1) // (2 * HALF) < M2_BANK
         for i in range(0, len(pairs), HALF):
             chips.append(chip(PAD2_BANK + i // (2 * HALF), 0x8000 + i // HALF % 2 * HALF, pairs[i:i + HALF]))
+    # la storia (c64/gen/story.bin, tools/gen_c64_story.py) dal banco ST_BANK, ROML e ROMH; i suoi
+    # blocchi di codice (PROGRAMMA.prg.story, .story2, .story3: uno ogni 4 pagine, l'ultimo di 5) all'inizio del banco
+    # ST_BANK + ST_CODE_REL, vuoto lì
+    story = bytearray(STORY.read_bytes())
+    for i, (ext, size) in enumerate(((".story", 0x400), (".story2", 0x400), (".story3", 0x500))):
+        scode = Path(str(program) + ext).read_bytes()
+        at = ST_CODE_REL * 2 * HALF + i * 0x400
+        if len(scode) != size or any(story[at:at + size]):
+            sys.exit(f"{program}{ext}: {len(scode)} byte invece di {size}, o il suo posto nella storia non vuoto")
+        story[at:at + size] = scode
+    assert M2_BANK > ST_BANK + (len(story) - 1) // (2 * HALF) and ST_BANK > PAD2_BANK + 12
+    for i in range(0, len(story), HALF):
+        chips.append(chip(ST_BANK + i // (2 * HALF), 0x8000 + i // HALF % 2 * HALF, bytes(story[i:i + HALF])))
     out.write_bytes(header + b"".join(chips))
     print(f"{out}: {len(chips)} pezzi da 8 KB")
 

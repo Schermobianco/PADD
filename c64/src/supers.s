@@ -212,41 +212,30 @@ min_tab: .dword T_SM_MIN_STRAIGHT, T_SM_MIN_RISE
     rts
 .endproc
 
-; Scritte delle mosse speciali, una per giocatore come sul PC (next_ui.rs, draw_labels), nella metà
-; del suo lato: lettere nella riga MV_ROW, trattini sotto (CH_GRID_T, due righe con la MAX: BAR_C0,
-; che in NEXT ha le righe 0 e 4), tra il muro del GUARDIAN e la mezzeria. Armata: i trattini sotto
-; le lettere uno ogni MV_STEP frame dal lato del giocatore (l'ultimo bianco, gli altri grigi), poi
-; gialli man mano che la palla arriva verso di lui. Al colpo blocchi bianchi al posto delle lettere,
-; la scritta (bianca, poi gialla) con i trattini accesi, poi lampeggia; via dopo un secondo. La mossa
-; che sparisce senza il colpo (un punto) toglie i trattini. Si ridisegna solo quando cambia quello
-; che deve esserci (mv_key), e solo se il frame ha tempo.
+; Scritte delle mosse speciali. Sul C64 sono semplificate (scelta dell'utente del 2026-12-01, per
+; fare posto alla storia e al boato del pubblico): al colpo con la mossa il suo nome, giallo, nella
+; metà del campo di chi l'ha tirata, per un secondo; poi via. Sul PC e sul MiSTer (next_ui.rs,
+; draw_labels) ci sono anche i trattini della mossa armata e le fasi del colpo. Che una mossa è
+; armata lo dicono l'icona accanto alle riserve e la racchetta gialla. Riga MV_ROW, tra il muro del
+; GUARDIAN e la mezzeria; la scritta si disegna solo se il frame ha tempo (se no al frame dopo).
 .ifdef ROTATED
-; campo girato: nella metà di chi fa la mossa, righe 5-6 in alto e 18-19 in basso, centrate nelle 30
-; colonne; gli indirizzi delle righe li riscrive mv_rows per il lato (MV_ROW 0 è solo la base)
-MV_ROW    = 0
+; campo girato: nella metà di chi fa la mossa, riga 5 in alto (P2) e 18 in basso (P1), centrata
+; nelle 30 colonne
 MV_COL    = (ROT_FIELD_COLS - 17) / 2
 .else
 MV_ROW    = 4                   ; sotto i punteggi (righe 1-3)
 MV_COL    = 2                   ; prima colonna a sinistra, a destra MV_COL + 19: 17 celle
 .endif
 MV_W      = 17                  ; "MAX STRAIGHT SHOT"
-MV_ROAD   = P_WIDTH >> 17          ; strada della palla in pixel doppi (160, nel campo girato 100)
-MV_STEP   = 2                   ; armata: un trattino ogni MV_STEP frame (SPECIAL_DASH_STEP)
-MV_BLOCK  = (2 * TV_HZ + 25) / 50 ; colpo (a 50 Hz): blocchi bianchi (SPECIAL_BLOCK), lettere bianche
-MV_WHITE  = (3 * TV_HZ + 25) / 50 ; fino a MV_WHITE (SPECIAL_WHITE), trattini accesi fino a MV_LIT
-MV_LIT    = (20 * TV_HZ + 25) / 50 ; (SPECIAL_DASH_LIT), lampeggio da MV_BLINK (SPECIAL_BLINK, 7 frame
-MV_BLINK  = (37 * TV_HZ + 25) / 50 ; spenta e 7 accesa), via a MV_END (SPECIAL_HIT_SECONDS)
-MV_END    = (50 * TV_HZ + 25) / 50
-MV_ALL    = 32                  ; mv_key: armata i trattini disegnati (meno di tutti) o MV_ALL +
-MV_HIT    = 64                  ; quelli accesi; al colpo MV_HIT + la fase (mv_r4m)
+MV_END    = (50 * TV_HZ + 25) / 50 ; un secondo (SPECIAL_HIT_SECONDS)
 .ifdef ROTATED
 .assert MV_COL + MV_W <= ROT_FIELD_COLS, error, "scritte delle mosse sul muro"
 .else
 .assert MV_COL + 19 + MV_W <= 38 .and MV_COL + MV_W <= 19, error, "scritte delle mosse sul muro o sulla mezzeria"
 .endif
 
-; (next_fx_scene la chiama solo con sm_on e con qualcosa da fare: un colpo con la mossa, una
-; scritta o una mossa armata.)
+; (next_fx_scene la chiama solo con sm_on e con qualcosa da fare: un colpo con la mossa o una
+; scritta a schermo.)
 .proc sm_labels
     ldx #1
 side:
@@ -255,488 +244,184 @@ side:
     bpl side
     rts
 one:
-    txa
-    asl a
-    asl a
-    tay                         ; Y = lato * 4 (sm_arm)
-    ; il colpo con la mossa (EV_SPECIAL) di chi la palla lascia: la scritta parte anche se la mossa
-    ; armata non si è mai vista (con la racchetta avanti si arma e parte nello stesso tick)
+    ; il colpo con la mossa (EV_SPECIAL) di chi la palla lascia: la scritta è da disegnare
     lda events+1
     and #EV_SPECIAL_HI
     beq poll
     lda ball_vx+3
     eor mv_sign,x
     bmi poll
-    lda sm_fl                   ; tipo come sm_arm: 1 + 2 * RISING STRIKE + livello 2
+    lda sm_fl                   ; bit 1 RISING STRIKE, bit 2 livello 2 (MAX)
     beq poll
-    lsr a
-    lsr a
-    and #1
-    sta mv_tmp
-    lda sm_fl
-    and #2
-    ora mv_tmp
-    clc
-    adc #1
     sta mv_kind,x
-    lda #2
-    bne start
+    lda #1
+    sta mv_st,x
 poll:
     lda mv_st,x
-    beq idle
+    beq out
     cmp #2
-    beq hit
-    lda sm_arm,y                ; armata: finché c'è la mossa
-    bne tick
-    ; finita: il colpo (la mossa in volo e la palla che si allontana da lui), o via
-    lda sm_fl
-    beq gone
-    lda ball_vx+3
-    eor mv_sign,x
-    bmi gone
+    beq shown
+    jsr frame_late              ; frame già avanti: al prossimo (X resta)
+    bcs out
     lda #2
-start:
     sta mv_st,x
     lda #0
     sta mv_t,x
-    sta mv_wait,x
-    lda #$ff
-    sta mv_key,x
-    bne draw
-idle:
-    lda sm_arm,y
-    beq out
-    sta mv_kind,x
-    lda #1
-    bne start
-hit:
+    lda #$ff                    ; si disegna
+    bne put
+shown:
+    inc mv_t,x
     lda mv_t,x
     cmp #MV_END
-    bcc tick
-gone:
+    bcc out
     lda #0
-    sta mv_st,x
-    jmp mv_erase
-tick:
-    inc mv_t,x
-    bne draw
-    dec mv_t,x                  ; (armata a lungo: resta a 255)
-draw:
-    jsr mv_look
-    cmp mv_key,x
-    beq out
-    pha
-    txa
-    pha
-    jsr frame_late              ; frame già avanti: al prossimo, con il conto fermo per al più
-    pla                         ; MV_WAIT frame di fila (in partita molti frame arrivano qui tardi,
-    tax                         ; e i blocchi del colpo si saltavano)
-    pla
-    bcs late
-    sta mv_key,x
-    lda #0
-    sta mv_wait,x
-    jmp mv_draw
-late:
-    lda mv_wait,x
-    cmp #MV_WAIT
-    bcs out
-    inc mv_wait,x
-    lda mv_t,x
-    beq out
-    dec mv_t,x
+    sta mv_st,x                 ; (A = 0: si cancella)
+put:
+    jmp mv_put
 out:
     rts
 .endproc
-MV_WAIT = 3
 mv_sign: .byte $00, $80         ; con eor sul bit 7 di ball_vx: 1 se la palla va verso il lato, 0 se
                                 ; se ne allontana
 
-; A = cosa deve esserci a schermo per il lato X (mv_key, vedi MV_ALL). X resta.
-.proc mv_look
-    jsr mv_geometry
-    lda mv_st,x
-    cmp #2
-    beq hit
-    lda mv_t,x                  ; trattini: t / MV_STEP + 1, al più tutti
-    lsr a
-    clc
-    adc #1
-    cmp mv_n
-    bcs all
-    rts
-all:
-    ; tutti: accesi man mano che la palla arriva verso di lui, dalla sua x (a pixel doppi, 160 da
-    ; un bordo all'altro): mv_n * strada fatta / 160
-    lda ball_vx+3
-    eor mv_sign,x
-    bpl none
-    lda ball_x+3
-    lsr a
-    lda ball_x+2
-    ror a
-    cpx #0
-    bne :+
-    eor #$ff                    ; il giocatore sinistro: dal bordo destro
-    sec
-    adc #MV_ROAD
-:   sta mv_tmp
-    lda #0
-    sta mv_acc
-    sta mv_acc+1
-    ldy mv_n
-mul:
-    lda mv_acc
-    clc
-    adc mv_tmp
-    sta mv_acc
-    bcc :+
-    inc mv_acc+1
-:   dey
-    bne mul
-    ldy #0
-div:
-    lda mv_acc
-    sec
-    sbc #MV_ROAD
-    sta mv_acc
-    lda mv_acc+1
-    sbc #0
-    sta mv_acc+1
-    bcc got
-    iny
-    bne div
-got:
-    tya
-    cmp mv_n
-    bcc :+
-    lda mv_n
-:   ora #MV_ALL
-    rts
-none:
-    lda #MV_ALL
-    rts
-hit:
-    ; fasi: blocchi, lettere bianche, gialle con i trattini, gialle, poi il lampeggio (spenta nei
-    ; primi 7 frame di ogni 14, come sul PC)
-    lda mv_t,x
-    ldy #0
-    cmp #MV_BLOCK
-    bcc phase
-    iny
-    cmp #MV_WHITE
-    bcc phase
-    iny
-    cmp #MV_LIT
-    bcc phase
-    iny
-    cmp #MV_BLINK
-    bcc phase
-    sbc #MV_BLINK               ; (C = 1)
-:   cmp #14
-    bcc :+
-    sbc #14
-    bcs :-
-:   cmp #7
-    bcs phase
-    iny
-phase:
-    tya
-    ora #MV_HIT
-    rts
-.endproc
-
-; Per il lato X: lunghezza della scritta (13 o 17), lettere (12 o 15), trattino, prima colonna
-; (centrata nelle 17 del lato) e il titolo in ptr2. X resta.
-.proc mv_geometry
-    lda mv_kind,x               ; 1-2 STRAIGHT SHOT, 3-4 RISING STRIKE (livello 1-2)
-    sec
-    sbc #1
-    tay                         ; bit 0: livello 2, bit 1: RISING STRIKE
-    lsr a
-    bcc one
-    lda #MV_W
-    sta mv_len
-    lda #15
-    sta mv_n
-    lda #BAR_C0
-    sta mv_dash
-    lda #0
-    beq title
-one:
-    lda #MV_W - 4               ; senza "MAX "
-    sta mv_len
-    lda #12
-    sta mv_n
-    lda #CH_GRID_T
-    sta mv_dash
-    lda #4
-title:
+; La scritta del lato X: disegnata (A = $ff) o cancellata (A = 0). X resta.
+.proc mv_put
     sta mv_tmp
-    cpy #2
-    bcc :+
-    adc #MV_W - 1               ; (C = 1) RISING STRIKE
-:   clc
+    stx mv_side
+    jsr shots_erase             ; (i colpi del BLASTER rimetterebbero quello che c'era)
+    ldx mv_side
+    lda mv_kind,x               ; 0 STRAIGHT SHOT, 1 RISING STRIKE, 2 e 3 le MAX
+    lsr a
+    and #3
+    tay
+    lda mv_scr_lo,x             ; la cella della prima lettera
+    clc
+    adc mv_skip,y
+    sta ptr
+    lda mv_scr_hi,x
+    adc #0
+    sta ptr+1
+    lda mv_from,y               ; il titolo
+    clc
     adc #<mv_titles
     sta ptr2
     lda #>mv_titles
     adc #0
     sta ptr2+1
-    lda mv_tmp
-    lsr a
-    clc
-    adc #MV_COL
-.ifndef ROTATED
-    cpx #0
-    beq :+
-    adc #19 - 1                 ; (C = 1 da cpx)
-:
-.endif
-    sta mv_col
-    rts
-.endproc
-mv_titles: .byte "MAX STRAIGHT SHOT", "MAX RISING STRIKE"
-
-; Le due righe della scritta del lato X come dice mv_key,x (vedi MV_ALL). X resta.
-.proc mv_draw
-    stx mv_side
-    jsr shots_erase             ; (i colpi del BLASTER rimetterebbero quello che c'era)
-    ldx mv_side
-.ifdef ROTATED
-    jsr mv_rows
-.endif
-    jsr mv_geometry
-    ; come disegnare: lettere (mv_r4: 0 vuote, 1 blocchi, 2 lettere) e trattini (mv_r5: 0 no, 1
-    ; sì), colori; per la mossa armata i trattini disegnati (mv_shown) e quelli accesi (mv_lit)
-    lda mv_key,x
-    cmp #MV_HIT
-    bcs hit
-    ldy #0
-    sty mv_r4
-    iny
-    sty mv_r5
-    ldy #COL_WHITE              ; (lettere vuote: il colore non si vede, ma resta definito)
-    sty mv_c4
-    cmp #MV_ALL
-    bcs all
-    sta mv_shown
-    lda #0
-    sta mv_lit
-    beq rows
-all:
-    sbc #MV_ALL                 ; (C = 1)
-    sta mv_lit
-    lda mv_n
-    sta mv_shown
-    bne rows
-hit:
-    and #7
+    lda mv_lens,y
+    sta mv_len
     tay
-    lda mv_r4m,y
-    sta mv_r4
-    lda mv_r5m,y
-    sta mv_r5
-    lda mv_hcol,y
-    jsr mv_color
-    sta mv_c4
-    lda #$ff                    ; trattini tutti, del colore della fase
-    sta mv_shown
-rows:
-    lda #0
-    sta mv_p
-    sta mv_j
-loop:
-    ldy mv_p
+    dey
+chars:
+    lda #CH_BLANK
+    bit mv_tmp
+    bpl :+
     lda (ptr2),y
-    sta mv_ch
-    tya
-    clc
-    adc mv_col
-    tay                         ; colonna
-    lda mv_ch
     cmp #' '
-    bne letter
-    lda #CH_BLANK
-mv_l1:
-    sta SCREEN + MV_ROW * 40,y
-mv_d1:
-    sta SCREEN + (MV_ROW + 1) * 40,y
-    jmp next
-letter:
-    ldx mv_r4                   ; la riga delle lettere
-    lda #CH_BLANK
-    dex
-    bmi put
-    lda #CH_SOLID
-    dex
-    bmi put
-    lda mv_ch
-    sec
-    sbc #32
+    beq :+
     tax
-    lda font_map,x
-put:
-mv_l2:
-    sta SCREEN + MV_ROW * 40,y
-    lda mv_c4
-mv_lc:
-    sta $d800 + MV_ROW * 40,y
-    ; il trattino della lettera k, contata dal lato del giocatore (campo girato: da sinistra per
-    ; tutti e due, scelta dell'utente)
-    lda mv_j
-.ifndef ROTATED
-    ldx mv_side
-    beq :+
-    eor #$ff
-    sec
-    adc mv_n
-    sec
-    sbc #1                      ; mv_n - 1 - j
-:
-.endif
-    sta mv_k
-    lda mv_r5
-    beq nodash
-    lda mv_k
-    cmp mv_shown
-    bcs nodash
-    lda mv_c4                   ; al colpo il colore della fase
-    ldx mv_shown
-    inx
-    beq color
-    ; armata: l'ultimo disegnato bianco (se non sono ancora tutti), gli accesi gialli, gli altri
-    ; grigi
-    ldx mv_k
-    inx
-    cpx mv_shown
-    bne :+
-    lda #COL_WHITE
-    ldx mv_shown
-    cpx mv_n
-    bcc color
-:   lda #COL_YELLOW
-    ldx mv_k
-    cpx mv_lit
-    bcc color
-    lda #COL_MGRAY
-color:
-mv_dc:
-    sta $d800 + (MV_ROW + 1) * 40,y
-    lda mv_dash
-    bne dash
-nodash:
-    lda #CH_BLANK
-dash:
-mv_d2:
-    sta SCREEN + (MV_ROW + 1) * 40,y
-    inc mv_j
-next:
-    inc mv_p
-    lda mv_p
-    cmp mv_len
-    jne loop
-    ldx mv_side
-    rts
-.endproc
-; fasi del colpo (mv_look): blocchi, lettere bianche, gialle con i trattini, gialle, spenta
-mv_r4m:  .byte 1, 2, 2, 2, 0
-mv_r5m:  .byte 1, 1, 1, 0, 0
-mv_hcol: .byte COL_WHITE, COL_WHITE, COL_YELLOW, COL_YELLOW, COL_WHITE
-
-; A = colore, con il giallo dell'easter egg (egg_yel).
-.proc mv_color
-    cmp #COL_YELLOW
-    bne :+
+    lda font_map - 32,x
+    .byte $2c                   ; (salta il CH_BLANK dello spazio)
+:   lda #CH_BLANK
+    sta (ptr),y
+    dey
+    bpl chars
+    bit mv_tmp                  ; cancellata: i colori non contano
+    bpl done
+    lda ptr+1
+    clc
+    adc #>($d800 - SCREEN)
+    sta ptr+1
+    ldy mv_len
+    dey
     lda #COL_YELLOW
-:   rts
-.endproc
-
-; Via la scritta del lato X: le 17 celle delle sue due righe. X resta.
-.proc mv_erase
-    stx mv_side
-    jsr shots_erase
+:   sta (ptr),y
+    dey
+    bpl :-
+done:
     ldx mv_side
-    lda #$ff
-    sta mv_key,x
+    rts
+.endproc
+; per mv_kind / 2: STRAIGHT SHOT, RISING STRIKE, MAX STRAIGHT SHOT, MAX RISING STRIKE
+mv_from: .byte 4, MV_W + 4, 0, MV_W     ; da dove nel titolo (senza "MAX ")
+mv_lens: .byte MV_W - 4, MV_W - 4, MV_W, MV_W
+mv_skip: .byte 2, 2, 0, 0               ; colonne in più per centrarla nelle 17 del lato
+mv_titles: .byte "MAX STRAIGHT SHOT", "MAX RISING STRIKE"
 .ifdef ROTATED
-    jsr mv_rows
-    ldy #MV_COL
+mv_scr_lo: .byte <(SCREEN + 18 * 40 + MV_COL), <(SCREEN + 5 * 40 + MV_COL)
+mv_scr_hi: .byte >(SCREEN + 18 * 40 + MV_COL), >(SCREEN + 5 * 40 + MV_COL)
 .else
-    lda #MV_COL
-    cpx #0
-    beq :+
-    lda #MV_COL + 19
-:   tay
-.endif
-    lda #MV_W
-    sta mv_tmp
-    lda #CH_BLANK
-mv_l3:
-:   sta SCREEN + MV_ROW * 40,y
-mv_d3:
-    sta SCREEN + (MV_ROW + 1) * 40,y
-    iny
-    dec mv_tmp
-    bne :-
-    rts
-.endproc
-
-.ifdef ROTATED
-; Campo girato: negli sta delle due righe della scritta (mv_draw, mv_erase) gli indirizzi delle
-; righe del lato X: lettere nella riga 5 (in alto) o 18 (in basso), trattini nella riga dopo.
-.proc mv_rows
-    lda mv_rl,x
-    sta mv_draw::mv_l1+1
-    sta mv_draw::mv_l2+1
-    sta mv_draw::mv_lc+1
-    sta mv_erase::mv_l3+1
-    lda mv_rh,x
-    sta mv_draw::mv_l1+2
-    sta mv_draw::mv_l2+2
-    sta mv_erase::mv_l3+2
-    clc
-    adc #>($d800 - SCREEN)
-    sta mv_draw::mv_lc+2
-    lda mv_rl+2,x
-    sta mv_draw::mv_d1+1
-    sta mv_draw::mv_d2+1
-    sta mv_draw::mv_dc+1
-    sta mv_erase::mv_d3+1
-    lda mv_rh+2,x
-    sta mv_draw::mv_d1+2
-    sta mv_draw::mv_d2+2
-    sta mv_erase::mv_d3+2
-    clc
-    adc #>($d800 - SCREEN)
-    sta mv_draw::mv_dc+2
-    rts
-.endproc
-mv_rl: .byte <(SCREEN + 18 * 40), <(SCREEN + 5 * 40), <(SCREEN + 19 * 40), <(SCREEN + 6 * 40)
-mv_rh: .byte >(SCREEN + 18 * 40), >(SCREEN + 5 * 40), >(SCREEN + 19 * 40), >(SCREEN + 6 * 40)
+mv_scr_lo: .byte <(SCREEN + MV_ROW * 40 + MV_COL), <(SCREEN + MV_ROW * 40 + MV_COL + 19)
+mv_scr_hi: .byte >(SCREEN + MV_ROW * 40 + MV_COL), >(SCREEN + MV_ROW * 40 + MV_COL + 19)
 .endif
 
 ; stato delle scritte, per lato (mv_st azzerato da hud_reset), poi le temporanee
-mv_st:    .byte 0, 0            ; 0 nessuna, 1 mossa armata (trattini), 2 colpo
-mv_kind:  .byte 0, 0            ; la mossa, come sm_arm: 1-2 STRAIGHT SHOT, 3-4 RISING STRIKE
-mv_t:     .byte 0, 0            ; frame dall'inizio
-mv_key:   .byte 0, 0            ; quello che c'è a schermo (mv_look; $ff da disegnare)
-mv_wait:  .byte 0, 0            ; frame di fila che il passo ha aspettato (sm_labels)
+mv_st:    .byte 0, 0            ; 0 nessuna, 1 da disegnare, 2 a schermo
+mv_kind:  .byte 0, 0            ; la mossa: sm_fl del colpo
+mv_t:     .byte 0, 0            ; frame dal disegno
 mv_len:   .byte 0
-mv_n:     .byte 0
-mv_col:   .byte 0
-mv_dash:  .byte 0
 mv_tmp:   .byte 0
-mv_acc:   .word 0
-mv_shown: .byte 0
-mv_lit:    .byte 0
-mv_r4:    .byte 0
-mv_r5:    .byte 0
-mv_c4:    .byte 0
-mv_j:     .byte 0
-mv_k:     .byte 0
-mv_p:     .byte 0
-mv_ch:    .byte 0
 mv_side:  .byte 0
+
+; Boato del pubblico, solo sul C64 (sul PC e sul MiSTer viene dalle tribune), in tutte le partite
+; NEXT (next_fx_scene, dopo il tick). A ogni punto, alla fine della pausa prima della battuta
+; (serve_timer a 1, mezzo secondo: quanto l'effetto del punto; non alla prima battuta, sullo 0-0), la
+; voce 3 fa il rumore di una folla: l'inviluppo del SID sale in 100 ms e si spegne in 2,4 s, il
+; muro di voci respira (la frequenza del rumore sale e scende ogni 16 frame) e a caso un frame di
+; rumore chiaro fa gli applausi. Il caso viene dall'oscillatore della voce 3 ($D41B), non dal
+; generatore della partita. Se un effetto si prende la voce, il boato finisce; se la partita finisce,
+; si spegne da solo (sostegno 0).
+RR_LEN     = (100 * TV_HZ + 25) / 50 ; frame con il rumore che cambia (2 s)
+RR_AD      = $8B                ; attacco 100 ms, decadimento 2,4 s
+RR_SR      = $00                ; sostegno 0
+RR_WALL    = $16                ; byte alto della frequenza del muro: da $16 a $1E
+RR_CLAP    = $5A                ; applauso se il caso (0-255) è sotto: circa un frame su tre
+.proc roar
+    lda serve_timer
+    cmp #1
+    bne run
+    lda score
+    ora score+4
+    beq run
+    lda ch_active+3
+    bne run
+    lda #RR_AD
+    sta SID + $13
+    lda #RR_SR
+    sta SID + $14
+    lda #$81                    ; rumore, gate
+    sta SID + $12
+    lda #RR_LEN
+    sta rr_n
+run:
+    ldy rr_n
+    beq done
+    lda ch_active+3             ; un effetto ha la voce: il boato finisce
+    bne stop
+    dey
+    sty rr_n
+    lda SID + $1B               ; caso
+    cmp #RR_CLAP
+    bcs wall
+    ora #$60                    ; applauso: rumore chiaro, da $60 a $7F
+    bne set
+wall:
+    tya                         ; il muro: un triangolo di 16 frame
+    and #15
+    cmp #8
+    bcc :+
+    eor #15
+:   adc #RR_WALL
+set:
+    sta SID + $0F
+done:
+    rts
+stop:
+    lda #0
+    sta rr_n
+    rts
+.endproc
+rr_n: .byte 0                   ; frame del boato che restano (0 = niente; azzerato da hud_reset)
 
 bar_glyphs: .byte BAR_GLYPHS
 ; tracce degli effetti 6 e 7 del player (sid.s, fx_start), dalla ROM della musica

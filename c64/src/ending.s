@@ -47,13 +47,15 @@
 
 ; parti
 EP_LOAD     = 0                 ; copia dalla cartuccia, schermo spento
-EP_CONGRATS = 1
-EP_PARADE   = 2
-EP_SCORE    = 3
-EP_CHAMP    = 4
-EP_CREDITS  = 5
-EP_THEEND   = 6
-EP_CLOSE    = 7                 ; il set di caratteri del programma torna dalla cartuccia
+EP_UNPLUG   = 1                 ; la fine di OMEGA (story.s), solo con OMEGA battuto
+EP_CONGRATS = 2
+EP_PARADE   = 3
+EP_SCORE    = 4
+EP_CHAMP    = 5
+EP_STORY    = 6                 ; il finale del personaggio (story.s)
+EP_CREDITS  = 7
+EP_THEEND   = 8
+EP_CLOSE    = 9                 ; il set di caratteri del programma torna dalla cartuccia
 
 ; tempi in frame (ending_ui.rs)
 E_CONGRATS  = 175               ; 3,5 s
@@ -205,10 +207,12 @@ load_tab:
 .assert $EC00 >= VOICE_KEEP, error, "finale: ENDB sopra il player delle voci"
     piece EPG_C, $FB00, EPG_CH - EPG_C
     piece EPG_CH, CHARSET, EPG_D - EPG_CH
+lt_win:
     .byte WIN_BANK, $80 + >(WIN_SAMPLES - WIN_RUN), >WIN_SAMPLES, 10
     ; la pagina degli NMI del player (dopo OMEGA perso la musica della partita l'ha coperta)
     .byte WIN_BANK, $80 + >(VOICE_GO - WIN_RUN), >VOICE_GO, 1
     .byte 0
+lt_d:
     piece EPG_D, WIN_RUN, 1
     piece EPG_E, WIN_SAMPLES, EPG_BANK - EPG_E
     piece EPG_BANK, WIN_SAMPLES + (EPG_BANK - EPG_E) * 256, 11 - (EPG_BANK - EPG_E)
@@ -302,16 +306,22 @@ change:
     rts
 .endproc
 
-part_tab:  .word congrats_frame - 1, parade_frame - 1, score_frame - 1, champ_frame - 1
-           .word credits_frame - 1, theend_frame - 1
-enter_tab: .word congrats_enter - 1, parade_enter - 1, score_enter - 1, champ_enter - 1
-           .word credits_enter - 1, theend_enter - 1
+part_tab:  .word story_pf - 1, congrats_frame - 1, parade_frame - 1, score_frame - 1
+           .word champ_frame - 1, story_pf - 1, credits_frame - 1, theend_frame - 1
+enter_tab: .word story_pe - 1, congrats_enter - 1, parade_enter - 1, score_enter - 1
+           .word champ_enter - 1, story_pe - 1, credits_enter - 1, theend_enter - 1
 
 ; Passa alla parte dopo: schermo spento, i due frame del cambio (end_frame), poi la parte con il
 ; tempo da zero (e_tick lo porta avanti in questo frame e nei due del cambio).
 .proc next_part
     inc e_part
-    lda #<-3
+    lda e_part                  ; la fine di OMEGA solo con OMEGA battuto
+    cmp #EP_UNPLUG
+    bne :+
+    lda ch_omega
+    bne :+
+    inc e_part
+:   lda #<-3
     sta e_t
     lda #>-3
     sta e_t+1
@@ -1202,6 +1212,80 @@ end_lead: .incbin "ending.bin", SID_ENDING_LEAD, SID_ENDING_ARP - SID_ENDING_LEA
 .proc e_font_rom
     font_rom_code
 .endproc
+
+; La storia nel finale (story.s, il blocco a ST3_RUN): la fine di OMEGA (EP_UNPLUG) e il finale del
+; personaggio (EP_STORY). In MAIN: ENDA, ENDB ed ENDC sono quasi pieni (nel campo girato pieni). Il primo frame copia il
+; blocco dalla cartuccia, poi lui fino alla rimessa a posto; poi di nuovo quello che c'era a $F000-
+; $FAFF (dopo il campione ENDD ed ENDE, prima delle congratulazioni i campioni di YOU WIN e la
+; pagina degli NMI: load_step dai pezzi lt_d e lt_win), poi la parte dopo. Start nel finale del
+; personaggio lo guarda il blocco (e_skip resta a 0: il salto di end_frame lascerebbe sotto l'I/O
+; la bitmap al posto degli sprite).
+.segment "CODE"
+.proc story_pe
+    lda #0
+    sta e_stl
+    lda e_part
+    cmp #EP_UNPLUG
+    bne :+
+    lda #1                      ; (la spina copre sprite e titolo: li rimette la sfilata, o
+    sta e_io                    ; l'uscita)
+    lda #SID_SONG_ENDING        ; la canzone del finale da qui, come sul PC
+    jmp sid_song
+:   rts
+.endproc
+e_stl: .byte 0                  ; 0 da copiare, $80 copiato a metà, 1 il blocco, 2 la ricopia
+.proc story_pf
+    lda e_part
+    cmp #EP_STORY
+    bne :+
+    lda #0
+    sta e_skip
+:   lda e_stl                   ; il blocco in due frame: 3 pagine, poi le altre
+    bmi second
+    bne :+
+    lda #$80
+    sta e_stl
+    lda #ST3_SRC
+    ldx #3
+    ldy #>ST3_RUN
+    bne copy                    ; (sempre)
+second:
+    lda #1
+    sta e_stl
+    lda #ST3_SRC + 3
+    ldx #ST3_PAGES - 3
+    ldy #>ST3_RUN + 3
+copy:
+    sta ef_src+2
+    lda #ST_CODE_BANK
+    jmp ef_copy
+:   cmp #2
+    bcs reload
+    jsr ST3_RUN
+    bcc done
+    tax
+    bne close
+    inc e_stl
+    ldx #lt_d - load_tab
+    lda e_part
+    cmp #EP_STORY
+    beq :+
+    ldx #lt_win - load_tab
+:   stx e_chunk
+    lda #0
+    sta e_pg
+done:
+    rts
+reload:
+    jsr load_step
+    bcc done
+    lda #E_SKIP                 ; (nei titoli Start subito)
+    sta e_skip
+    jmp next_part
+close:
+    jmp close_enter
+.endproc
+.segment "ENDA"
 
 ; ------------------------------------------------------------------------------------ fuochi
 

@@ -1,0 +1,86 @@
+; La storia sul C64: generato da tools/gen_c64_story.py, non modificare.
+ST_IMAGES     = 12
+ST_BANKS      = 17
+ST_CODE_REL   = 12            ; banco del codice e dei testi (da ST_BANK)
+ST_CARD_REL   = 13            ; ritratti della scheda, 2 per banco
+ST_CARD_PAGES = 26
+ST_CARD_BM_PAGES = 18
+ST_CARDS_PER_BANK = 2
+ST_CARD_ROW0  = 1
+ST_CARD_COL0  = 14
+ST_CARD_W     = 11
+ST_CARD_H     = 13
+ST_IMG_INTRO_GLASS = 0
+ST_IMG_INTRO_OMEGA = 1
+ST_IMG_INTRO_GROUP = 2
+ST_IMG_ENDING_ARCADE = 3
+ST_IMG_ENDING_TITAN = 4
+ST_IMG_ENDING_HAMMER = 5
+ST_IMG_ENDING_TWIST = 6
+ST_IMG_ENDING_BLASTER = 7
+ST_IMG_ENDING_RUSH = 8
+ST_IMG_ENDING_GUARDIAN = 9
+ST_IMG_OMEGA_PLUG = 10
+ST_IMG_OMEGA_RACK = 11
+; pagine dell'introduzione: l'illustrazione di ognuna
+.define ST_INTRO_IMG 0, 0, 1, 2
+ST_INTRO_PAGES = 4
+ST_INTRO0 = $9000
+ST_INTRO1 = $9044
+ST_INTRO2 = $908B
+ST_INTRO3 = $90EB
+ST_CARD_FIXED0 = $912E
+ST_CARD_QUOTE0 = $916E
+ST_CARD_NAME0 = $91B4
+ST_CARD_FIXED1 = $91BC
+ST_CARD_QUOTE1 = $91F9
+ST_CARD_NAME1 = $9239
+ST_CARD_FIXED2 = $9240
+ST_CARD_QUOTE2 = $9276
+ST_CARD_NAME2 = $92B0
+ST_CARD_FIXED3 = $92B8
+ST_CARD_QUOTE3 = $92F3
+ST_CARD_NAME3 = $932D
+ST_CARD_FIXED4 = $9334
+ST_CARD_QUOTE4 = $9381
+ST_CARD_NAME4 = $93CA
+ST_CARD_FIXED5 = $93D3
+ST_CARD_QUOTE5 = $940E
+ST_CARD_NAME5 = $944C
+ST_CARD_FIXED6 = $9452
+ST_CARD_QUOTE6 = $948D
+ST_CARD_NAME6 = $94CC
+ST_CARD_FIXED7 = $94D6
+ST_CARD_QUOTE7 = $9515
+ST_CARD_NAME7 = $9555
+ST_CARD_MIRROR = $955C
+ST_ENDING0 = $959D
+ST_ENDING1 = $960A
+ST_ENDING2 = $9656
+ST_ENDING3 = $969D
+ST_ENDING4 = $96F8
+ST_ENDING5 = $9740
+ST_ENDING6 = $977F
+ST_PLUG = $97DF
+ST_RACK = $9825
+; le righe sotto WARNING! (bianca, poi viola)
+.define ST_WARN_A "A NEW CHALLENGER? NO..."
+.define ST_WARN_B "THE MACHINE ITSELF WANTS TO PLAY!"
+ST_WARN_A_LEN = 23
+ST_WARN_B_LEN = 33
+; tempi in frame a 50 Hz (story.json a 60 Hz, n * 50 / 60)
+ST_PAGE_FRAMES   = 250
+ST_CARD_FRAMES   = 225
+ST_ENDING_FRAMES = 325
+ST_UNPLUG_FRAMES = 425
+ST_RACK_AT       = 175
+ST_WARNING_FRAMES = 275
+ST_TYPE_AT       = 25
+ST_CARD_TYPE_AT  = 10
+ST_CARD_SKIP     = 50             ; Start salta la scheda dopo un secondo (CARD_SKIP_AFTER)
+ST_PLUG_TYPE_AT  = 12             ; ending_ui.rs: PLUG_TYPE_AT
+ST_RACK_TYPE_AT  = 30             ; ending_ui.rs: RACK_TYPE_AT
+ST_RACK_OFF_AT   = 85             ; il rack si spegne (solo sul C64: celle a caso verso i colori spenti)
+; le lettere escono 3 ogni 5 frame (char_frames = 2 a 60 Hz: 30 al secondo)
+ST_CHAR_NUM      = 3
+ST_CHAR_DEN      = 5

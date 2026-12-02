@@ -1449,6 +1449,7 @@ empty_tmp = m_p                 ; quattro caratteri del posto vuoto (m_p non ser
     sta sv_n                    ; nessun colpo a schermo
     sta mv_st                   ; nessuna scritta delle mosse speciali, nessun segno di STEER
     sta mv_st+1
+    sta rr_n                    ; nessun boato
     sta st_drawn
     sta bl_on                   ; schermo nuovo: mezzeria e punteggi bianchi
     sta fx_pages                ; immagini degli effetti da copiare (la bitmap è cambiata)
@@ -2528,21 +2529,20 @@ sg_on:     .res 1               ; 0, o SG_GLYPHS e seguenti: caratteri presi in 
     lda m_next
     bne :+
     rts
-:   ldx #0                      ; bullet time: 1 in corso; bullet_look se a schermo è cambiato
+:   jsr roar                    ; il boato del pubblico (supers.s)
+    ldx #0                      ; bullet time: 1 in corso; bullet_look se a schermo è cambiato
     lda nx_btimer
     beq :+
     inx
 :   cpx bl_on
     beq :+
     jsr bullet_look
-:   lda sm_on                   ; le scritte delle mosse speciali, se c'è un colpo con la mossa,
-    beq :+                      ; una scritta o una mossa armata (quasi mai)
+:   lda sm_on                   ; le scritte delle mosse speciali, se c'è un colpo con la mossa
+    beq :+                      ; o una scritta a schermo (quasi mai)
     lda events+1
     and #EV_SPECIAL_HI
     ora mv_st
     ora mv_st+1
-    ora sm_arm
-    ora sm_arm+4
     beq :+
     jsr sm_labels
 :   jsr net_tick                ; la rete dell'avversario

@@ -129,3 +129,4 @@ done:
 .include "sid.s"
 .include "supers.s"
 .include "ending.s"
+.include "story.s"

@@ -13,9 +13,10 @@ LIVES = 3
 MAX_CREDITS = 9
 
 ; scene (indice nella tabella `scenes`); le prime quattro sono l'attract (poi la classifica,
-; ST_SCORES); il 2 (il logo animato) e il 4 (la demo) restano liberi, così gli altri numeri non cambiano
+; ST_SCORES); il 4 (la demo) resta libero, così gli altri numeri non cambiano
 ST_BOOT    = 0
 ST_PREP    = 1                  ; preparazione del titolo (a schermo spento)
+ST_STORY   = 2                  ; la storia: introduzione nell'attract, scheda, finali (story.s)
 ST_TITLE   = 3
 ST_MENU    = 5
 ST_COUNT   = 6
@@ -668,7 +669,7 @@ ft_state: .byte 0
 .endproc
 
 scenes:
-    .word boot_scene - 1, prep_scene - 1, go_title - 1, title_scene - 1, go_title - 1
+    .word boot_scene - 1, prep_scene - 1, story_scene - 1, title_scene - 1, go_title - 1
     .word menu_scene - 1, count_scene - 1, play_scene - 1, ov_scene - 1, pick_scene - 1
     .word intro_scene - 1, cl_scene - 1, cl_scene - 1, initials_scene - 1, scores_scene - 1
     .word challenger_scene - 1, end_scene - 1, warn_scene - 1, jb_scene - 1
@@ -1090,10 +1091,9 @@ done:
     bcs done
     jsr title_frame
     bcc done
-    ; dopo il titolo la classifica di CHALLENGE (poi di nuovo il titolo), come sul MiSTer
-    lda #$ff
-    sta ch_hl
-    jmp enter_scores
+    ; dopo il titolo la storia (un giro sì e uno no) o la classifica di CHALLENGE (poi di nuovo il
+    ; titolo), come sul MiSTer
+    jmp story_or_scores
 done:
     rts
 .endproc

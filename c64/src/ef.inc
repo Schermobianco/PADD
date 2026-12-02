@@ -37,3 +37,6 @@ M2_BANK      = 63                ; ROML: testi e tabelle del menu (segmento MENU
 PAD2_BANK    = 33                ; dal 33 (ROML e ROMH), 13 banchi: le astronavi a righe dello schermo
                                 ; delle racchette in due metà (gen/padpairs.bin: 8 pagine per coppia
                                 ; di tipi, 8 coppie per banco; src/video.s, pad_prep)
+ST_BANK      = 46                ; dal 46 (ROML e ROMH), ST_BANKS banchi: la storia (gen/story.bin,
+                                ; tools/gen_c64_story.py; il codice, src/story.s, nel banco
+                                ; ST_BANK + ST_CODE_REL)

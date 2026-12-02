@@ -716,7 +716,8 @@ next:
 
 ; --- presentazione dell'avversario
 
-.proc enter_intro
+; La presentazione (enter_intro, in story.s, passa prima dalla scheda dell'avversario).
+.proc intro_now
     ldx ch_level                ; il file voce dell'avversario dalla cartuccia (src/ef.s)
     lda rung_kind,x
     cpx #CH_OMEGA
@@ -1293,8 +1294,11 @@ chal_col_b: .byte COL_GRAY, COL_YELLOW      ; banda bassa
 ; che lampeggia (CHCODE, come la targa del nuovo sfidante: draw_challenger la disegna, chc::warn
 ; la fa lampeggiare), con la canzone del continue come sirena; poi la presentazione di OMEGA, il
 ; livello CH_OMEGA. Il premio del GUARDIAN è già nel punteggio (sul PC aspetta il finale).
-WARN_FRAMES = 175               ; 3,5 s (WARNING_SECONDS)
+WARN_FRAMES = ST_WARNING_FRAMES ; 5,5 s (WARNING_SECONDS, story.json): con le righe della storia
 .proc enter_warning
+    lda #0                      ; le righe della storia sotto la targa (warn_lines, story.s)
+    sta wl_pos
+    sta wl_acc
     inc ch_level                ; (CH_OMEGA)
     lda #<draw_challenger
     sta ch_draw
@@ -3097,6 +3101,7 @@ on:
     inc shown
     jsr draw
 skip:
+    jsr warn_lines              ; le righe della storia (story.s)
     jsr ch_skip
     bcs go
     jsr ch_timeout

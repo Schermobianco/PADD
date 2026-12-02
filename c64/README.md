@@ -8,7 +8,10 @@ Q16.16 a 32 bit in 6502 identica a `fixed.rs` e gli stessi parametri delle altre
 (`Tuning::c64()`). Ci sono Classic, EVO, NEXT con le mosse speciali e la scalata (sfidanti, WINS,
 allenamento, classifica e sblocchi salvati nella flash), il boss segreto OMEGA, il jukebox, il
 singolo, la CPU, l'attract (senza demo) e le musiche del SID. Il logo nel menu di NEXT non c'è:
-resta MAIN MENU.
+resta MAIN MENU. C'è la storia come sul PC: l'introduzione nell'attract, la scheda dell'avversario
+prima di ogni VS, le righe sotto WARNING!, il finale di ogni personaggio e la fine di OMEGA, con le
+illustrazioni in bitmap multicolor (ferme, entrano ed escono a celle) e i testi lettera per
+lettera; su tutte e quattro le cartucce queste schermate sono orizzontali.
 
 Ci sono due cartucce, una per il PAL e una per l'NTSC (con i parametri del core a 60 Hz). Quella
 NTSC finora è stata provata solo in VICE.
@@ -175,6 +178,8 @@ le partite sono quasi tutte BLASTER (i colpi a schermo).
   il jukebox, nel banco di OMEGA della cartuccia.
 - `src/challenge.s`, `src/intro.s`, `src/ending.s` — CHALLENGE con la classifica, le entrate
   degli avversari nella presentazione, e il finale.
+- `src/story.s` — la storia: i suoi blocchi di codice nella cartuccia, con le illustrazioni e i testi
+  di `c64/gen/story.bin` (`tools/gen_c64_story.py`, da `assets/story/c64` e `story.json`).
 - `src/play.s` — ciclo dei frame, scene, menu, gettoni.
 - `src/attract.s`, `src/video.s`, `src/input.s` — attract, grafica, comandi.
 - `src/rot_video.s`, `src/rot_shots.s` — il campo girato: sprite, interrupt della mezzeria, campo,
