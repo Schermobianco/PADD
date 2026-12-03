@@ -1,16 +1,26 @@
-; Schermo VS della presentazione di CHALLENGE (4.5.0), come rust/game/src/challenge_ui.rs `Stage::vs`:
-; la seconda parte della presentazione, dopo quella a celle con la voce (intro.s), al posto delle
-; entrate animate dei singoli avversari. Bitmap a $E000 con i colori a $C000 (MODE_HOWTO): in
-; cima la scala e il livello, i due ritratti ognuno dalla parte in cui gioca (pannelli della scelta
-; della racchetta, kpick.s; OMEGA svelato dai suoi), VS che si stampa a 4x, 3x e 2x, il campo con la
-; rete e le due racchette vere (sprite 3 e 4, pose_load), i nomi, i motti scritti una lettera per
-; frame (quello dell'avversario grigio), le icone dei bonus di tutti e due, FIRST TO e i punti.
+; Schermo VS della presentazione di CHALLENGE (4.5.0), come rust/game/src/challenge_ui.rs `Stage::vs`.
+; Dalla 4.8 è tutta la presentazione degli avversari della scala, subito dopo la loro scheda
+; (story.s, intro_now), e dice il nome; OMEGA ha ancora prima la parte a celle con la sua voce
+; (intro.s). Bitmap a $E000 con i colori a $C000 (MODE_HOWTO): in cima la scala e il livello, i due
+; ritratti ognuno dalla parte in cui gioca (pannelli della scelta della racchetta, kpick.s; OMEGA
+; svelato dai suoi), VS che si stampa a 4x, 3x e 2x, il campo con le due racchette vere (sprite 3 e
+; 4, pose_load; senza mezzeria dalla 4.8), i nomi, la voce che dice il nome dell'avversario, i motti
+; scritti una lettera per frame (quello dell'avversario grigio), le icone dei bonus di tutti e due,
+; FIRST TO e i punti.
 ;
-; Le righe di celle KV_MC_ROW0-KV_MC_ROW1 (ritratti, VS, rete) sono in bitmap multicolor, il resto in
+; La voce (4.8). La bitmap copre il player della scala: il file voce dell'avversario ne porta uno
+; suo, con i campioni del nome (blocco del VS di voice.s), che il caricamento copia dove la bitmap
+; resta nera finché la voce non ha finito (le righe 19-23, dove i colori arrivano dopo, e le celle
+; della riga 18 fra i due nomi). Il nome si dice a KV_SAY_AT, finiti i nomi: da lì niente copie
+; dalla cartuccia (con la ROM del KERNAL accesa un NMI della voce non troverebbe il player). A
+; KV_LOW_AT, a voce finita (se no si aspetta lì), le righe 19-23 si puliscono e prendono i colori,
+; poi i punti, i motti, le icone e FIRST TO. Lo split del raster ferma il timer della voce mentre
+; aspetta la sua riga, come la partita (irq_tl di play.s).
+;
+; Le righe di celle KV_MC_ROW0-KV_MC_ROW1 (ritratti, VS, campo) sono in bitmap multicolor, il resto in
 ; hires (le scritte), con lo split del raster di kpick.s (kv_split): dei ritratti le prime 12 righe,
-; dalla riga 2 (la riga 1 è il livello). La rete disegnata come in hires ($01 e $80 nelle colonne 19
-; e 20) in multicolor è bianca nella coppia 158-159 e nera nell'altra. Le copie dalla cartuccia
-; (kv_bytes) non spengono gli interrupt: con la ROM del KERNAL accesa lo split passa da $0314.
+; dalla riga 2 (la riga 1 è il livello). Le copie dalla cartuccia (kv_bytes) non spengono gli
+; interrupt: con la ROM del KERNAL accesa lo split passa da $0314.
 ;
 ; Semplificazioni rispetto al PC: i ritratti non scivolano dentro ma si scoprono una colonna di
 ; celle per frame dal bordo dello schermo (spostarli costerebbe troppo), lo schermo non trema, i
@@ -38,25 +48,24 @@ KV_WIPE_AT   = 4                ; ritratti: una colonna di celle per frame
 KV_STAMP_AT  = 20               ; VS a 4x, 3x, 2x (un colpo)
 KV_STAMP3_AT = 23
 KV_STAMP2_AT = 26
-KV_NET_AT    = 28               ; rete: una riga di trattini per frame
 KV_PADS_AT   = 35
 KV_NAME_AT   = 37               ; nome, motto e icone del giocatore; quelli dell'avversario dopo
 KV_THEIRS    = 5
-KV_TAG_AT    = 45
-KV_ICONS_AT  = 62
+KV_SAY_AT    = KV_NAME_AT + KV_THEIRS + 4   ; la voce del nome, finiti i nomi (4 righe)
+KV_LOW_AT    = 70               ; righe 19-23 pulite e colorate (a voce finita), al frame dopo i punti
+KV_TAG_AT    = KV_LOW_AT + 3
+KV_ICONS_AT  = KV_TAG_AT + 17
 KV_ICON_GAP  = 5
-KV_FIRST_AT  = 83
-KV_END       = 150
+KV_FIRST_AT  = KV_TAG_AT + 38
+KV_END       = KV_TAG_AT + 105
 KV_PAD_CY    = 6 * 8 + 36       ; centro del campo (riga in pixel)
 KV_S         = SPR_Y0 + KV_PAD_CY   ; astronavi in due metà: riga del cambio di sprite (kv_split)
 KV_TOP       = KV_S - PAD_ROWS
 .assert (KV_S & 7) <> 3 .and ((KV_S - 1) & 7) <> 3, error, "VS: il cambio di sprite in una badline"
-KV_NET_ROW   = 6
-KV_NET_ROWS  = KV_MC_ROW1 + 1 - KV_NET_ROW     ; (solo nelle righe multicolor)
 ; split del raster: righe di pixel vuote del cambio (prima e dopo le righe multicolor)
 KV_LINE_ON  = 51 + KV_MC_ROW0 * 8 - 1
 KV_LINE_OFF = 51 + (KV_MC_ROW1 + 1) * 8
-KV_SHOW      = 11               ; kv_step: caricamento (0-10), lo schermo, poi KV_RELOAD e dopo
+KV_SHOW      = 13               ; kv_step: caricamento (0-12), lo schermo, poi KV_RELOAD e dopo
 KV_RELOAD    = KV_SHOW + 1
 KV_DUEL      = IM_TRAIN + 1     ; kv_mode: la sfida (gli altri sono IM_* di intro_hud)
 
@@ -77,6 +86,7 @@ kv_s:    .byte 0
 kv_y:    .byte 0
 kv_t:    .byte 0
 kv_hi:   .byte 0
+kv_vs:   .byte 0                ; ≠ 0: la voce del nome (avversario della scala, non OMEGA)
 
 ; ------------------------------------------------------------------------------------ inizio
 
@@ -84,6 +94,7 @@ kv_hi:   .byte 0
     lda #1
     sta in_vs
     lda #0
+    sta kv_vs
     sta sh_enable
     sta $d01b                   ; sprite davanti ai caratteri
     lda #$c8
@@ -122,6 +133,8 @@ ladder:
     bcc :+
     lda #OMEGA_KIND
 :   sta kv_kind,x
+    eor #OMEGA_KIND
+    sta kv_vs
     rts
 .endproc
 
@@ -297,7 +310,8 @@ done:
 .endproc
 
 ; Caricamento a schermo spento, un passo per frame: la bitmap pulita (6 pagine per frame, non
-; questa), i colori, la scala, la rete e le scritte, le immagini delle due racchette.
+; questa), i colori, la scala e le scritte, il blocco del VS del file voce (la voce del nome), le
+; immagini delle due racchette.
 .proc kv_load
     lda kv_step
     cmp #6
@@ -319,35 +333,8 @@ done:
     adc kv_n
     asl a                       ; * 6
     adc #>$E000                 ; (C = 0)
-    ldy #6
-page:
-    sta c0+2
-    sta c1+2
-    sta c2+2
-    sta c3+2
-    lda #0
-    tax
-:
-c0: sta $ff00,x
-c1: sta $ff40,x
-c2: sta $ff80,x
-c3: sta $ffc0,x
-    inx
-    cpx #64
-    bne :-
-    lda c0+2
-    clc
-    adc #1
-    dey
-    bne page
-    cmp #>KV_ROW24
-    bne :++
-    lda #0                      ; $FF00-$FF3F (dopo, le variabili)
-    ldx #63
-:   sta $ff00,x
-    dex
-    bpl :-
-:   inc kv_step
+    jsr kv_clear
+    inc kv_step
     rts
 copy:
     bne draw
@@ -363,9 +350,13 @@ copy:
 draw:
     cmp #8
     jeq texts
+    bcc code4
+    cmp #11
     jcs pad
+    jmp kv_block                ; (passi 9 e 10)
+code4:
     ; le tre pagine della bitmap con le celle di KVCODE4 e KVCODE5 (lì la bitmap è ancora vuota:
-    ; ritratti e nomi vengono dopo, la rete sta sopra)
+    ; ritratti e nomi vengono dopo)
     lda #KV_CODE4P
     sta ef_src+2
     lda #KV_BANK
@@ -395,32 +386,8 @@ rung:
     tay
     cpy #10 * 8 + 1 + CH_LEVELS * 24
     bne rung
-    ; rete: righe 2-6 delle celle, x 159 (colonna 19) e 160 (colonna 20)
+    ; (nessuna mezzeria nel campo: tolta nella 4.8, come su PC e MiSTer)
 net0:
-    ldx #KV_NET_ROW
-net:
-    lda cell_row_lo,x
-    sta ptr
-    lda cell_row_hi,x
-    sta ptr+1
-    ldy #19 * 8 + 2
-:   lda #$01
-    sta (ptr),y
-    tya
-    clc
-    adc #8
-    tay
-    lda #$80
-    sta (ptr),y
-    tya
-    sec
-    sbc #7
-    tay
-    cpy #19 * 8 + 7
-    bne :-
-    inx
-    cpx #KV_NET_ROW + KV_NET_ROWS
-    bne net
     inc kv_step
     rts
 texts:
@@ -444,7 +411,8 @@ texts:
     sta v_big
     inc kv_step
     rts
-:   ; punti (SCORE e HI nella riga 23, i duelli vinti nella 0) e livello
+:   ; punti (SCORE e HI nella riga 23, i duelli vinti nella 0) e livello; i punti si riscrivono a
+    ; voce finita (kv_voice: il blocco del VS li copre)
     jsr intro_hud
     sta kv_mode
     rts
@@ -473,24 +441,12 @@ second:
     inx
     cpx #CH_LEVELS
     bne :--
-    ; il motto dell'avversario grigio
-    lda kv_me
-    eor #1
-    tax
-    lda kv_half,x
-    tax
-    ldy #20
-    lda #COL_GRAY << 4
-:   sta SCREEN + KV_TAG_ROW * 40,x
-    inx
-    dey
-    bne :-
-    inc kv_step
+    inc kv_step                 ; (i colori delle righe 19-23 a voce finita: kv_colors)
     rts
 pad:
-    ; l'immagine della racchetta del lato (passo 9 il sinistro, 10 il destro; OMEGA: ARCADE)
+    ; l'immagine della racchetta del lato (passo 11 il sinistro, 12 il destro; OMEGA: ARCADE)
     sec
-    sbc #9
+    sbc #11
     tay
     sty pi_side
     ldx kv_kind,y
@@ -525,6 +481,75 @@ pad:
 :   rts
 .endproc
 kv_half: .byte 0, 20
+
+; Bitmap pulita: 6 pagine dalla pagina A; finendo a $FD anche $FF00-$FF3F (dopo, le variabili).
+; Anche a voce finita, per le righe 19-23 (kv_voice: da $F7C0 a $F7FF il blocco del VS è vuoto).
+.proc kv_clear
+    ldy #6
+page:
+    sta c0+2
+    sta c1+2
+    sta c2+2
+    sta c3+2
+    lda #0
+    ldx #63                     ; (in discesa: il frame di KV_LOW_AT sta nel budget NTSC)
+:
+c0: sta $ff00,x
+c1: sta $ff40,x
+c2: sta $ff80,x
+c3: sta $ffc0,x
+    dex
+    bpl :-
+    lda c0+2
+    clc
+    adc #1
+    dey
+    bne page
+    cmp #>KV_ROW24
+    bne done
+    lda #0
+    ldx #63
+:   sta $ff00,x
+    dex
+    bpl :-
+done:
+    rts
+.endproc
+
+; La voce del nome e le righe basse, a ogni frame dello schermo (kv_anim): a KV_SAY_AT il nome
+; (VS_SAY: con il volume del menu a 0 niente); a KV_LOW_AT, a voce finita (se no kv_f resta lì),
+; le righe 19-23 pulite e colorate; al frame dopo i punti (non nella sfida).
+.proc kv_voice
+    lda kv_f
+    cmp #KV_SAY_AT
+    bne low
+    lda kv_vs
+    beq done
+    jmp VS_SAY
+low:
+    cmp #KV_LOW_AT
+    bne hud
+    bit $fffb                   ; la voce non ha finito: il frame dopo di nuovo questo
+    bpl :+
+    dec kv_f
+    rts
+:   lda #$f8                    ; righe 19-23 (da $F7C0 a $F7FF il blocco del VS è vuoto)
+    jsr kv_clear
+    jmp kv_colors
+hud:
+    cmp #KV_LOW_AT + 1
+    bne done
+    lda kv_mode
+    cmp #KV_DUEL
+    beq done
+    lda #$40
+    sta v_big
+    jsr intro_hud
+    lda #0
+    sta v_big
+done:
+    rts
+.endproc
 
 ; Icona Y (0-2) dei bonus del lato X: la capsula 2x2 (cap_chars) nelle righe KV_ICON_ROW e dopo.
 .proc kv_icon
@@ -613,6 +638,7 @@ kv_icon_col: .byte 6, 26        ; prima capsula, poi una ogni 3 colonne
 
 ; Un frame dello schermo, a kv_f.
 .proc kv_anim
+    jsr kv_voice                ; la voce del nome e le righe basse
     ; scala: quello di adesso giallo e grigio scuro, 8 frame ciascuno (non contro OMEGA né nella
     ; sfida)
     lda kv_mode
@@ -678,33 +704,14 @@ stamp:
     beq :+
     dex
     bpl :-
-    bmi net
+    bmi pads
 :   lda kv_stamp_page,x
     jsr kv_stamp
     lda kv_f
     cmp #KV_STAMP2_AT
-    bne net
+    bne pads
     lda #EV_SCORE
     jsr sid_fx
-net:
-    ; rete: la riga kv_f - KV_NET_AT accesa
-    lda kv_f
-    sec
-    sbc #KV_NET_AT
-    bcc pads
-    cmp #KV_NET_ROWS
-    bcs pads
-    adc #KV_NET_ROW             ; (C = 0)
-    tay
-    lda row_lo,y
-    sta ptr
-    lda row_hi,y
-    sta ptr+1
-    lda #COL_WHITE << 4
-    ldy #19
-    sta (ptr),y
-    iny
-    sta (ptr),y
 pads:
     lda kv_f
     cmp #KV_PADS_AT
@@ -898,11 +905,17 @@ kv_vs_page: .byte KP_MC_PAGE
 
 ; Split del raster, come kp_split di kpick.s: alla riga KV_LINE_ON - 1 aspetta la KV_LINE_ON (vuota)
 ; e accende il multicolor, alla KV_LINE_OFF - 1 aspetta la KV_LINE_OFF (vuota) e lo spegne, poi alla
-; riga 250 l'interrupt di sempre. Con A, X e Y nello stack: da kv_irq (vettore in RAM) o dal KERNAL
+; riga 250 l'interrupt di sempre. Intanto il timer A del CIA2 (gli NMI della voce del nome) resta
+; fermo: un NMI tra l'attesa e il cambio lo farebbe tardare. Il cambio delle metà delle astronavi
+; parte due righe prima (un NMI appena prima dell'interrupt dura quasi una riga). Con A, X e Y nello stack: da kv_irq (vettore in RAM) o dal KERNAL
 ; (vettore $0314, con la ROM accesa durante kv_bytes), quindi qui a $C400.
 .proc kv_split
     ldx kv_irq_n                ; 0 la riga 250, 1 accendere, 2 spegnere
     beq vbl
+    lda $dd0e                   ; il timer della voce fermo fino al cambio
+    pha
+    and #$fe
+    sta $dd0e
 :   lda $d012
     cmp kv_line,x
     bcc :-
@@ -927,6 +940,8 @@ kv_vs_page: .byte KP_MC_PAGE
     bcc :+
     ldx #0
 :   stx kv_irq_n
+    pla                         ; il timer della voce come era
+    sta $dd0e
     asl $d019                   ; (riscrive il registro: interrupt del raster visto; due byte in meno)
     pla
     tay
@@ -963,8 +978,9 @@ kv_next   = * - 1
 .ifdef ROTATED
     .byte KV_LINE_OFF - 1, RASTER_LINE
 .else
-    .byte KV_S - 1, KV_LINE_OFF - 1, RASTER_LINE
-.assert KV_LINE_ON < KV_S - 1 .and KV_S < KV_LINE_OFF - 1, error, "VS: righe dello split"
+    .byte KV_S - 2, KV_LINE_OFF - 1, RASTER_LINE
+.assert KV_LINE_ON < KV_S - 2 .and KV_S < KV_LINE_OFF - 1, error, "VS: righe dello split"
+.assert ((KV_S - 2) & 7) <> 3, error, "VS: l'interrupt delle metà delle astronavi in una badline"
 .endif
 .assert KV_LINE_ON < KV_LINE_OFF - 1 .and KV_LINE_OFF < RASTER_LINE, error, "VS: righe dello split"
 
@@ -1199,7 +1215,10 @@ level:
     bne kv_split_set            ; (sempre)
 .endproc
 kv_split_off:
-    lda #RASTER_LINE
+    bit $fffb                   ; la voce del nome ancora in corso (salto, nuovo sfidante): ferma
+    bpl :+
+    jsr VS_HUSH
+:   lda #RASTER_LINE
     sta $d012
     lda #$c8
     sta $d016
@@ -1218,6 +1237,33 @@ kv_split_set:
     cli
     rts
 kv_kernal: .word 0              ; vettore $0314 di prima
+
+; Colori delle righe 19-23, neri finché c'è la voce (kv_voice): le scritte bianche, FIRST TO e il
+; motto dell'avversario grigi.
+.proc kv_colors
+    ldx #39
+:   lda #COL_WHITE << 4
+    sta SCREEN + KV_TAG_ROW * 40,x
+    sta SCREEN + KV_ICON_ROW * 40,x
+    sta SCREEN + (KV_ICON_ROW + 1) * 40,x
+    sta SCREEN + KV_SCORE_ROW * 40,x
+    lda #COL_GRAY << 4
+    sta SCREEN + KV_FIRST_ROW * 40,x
+    dex
+    bpl :-
+    lda kv_me
+    eor #1
+    tax
+    lda kv_half,x
+    tax
+    ldy #20
+    lda #COL_GRAY << 4
+:   sta SCREEN + KV_TAG_ROW * 40,x
+    inx
+    dey
+    bne :-
+    rts
+.endproc
 KV_CODE4_CELLS = 18
 .assert (KV_CODE4 - $E000) / 320 = KV_MC_ROW1 + 1, error, "KVCODE4 nella riga dello spegnimento dello split"
 
@@ -1269,6 +1315,30 @@ KV_CODE4_CELLS = 18
     cmp #KP_PANEL_W
     bne :-
 done:
+    rts
+.endproc
+
+; Passi 9 e 10 del caricamento: il blocco del VS del file voce dell'avversario (voice.s: il player
+; e il nome) a VS_BLOCK, metà per frame; nella sfida e contro OMEGA niente.
+.proc kv_block
+    lda kv_vs
+    beq done
+    lda kv_step
+    lsr a                       ; C = 1 al passo 9, 0 al 10
+    lda #VS_SRC
+    ldy #>VS_BLOCK
+    bcs :+
+    lda #VS_SRC + VS_PAGES / 2
+    ldy #>(VS_BLOCK + VS_PAGES / 2 * 256)
+:   sta ef_src+2
+    ldx ch_level
+    lda rung_kind,x
+    clc
+    adc #VOICE_BANK0
+    ldx #VS_PAGES / 2
+    jsr ef_copy
+done:
+    inc kv_step
     rts
 .endproc
 

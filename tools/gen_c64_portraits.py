@@ -44,7 +44,6 @@ PORTRAIT_COL = (0, 29)          # ritratti grandi 11x13 celle dalla riga 5
 PORTRAIT_ROW = 5
 PANEL_W, PANEL_H = 11, 17       # pannello: il ritratto e sotto il nome (righe 18-21)
 GRID_X, GRID_Y, CELL = 96, 40, 32
-NET_X, COURT_Y, COURT_H = 159, 104, 72
 TITLE_ROW = 0
 LABEL_ROW, LABEL_COL, OK_COL = 4, (4, 33), (8, 30)
 TAG_ROW, TAG_COL = 22, (2, 22)  # frasi del tipo: 16 caratteri centrati nella metà
@@ -201,8 +200,8 @@ def tag_box(w: int) -> bytes:
 
 
 def background() -> tuple[Img, dict[tuple[int, int], int], set[tuple[int, int]]]:
-    """Lo sfondo: griglia delle caselle con le cornici, il "?" di OMEGA e la rete del campo. Poi i
-    colori delle celle delle scritte e le celle col "?"."""
+    """Lo sfondo: griglia delle caselle con le cornici e il "?" di OMEGA. Poi i colori delle celle
+    delle scritte e le celle col "?"."""
     img = blank(320, 200)
     for i in range(8):
         # cornice nera (ai lati di una coppia di pixel: le righe sono multicolor): sul C64 una
@@ -228,12 +227,8 @@ def background() -> tuple[Img, dict[tuple[int, int], int], set[tuple[int, int]]]
             for x in range(cx * 8, cx * 8 + 8):
                 if img[y][x] != C_PURPLE:
                     img[y][x] = C_BLACK
-    # rete: trattini di 2x5 pixel ogni 8 righe (da una x pari: una coppia nelle righe multicolor)
-    y = COURT_Y + 2
-    while y < COURT_Y + COURT_H:
-        for dy in range(5):
-            img[y + dy][NET_X - 1] = img[y + dy][NET_X] = C_WHITE
-        y += 8
+    # sotto la griglia nessuna mezzeria (tolta nella 4.8, come su PC e MiSTer): solo le racchette,
+    # che sono sprite
     text: dict[tuple[int, int], int] = {}
 
     def span(row: int, col: int, n: int, color: int) -> None:
@@ -345,7 +340,7 @@ def panel(kind: str, side: int) -> tuple[bytes, Img]:
 # della scritta VS (disegnata qui, a pixel doppi: è nelle righe multicolor) e i pannelli di OMEGA.
 
 VS_STAMP_COL, VS_STAMP_ROW, VS_STAMP_W, VS_STAMP_H = 16, 2, 8, 4   # riquadro della scritta VS
-VS_MC_ROW0, VS_MC_ROW1 = 2, 13  # righe multicolor: i ritratti (le prime 12 righe), la scritta VS, la rete
+VS_MC_ROW0, VS_MC_ROW1 = 2, 13  # righe multicolor: i ritratti (le prime 12 righe), la scritta VS, il campo
 VS_LEVEL_ROW = 1
 VS_CODE4_ROW, VS_CODE4_COL, VS_CODE4_LEN = 14, 11, 18     # celle vuote e nere: codice di kvs.s,
                                                           # anche nella riga dopo (KV_CODE5)
@@ -425,20 +420,15 @@ def omega_panel(side: int) -> bytes:
 
 def vs_colors() -> bytes:
     """Colori dello schermo VS (4 pagine da $C000): neri, salvo le celle delle scritte (il livello
-    giallo, i motti bianchi, le icone bianche come su PC e MiSTer dalla 4.6.4, FIRST TO grigio, i
-    punti bianchi). Scala, rete, ritratti
-    e nomi li colora il programma."""
+    giallo, la riga 0). Scala, ritratti e nomi li colora il programma, e anche le righe 19-23 (motti
+    e icone bianchi, FIRST TO grigio, punti bianchi): finché c'è la voce del nome lì ci sono i suoi
+    campioni (kvs.s, kv_colors)."""
     colors = bytearray(1024)
 
     def span(row: int, col: int, n: int, color: int) -> None:
         for c in range(col, col + n):
             colors[row * 40 + c] = color << 4 | C_BLACK
     span(VS_LEVEL_ROW, 11, 18, C_YELLOW)
-    span(VS_TAG_ROW, 0, 40, C_WHITE)
-    for r in (VS_ICON_ROW, VS_ICON_ROW + 1):
-        span(r, 0, 40, C_WHITE)
-    span(VS_FIRST_ROW, 0, 40, C_LGRAY)
-    span(VS_SCORE_ROW, 0, 40, C_WHITE)
     span(0, 0, 40, C_WHITE)            # P1 e P2 della sfida, i duelli vinti (la scala la colora il programma)
     for r in range(VS_STAMP_ROW, VS_STAMP_ROW + VS_STAMP_H):
         span(r, VS_STAMP_COL, VS_STAMP_W, C_YELLOW)

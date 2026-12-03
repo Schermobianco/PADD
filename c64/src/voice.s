@@ -84,36 +84,21 @@ loop:
     bne loop
 .endmacro
 
-.segment "LOADADDR"
-    .addr VOICE_BASE
-
-.segment "CODE"
-file_start:
-    jmp tick                    ; VOICE_TICK
-    jmp stop                    ; VOICE_STOP
-
-frames:   .byte 0               ; frame della presentazione ($FF: finita o fermata)
-.assert frames = VOICE_FRAMES, error, "VOICE_FRAMES fuori posto"
-name:     .word samples, samples_end
-
-.if FIRST
-
-; ------------------------------------------------------------------------------------ a VOICE_GO
-
-; Copiati a VOICE_GO (go_copy): gli NMI del player e GO, che lì restano come READY.
-go_src:
-.assert go_src = VOICE_GO_SRC, error, "VOICE_GO_SRC fuori posto (banco della vittoria, make_crt.py)"
-.org VOICE_GO
+; ------------------------------------------------------------------------------------ player
+; Il player in quattro pezzi, usati due volte: nel file del primo livello (la scala: VOL_TAB, gli
+; operandi dei campioni scritti da say) e nel blocco del VS (sotto: la sua tabella, gli operandi
+; già giusti per il nome).
 
 ; NMI: un campione nel volume, alternando nibble alto e basso (cambia solo il byte basso del
 ; vettore: i gestori sono nella stessa pagina). A si mette da parte nell'istruzione che lo
 ; rimette; il byte dei campioni (hi_src), quello del nibble basso (lo_byte) e la fine dei campioni
-; (end_lo, end_hi) sono gli operandi.
+; (end_lo, end_hi) sono gli operandi: all'inizio src ed end. vt è la tabella del volume (VOL_TAB).
+.macro player_nmi vt, src, end
 nmi_hi:
     sta hi_save+1
     lda $dd0d
 hi_src:
-    lda $ffff
+    lda src
     sta lo_byte+1
     lsr a
     lsr a
@@ -121,7 +106,7 @@ hi_src:
     lsr a
     sta hi_vol+1                ; il campione al volume del menu (VOL_TAB)
 hi_vol:
-    lda VOL_TAB
+    lda vt
     sta SID + $18
     lda #<nmi_lo
     sta $fffa
@@ -137,7 +122,7 @@ lo_byte:
     and #$0f
     sta lo_vol+1
 lo_vol:
-    lda VOL_TAB
+    lda vt
     sta SID + $18
     ; la fine si guarda solo nell'ultima pagina dei campioni (lo_page, dalla pagina nuova o da say):
     ; prima basta il passo, 9 cicli invece di 18, che pagano parte di VOL_TAB
@@ -147,14 +132,14 @@ lo_page:
     inc hi_src+2
     lda hi_src+2
 end_hi:
-    cmp #0
+    cmp #>(end)
     bne lo_next
     lda #lo_last - (lo_page + 2)
     sta lo_page+1
 lo_last:
     lda hi_src+1
 end_lo:
-    cmp #0
+    cmp #<(end)
     beq lo_finish
 lo_next:
     lda #<nmi_hi
@@ -199,9 +184,6 @@ w_save:
     lda #0
     rti
 
-.assert >nmi_hi = >nmi_wait && >nmi_lo = >nmi_wait, error, "gestori dell'NMI in pagine diverse"
-.assert <nmi_hi <> 0 && <nmi_wait <> 0, error, "i salti sempre presi vogliono byte bassi non nulli"
-
 ; Timer A del CIA2 ricaricato e ripartito subito, continuo: un NMI a frame o a campione.
 set_frame:
     lda #<(FRAME_CYCLES - 1)
@@ -221,23 +203,24 @@ set_hi:
 wait:     .byte 0               ; NMI rimasti nell'attesa
 phase:    .byte 0               ; attesa: 0 l'attacco, 1 il rilascio
 old_nmi:  .word 0               ; vettore dell'NMI del programma
-; dove say mette il descrittore: inizio e fine dei campioni, negli operandi
-say_dst:  .byte <(hi_src+1), <(hi_src+2), <(end_lo+1), <(end_hi+1)
-.assert >hi_src = >nmi_hi && >(end_hi+1) = >nmi_hi, error, "operandi del player in pagine diverse"
+.endmacro
 
-; VOL_TAB per il livello A (1-15) del VOLUME del menu: floor(((n - 8) * A + 127) / 15), cioè
-; 8 + round((n - 8) * A / 15), con quoziente e resto che crescono di A per passo (circa 600 cicli).
-; A 15 i campioni restano quelli del file. Cambia X. (Qui, nella pagina che anche il banco della
-; vittoria copia: sopra VOICE_RES + $C0 c'è READY, che la partita contro OMEGA e il finale coprono.)
-; VOL_TAB pronta per il livello A: rifatta se il livello è cambiato o se un file voce caricato
-; dalla cartuccia l'ha coperta (lì ci sono zeri: l'elemento del silenzio vale sempre 8).
+; VOL_TAB (a vt) per il livello A (1-15) del VOLUME del menu: floor(((n - 8) * A + 127) / 15),
+; cioè 8 + round((n - 8) * A / 15), con quoziente e resto che crescono di A per passo (circa 600
+; cicli). A 15 i campioni restano quelli del file. Cambia X.
+; vol_check: VOL_TAB pronta per il livello A, rifatta se il livello è cambiato o se un file voce
+; caricato dalla cartuccia l'ha coperta (lì ci sono zeri: l'elemento del silenzio vale sempre 8).
+; Con fresh solo vol_make: la tabella si rifà sempre (il blocco del VS arriva dalla cartuccia).
+.macro player_vol vt, fresh
+.ifblank fresh
 vol_check:
     cmp vt_level
     bne vol_make
-    ldx VOL_TAB + 8
+    ldx vt + 8
     cpx #8
     bne vol_make
     rts
+.endif
 vol_make:
     sta vt_level
     asl a
@@ -254,7 +237,7 @@ vm_loop:
     bcs :-                      ; (sempre)
 :   pha
     lda vt_q
-    sta VOL_TAB,x
+    sta vt,x
     pla
     clc
     adc vt_level
@@ -264,6 +247,106 @@ vm_loop:
     rts
 vt_level: .byte $ff             ; livello di VOL_TAB ($FF: da fare; anche nel banco della vittoria)
 vt_q:     .byte 0
+.endmacro
+
+; La partenza di say, con gli operandi dei campioni già a posto: il SID alla voce, il vettore
+; dell'NMI all'attesa dell'attacco.
+.macro player_start
+    lda #0
+    sta phase
+    sta SID + $17               ; nessuna voce nel filtro del SID: il DC passa diretto
+    lda #ATTACK_FRAMES
+    sta wait
+    ; il SID è della voce: il vettore dell'NMI all'attesa dell'attacco
+    lda $fffa
+    sta old_nmi
+    lda $fffb
+    sta old_nmi+1
+    lda #<nmi_wait
+    sta $fffa
+    lda #>nmi_wait
+    sta $fffb
+    ldx #14                     ; voci 3, 2 e 1
+:   lda #$48                    ; impulso e bit di test, gate chiuso
+    sta SID + 4,x
+    lda #$60                    ; attacco 6, decadimento 0
+    sta SID + 5,x
+    lda #$f4                    ; sostegno 15, rilascio 4
+    sta SID + 6,x
+    txa
+    sec
+    sbc #7
+    tax
+    bcs :-
+    lda #8
+    sta SID + $18
+    lda #$49                    ; gate aperto: l'attacco parte dal fronte
+    sta SID + $04
+    sta SID + $0b
+    sta SID + $12
+    lda $dd0d                   ; nessuna richiesta vecchia
+    jsr set_frame
+    lda #$81                    ; NMI dal timer A
+    sta $dd0d
+done:
+    rts
+.endmacro
+
+; Fine della voce: cia_off e give_back. (Etichette semplici, non .proc: nel blocco del VS un .proc
+; chiuso prima di old_nmi lo cercherebbe fuori, nel player della scala.)
+.macro player_off
+; Timer A del CIA2 fermo, nessuna richiesta in sospeso; prosegue in give_back.
+cia_off:
+    lda #$7f
+    sta $dd0d
+    lda $dd0d
+    lda #0
+    sta $dd0e
+
+; Il SID torna al programma (A = 0): voci spente, il volume del menu (VOICE_VOL), il suo NMI.
+give_back:
+    sta SID + $04
+    sta SID + $0b
+    sta SID + $12
+    lda VOICE_VOL
+    sta SID + $18
+    lda old_nmi
+    sta $fffa
+    lda old_nmi+1
+    sta $fffb
+    rts
+.endmacro
+
+.segment "LOADADDR"
+    .addr VOICE_BASE
+
+.segment "CODE"
+file_start:
+    jmp tick                    ; VOICE_TICK
+    jmp stop                    ; VOICE_STOP
+
+frames:   .byte 0               ; frame della presentazione ($FF: finita o fermata)
+.assert frames = VOICE_FRAMES, error, "VOICE_FRAMES fuori posto"
+name:     .word samples, samples_end
+
+.if FIRST
+
+; ------------------------------------------------------------------------------------ a VOICE_GO
+
+; Copiati a VOICE_GO (go_copy): gli NMI del player e GO, che lì restano come READY.
+go_src:
+.assert go_src = VOICE_GO_SRC, error, "VOICE_GO_SRC fuori posto (banco della vittoria, make_crt.py)"
+.org VOICE_GO
+
+    player_nmi VOL_TAB, $ffff, 0
+.assert >nmi_hi = >nmi_wait && >nmi_lo = >nmi_wait, error, "gestori dell'NMI in pagine diverse"
+.assert <nmi_hi <> 0 && <nmi_wait <> 0, error, "i salti sempre presi vogliono byte bassi non nulli"
+; dove say mette il descrittore: inizio e fine dei campioni, negli operandi
+say_dst:  .byte <(hi_src+1), <(hi_src+2), <(end_lo+1), <(end_hi+1)
+.assert >hi_src = >nmi_hi && >(end_hi+1) = >nmi_hi, error, "operandi del player in pagine diverse"
+; (VOL_TAB qui, nella pagina che anche il banco della vittoria copia: sopra VOICE_RES + $C0 c'è
+; READY, che la partita contro OMEGA e il finale coprono)
+    player_vol VOL_TAB
 .assert * <= VOICE_GO + 255, error, "player fuori dalla pagina degli NMI (anche nel banco della vittoria)"
 LO_NEXT = lo_next - (lo_page + 2)  ; i due salti di lo_page
 LO_LAST = lo_last - (lo_page + 2)
@@ -402,44 +485,7 @@ src:
     bpl src
     lda #LO_NEXT                ; la fine solo nell'ultima pagina (nmi_lo: le voci sono tutte più
     sta lo_page+1               ; lunghe di una pagina, quindi la prima non è mai l'ultima)
-    lda #0
-    sta phase
-    sta SID + $17               ; nessuna voce nel filtro del SID: il DC passa diretto
-    lda #ATTACK_FRAMES
-    sta wait
-    ; il SID è della voce: il vettore dell'NMI all'attesa dell'attacco
-    lda $fffa
-    sta old_nmi
-    lda $fffb
-    sta old_nmi+1
-    lda #<nmi_wait
-    sta $fffa
-    lda #>nmi_wait
-    sta $fffb
-    ldx #14                     ; voci 3, 2 e 1
-:   lda #$48                    ; impulso e bit di test, gate chiuso
-    sta SID + 4,x
-    lda #$60                    ; attacco 6, decadimento 0
-    sta SID + 5,x
-    lda #$f4                    ; sostegno 15, rilascio 4
-    sta SID + 6,x
-    txa
-    sec
-    sbc #7
-    tax
-    bcs :-
-    lda #8
-    sta SID + $18
-    lda #$49                    ; gate aperto: l'attacco parte dal fronte
-    sta SID + $04
-    sta SID + $0b
-    sta SID + $12
-    lda $dd0d                   ; nessuna richiesta vecchia
-    jsr set_frame
-    lda #$81                    ; NMI dal timer A
-    sta $dd0d
-done:
-    rts
+    player_start
 .endproc
 .assert say = VOICE_SAY, error, "VOICE_SAY fuori posto"
 .assert >nmi_hi = >VOICE_GO, error, "operandi del player fuori dalla pagina di VOICE_GO"
@@ -463,28 +509,7 @@ go_desc:    .word go, go_end
 .assert >ready_desc = >go_desc, error, "descrittori di READY e GO in pagine diverse"
 
 
-; Timer A del CIA2 fermo, nessuna richiesta in sospeso; prosegue in give_back.
-.proc cia_off
-    lda #$7f
-    sta $dd0d
-    lda $dd0d
-    lda #0
-    sta $dd0e
-.endproc
-
-; Il SID torna al programma (A = 0): voci spente, il volume del menu (VOICE_VOL), il suo NMI.
-.proc give_back
-    sta SID + $04
-    sta SID + $0b
-    sta SID + $12
-    lda VOICE_VOL
-    sta SID + $18
-    lda old_nmi
-    sta $fffa
-    lda old_nmi+1
-    sta $fffb
-    rts
-.endproc
+    player_off
 
 .assert * <= VOICE_KEEP, error, "player delle voci oltre VOICE_KEEP (OMCODE, finale)"
 ready:
@@ -501,3 +526,46 @@ ready_end:
 
 .assert * - VOICE_BASE <= VOICE_PAGES * 256, error, "file voce più lungo di VOICE_PAGES"
 .assert samples_end - samples > 256, error, "nome: almeno due pagine (nmi_lo guarda la fine solo dall'ultima)"
+
+; ------------------------------------------------------------------------------------ blocco del VS
+
+; Dalla 4.8 il nome si dice nello schermo VS (kvs.s), che copre con la sua bitmap il file voce e il
+; player della scala. Per questo ogni file dei tipi porta anche un blocco suo (uscita %O.vs di
+; voice.cfg, nel banco dopo il file: make_crt.py), le VS_PAGES pagine da VS_BLOCK, che il VS copia
+; dove la bitmap resta nera finché la voce non ha finito: il player tutto suo nella riga 18 fra i
+; due nomi (da VS_HUSH) e nella pagina di VS_TAB, i campioni nelle righe 19-23 fino a VS_TAB (motti,
+; icone, FIRST TO e punti si scrivono dopo). Il resto delle pagine è zero (i nomi coprono le loro
+; celle). Il player ha la sua tabella del volume (VS_TAB) e gli operandi già sul nome: VS_SAY lo
+; dice, VS_HUSH lo ferma (solo con il vettore dell'NMI nel player, bit 7 di $FFFB).
+.segment "VSBLOCK"
+.if !OMEGA
+.org VS_BLOCK
+.scope vsb
+    .res ::VS_HUSH - *, 0
+
+; VS_HUSH: voce ferma subito.
+hush:
+    jsr cia_off
+quit:
+    rts
+
+; VS_SAY: dice il nome (con il volume del menu a 0 niente).
+say:
+    lda VOICE_VOL
+    beq quit
+    jsr vol_make                ; (cambia X)
+    player_start
+    player_off
+.assert * <= VS_ROW18_END, error, "VS: player oltre le celle nere della riga 18"
+    .res ::VS_TAB - (::samples_end - ::samples) - *, 0
+name:
+    .incbin .sprintf("voice%d.bin", ::VOICE_KIND)
+.assert * = VS_TAB, error, "VS: campioni non fino a VS_TAB"
+    .res 16, 0                  ; VS_TAB (vol_make)
+    player_nmi VS_TAB, name, VS_TAB
+    player_vol VS_TAB, fresh
+.assert >nmi_hi = >nmi_wait && >nmi_lo = >nmi_wait && <nmi_hi <> 0 && <nmi_wait <> 0, error, "VS: gestori dell'NMI"
+.assert * <= VS_END, error, "VS: player oltre la riga 23"
+.endscope
+.assert vsb::hush = VS_HUSH && vsb::say = VS_SAY, error, "VS: VS_HUSH e VS_SAY fuori posto"
+.endif

@@ -1592,8 +1592,9 @@ fn wins_ui(m: &mut Machine) -> Result<String, String> {
                 m.read_u8("ch_side", 0)
             ));
         }
-        frames_until(m, 10, "presentazione", |_| {}, |m| m.read_u8("ch_phase", 0) == 0)?;
-        if !text_at(m, 0xC000, 0, intro_col, text) {
+        // la presentazione è lo schermo VS (kvs.s): "n WINS" nella riga 0 della bitmap, dal caricamento
+        frames_until(m, 60, "schermo VS", |_| {}, vs_shown)?;
+        if !bitmap_text_at(m, 0, intro_col, text) {
             return Err(format!("presentazione dopo la sfida senza \"{text}\" alla colonna {intro_col}"));
         }
         seen.push(text);
@@ -1712,24 +1713,38 @@ fn training_level(m: &mut Machine, level: usize) -> Result<String, String> {
             m.cpu.read(VOICE_COUNT)
         ));
     }
+    // dalla 4.8 gli avversari della scala hanno subito lo schermo VS (kvs.s), che dice il nome:
+    // da qui le scritture in $D418; OMEGA prima la parte a celle (intro.s)
+    let vs = level != OMEGA_LEVEL;
+    if vs {
+        m.cpu.watch = Some((0xD418, 0xD418));
+        m.cpu.writes.clear();
+    }
     // il fuoco del lato libero (porta 1) non porta uno sfidante
     frames_until(m, 30, "presentazione", fire_port1, |m| m.read_u8("state", 0) != ST_INTRO).ok();
     m.cpu.joy_port1 = 0xFF;
     if m.read_u8("state", 0) != ST_INTRO {
         return Err(format!("nella presentazione il fuoco della porta 1 porta allo stato {}", m.read_u8("state", 0)));
     }
-    if !text_at(m, 0xC000, 3, 16, "TRAINING")
-        || text_at(m, 0xC000, 23, 7, "SCORE")
-        || text_at(m, 0xC000, 0, 1, "5 WINS")
-        || text_at(m, 0xC000, 0, 26, "2")
-    {
+    let shown = if vs {
+        vs_shown(m)
+            && bitmap_text_at(m, 1, 16, "TRAINING")
+            && !bitmap_text_at(m, 23, 7, "SCORE")
+            && !bitmap_text_at(m, 0, 1, "5 WINS")
+    } else {
+        text_at(m, 0xC000, 3, 16, "TRAINING")
+            && !text_at(m, 0xC000, 23, 7, "SCORE")
+            && !text_at(m, 0xC000, 0, 1, "5 WINS")
+            && !text_at(m, 0xC000, 0, 26, "2")
+    };
+    if !shown {
         return Err("presentazione: non TRAINING, o con i punti, i duelli vinti o l'invito per lo sfidante".into());
     }
-    // il nome dell'avversario: la sua grafica, con i suoi caratteri dalla cartuccia (in un frame
-    // almeno, a entrata finita)
+    // il nome dell'avversario: nel VS la voce (sotto); OMEGA la sua grafica, con i suoi caratteri
+    // dalla cartuccia (in un frame almeno, a entrata finita)
     let joined = std::cell::Cell::new(false);
     let name = IntroName::new(if level == OMEGA_LEVEL { 7 } else { rung.kind as usize })?;
-    let named = std::cell::Cell::new(false);
+    let named = std::cell::Cell::new(vs);
     worst = worst.max(frames_until(
         m,
         1500,
@@ -1742,6 +1757,17 @@ fn training_level(m: &mut Machine, level: usize) -> Result<String, String> {
     )?);
     if !named.get() {
         return Err(format!("presentazione senza la grafica del nome di {}", rung.kind.name()));
+    }
+    if vs {
+        // il nome detto una volta, intero, al VOLUME del menu
+        let got: Vec<u8> = m.cpu.writes.iter().map(|w| w.1).collect();
+        m.cpu.watch = None;
+        m.cpu.writes.clear();
+        let (want, _) = voice_writes_at(&format!("voice{}.bin", rung.kind as u8), m.read_u8("sid_vol", 0))?;
+        let n = got.windows(want.len()).filter(|w| *w == &want[..]).count();
+        if n != 1 {
+            return Err(format!("schermo VS: il nome di {} detto {n} volte invece di una", rung.kind.name()));
+        }
     }
     let kind = m.read_u8("cfg_kinds", 4);
     let lo: Vec<u8> = (4..7).map(|i| m.read_u8("cfg_loadout", i)).collect();
@@ -1946,14 +1972,14 @@ fn challenger(m: &mut Machine) -> Result<(), String> {
     // intro_now), il resto della prova guarda la scala
     let (e, t) = (m.addr("enter_intro") as usize, m.addr("intro_now"));
     m.cpu.mem[e..e + 3].copy_from_slice(&[0x4C, t as u8, (t >> 8) as u8]);
-    // l'invito dal secondo frame dopo il disegno (ch_elapsed)
-    settle(m);
-    // invito sul lato libero (a destra), quando è acceso
-    m.write_u8("frame_count", 0, 0x20);
-    step(m, 1);
-    if m.cpu.mem[0xC000 + 25] == 0 {
-        return Err("nella presentazione manca P2 PRESS START in alto a destra".into());
+    // dalla 4.8 la presentazione degli avversari della scala è subito lo schermo VS (kvs.s): lo
+    // sfidante entra quando è acceso, finito il caricamento (KV_SHOW)
+    let mut waited = 0;
+    while !vs_shown(m) && waited < 60 {
+        step(m, 1);
+        waited += 1;
     }
+    expect("schermo VS acceso", vs_shown(m) as i64, 1)?;
     // senza credito il fuoco del lato libero non fa entrare nessuno; il fuoco di chi gioca nemmeno
     fire(m, true);
     fire(m, false);
@@ -4243,8 +4269,7 @@ fn frames(m: &mut Machine) -> bool {
         // quello in cui il timer si muove)
         if ch && first_count && now == ST_COUNT && !scene_skipped(m) && m.read_u8("timer", 0) != count_frames() {
             n += 1;
-            ready += (m.cpu.read(0xFFFB) & 0x80 != 0) as u32;
-        }
+            ready += (m.cpu.read(0xFFFB) & 0x80 != 0) as u32;        }
         since_via.set(since_via.get().saturating_add(1));
         if ch && state == ST_COUNT as usize && now == ST_PLAY {
             vias += 1;
@@ -7731,6 +7756,26 @@ fn text_at(m: &Machine, screen: u16, row: u16, col: u16, text: &str) -> bool {
     text.bytes()
         .enumerate()
         .all(|(i, c)| m.cpu.mem[(screen + row * 40 + col + i as u16) as usize] == m.image_u8("font_map", c as u16 - 32))
+}
+
+/// Il testo `text` (font del programma) è nella bitmap a $E000, riga `row`, dalla colonna `col`:
+/// i glifi del set di caratteri copiati nelle celle (text_cell di video.s).
+fn bitmap_text_at(m: &Machine, row: u16, col: u16, text: &str) -> bool {
+    text.bytes().enumerate().all(|(i, c)| {
+        let glyph = CHARSET + m.image_u8("font_map", c as u16 - 32) as usize * 8;
+        let cell = 0xE000 + row as usize * 320 + (col as usize + i) * 8;
+        m.cpu.mem[cell..cell + 8] == m.cpu.mem[glyph..glyph + 8]
+    })
+}
+
+/// Lo schermo VS della presentazione (kvs.s) è acceso: caricamento finito (KV_SHOW).
+fn vs_shown(m: &Machine) -> bool {
+    static SHOW: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
+    let show = *SHOW.get_or_init(|| {
+        let kvs = std::fs::read_to_string(c64_dir().join("src/kvs.s")).unwrap_or_default();
+        inc_const(&kvs, "KV_SHOW").expect("kvs.s: manca KV_SHOW") as u8
+    });
+    m.read_u8("in_vs", 0) == 1 && m.read_u8("kv_step", 0) == show
 }
 
 /// La scritta grande (scala 2, big_at di ending.s) `text` è nel primo schermo dalla colonna `col`,

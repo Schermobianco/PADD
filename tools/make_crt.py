@@ -21,8 +21,9 @@ Banchi e indirizzi in c64/src/ef.inc:
 - VOCEn.prg: i file voce di CHALLENGE (c64/src/voice.s), senza l'indirizzo di caricamento, nella
   ROML dei banchi da VOICE_BANK0. Solo il file del primo livello arriva oltre VOICE_RES (player e
   READY, che restano per tutta la scala): quella parte va anche negli altri banchi, allo stesso
-  posto, perché la copia prende sempre VOICE_PAGES pagine. L'ottavo file (VOCE7) è quello di OMEGA:
-  va all'inizio del banco OM_BANK;
+  posto, perché la copia prende sempre VOICE_PAGES pagine. Subito dopo, VOCEn.prg.vs (accanto, non
+  è un argomento): il blocco del VS con il player e il nome, VS_PAGES pagine. L'ottavo file (VOCE7)
+  è quello di OMEGA, senza blocco del VS: va all'inizio del banco OM_BANK;
 - OMEGA.bin: il resto del banco di OMEGA (l'uscita PROGRAMMA.prg.omega di ld65: sezioni della sua
   canzone, temi per il jukebox, jukebox, entrata nella presentazione), dopo il suo file voce;
 - c64/gen/howto.bin (letto da qui, non è un argomento): la HOW TO PLAY delle mosse speciali, nella
@@ -112,6 +113,8 @@ WIN_DESC = const("WIN_DESC", "voice.inc")
 YOU_WIN = SRC.parent / "gen" / "you_win.bin"
 PERFECT = SRC.parent / "gen" / "perfect.bin"
 WIN_PAGES = const("WIN_PAGES", "voice.inc")
+VS_BLOCK = const("VS_BLOCK", "voice.inc")
+VS_END = const("VS_END", "voice.inc")
 
 
 def chip(bank: int, addr: int, data: bytes) -> bytes:
@@ -213,7 +216,11 @@ def main() -> None:
         if len(data) > VOICE_PAGES * 256:
             sys.exit(f"{path}: più lungo di {VOICE_PAGES} pagine")
         if kind < 7:
-            chips.append(chip(VOICE_BANK0 + kind, 0x8000, data))
+            # il blocco del VS (voice.s, VSBLOCK) dopo le VOICE_PAGES pagine del file
+            vs = Path(str(path) + ".vs").read_bytes()
+            if len(vs) != VS_END - VS_BLOCK or not any(vs):
+                sys.exit(f"{path}.vs: {len(vs)} byte invece di {VS_END - VS_BLOCK}, o vuoto")
+            chips.append(chip(VOICE_BANK0 + kind, 0x8000, data.ljust(VOICE_PAGES * 256, b"\xff") + vs))
             continue
         # OMEGA: il file voce, poi il resto del banco (ROML e ROMH)
         bank = data.ljust(VOICE_PAGES * 256, b"\0") + omega

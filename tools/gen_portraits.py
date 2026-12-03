@@ -467,6 +467,39 @@ def _mc_dist(px: np.ndarray, cols: list[int]) -> np.ndarray:
     return (((px * wgt)[:, None, :] - pal[None, :, :]) ** 2).sum(-1)
 
 
+def c64_fade_cut_edges(lo: np.ndarray, ext: np.ndarray) -> np.ndarray:
+    """Come fade_cut_edges, per il ritratto grande del C64 ridotto a pixel doppi (`lo`, con `ext` lo
+    sfondo esterno): i lati dove il disegno tocca il bordo sfumano verso il nero a retino, su metà
+    delle colonne (i pixel sono larghi il doppio)."""
+    h, w, _ = lo.shape
+    cut_l = bool((~ext[:, 0]).any())
+    cut_r = bool((~ext[:, -1]).any())
+    if not (cut_l or cut_r):
+        return lo
+    span = BIG_EDGE_FADE / 2.0
+    xs = np.arange(w, dtype=float)
+    mask = np.ones((h, w), dtype=float)
+    if cut_l:
+        t = np.clip(xs / span, 0.0, 1.0)
+        mask = np.minimum(mask, (t * t * (3.0 - 2.0 * t))[None, :])
+    if cut_r:
+        t = np.clip((w - 1 - xs) / span, 0.0, 1.0)
+        mask = np.minimum(mask, (t * t * (3.0 - 2.0 * t))[None, :])
+    out = lo * mask[:, :, None]
+    in_fade = (mask > 0.0) & (mask < 1.0)
+    bayer = np.tile(BAYER4, (h // 4 + 1, w // 4 + 1))[:h, :w]
+    out = np.where(in_fade[:, :, None], np.clip(out + bayer[:, :, None] * C64_EDGE_DITHER, 0.0, 255.0), out)
+    if cut_l:
+        out[:, 0, :] = 0.0
+    if cut_r:
+        out[:, -1, :] = 0.0
+    return out
+
+
+# retino della sfumatura dei lati sul C64: più forte che su PC, perché i colori sono pochi
+C64_EDGE_DITHER = 60.0
+
+
 def c64_mc(name: str, w: int, h: int, defeated: bool = False, locked: bool = False) -> Image.Image:
     """Versione C64 in bitmap multicolor: l'inquadratura di crop_hires ridotta a w/2 x h (pixel
     doppi), poi per ogni cella 4x8 il nero dello sfondo e i 3 colori che la rendono meglio, tra quelli
@@ -478,6 +511,8 @@ def c64_mc(name: str, w: int, h: int, defeated: bool = False, locked: bool = Fal
     lo = np.asarray(hi.resize((w // 2, h), Image.LANCZOS), dtype=float)
     ext = np.asarray(Image.fromarray(_exterior_bg(np.asarray(hi, dtype=float)).astype(np.uint8) * 255)
                      .resize((w // 2, h), Image.BOX)) >= 160
+    if (w, h) == (BIG_W, BIG_H) and not (defeated or locked):
+        lo = c64_fade_cut_edges(lo, ext)
     out = np.zeros((h, w // 2), dtype=np.uint8)
     for cy in range(0, h, 8):
         for cx in range(0, w // 2, 4):

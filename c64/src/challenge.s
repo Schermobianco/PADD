@@ -288,8 +288,25 @@ go_page:
 ; avversario a caso (dal tempo, come il seme: non tocca il generatore della partita), dal suo file
 ; voce come nella presentazione. La copia (circa 60.000 cicli, tre frame fermi) è un caricamento; il
 ; file del livello torna con la presentazione dopo la sfida, e intanto il player resta lo stesso
-; (voice.s).
+; (voice.s). Con lo sfidante entrato nel VS del primo livello il file di quel livello non è ancora
+; arrivato (kv_reload, dopo il VS), quindi nemmeno il player al conto e GO: allora si prende quel
+; file e i suoi primi tre frame (il tema, poi la copia a VOICE_GO, voice.s: COPY_AT).
 .proc ch_duel_theme
+    lda VOICE_COUNT
+    cmp #$4c                    ; JMP: il player c'è
+    beq any
+    lda rung_kind
+    jsr ef_voice
+    ldx #3
+:   txa
+    pha
+    jsr VOICE_TICK
+    pla
+    tax
+    dex
+    bne :-
+    beq stop                    ; (sempre)
+any:
     lda $dc04
     eor frame_count
     and #$7f
@@ -307,6 +324,7 @@ go_page:
     ldy #>VOICE_GO
     jsr ef_copy
     jsr VOICE_TICK              ; primo frame del file: il tema a THEME_BASE
+stop:
     jsr VOICE_STOP              ; A = SID_SONG_THEME
     sta match_song
     rts
@@ -716,45 +734,41 @@ next:
 
 ; --- presentazione dell'avversario
 
-; La presentazione (enter_intro, in story.s, passa prima dalla scheda dell'avversario).
+; La presentazione (enter_intro, in story.s, passa prima dalla scheda dell'avversario). Dalla 4.8
+; gli avversari della scala vanno subito allo schermo VS (kvs.s), che dice anche il nome; OMEGA ha
+; prima la parte a celle con la sua voce (intro.s).
 .proc intro_now
-    ldx ch_level                ; il file voce dell'avversario dalla cartuccia (src/ef.s)
-    lda rung_kind,x
+    ldx ch_level
     cpx #CH_OMEGA
-    bcc :+
-    lda #OM_BANK - VOICE_BANK0  ; OMEGA: il suo, nel suo banco
-:   pha
+    bcs omega
+    lda #0
+    sta sh_bg
+    lda #SID_SONG_INTRO
+    jsr sid_song
+    jmp vs_duel                 ; (come la sfida)
+omega:
+    lda #OM_BANK - VOICE_BANK0  ; il file voce di OMEGA dalla cartuccia (src/ef.s), nel suo banco
     jsr ef_voice
-    ; e il codice della presentazione (intro.s): la parte comune, poi l'entrata dell'avversario
+    ; e il codice della presentazione (intro.s): la parte comune, poi l'entrata di OMEGA (come per
+    ; un tipo 7, nel suo banco)
     lda #IN_SRC
     sta ef_src+2
     lda #IN_BANK
     ldx #4
     ldy #>IN_RUN
     jsr ef_copy
-    pla
-    ldx #IN_BANK
-    cmp #OMEGA_KIND
-    bcc :+
-    lda #OMEGA_KIND             ; (OMEGA: l'entrata come per un tipo 7, nel suo banco)
-    ldx #OM_BANK
-:   asl a
-    adc #INV_SRC                ; (C = 0)
+    lda #INV_SRC + 2 * OMEGA_KIND
     sta ef_src+2
-    txa
+    lda #OM_BANK
     ldx #2
     ldy #>INV_RUN
     jsr ef_copy
-    ldx ch_level                ; OMEGA: la prima sezione della sua canzone, che VOICE_STOP dà
-    cpx #CH_OMEGA               ; (le altre le copia la partita, om_tick)
-    bcc :+
-    lda #>om_s0
-    sta ef_src+2
+    lda #>om_s0                 ; la prima sezione della sua canzone, che VOICE_STOP dà (le altre le
+    sta ef_src+2                ; copia la partita, om_tick)
     lda #OM_BANK
     ldx #(om_s1 - om_s0) / 256
     ldy #>THEME_BASE
     jsr ef_copy
-:
     lda #1                      ; (sopra le tabelle dei quadrati: math_step non le rifà fino a
     sta math_ready              ; IN_DONE, intro.s)
     lda #0
@@ -849,8 +863,9 @@ intro_go = intro_scene::go
     rts
 .endproc
 
-; La sfida, finite le scelte: lo schermo VS (kvs.s, che alla fine carica il tema della sfida) come
-; una presentazione, poi la partita (intro_scene, start_next).
+; Lo schermo VS (kvs.s) come una presentazione: la sfida, finite le scelte (alla fine carica il
+; tema della sfida, poi la partita: intro_scene, start_next), e dalla 4.8 gli avversari della scala
+; (intro_now).
 .proc vs_duel
     lda #ST_INTRO
     sta state

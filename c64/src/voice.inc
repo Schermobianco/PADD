@@ -53,6 +53,19 @@ VOICE_VOL = $FFF3
 
 VOICE_PAGES = 16                ; pagine copiate dalla cartuccia: da VOICE_BASE a VOICE_END
 
+; Voce del nome nello schermo VS (kvs.s, dalla 4.8): il blocco del file voce di ogni tipo (voice.s,
+; VSBLOCK), nel banco subito dopo le VOICE_PAGES pagine del file, si copia a VS_BLOCK (VS_PAGES
+; pagine) dove la bitmap del VS resta nera finché la voce non ha finito: player e campioni.
+VS_BLOCK    = $F600             ; righe 17-23 della bitmap (fino a VS_END)
+VS_HUSH     = $F6D8             ; jsr: ferma subito la voce (solo con il vettore dell'NMI nel player);
+                                ; riga 18, colonna 11: le celle nere fra i due nomi
+VS_SAY      = VS_HUSH + 4       ; jsr: dice il nome
+VS_ROW18_END = $F768            ; fine delle celle nere della riga 18 (dopo, il nome a destra)
+VS_TAB      = $FD00             ; tabella del volume: prima i campioni (righe 19-23), dopo gli NMI
+VS_END      = $FE00             ; inizio della riga 24 (codice del VS)
+VS_PAGES    = (VS_END - VS_BLOCK) / 256
+VS_SRC      = $80 + VOICE_PAGES ; pagina del blocco nella finestra della cartuccia
+
 ; OMEGA, il boss dopo il GUARDIAN: il suo file voce (VOICE_KIND = OMEGA_KIND, nella cartuccia nel
 ; banco OM_BANK) porta solo il nome; VOICE_STOP dà OMEGA_SONG, la canzone del player che suona le
 ; sue sezioni a THEME_BASE (SID_SONG_OMEGA di sid.s), che la presentazione e la partita copiano
