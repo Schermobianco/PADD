@@ -106,6 +106,16 @@ crea il commit e il tag `vX.Y.Z`.
   ×1,4 invece di ×1,25, e con lo scatto che intercetta la palla i due boost si moltiplicano (×2,1,
   il tiro più forte dopo la SMASH) invece di valere solo quello dello scatto. Su PC il vecchio valore
   scritto in `padd_config.json` passa da solo al nuovo.
+- Tutte le versioni (PC, web, MiSTer, C64): nella **scelta della racchetta** e nello **schermo VS**
+  di CHALLENGE non c'è più la mezzeria tratteggiata fra le due navi.
+- PC, web e MiSTer: nella **scelta della racchetta** le due navi sotto la griglia salgono e scendono
+  piano di due pixel, sfasate fra loro; quando si passa a un altro personaggio la nave nuova accende
+  i booster come nello scatto, e alla conferma li tiene accesi il doppio.
+- C64: i **ritratti grandi** (scelta della racchetta, schermo VS, scheda della storia) sfumano a
+  retino verso il nero sui lati dove il disegno è tagliato dal bordo, come su PC e MiSTer.
+- C64: nella presentazione di CHALLENGE la scheda della storia passa subito allo **schermo VS**, che
+  dice il nome dell'avversario come su PC e MiSTer; la schermata intermedia con la voce resta solo
+  per OMEGA. Nello schermo VS non c'è l'invito per il secondo giocatore, che può comunque entrare.
 - PC, web e MiSTer: le **voci di partita** (urla delle mosse speciali, READY e GO, YOU WIN, PERFECT, il
   nome della racchetta nella scelta) le dice il secondo SID con il trucco di $D418, come il nome
   dell'avversario: musica ed effetti continuano sul primo. Una voce nuova interrompe quella in corso;
