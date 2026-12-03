@@ -298,6 +298,30 @@ def paddle_images(gfx: Gfx) -> list[str]:
         out.append(f"    pub const {name}: [(Img, i32, i32); 7] = [")
         out += [f"        {e}," for e in entries]
         out.append("    ];")
+    # booster accesi nella scelta (come Shape::dash di paddle_ui.rs partendo da dove si è, senza scia):
+    # solo i pixel che cambiano rispetto a PREVIEW, da disegnare sopra; nelle fasi 2 e 1 senza scia le
+    # fiamme sono le stesse, quindi due immagini per tipo: l'accensione (fase 3) e le fiamme lunghe
+    out.append("    /// Booster accesi sopra PREVIEW: [0] accensione con il lampo agli ugelli, [1] fiamme lunghe.")
+    out.append("    pub const BOOST: [[(Img, i32, i32); 7]; 2] = [")
+    for stage in (3, 2):
+        entries = []
+        for k in range(7):
+            h, tilt = heights[k], 3 if k == ps.TWIST else 0
+            base = ps.render(k, h, tilt=tilt, pw=pw)
+            lit = ps.render(k, h, ps.Anim(boost_stage=stage), tilt=tilt, pw=pw)
+            assert all(p in lit for p in base), f"booster del tipo {k}: pixel da cancellare"
+            diff = {p: r for p, r in lit.items() if base.get(p) != r} or {(0, 0): None}
+            u0, u1 = min(p[0] for p in diff), max(p[0] for p in diff) + 1
+            v0, v1 = min(p[1] for p in diff), max(p[1] for p in diff) + 1
+            img = [[value(k, diff[(u, v)]) if diff.get((u, v)) is not None else 0 for u in range(u0, u1)]
+                   for v in range(v0, v1)]
+            gfx.add(f"pad_boost{stage}_{k}", img, 8)
+            n, base_w, w, hh, bs, ss = gfx.images[-1]
+            entries.append(f"(Img {{ base: {base_w}, w: {w}, h: {hh}, bpp_sh: {bs}, stride_sh: {ss} }}, {u0 + 3}, {v0})")
+        out.append("        [")
+        out += [f"            {e}," for e in entries]
+        out.append("        ],")
+    out.append("    ];")
     out.append(f"    /// Colori dei valori 1..={len(colors)} dei pixel (a partire da pal::PADS + 1).")
     out.append(f"    pub const PAL: [u32; {len(colors)}] = [")
     for i in range(0, len(colors), 8):

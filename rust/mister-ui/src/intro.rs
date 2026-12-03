@@ -41,8 +41,7 @@ const OMEGA_NAME_BOTTOM: i32 = 139;
 const LADDER_Y: i32 = 19;
 const LEVEL_Y: i32 = 34;
 /// Schermo VS, in frame dal suo inizio (Stage::vs): ritratti da VS_SLIDE_AT per VS_SLIDE frame, VS da
-/// VS_STAMP_AT (4x, poi 3x, poi a 2x da VS_STAMP_SETTLE frame dopo), la rete da VS_COURT_AT (una
-/// riga di trattini per frame), le racchette da VS_PADDLES_AT, nome e motto del giocatore da
+/// VS_STAMP_AT (4x, poi 3x, poi a 2x da VS_STAMP_SETTLE frame dopo), le racchette da VS_PADDLES_AT, nome e motto del giocatore da
 /// VS_NAME_AT e VS_TAG_AT e dell'avversario VS_THEIRS frame dopo, le icone da VS_ICONS_AT una ogni
 /// VS_ICON_GAP, FIRST TO da VS_FIRST_AT.
 const VS_SLIDE_AT: i32 = 6;
@@ -53,7 +52,6 @@ const VS_STAMP_SETTLE: i32 = 7;
 /// riflesso sul VS: parte VS_GLINT_AT frame dopo la stampa, poi ogni VS_GLINT_PERIOD (come il PC)
 const VS_GLINT_AT: i32 = 60;
 const VS_GLINT_PERIOD: i32 = 240;
-const VS_COURT_AT: i32 = 34;
 const VS_PADDLES_AT: i32 = 42;
 const VS_NAME_AT: i32 = 44;
 const VS_THEIRS: i32 = 6;
@@ -295,15 +293,7 @@ fn vs(r: &Regs, d: &mut Dl, st: &Stage, f: i32) {
             }
         }
     }
-    // il campo: la rete si disegna dall'alto, una riga di trattini per frame, poi le due racchette
-    if f >= VS_COURT_AT {
-        let last = VS_COURT_Y + ((f - VS_COURT_AT + 1) * 8).min(VS_COURT_H);
-        let mut y = VS_COURT_Y + 2;
-        while y < last {
-            rect(d, W / 2 - 1, y, 2, 5, WHITE, k);
-            y += 8;
-        }
-    }
+    // il campo: le due racchette, senza mezzeria (tolta nella 4.8, come su PC)
     if f >= VS_PADDLES_AT {
         let cy = VS_COURT_Y + VS_COURT_H / 2 + k.1;
         for side in 0..2usize {

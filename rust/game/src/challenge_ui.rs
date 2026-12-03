@@ -759,8 +759,7 @@ const PAD_Y: f32 = 163.0;
 const TAG_Y: f32 = 286.0;
 /// Schermo VS (`Stage::vs`), in frame dall'inizio: i ritratti scivolano dentro da `VS_SLIDE_AT` per
 /// `VS_SLIDE` frame e si posano con un colpo; VS si stampa da `VS_STAMP_AT` e si posa a 2x
-/// `VS_STAMP_SETTLE` frame dopo (un altro colpo); la rete da `VS_COURT_AT` (una riga di trattini per
-/// frame), le racchette da `VS_PADDLES_AT`; nome e motto del giocatore da `VS_NAME_AT` e `VS_TAG_AT`,
+/// `VS_STAMP_SETTLE` frame dopo (un altro colpo); le racchette da `VS_PADDLES_AT`; nome e motto del giocatore da `VS_NAME_AT` e `VS_TAG_AT`,
 /// quelli dell'avversario `VS_THEIRS` frame dopo; le icone dei bonus da `VS_ICONS_AT`, una ogni
 /// `VS_ICON_GAP`; i punti da fare a `VS_FIRST_AT`.
 const VS_SLIDE_AT: f32 = 6.0;
@@ -768,7 +767,6 @@ const VS_SLIDE: f32 = 16.0;
 const VS_LAND: f32 = VS_SLIDE_AT + VS_SLIDE;
 const VS_STAMP_AT: f32 = 24.0;
 const VS_STAMP_SETTLE: f32 = 7.0;
-const VS_COURT_AT: f32 = 34.0;
 const VS_PADDLES_AT: f32 = 42.0;
 const VS_NAME_AT: f32 = 44.0;
 const VS_THEIRS: f32 = 6.0;
@@ -1062,16 +1060,7 @@ impl<'a> Stage<'a> {
                 titles::draw_glint(r, art, times, c, &paint, self.white, g, 12.0);
             }
         }
-        // il campo: la rete si disegna dall'alto, poi le due racchette
-        if f >= VS_COURT_AT {
-            let last = VS_COURT_Y + ((f - VS_COURT_AT + 1.0) * 8.0).min(VS_COURT_H);
-            let mut y = VS_COURT_Y + 2.0;
-            while y < last {
-                let p = at(160.0, y);
-                draw_rectangle(p.x - u, p.y, 2.0 * u, 5.0 * u, self.white);
-                y += 8.0;
-            }
-        }
+        // il campo: le due racchette, senza mezzeria (tolta nella 4.8, come nella scelta)
         if f >= VS_PADDLES_AT {
             for (side, &kind) in kinds.iter().enumerate() {
                 let c = at(PADDLE_X[side], VS_COURT_Y + VS_COURT_H / 2.0);

@@ -126,6 +126,8 @@ pub struct Ui {
     win: win::Win,
     /// sfondo degli avversari
     bg: bg::Bg,
+    /// scelta della racchetta: cambi e booster
+    pick: pick::PickFx,
 }
 
 impl Default for Ui {
@@ -142,6 +144,7 @@ impl Ui {
             ship_pal: None,
             win: win::Win::new(),
             bg: bg::Bg::new(),
+            pick: pick::PickFx::new(),
         }
     }
 
@@ -215,13 +218,16 @@ impl Ui {
         self.bg.frame(&r, p);
         self.win.next_frame();
         let mut d = Dl::new(p, &mut self.win);
-        Self::draw(&r, &mut self.game, &mut d);
+        Self::draw(&r, &mut self.game, &mut self.pick, &mut d);
         d.finish();
         true
     }
 
-    fn draw(r: &Regs, game_state: &mut game::GameState, d: &mut Dl) {
+    fn draw(r: &Regs, game_state: &mut game::GameState, pick_fx: &mut pick::PickFx, d: &mut Dl) {
         let om = regs::Omega::new(r);
+        if r.mode != regs::M_PICK {
+            pick_fx.off();
+        }
         // OMEGA: la rete che segue la voce 2 (anche fuori da OMEGA: azzerata)
         omega::net(r, &om, d);
         if om.jukebox {
@@ -240,7 +246,7 @@ impl Ui {
             regs::M_STORY => story::intro(r, d),
             regs::M_BOOT..=regs::M_TITLE => attract::draw(r, d),
             regs::M_INTRO => intro::draw(r, d),
-            regs::M_PICK => pick::draw(r, d),
+            regs::M_PICK => pick::draw(r, pick_fx, d),
             regs::M_HOWTO => howto::draw(r, d),
             regs::M_ENDING if om.won && om.shatter < omega::UNPLUG => omega::unplug(&om, d),
             regs::M_ENDING => ending::draw(r, &om, d),

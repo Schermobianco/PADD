@@ -78,33 +78,47 @@ pub const IMG_PAD_PREVIEW_5: Img = Img { base: 6932, w: 34, h: 35, bpp_sh: 3, st
 pub const IMG_PAD_PREVIEW_6: Img = Img { base: 7492, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 };
 pub const IMG_PAD_PLAIN_3: Img = Img { base: 7756, w: 15, h: 41, bpp_sh: 3, stride_sh: 2 };
 pub const IMG_PAD_PLAIN_5: Img = Img { base: 7920, w: 17, h: 35, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PICK_NET: Img = Img { base: 8200, w: 2, h: 160, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_CAP_FRAME: Img = Img { base: 8360, w: 12, h: 12, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_VS1: Img = Img { base: 8372, w: 32, h: 23, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_VS2: Img = Img { base: 8464, w: 64, h: 46, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_VS3: Img = Img { base: 8832, w: 96, h: 69, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_STREAK_32: Img = Img { base: 9936, w: 63, h: 41, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_STREAK_18: Img = Img { base: 10264, w: 71, h: 26, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_STREAK_28: Img = Img { base: 10680, w: 66, h: 37, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_HT_SPRITE_0: Img = Img { base: 13132, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_1: Img = Img { base: 13260, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_2: Img = Img { base: 13388, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_3: Img = Img { base: 13516, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_4: Img = Img { base: 13644, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_5: Img = Img { base: 13772, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_6: Img = Img { base: 13900, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_7: Img = Img { base: 14028, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_8: Img = Img { base: 14156, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_9: Img = Img { base: 14284, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_ARROW: Img = Img { base: 14412, w: 5, h: 7, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_PT_SMALL_ARCADE: Img = Img { base: 17409, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_TITAN: Img = Img { base: 17537, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_HAMMER: Img = Img { base: 17665, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_TWIST: Img = Img { base: 17793, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_BLASTER: Img = Img { base: 17921, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_RUSH: Img = Img { base: 18049, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_GUARDIAN: Img = Img { base: 18177, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_OMEGA: Img = Img { base: 18305, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_0: Img = Img { base: 8200, w: 4, h: 19, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST3_1: Img = Img { base: 8219, w: 10, h: 33, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_2: Img = Img { base: 8351, w: 4, h: 9, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST3_3: Img = Img { base: 8360, w: 7, h: 7, bpp_sh: 3, stride_sh: 1 };
+pub const IMG_PAD_BOOST3_4: Img = Img { base: 8374, w: 10, h: 15, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_5: Img = Img { base: 8434, w: 10, h: 7, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_6: Img = Img { base: 8462, w: 11, h: 15, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST2_0: Img = Img { base: 8522, w: 2, h: 15, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST2_1: Img = Img { base: 8537, w: 9, h: 31, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST2_2: Img = Img { base: 8661, w: 1, h: 1, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST2_3: Img = Img { base: 8662, w: 7, h: 3, bpp_sh: 3, stride_sh: 1 };
+pub const IMG_PAD_BOOST2_4: Img = Img { base: 8668, w: 9, h: 13, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST2_5: Img = Img { base: 8720, w: 7, h: 5, bpp_sh: 3, stride_sh: 1 };
+pub const IMG_PAD_BOOST2_6: Img = Img { base: 8730, w: 10, h: 11, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PICK_NET: Img = Img { base: 8774, w: 2, h: 160, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_CAP_FRAME: Img = Img { base: 8934, w: 12, h: 12, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_VS1: Img = Img { base: 8946, w: 32, h: 23, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_VS2: Img = Img { base: 9038, w: 64, h: 46, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_VS3: Img = Img { base: 9406, w: 96, h: 69, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_STREAK_32: Img = Img { base: 10510, w: 63, h: 41, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_STREAK_18: Img = Img { base: 10838, w: 71, h: 26, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_STREAK_28: Img = Img { base: 11254, w: 66, h: 37, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_HT_SPRITE_0: Img = Img { base: 13706, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_1: Img = Img { base: 13834, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_2: Img = Img { base: 13962, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_3: Img = Img { base: 14090, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_4: Img = Img { base: 14218, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_5: Img = Img { base: 14346, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_6: Img = Img { base: 14474, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_7: Img = Img { base: 14602, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_8: Img = Img { base: 14730, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_9: Img = Img { base: 14858, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_ARROW: Img = Img { base: 14986, w: 5, h: 7, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_PT_SMALL_ARCADE: Img = Img { base: 17983, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_TITAN: Img = Img { base: 18111, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_HAMMER: Img = Img { base: 18239, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_TWIST: Img = Img { base: 18367, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_BLASTER: Img = Img { base: 18495, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_RUSH: Img = Img { base: 18623, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_GUARDIAN: Img = Img { base: 18751, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_OMEGA: Img = Img { base: 18879, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
 // immagini nella DDR3: `base` è la parola nel file paddws_gfx.rom; si disegnano dopo averle
 // copiate nella finestra (`Win`)
 pub const IMG_PT_BIG_ARCADE: Img = Img { base: 0, w: 88, h: 104, bpp_sh: 2, stride_sh: 0 };
@@ -9067,7 +9081,7 @@ pub mod howto {
     pub const LEG_X1: i32 = 88;
     pub const LEG_X2: i32 = 170;
     /// prima parola delle righe delle scritte (20 parole per riga; la riga 92 è vuota)
-    pub const TEXT_BASE: u32 = 11272;
+    pub const TEXT_BASE: u32 = 11846;
     /// riga delle scritte di ogni riga dello schermo, per controllo (joystick, paddle, spinner)
     pub const ROWS: [[u8; 240]; 3] = [
         [92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 0, 1, 2, 3, 4, 5, 6, 92, 92, 92, 92, 92, 92, 92, 7, 8, 9, 10, 11, 12, 13, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 14, 15, 16, 17, 18, 19, 20, 92, 92, 92, 92, 92, 92, 92, 21, 22, 23, 24, 25, 26, 27, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 28, 29, 30, 31, 32, 33, 34, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 35, 36, 37, 38, 39, 40, 41, 92, 92, 92, 92, 92, 92, 92, 42, 43, 44, 45, 46, 47, 48, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 28, 29, 30, 31, 32, 33, 34, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 49, 50, 51, 52, 53, 54, 55, 56, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 57, 58, 59, 60, 61, 62, 63, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 64, 65, 66, 67, 68, 69, 70, 92, 92, 92, 92, 92],
@@ -9096,6 +9110,27 @@ pub mod pads {
         (Img { base: 6572, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 }, -21, 0),
         (Img { base: 7920, w: 17, h: 35, bpp_sh: 3, stride_sh: 3 }, -13, 0),
         (Img { base: 7492, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 }, -13, 0),
+    ];
+    /// Booster accesi sopra PREVIEW: [0] accensione con il lampo agli ugelli, [1] fiamme lunghe.
+    pub const BOOST: [[(Img, i32, i32); 7]; 2] = [
+        [
+            (Img { base: 8200, w: 4, h: 19, bpp_sh: 3, stride_sh: 0 }, -12, 7),
+            (Img { base: 8219, w: 10, h: 33, bpp_sh: 3, stride_sh: 2 }, -21, 8),
+            (Img { base: 8351, w: 4, h: 9, bpp_sh: 3, stride_sh: 0 }, -13, 16),
+            (Img { base: 8360, w: 7, h: 7, bpp_sh: 3, stride_sh: 1 }, -14, 17),
+            (Img { base: 8374, w: 10, h: 15, bpp_sh: 3, stride_sh: 2 }, -24, 15),
+            (Img { base: 8434, w: 10, h: 7, bpp_sh: 3, stride_sh: 2 }, -16, 14),
+            (Img { base: 8462, w: 11, h: 15, bpp_sh: 3, stride_sh: 2 }, -17, 9),
+        ],
+        [
+            (Img { base: 8522, w: 2, h: 15, bpp_sh: 3, stride_sh: 0 }, -12, 9),
+            (Img { base: 8537, w: 9, h: 31, bpp_sh: 3, stride_sh: 2 }, -21, 9),
+            (Img { base: 8661, w: 1, h: 1, bpp_sh: 3, stride_sh: 0 }, 3, 0),
+            (Img { base: 8662, w: 7, h: 3, bpp_sh: 3, stride_sh: 1 }, -14, 19),
+            (Img { base: 8668, w: 9, h: 13, bpp_sh: 3, stride_sh: 2 }, -24, 16),
+            (Img { base: 8720, w: 7, h: 5, bpp_sh: 3, stride_sh: 1 }, -16, 15),
+            (Img { base: 8730, w: 10, h: 11, bpp_sh: 3, stride_sh: 2 }, -17, 11),
+        ],
     ];
     /// Colori dei valori 1..=33 dei pixel (a partire da pal::PADS + 1).
     pub const PAL: [u32; 33] = [
@@ -9171,7 +9206,7 @@ pub mod ending {
     pub const FWS: i32 = 15;
     pub const FW_STRIDE: i32 = 80;
     /// prima parola delle righe di bitmap (10 parole per riga)
-    pub const TEXT_BASE: u32 = 14419;
+    pub const TEXT_BASE: u32 = 14993;
     /// mappa delle righe: [8:0] riga, [12:9] riga del glifo, [21:13] x, [23:22] scala, [25:24] colore,
     /// [27:26] gruppo, [29:28] riga del punteggio
     pub const MAP: [u32; 833] = [

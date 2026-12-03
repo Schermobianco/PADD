@@ -942,7 +942,8 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
     // RUSH: immagini dell'intercettore (la sagoma dello sprite) lungo lo scatto in avanti, più chiare
     // verso la partenza (nella scelta sempre: è il suo segno)
     if kind == PaddleKind::Rush {
-        let dash = s.dash.or(s.preview.then_some((cx - f * s.w * 8.0, 1.0)));
+        // (nell'anteprima le immagini restano quelle fisse anche con i booster accesi della scelta)
+        let dash = if s.preview { Some((cx - f * s.w * 8.0, 1.0)) } else { s.dash };
         if let Some((from, fade)) = dash {
             for k in 1..=3 {
                 let gx = from + (cx - from) * k as f32 / 4.0;
@@ -1118,6 +1119,22 @@ pub struct PaddlePick {
     ready: Option<f64>,
     /// encoder già impostati per la scelta
     knobs_ready: bool,
+    /// booster accesi della nave di ciascun lato: istante (`get_time`) e durata, al cambio di
+    /// racchetta (`BOOST_SECONDS`, come lo scatto) e alla conferma (`CONFIRM_BOOST_SECONDS`)
+    kick: [Option<(f64, f64)>; 2],
+}
+
+/// Scelta: booster accesi più a lungo alla conferma che al cambio di racchetta.
+const CONFIRM_BOOST_SECONDS: f64 = 0.5;
+/// Scelta: le navi salgono e scendono piano, in pixel arcade, un passo ogni `HOVER_STEP` secondi
+/// (un giro in 2 s); quella di destra sfasata di mezzo giro. Come `HOVER` di mister-ui/src/pick.rs.
+const HOVER: [i32; 12] = [0, 1, 2, 2, 2, 1, 0, -1, -2, -2, -2, -1];
+const HOVER_STEP: f64 = 1.0 / 6.0;
+
+/// Spostamento verticale (pixel arcade, verso il basso) della nave del lato `side` all'istante `t`.
+fn hover(t: f64, side: usize) -> f32 {
+    let n = HOVER.len();
+    HOVER[((t / HOVER_STEP).floor() as usize + side * n / 2) % n] as f32
 }
 
 impl PaddlePick {
@@ -1130,6 +1147,7 @@ impl PaddlePick {
             chosen: [false; 2],
             ready: None,
             knobs_ready: false,
+            kick: [None; 2],
         };
         if let Some(run) = &app.run {
             // scalata: la CPU cambia racchetta a ogni livello, qui si vede quella del primo;
@@ -1264,6 +1282,7 @@ impl PaddlePick {
             return None;
         }
         let n = PaddleKind::COUNT;
+        let before = (self.cursor, self.chosen);
         for (side, &(up, down, toggle)) in PICK_KEYS.iter().enumerate() {
             if self.fixed == Some(side) {
                 continue;
@@ -1323,6 +1342,15 @@ impl PaddlePick {
                 None => self.toggle(app, side),
             }
         }
+        // la nave nuova arriva con i booster accesi, quella confermata li accende più a lungo
+        let now = get_time();
+        for side in 0..2 {
+            if self.chosen[side] && !before.1[side] {
+                self.kick[side] = Some((now, CONFIRM_BOOST_SECONDS));
+            } else if self.cursor[side] != before.0[side] {
+                self.kick[side] = Some((now, f64::from(BOOST_SECONDS)));
+            }
+        }
         // tutti hanno scelto
         if self.chosen.iter().all(|&c| c) {
             self.chosen = [true; 2];
@@ -1368,14 +1396,8 @@ impl PaddlePick {
             }
         }
 
-        // il campo sotto la griglia: rete tratteggiata e le due racchette a grandezza reale
-        let mut y = COURT_Y + 2.0;
-        while y < COURT_Y + COURT_H {
-            let top = at(app, 160.0, y);
-            draw_rectangle(top.x - u, top.y, 2.0 * u, 5.0 * u, white);
-            y += 8.0;
-        }
-
+        // sotto la griglia le due racchette a grandezza reale, senza mezzeria (tolta nella 4.8: fra le
+        // astronavi tagliava la scena senza dire niente)
         for side in 0..2 {
             let kind = PaddleKind::ALL[self.cursor[side]];
             // ritratto grande, il personaggio intero; quello di destra guarda il centro
@@ -1403,16 +1425,21 @@ impl PaddlePick {
             let paint = crate::titles::paint(colors);
             let name_y = pick_name_y(portraits.art_base());
             r.art_centered(name, 1.0, at(app, cx, 0.0).x, at(app, 0.0, name_y).y, 0.0, ArtPart::Whole, &paint);
+            // la nave sta in volo: sale e scende piano; booster accesi dopo un cambio o la conferma
+            let now = get_time();
+            let x = at(app, PADDLE_X[side], 0.0).x;
+            let fade = self.kick[side].map_or(0.0, |(t0, len)| (1.0 - (now - t0) / len).max(0.0) as f32);
             let shape = Shape {
                 kind: Some(kind),
-                x: at(app, PADDLE_X[side], 0.0).x,
-                y: r.world_h - at(app, 0.0, COURT_Y + COURT_H / 2.0).y,
+                x,
+                y: r.world_h - at(app, 0.0, COURT_Y + COURT_H / 2.0 + hover(now, side)).y,
                 w: to_f32(p.pad_width),
                 h: to_f32(p.kinds[kind as usize].height),
                 front: if side == 0 { 1.0 } else { -1.0 },
                 // TWIST si mostra inclinato, come quando sale
                 tilt: if kind == PaddleKind::Twist { TWIST_MAX_TILT } else { 0.0 },
-                dash: None,
+                // (dalla sua stessa x: i booster senza la scia dello scatto)
+                dash: (fade > 0.0).then_some((x, fade)),
                 preview: true,
                 scan: None,
                 anim: Anim::still(get_time() as f32),

@@ -117,22 +117,20 @@ pub fn frame(d: &mut Dl, x: i32, y: i32, w: i32, h: i32, t: i32, c: u8) {
     d.rect(x + w - t, y + t, t, h - 2 * t, c);
 }
 
-/// Mezzeria tratteggiata del campo sotto la griglia (o del VS): trattini di 5 righe ogni 8, larghi 2,
-/// da y0 + 2 finché iniziano prima di `y1`.
-#[inline(never)]
-pub fn net(d: &mut Dl, y0: i32, y1: i32, c: u8) {
-    let mut y = y0 + 2;
-    while y < y1 {
-        d.rect(159, y, 2, 5, c);
-        y += 8;
-    }
-}
-
 /// Racchetta del tipo `kind` a grandezza reale (anteprima: TWIST inclinata, le immagini dello scatto
 /// del RUSH) centrata in (cx, cy), con il davanti verso destra o verso sinistra.
 #[inline(never)]
 pub fn paddle(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool) {
     pad_image(d, &pads::PREVIEW, kind, cx, cy, right, PADS);
+}
+
+/// Booster accesi sopra la racchetta di `paddle` (stessi argomenti): `stage` 3 l'accensione con il
+/// lampo agli ugelli, 2 o 1 le fiamme lunghe (come `Boost` di paddle_ui.rs, senza scia), 0 niente.
+#[inline(never)]
+pub fn paddle_boost(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool, stage: u32) {
+    if stage > 0 {
+        pad_image(d, &pads::BOOST[(stage < 3) as usize], kind, cx, cy, right, PADS);
+    }
 }
 
 /// Racchetta del tipo `kind` dritta, senza le immagini del RUSH: le forme di OMEGA, rosse (`omega`) o

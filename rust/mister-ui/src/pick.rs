@@ -5,8 +5,8 @@
 use crate::assets::game::{BONUS_NAMES, CAP, KIND_TAGS};
 use crate::assets::{IMG_CAP_FRAME, IMG_ICON, IMG_NAME, IMG_PICK_NET, portraits};
 use crate::cast::{
-    Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, centered, frame, line, name_art, name_x, net,
-    paddle, portrait,
+    Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, centered, frame, line, name_art, name_x, paddle,
+    paddle_boost, portrait,
 };
 use crate::dl::{CLASS_A, Dl, code, text_w};
 use crate::pal::{ACCENT, BLACK, CELL_FRAME, GRAY, OMEGA_Q, TL, WHITE};
@@ -43,6 +43,66 @@ impl Pick {
     }
 }
 
+/// Scelta della racchetta: le navi salgono e scendono piano, in pixel, un passo ogni `HOVER_STEP`
+/// frame (un giro in 2 s); quella di destra sfasata di mezzo giro. Come `HOVER` di paddle_ui.rs.
+const HOVER: [i32; 12] = [0, 1, 2, 2, 2, 1, 0, -1, -2, -2, -2, -1];
+const HOVER_STEP: i32 = 10;
+/// Booster accesi al cambio di racchetta (15 frame, come lo scatto) e alla conferma (il doppio).
+const KICK_FRAMES: i32 = 15;
+const CONFIRM_FRAMES: i32 = 30;
+
+/// Stato della scelta della racchetta che resta da un frame all'altro: cursori e conferme del frame
+/// prima (per accorgersi dei cambi) e, per lato, frame d'inizio e durata dei booster accesi.
+pub struct PickFx {
+    on: bool,
+    kcur: [u32; 2],
+    chosen: u32,
+    kick: [(i32, i32); 2],
+}
+
+impl PickFx {
+    pub const fn new() -> Self {
+        Self { on: false, kcur: [0; 2], chosen: 0, kick: [(0, 0); 2] }
+    }
+
+    /// Fuori dalla scelta della racchetta: alla prossima si riparte senza booster.
+    pub fn off(&mut self) {
+        self.on = false;
+    }
+
+    /// Al frame `f`: booster accesi dove il cursore è cambiato o la racchetta è appena confermata
+    /// (non al primo frame della scelta).
+    fn update(&mut self, p: &Pick, f: i32) {
+        for side in 0..2usize {
+            let confirmed = p.chosen >> side & 1 != 0 && self.chosen >> side & 1 == 0;
+            if self.on && confirmed {
+                self.kick[side] = (f, CONFIRM_FRAMES);
+            } else if self.on && p.kcur[side] != self.kcur[side] {
+                self.kick[side] = (f, KICK_FRAMES);
+            } else if !self.on {
+                self.kick[side] = (0, 0);
+            }
+        }
+        (self.on, self.kcur, self.chosen) = (true, p.kcur, p.chosen);
+    }
+
+    /// Fase dei booster del lato `side` al frame `f` (3, 2, 1, 0), come `Boost::new` di paddle_ui.rs
+    /// con `fade` da 1 a 0 lungo la durata: i frame che restano su 15, arrotondati.
+    fn stage(&self, side: usize, f: i32) -> u32 {
+        let (t0, len) = self.kick[side];
+        let e = f - t0;
+        if len == 0 || e < 0 || e >= len {
+            return 0;
+        }
+        match ((len - e) * 30 + len) / (2 * len) {
+            13.. => 3,
+            7.. => 2,
+            1.. => 1,
+            _ => 0,
+        }
+    }
+}
+
 /// Testo con il ritaglio della metà dello schermo.
 #[inline(never)]
 fn text_in(d: &mut Dl, x: i32, y: i32, s: &[u8], c: u8, half: (i32, i32)) {
@@ -59,16 +119,18 @@ fn common(d: &mut Dl, title: &[u8]) {
 }
 
 #[inline(never)]
-pub fn draw(r: &Regs, d: &mut Dl) {
+pub fn draw(r: &Regs, fx: &mut PickFx, d: &mut Dl) {
     let p = Pick::new(r);
     d.class = CLASS_A;
     // lo sfondo è il cielo visto da un'astronave, con le stelle cadenti nel colore del personaggio di
     // destra (l'avversario o P2)
     crate::space::draw(d, r.frame, p.kcur[1] as usize);
     if p.paddle {
-        paddles(r, d, &p);
+        fx.update(&p, r.frame);
+        paddles(r, fx, d, &p);
         return;
     }
+    fx.off();
     {
         common(d, b"PICK 3 BONUSES");
         for side in 0..2usize {
@@ -142,7 +204,7 @@ fn cell_xy(i: u32) -> (i32, i32) {
 }
 
 #[inline(never)]
-fn paddles(r: &Regs, d: &mut Dl, p: &Pick) {
+fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
     let mut cast = Cast::new();
     let f = r.frame;
     centered(d, b"PICK YOUR PADDLE", 160, line(0), ACCENT);
@@ -155,7 +217,7 @@ fn paddles(r: &Regs, d: &mut Dl, p: &Pick) {
             centered(d, b"?", x + CELL / 2, y + CELL - 6, OMEGA_Q);
         }
     }
-    net(d, COURT_Y, COURT_Y + COURT_H, WHITE);
+    // sotto la griglia le due racchette, senza mezzeria (tolta nella 4.8, come su PC)
     for side in 0..2usize {
         let kind = p.kcur[side];
         let chosen = p.chosen >> side & 1 != 0;
@@ -175,7 +237,11 @@ fn paddles(r: &Regs, d: &mut Dl, p: &Pick) {
         }
         let img = &IMG_NAME[kind as usize];
         name_art(d, kind, name_x(mid, img.w as i32), name_y(), TL);
-        paddle(d, kind, PADDLE_X[side], COURT_Y + COURT_H / 2, side == 0);
+        // la nave in volo, con i booster accesi dopo un cambio o la conferma
+        let step = (f.rem_euclid(HOVER_STEP * HOVER.len() as i32) / HOVER_STEP) as usize + side * HOVER.len() / 2;
+        let cy = COURT_Y + COURT_H / 2 + HOVER[step % HOVER.len()];
+        paddle(d, kind, PADDLE_X[side], cy, side == 0);
+        paddle_boost(d, kind, PADDLE_X[side], cy, side == 0, fx.stage(side, f));
         centered(d, KIND_TAGS[kind as usize], HALF_X[side], line(22), WHITE);
     }
     // cursori sopra la griglia, gialli con la sigla del giocatore; lampeggiano finché si sceglie
