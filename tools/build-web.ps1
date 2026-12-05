@@ -4,12 +4,28 @@
 # Uso:  .\tools\build-web.ps1            poi, per provarla:  .\tools\build-web.ps1 -Serve
 # (-Serve avvia un server locale su http://localhost:8080 con Python; dal telefono sulla stessa
 # rete si apre http://<indirizzo del PC>:8080). Gira anche nella CI (pwsh su Linux).
+#
+# Partita online: l'indirizzo del server di signaling e i server STUN/TURN entrano nel wasm dalle
+# variabili d'ambiente PADDWS_NET_SERVER (es. wss://play.example.org) e PADDWS_NET_ICE (JSON, es.
+# [{"urls":"stun:play.example.org:3478"}]). Se mancano si leggono da deploy/multiplayer/web.env
+# (righe NOME=valore), che non sta nel repository. Senza server la voce ONLINE non compare.
+# L'elenco delle stanze pubbliche si chiede allo stesso server (https://.../rooms);
+# PADDWS_NET_LOBBY dà un altro indirizzo, per le prove in locale.
 
 param([switch]$Serve)
 
 $ErrorActionPreference = "Continue"   # cargo scrive su stderr anche quando va tutto bene
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 if (-not $env:CI) { . "$root/tools/rust-env.ps1" | Out-Null }   # in locale: toolchain portable
+
+$netEnv = "$root/deploy/multiplayer/web.env"
+if (Test-Path $netEnv) {
+    foreach ($line in Get-Content $netEnv -Encoding utf8) {
+        if ($line -match '^\s*(PADDWS_NET_\w+)\s*=\s*(.*)$' -and -not (Test-Path "Env:$($Matches[1])")) {
+            Set-Item "Env:$($Matches[1])" $Matches[2].Trim()
+        }
+    }
+}
 
 Push-Location "$root/rust"
 try {

@@ -34,6 +34,17 @@ letto all'avvio: la cartuccia non ne contiene una copia. Le grafiche dei titoli 
 nomi degli avversari, nuovo sfidante, PERFECT) sono disegnate partendo dalle lettere di Press Start
 2P, anche nella versione del C64.
 
+## Partita online (`assets/flags/`, `assets/online/`)
+
+| componente | autori | licenza |
+|---|---|---|
+| bandiere delle nazioni `flags.png`, dal set [famfamfam flags](https://github.com/legacy-icons/famfamfam-flags) | Mark James | pubblico dominio |
+| parole non accettate nei nomi `blocked.txt`, da [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) | Shutterstock | CC BY 4.0 |
+
+Le bandiere sono unite in una sola immagine da `tools/gen_flag_assets.py`. La lista delle parole è
+ridotta e modificata da `tools/gen_name_filter.py`: sei lingue, solo lettere senza accenti, tolte
+le voci con un altro significato comune, aggiunte alcune parole.
+
 ## Dipendenze
 
 - Versione Rust: crate da crates.io (macroquad, fontdue, serde, serde_json, gpiocdev, gilrs,

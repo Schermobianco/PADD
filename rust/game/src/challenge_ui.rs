@@ -655,13 +655,17 @@ impl Intro {
         }
         let start = match free {
             Some(free) => champion_start(app, free, tap),
+            // online non si salta: i due arrivano insieme al via
+            None if app.online.is_some() => false,
             // nella sfida salta lo Start di tutti e due
             None if self.duel => start_pressed(app) || input::any_pressed(&SIDE_START),
             None => start_pressed(app),
         };
         let skip = self.left < self.length - SKIP_AFTER && start;
         (self.left <= 0.0 || skip).then(|| {
-            if self.duel {
+            if app.online.is_some() {
+                Scene::Online(crate::online_ui::Lobby::start())
+            } else if self.duel {
                 Scene::Game(Box::new(Play::duel(app)))
             } else {
                 Scene::Game(Box::new(Play::challenge(app)))
@@ -919,10 +923,13 @@ impl<'a> Stage<'a> {
             // la sfida: i due giocatori sopra i ritratti, CHALLENGE al centro
             for (side, x) in PORTRAIT_X.iter().enumerate() {
                 let c = paddle_ui::at(self.app, x + PORTRAIT_W / 2.0, line(0));
-                self.app.renderer.text_centered(&format!("P{}", side + 1), self.font(), self.app.renderer.text_1x(), c.x, c.y, 0.0, self.white);
+                // online i nomi dei due giocatori
+                let name = crate::online::player_name(self.app, side).unwrap_or_else(|| format!("P{}", side + 1));
+                crate::online_ui::draw_player_name(self.app, side, &name, c.x, c.y, self.white);
             }
             if f >= 14.0 {
-                self.text_at("CHALLENGE", T1, self.x(0.0), self.y(LEVEL_Y), self.accent);
+                let title = if self.app.online.is_some() { "ONLINE" } else { "CHALLENGE" };
+                self.text_at(title, T1, self.x(0.0), self.y(LEVEL_Y), self.accent);
             }
             return;
         }

@@ -538,6 +538,7 @@ dependencies = [
  "libc",
  "macroquad",
  "paddws-core",
+ "paddws-net",
  "paddws-sid",
  "png",
  "quad-snd",
@@ -569,6 +570,13 @@ dependencies = [
 [[package]]
 name = "paddws-mister-ui"
 version = "4.8.0-beta.1"
+
+[[package]]
+name = "paddws-net"
+version = "4.8.0-beta.1"
+dependencies = [
+ "paddws-core",
+]
 
 [[package]]
 name = "paddws-sid"

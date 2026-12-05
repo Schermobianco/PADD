@@ -89,6 +89,12 @@ pub struct Game {
     pub training_omega: bool,
     /// JUKEBOX sbloccato (battendo OMEGA o con le iniziali BAS): la voce del menu con i temi
     pub jukebox: bool,
+    /// nome del giocatore nelle partite online (lettere e cifre, `online::NAME_LEN` al più);
+    /// vuoto: P1 o P2
+    pub nickname: String,
+    /// nazione del giocatore nelle partite online (sigla di due lettere, per la bandiera); vuota:
+    /// quella da cui si collega; `--`: nessuna
+    pub country: String,
 }
 
 impl Default for Game {
@@ -120,6 +126,8 @@ impl Default for Game {
             training: false,
             training_omega: false,
             jukebox: false,
+            nickname: String::new(),
+            country: String::new(),
         }
     }
 }
@@ -919,6 +927,8 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "training", cfg.game.training);
     set(&mut data, "game", "training_omega", cfg.game.training_omega);
     set(&mut data, "game", "jukebox", cfg.game.jukebox);
+    set(&mut data, "game", "nickname", cfg.game.nickname.as_str());
+    set(&mut data, "game", "country", cfg.game.country.as_str());
     let crt = &cfg.crt_effects;
     set(&mut data, "crt_effects", "enabled", crt.enabled);
     // i parametri del filtro si regolano da CRT SETTINGS

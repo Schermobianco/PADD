@@ -132,6 +132,14 @@ if (-not $PublishOnly) { try {
     # file di root (build interrotta prima di rimettere i permessi) la cancella un container
     ssh @sshOpts $vm "set -e; cd ~/forge; docker stop -t 2 forge-build quartus-synth >/dev/null 2>&1 || true; rm -rf src.new; mkdir src.new; tar -xf src.tar -C src.new; rm src.tar; echo 'commit $commit ($version)' > src.new/.source; rm -rf src 2>/dev/null || docker run --rm -v `$PWD:/f paddws-build rm -rf /f/src; mv src.new src"
     if ($LASTEXITCODE -ne 0) { throw "estrazione dei sorgenti su forge" }
+    # indirizzi della partita online per la versione web (tools/build-web.ps1): non sono nel
+    # repository, quindi nemmeno nell'archivio del commit
+    $netEnv = Join-Path $root "deploy\multiplayer\web.env"
+    if (Test-Path $netEnv) {
+        ssh @sshOpts $vm "mkdir -p ~/forge/src/deploy/multiplayer"
+        scp @sshOpts -q $netEnv "${vm}:forge/src/deploy/multiplayer/web.env"
+        if ($LASTEXITCODE -ne 0) { throw "copia di web.env su forge" }
+    }
 
     $opts = @()
     if ($NoCheck) { $opts += "--no-check" }

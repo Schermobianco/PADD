@@ -544,6 +544,9 @@ pub struct Pick {
     ready: Option<f64>,
     /// encoder già impostati per la scelta
     knobs_ready: bool,
+    /// partita online: il lato fisso è dell'altro giocatore, che sceglie sul suo schermo; i suoi
+    /// bonus arrivano dalla stanza (`online::Room`). Una scelta chiusa non si riapre
+    remote: bool,
 }
 
 impl Pick {
@@ -571,7 +574,21 @@ impl Pick {
             confirmed: [false; 2],
             ready: None,
             knobs_ready: false,
+            remote: false,
         }
+    }
+
+    /// Partita online: questo giocatore sceglie i suoi bonus, l'altro sul suo schermo.
+    pub fn online(app: &App) -> Self {
+        let me = app.online.as_ref().and_then(|room| room.side()).unwrap_or(Side::Left);
+        let mut pick = Self::opening_duel(app);
+        pick.fixed = Some(me.opponent() as usize);
+        pick.duel = Some(me);
+        pick.remote = true;
+        if let Some(room) = &app.online {
+            room.send_bonuses(0, &[], false);
+        }
+        pick
     }
 
     /// CHALLENGE, nuovo sfidante sul lato `free`: sceglie solo lui, il campione tiene i suoi bonus.
@@ -614,7 +631,10 @@ impl Pick {
     }
 
     /// Nome sopra la colonna del lato `side`.
-    fn name(&self, side: usize) -> String {
+    fn name(&self, app: &App, side: usize) -> String {
+        if let Some(name) = crate::online::player_name(app, side) {
+            return name;
+        }
         if self.cpu && self.fixed == Some(side) {
             "CPU".to_string()
         } else {
@@ -666,6 +686,10 @@ impl Pick {
             if *t <= 0.0 {
                 // la racchetta è già scelta (`PaddlePick`, prima di qui)
                 app.loadout = self.loadouts();
+                // online: subito lo schermo VS, poi la partita
+                if self.remote {
+                    return Some(Scene::Intro(crate::challenge_ui::Intro::duel(app)));
+                }
                 if let Some(free) = self.duel {
                     // sfida in CHALLENGE: lo sfidante vede le mosse speciali se dal suo lato non
                     // le ha ancora viste nessuno in questa sessione
@@ -693,8 +717,20 @@ impl Pick {
             return None;
         }
         let n = Bonus::PICKABLE.len();
-        for (side, &(up, down, toggle)) in PICK_KEYS.iter().enumerate() {
-            if self.fixed == Some(side) {
+        // online: che cosa sta scegliendo l'altro, e la scelta di questo giocatore prima dei comandi
+        let remote = self.fixed.filter(|_| self.remote);
+        if let (Some(peer), Some(room)) = (remote, &app.online) {
+            self.cursor[peer] = room.peer.bonus_cursor;
+            self.chosen[peer].clone_from(&room.peer.bonuses);
+            self.confirmed[peer] = room.peer.bonuses_done;
+        }
+        let mine = remote.map(|peer| 1 - peer);
+        let before = mine.map(|me| (self.cursor[me], self.chosen[me].clone(), self.confirmed[me]));
+        let closed = mine.is_some_and(|me| self.confirmed[me]);
+        for (set, &(up, down, toggle)) in PICK_KEYS.iter().enumerate() {
+            // online valgono i tasti di tutti e due i giocatori, per il lato di chi sceglie
+            let side = mine.unwrap_or(set);
+            if self.fixed == Some(side) || closed {
                 continue;
             }
             let chosen = &mut self.chosen[side];
@@ -720,7 +756,7 @@ impl Pick {
             enc.configure(0, n as i32 - 1, 1, 0);
         }
         for e in app.knob_events.clone() {
-            if self.fixed == Some(e.player) {
+            if self.fixed == Some(e.player) || closed {
                 continue;
             }
             match e.action {
@@ -736,8 +772,8 @@ impl Pick {
         // bonus si conferma toccando OK in cima alla colonna (vale tutto lo spazio sopra le righe)
         let (first, row_h) = Self::row(app, 0);
         for p in touch::taps() {
-            let side = usize::from(p.x >= app.renderer.world_w / 2.0);
-            if self.fixed == Some(side) {
+            let side = mine.unwrap_or(usize::from(p.x >= app.renderer.world_w / 2.0));
+            if self.fixed == Some(side) || closed {
                 continue;
             }
             if p.y < first - row_h / 2.0 {
@@ -754,7 +790,14 @@ impl Pick {
                 self.confirmed[side] = false;
             }
         }
-        let done = (0..2).all(|i| self.fixed == Some(i) || self.confirmed[i]);
+        // online: la scelta di questo giocatore, per lo schermo dell'altro
+        if let (Some(me), Some(room)) = (mine, &app.online) {
+            let now = (self.cursor[me], self.chosen[me].clone(), self.confirmed[me]);
+            if before.as_ref() != Some(&now) {
+                room.send_bonuses(now.0, &now.1, now.2);
+            }
+        }
+        let done = (0..2).all(|i| (self.fixed == Some(i) && !self.remote) || self.confirmed[i]);
         if done {
             // chi non ha scelto (la CPU, il campione) ha le scelte predefinite
             for chosen in &mut self.chosen {
@@ -797,7 +840,8 @@ impl Pick {
             let col = if side == 0 { w / 4.0 } else { 3.0 * w / 4.0 };
             let chosen = &self.chosen[side];
             let head = HEAD_Y * s;
-            r.text_centered(&self.name(side), font, t1, col - 70.0 * s, head, 0.0, white);
+            let name = self.name(app, side);
+            crate::online_ui::draw_player_name(app, side, &name, col - 70.0 * s, head, white);
             if app.touch && chosen.len() == 3 && !self.confirmed[side] && self.fixed != Some(side) && self.ready.is_none() {
                 // touch: il pulsante con cui si chiude la scelta
                 draw_rectangle(col + 35.0 * s, head - 18.0 * s, 70.0 * s, 36.0 * s, accent);

@@ -1122,6 +1122,9 @@ pub struct PaddlePick {
     /// booster accesi della nave di ciascun lato: istante (`get_time`) e durata, al cambio di
     /// racchetta (`BOOST_SECONDS`, come lo scatto) e alla conferma (`CONFIRM_BOOST_SECONDS`)
     kick: [Option<(f64, f64)>; 2],
+    /// partita online: il lato fisso è dell'altro giocatore, che sceglie sul suo schermo; cursore
+    /// e conferma arrivano dalla stanza (`online::Room`). Una racchetta confermata non si cambia
+    remote: bool,
 }
 
 /// Scelta: booster accesi più a lungo alla conferma che al cambio di racchetta.
@@ -1148,6 +1151,7 @@ impl PaddlePick {
             ready: None,
             knobs_ready: false,
             kick: [None; 2],
+            remote: false,
         };
         if let Some(run) = &app.run {
             // scalata: la CPU cambia racchetta a ogni livello, qui si vede quella del primo;
@@ -1188,6 +1192,21 @@ impl PaddlePick {
         pick
     }
 
+    /// Partita online: questo giocatore sceglie dal suo lato, l'altro sul suo schermo (qui si
+    /// vede che cosa sta guardando e quando conferma). Si riparte dalla racchetta di prima.
+    pub fn online(app: &App) -> Self {
+        let me = app.online.as_ref().and_then(|room| room.side()).unwrap_or(Side::Left);
+        let mut pick = Self::opening_duel(app);
+        pick.fixed = Some(me.opponent() as usize);
+        pick.duel = Some(me);
+        pick.remote = true;
+        pick.cursor[me as usize] = app.paddles[me as usize].map_or(0, |k| k as usize);
+        if let Some(room) = &app.online {
+            room.send_paddle(pick.cursor[me as usize], false);
+        }
+        pick
+    }
+
 
     /// Gamepad come i tasti del lato (`input`): le quattro direzioni spostano il cursore nella
     /// griglia (`grid_step`), A sceglie la racchetta (o annulla la scelta), B torna al menu. Con un
@@ -1211,7 +1230,10 @@ impl PaddlePick {
     }
 
     /// Nome sopra la colonna del lato `side`.
-    fn name(&self, side: usize) -> String {
+    fn name(&self, app: &App, side: usize) -> String {
+        if let Some(name) = crate::online::player_name(app, side) {
+            return name;
+        }
         if self.cpu && self.fixed == Some(side) {
             "CPU".to_string()
         } else {
@@ -1235,6 +1257,9 @@ impl PaddlePick {
     /// Conferma o annulla la racchetta sotto il cursore di `side`; confermata, se ne sente il nome
     /// sopra la musica (come READY e GO), interrompendo quello di prima.
     fn toggle(&mut self, app: &App, side: usize) {
+        if self.remote && self.chosen[side] {
+            return;
+        }
         self.chosen[side] = !self.chosen[side];
         app.play(if self.chosen[side] { Event::Hit } else { Event::Wall });
         if self.chosen[side] {
@@ -1267,6 +1292,10 @@ impl PaddlePick {
             *t -= dt;
             if *t <= 0.0 {
                 // poi la scelta dei bonus (nella sfida solo lo sfidante)
+                if self.remote {
+                    app.paddles = self.cursor.map(|i| Some(PaddleKind::ALL[i]));
+                    return Some(Scene::Pick(Pick::online(app)));
+                }
                 if let Some(free) = self.duel {
                     if self.fixed.is_none() {
                         app.paddles = self.cursor.map(|i| Some(PaddleKind::ALL[i]));
@@ -1283,12 +1312,19 @@ impl PaddlePick {
         }
         let n = PaddleKind::COUNT;
         let before = (self.cursor, self.chosen);
-        for (side, &(up, down, toggle)) in PICK_KEYS.iter().enumerate() {
+        // online: che cosa sta scegliendo l'altro
+        let remote = self.fixed.filter(|_| self.remote);
+        if let (Some(peer), Some(room)) = (remote, &app.online) {
+            (self.cursor[peer], self.chosen[peer]) = room.peer.paddle;
+        }
+        for (set, &(up, down, toggle)) in PICK_KEYS.iter().enumerate() {
+            // online valgono i tasti di tutti e due i giocatori, per il lato di chi sceglie
+            let side = remote.map_or(set, |peer| 1 - peer);
             if self.fixed == Some(side) {
                 continue;
             }
             if !self.chosen[side] {
-                let (left, right) = SIDE_KEYS[side];
+                let (left, right) = SIDE_KEYS[set];
                 let cur = &mut self.cursor[side];
                 for (key, step) in [(up, GridStep::Row), (down, GridStep::Row), (left, GridStep::Prev), (right, GridStep::Next)] {
                     if input::pressed(key) {
@@ -1330,7 +1366,7 @@ impl PaddlePick {
         for p in touch::taps() {
             let cell = (0..CELLS).find(|&i| cell_rect(app, i).contains(p));
             let side = solo.unwrap_or_else(|| half(p));
-            if self.fixed == Some(side) {
+            if self.fixed == Some(side) || (self.remote && self.chosen[side]) {
                 continue;
             }
             match cell {
@@ -1349,6 +1385,13 @@ impl PaddlePick {
                 self.kick[side] = Some((now, CONFIRM_BOOST_SECONDS));
             } else if self.cursor[side] != before.0[side] {
                 self.kick[side] = Some((now, f64::from(BOOST_SECONDS)));
+            }
+        }
+        // online: la scelta di questo giocatore, per lo schermo dell'altro
+        if let (Some(peer), Some(room)) = (remote, &app.online) {
+            let me = 1 - peer;
+            if (self.cursor[me], self.chosen[me]) != (before.0[me], before.1[me]) {
+                room.send_paddle(self.cursor[me], self.chosen[me]);
             }
         }
         // tutti hanno scelto
@@ -1409,9 +1452,12 @@ impl PaddlePick {
                 ..Default::default()
             });
             let mid = PORTRAIT_X[side] + PORTRAIT_W / 2.0;
-            r.text_centered(&self.name(side), font, t1, at(app, mid, 0.0).x, at(app, 0.0, line(4)).y, 0.0, white);
-            // OK verso la griglia (sul touch, finché non si sceglie, il pulsante da toccare)
-            let ok = at(app, mid + if side == 0 { 28.0 } else { -28.0 }, line(4));
+            let name = self.name(app, side);
+            let flag = crate::online_ui::draw_player_name(app, side, &name, at(app, mid, 0.0).x, at(app, 0.0, line(4)).y, white);
+            // OK verso la griglia (sul touch, finché non si sceglie, il pulsante da toccare), più in
+            // là con un nome lungo (online)
+            let gap = (name.len() as f32 * 4.0 + 14.0 + flag / 2.0).max(28.0);
+            let ok = at(app, mid + if side == 0 { gap } else { -gap }, line(4));
             if self.chosen[side] {
                 r.text_centered("OK", font, t1, ok.x, ok.y, 0.0, accent);
             } else if app.touch && self.fixed != Some(side) && self.ready.is_none() {

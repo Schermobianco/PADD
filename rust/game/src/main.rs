@@ -8,6 +8,7 @@ mod challenge_ui;
 mod config;
 mod encoder;
 mod ending_ui;
+mod flags;
 mod gamepad;
 mod gesture;
 mod space;
@@ -21,6 +22,8 @@ mod moves_ui;
 mod multimouse;
 mod music;
 mod next_ui;
+mod online;
+mod online_ui;
 mod paddle_ui;
 mod platform;
 mod portraits;
@@ -220,6 +223,8 @@ fn load_assets() -> Assets {
         portraits: portraits::Portraits::load(),
         // testi e illustrazioni della storia: vedi `story`
         story: story::Story::load(),
+        // bandiere dei giocatori della partita online: vedi `flags`
+        flags: flags::Flags::load(),
     }
 }
 
@@ -296,6 +301,8 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         egg: false,
         story_turn: false,
         suspended: None,
+        online: None,
+        net_country: String::new(),
         config_path,
         cfg,
     };
@@ -367,6 +374,10 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
     } else if args.jukebox {
         scene = Scene::Jukebox(jukebox::Jukebox::new());
     }
+    // aperto da un link con il codice di una stanza (`?room=`): si entra subito
+    if online::available() && online::linked_code().is_some() {
+        scene = Scene::Online(online_ui::Lobby::new(&mut app));
+    }
     if let Some(secs) = args.bench {
         app.evo = true;
         let mut play = Play::new(&mut app);
@@ -419,6 +430,19 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
                 scene = Scene::Attract(Attract::new(&app.attract, false));
             }
         }
+        // partita online: stato del collegamento e messaggi dell'altro; se la stanza finisce
+        // (l'altro se ne va, il collegamento cade) si dice perché, da qualsiasi scena
+        if app.online.is_some() {
+            online::pump(&mut app);
+            if let Some(fault) = app.online.as_ref().and_then(|room| room.fault()) {
+                online::leave(&mut app);
+                // chi cercava una partita e ha trovato la stanza già piena ne cerca un'altra
+                scene = Scene::Online(match scene {
+                    Scene::Online(lobby) => lobby.failed(&mut app, fault),
+                    _ => online_ui::Lobby::fault(fault),
+                });
+            }
+        }
         if !portrait && let Some(next) = scene.update(&mut app, dt) {
             // una partita lasciata per il menu resta da riprendere (RESUME)
             if let Scene::Game(play) = std::mem::replace(&mut scene, next)
@@ -426,6 +450,10 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
             {
                 app.suspended = Some(play);
             }
+        }
+        // fuori dalle scene della partita online la stanza si lascia
+        if app.online.is_some() && !scene.online() {
+            online::leave(&mut app);
         }
         let music = scene.music(&app);
         app.set_music(music);

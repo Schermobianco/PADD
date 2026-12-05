@@ -27,6 +27,8 @@ use crate::jukebox::Jukebox;
 use crate::moves_ui::HowTo;
 use crate::mouse;
 use crate::next_ui::{self, NextFx, Pick};
+use crate::online::{self, Channel, Fault, Room};
+use crate::online_ui::Lobby;
 use crate::paddle_ui::PaddlePick;
 use crate::platform;
 use crate::render::{GameFont, Renderer};
@@ -63,6 +65,7 @@ pub struct Assets {
     pub titles: crate::titles::Titles,
     pub portraits: crate::portraits::Portraits,
     pub story: crate::story::Story,
+    pub flags: crate::flags::Flags,
 }
 
 /// Effetti del SID: i bit degli eventi di `paddws_sid::player::effect_of` (come `sid_events` di
@@ -268,6 +271,11 @@ pub struct App {
     pub story_turn: bool,
     /// partita lasciata per il menu (pausa, Esc, encoder): la voce RESUME la riprende
     pub suspended: Option<Box<Play>>,
+    /// partita online: la stanza aperta (`online::pump` a ogni frame, `online::leave` uscendo)
+    pub online: Option<Room>,
+    /// partita online: la nazione da cui ci si collega (dal servizio dell'elenco, o dalla lingua
+    /// del browser finché non risponde); vuota se non la si sa. Vale per chi non ne ha scelta una
+    pub net_country: String,
 }
 
 impl App {
@@ -516,6 +524,8 @@ pub enum Scene {
     /// l'allarme prima di OMEGA
     Warning(Warning),
     Jukebox(Jukebox),
+    /// partita online: stanza, attesa dell'altro, via alla partita
+    Online(Lobby),
     /// la storia nell'attract, dopo il titolo un giro sì e uno no
     Story(crate::story::Intro),
 }
@@ -540,8 +550,14 @@ impl Scene {
             Scene::Ending(s) => s.update(app, dt),
             Scene::Warning(s) => s.update(app, dt),
             Scene::Jukebox(s) => s.update(app, dt),
+            Scene::Online(s) => s.update(app, dt),
             Scene::Story(s) => s.update(app, dt),
         }
+    }
+
+    /// La scena fa parte della partita online: fuori da queste la stanza si lascia.
+    pub fn online(&self) -> bool {
+        matches!(self, Scene::Online(_) | Scene::Paddles(_) | Scene::Pick(_) | Scene::Intro(_) | Scene::Game(_))
     }
 
     /// La scena legge le voci del SID (`scope`): la partita contro OMEGA (la rete segue il basso)
@@ -571,7 +587,7 @@ impl Scene {
             Scene::Attract(_) | Scene::Scores(_) | Scene::Story(_) => app.cfg.game.attract_sound.then_some(Song::Title),
             // il menu e le scelte che seguono suonano il titolo come l'attract: ATTRACT SOUND
             // spegne anche loro
-            Scene::Menu(_) | Scene::Pick(_) | Scene::Paddles(_) | Scene::HowTo(_) => {
+            Scene::Menu(_) | Scene::Pick(_) | Scene::Paddles(_) | Scene::HowTo(_) | Scene::Online(_) => {
                 app.cfg.game.attract_sound.then_some(Song::Title)
             }
             Scene::Game(s) => match (s.game_over, &s.challenge) {
@@ -583,7 +599,7 @@ impl Scene {
                 (None, Some((level, _))) if *level == OMEGA_LEVEL => Some(Song::Omega(s.omega_form())),
                 (None, Some((level, _))) => Some(Song::Theme(RUNGS[*level].kind)),
                 // la sfida della CHALLENGE tra due giocatori: il tema di un avversario a caso
-                (None, None) if s.duel.is_some() => Some(Song::Theme(s.theme)),
+                (None, None) if s.duel.is_some() || s.online.is_some() => Some(Song::Theme(s.theme)),
                 _ => None,
             },
             Scene::Demo(_) => None,
@@ -628,7 +644,7 @@ impl Scene {
             }),
             Scene::Ending(_) | Scene::Warning(_) => start(KeyCode::Key1),
             Scene::Jukebox(s) => s.pad_keys(),
-            Scene::Menu(_) => input::pad_keys(|_, c| match c {
+            Scene::Menu(_) | Scene::Online(_) => input::pad_keys(|_, c| match c {
                 Control::Up => Some(KeyCode::Up),
                 Control::Down => Some(KeyCode::Down),
                 Control::Left => Some(KeyCode::Left),
@@ -656,6 +672,8 @@ impl Scene {
     pub fn uses_bonus_keys(&self) -> bool {
         match self {
             Scene::Pick(_) | Scene::Paddles(_) | Scene::HowTo(_) | Scene::Intro(_) => true,
+            // il codice della stanza si scrive con la tastiera
+            Scene::Online(_) => true,
             Scene::Game(s) => s.fx.is_some(),
             _ => false,
         }
@@ -680,6 +698,7 @@ impl Scene {
             Scene::Warning(s) => s.draw(app),
             Scene::Story(s) => s.draw(app),
             Scene::Jukebox(s) => s.draw(app),
+            Scene::Online(s) => s.draw(app),
         }
     }
 }
@@ -874,6 +893,8 @@ enum Item {
     /// riprende la partita lasciata per il menu (`App::suspended`)
     Resume,
     Play,
+    /// partita online contro un altro giocatore (solo nel browser, `online::available`)
+    Online,
     /// i temi con gli oscilloscopi, sbloccato battendo OMEGA o con le iniziali BAS
     Jukebox,
     Quit,
@@ -1043,6 +1064,9 @@ impl Menu {
             items.push(Item::Resume);
         }
         items.push(Item::Play);
+        if online::available() {
+            items.push(Item::Online);
+        }
         if app.cfg.game.jukebox {
             items.push(Item::Jukebox);
         }
@@ -1257,6 +1281,7 @@ impl Menu {
                 "PLAY : P1 VS P2".into()
             }
             Item::Play => "PLAY".into(),
+            Item::Online => "ONLINE".into(),
             Item::Jukebox => "JUKEBOX".into(),
             Item::Quit => "QUIT".into(),
             Item::Shutdown => "SHUTDOWN".into(),
@@ -1416,6 +1441,10 @@ impl Menu {
             Item::Play => {
                 app.duel_start = false;
                 Some(Scene::Game(Box::new(Play::new(app))))
+            }
+            Item::Online => {
+                app.drop_suspended();
+                Some(Scene::Online(Lobby::new(app)))
             }
             Item::Jukebox => Some(Scene::Jukebox(Jukebox::new())),
             Item::Quit => {
@@ -1874,7 +1903,22 @@ pub struct Play {
     sparks: laser::Sparks,
     /// forma di OMEGA già vista: quando cambia, lo sfondo si guasta
     omega_seen: u8,
+    /// partita online: l'altro giocatore è collegato (`Play::online`)
+    online: Option<Online>,
 }
+
+/// Partita online: la sessione che tiene uguali le due partite (`paddws_net`), i punti per vincere
+/// degli accordi e da quanti secondi la partita aspetta i comandi dell'altro.
+struct Online {
+    session: paddws_net::Session,
+    points: u16,
+    stalled_for: f64,
+}
+
+/// Online: secondi di attesa dei comandi dell'altro dopo i quali lo si dà per perso.
+const ONLINE_LOST_SECONDS: f64 = 10.0;
+/// Online: secondi di attesa dopo i quali lo si scrive a schermo.
+const ONLINE_WAIT_SHOWN: f64 = 0.5;
 
 /// Colore fra `a` (t = 0) e `b` (t = 1), trasparenza compresa.
 fn lerp_color(a: Color, b: Color, t: f32) -> Color {
@@ -1944,6 +1988,7 @@ impl Play {
             stands: None,
             sparks: laser::Sparks::new(app.seed ^ 0x1A5E_2F1E),
             omega_seen: 0,
+            online: None,
         };
         play.pad_draw_x = [to_f32(play.game.paddles[0].x), to_f32(play.game.paddles[1].x)];
         play.previous = play.snapshot();
@@ -1999,6 +2044,60 @@ impl Play {
         play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
         play.stands = play.backdrop.as_ref().map(|_| Stands::new());
         play
+    }
+
+    /// Partita online nella stanza aperta: NEXT a due giocatori con i bonus e le racchette scelti,
+    /// questo giocatore dal suo lato e l'altro collegato. La partita va avanti con i comandi
+    /// previsti dell'altro e si corregge quando arrivano (`paddws_net::Session`); il conto alla
+    /// rovescia è quello della sessione, che allinea i due orologi. Non c'è pausa.
+    pub fn online(app: &mut App) -> Self {
+        let room = app.online.as_ref().expect("partita online senza stanza");
+        let side = room.side().unwrap_or(Side::Left);
+        let points = room.setup().map_or(1, |s| s.points);
+        let game = room.new_match(app);
+        if let Some(room) = &mut app.online {
+            room.start_round();
+        }
+        // tema, sfondo e scintille dallo stesso numero per i due giocatori
+        app.seed = paddws_net::setup_hash(&game);
+        let session = paddws_net::Session::new(game.clone(), side, paddws_net::Options::default());
+        let mut play = Self::with_match(app, game, Vec::new());
+        play.solo = side;
+        play.online = Some(Online {
+            session,
+            points,
+            stalled_for: 0.0,
+        });
+        play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
+        play.stands = play.backdrop.as_ref().map(|_| Stands::new());
+        app.say(Call::Ready);
+        play
+    }
+
+    /// Online: i comandi dell'altro arrivati dall'ultimo frame; partite diverse o un'attesa
+    /// troppo lunga chiudono la stanza (il ciclo principale mostra perché).
+    fn net_receive(&mut self, app: &mut App, dt: f64) {
+        let Some(o) = &mut self.online else { return };
+        while let Some(packet) = online::recv(Channel::Inputs) {
+            o.session.receive(&packet);
+        }
+        o.stalled_for = if o.session.stalled() && self.game_over.is_none() { o.stalled_for + dt } else { 0.0 };
+        let fault = if o.session.desync().is_some() {
+            Some(Fault::Desync)
+        } else {
+            (o.stalled_for > ONLINE_LOST_SECONDS).then_some(Fault::PeerLeft)
+        };
+        if let (Some(fault), Some(room)) = (fault, &mut app.online) {
+            room.fail(fault);
+        }
+    }
+
+    /// Online: i comandi di questo giocatore che l'altro non ha ancora confermato, a ogni frame
+    /// (anche a partita finita: all'altro possono mancare gli ultimi).
+    fn net_send(&self) {
+        if let Some(o) = &self.online {
+            online::send(Channel::Inputs, &o.session.packet());
+        }
     }
 
     /// Demo dell'attract, CPU contro CPU alla difficoltà NORMAL, come nel core MiSTer: in NEXT
@@ -2063,7 +2162,7 @@ impl Play {
     fn active_sides(&self) -> &'static [Side] {
         if self.demo {
             &[]
-        } else if self.game.players == 2 && self.cpus.is_empty() {
+        } else if self.game.players == 2 && self.cpus.is_empty() && self.online.is_none() {
             &Side::BOTH
         } else if self.solo == Side::Right {
             &[Side::Right]
@@ -2079,39 +2178,43 @@ impl Play {
         for c in &mut self.controls {
             c.fire_hold = false;
         }
+        // online si gioca da soli dal proprio lato: valgono i tasti di tutti e due i giocatori
+        let online = self.online.is_some();
         for &side in self.active_sides() {
-            let (up, down, forward) = CONTROLS[side as usize];
-            let c = &mut self.controls[side as usize];
-            for (i, (key, dir)) in [(up, 1i8), (down, -1i8)].into_iter().enumerate() {
-                if input::pressed(key) {
-                    // doppio tocco = accelerazione rapida
-                    c.fast = c.last_press[i].is_some_and(|t| now - t <= window);
-                    c.last_press[i] = Some(now);
-                    c.direction = dir;
-                    c.gesture.press(if dir > 0 { Dir::Up } else { Dir::Down }, now);
-                }
-            }
-            for (key, other, other_dir) in [(up, down, -1i8), (down, up, 1i8)] {
-                if input::released(key) {
-                    // se il tasto opposto è ancora premuto si va da quella parte
-                    if input::down(other) {
-                        c.direction = other_dir;
-                    } else {
-                        c.direction = 0;
-                        c.fast = false;
+            for set in (0..2).filter(|&set| online || set == side as usize) {
+                let (up, down, forward) = CONTROLS[set];
+                let c = &mut self.controls[side as usize];
+                for (i, (key, dir)) in [(up, 1i8), (down, -1i8)].into_iter().enumerate() {
+                    if input::pressed(key) {
+                        // doppio tocco = accelerazione rapida
+                        c.fast = c.last_press[i].is_some_and(|t| now - t <= window);
+                        c.last_press[i] = Some(now);
+                        c.direction = dir;
+                        c.gesture.press(if dir > 0 { Dir::Up } else { Dir::Down }, now);
                     }
                 }
-            }
-            if input::pressed(forward) {
-                c.dash(now, moves);
-            }
-            if self.game.paddle_kind(side) == Some(PaddleKind::Blaster) && input::down(forward) {
-                c.fire_hold = true;
-            }
-            if self.fx.is_some() {
-                let (select, activate) = next_ui::BONUS_KEYS[side as usize];
-                c.select |= input::pressed(select);
-                c.activate |= input::pressed(activate);
+                for (key, other, other_dir) in [(up, down, -1i8), (down, up, 1i8)] {
+                    if input::released(key) {
+                        // se il tasto opposto è ancora premuto si va da quella parte
+                        if input::down(other) {
+                            c.direction = other_dir;
+                        } else {
+                            c.direction = 0;
+                            c.fast = false;
+                        }
+                    }
+                }
+                if input::pressed(forward) {
+                    c.dash(now, moves);
+                }
+                if self.game.paddle_kind(side) == Some(PaddleKind::Blaster) && input::down(forward) {
+                    c.fire_hold = true;
+                }
+                if self.fx.is_some() {
+                    let (select, activate) = next_ui::BONUS_KEYS[set];
+                    c.select |= input::pressed(select);
+                    c.activate |= input::pressed(activate);
+                }
             }
         }
     }
@@ -2423,6 +2526,7 @@ impl Play {
         // il lampo del punto si spegne anche a partita finita: quello del punto decisivo, se si
         // fermasse qui, coprirebbe di bianco tutto il GAME OVER (e YOU WIN)
         self.flash = (self.flash - dt).max(0.0);
+        self.net_receive(app, dt);
         // sfondo e scintille del laser vanno avanti sempre, anche in pausa e a partita finita
         let u = app.renderer.world_h / 240.0;
         if let Some(theme) = self.backdrop.as_ref().map(Backdrop::theme) {
@@ -2447,7 +2551,12 @@ impl Play {
         if let Some(left) = &mut self.game_over {
             *left -= dt;
             if *left > -black {
+                self.net_send();
                 return None;
+            }
+            // online: la rivincita, dalla scelta della racchetta
+            if self.online.is_some() {
+                return Some(Scene::Paddles(PaddlePick::online(app)));
             }
             // CHALLENGE: fine della sfida, livello vinto o continue; altrimenti l'attract
             if self.duel.is_some() {
@@ -2499,7 +2608,8 @@ impl Play {
             if input::pressed(KeyCode::Escape) {
                 return Some(self.leave_for_menu(app));
             }
-            if input::pressed(KeyCode::P) || input::pressed(KeyCode::Pause) {
+            // online non c'è pausa: l'altro non può aspettare
+            if (input::pressed(KeyCode::P) || input::pressed(KeyCode::Pause)) && self.online.is_none() {
                 self.paused = !self.paused;
             }
             // CHALLENGE contro la CPU: può entrare un nuovo sfidante (non durante la sfida)
@@ -2524,7 +2634,7 @@ impl Play {
                 }
                 return None;
             }
-            if self.countdown > 0.0 {
+            if self.countdown > 0.0 && self.online.is_none() {
                 // un bip a ogni secondo, poi il via; la logica non avanza (partite identiche). In
                 // CHALLENGE la voce dice "READY?" all'inizio e "GO!" al via, al posto del suo bip
                 let calls = self.challenge.is_some() || self.duel.is_some();
@@ -2550,7 +2660,7 @@ impl Play {
             if self.read_knobs(app) {
                 return Some(self.leave_for_menu(app));
             }
-            if self.read_touch(app) {
+            if self.read_touch(app) && self.online.is_none() {
                 self.paused = true;
                 return None;
             }
@@ -2558,19 +2668,34 @@ impl Play {
         if let Some(fx) = &mut self.fx {
             fx.update(dt);
         }
-        self.accumulator += dt.min(MAX_FRAME_TIME);
+        // online: chi è avanti rallenta un po', finché i due orologi sono allineati
+        let rate = self.online.as_ref().map_or(1.0, |o| o.session.rate());
+        self.accumulator += dt.min(MAX_FRAME_TIME) * rate;
         // i suoni dei tick del frame, insieme alla fine (come il MiSTer: un effetto per frame)
         let mut sound = FrameSound::default();
         while self.accumulator >= PHYSICS_STEP {
             self.accumulator -= PHYSICS_STEP;
             self.previous = self.snapshot();
-            let input = self.take_input();
+            // online: se la partita aspetta i comandi dell'altro non va avanti, e i comandi di
+            // questo giocatore restano per il prossimo tick
+            let waiting = self.online.as_ref().is_some_and(|o| o.session.stalled());
+            let input = if waiting { Input::default() } else { self.take_input() };
+            if waiting {
+                self.accumulator = 0.0;
+            }
             if let Some(fx) = &mut self.fx {
                 fx.before_tick(&self.game);
             }
             let homes = self.game.paddles.each_ref().map(|pad| pad.at_home());
             let before = self.game.score;
-            let events = self.game.step(&input);
+            let events = match &mut self.online {
+                Some(o) => {
+                    let events = o.session.tick(input.players[self.solo as usize]);
+                    self.game.clone_from(o.session.game());
+                    events
+                }
+                None => self.game.step(&input),
+            };
             if let Some((_, score)) = &mut self.challenge {
                 score.on_tick(&self.game, before, events);
             }
@@ -2648,6 +2773,11 @@ impl Play {
             };
             if over {
                 self.game_over = Some(app.attract.game_over_seconds());
+                // online: com'è andato il collegamento, nella console del browser
+                if let Some(o) = &self.online {
+                    let [left, right] = self.game.score;
+                    info!("online: {left}-{right} al tick {}, {:?}", o.session.now(), o.session.stats());
+                }
                 // vittoria contro la CPU: la voce "YOU WIN!" con la scritta (all'ultimo livello
                 // della CHALLENGE la dice il finale, poco dopo); "PERFECT!" se un giocatore vince
                 // senza punti dell'avversario, anche in due
@@ -2660,6 +2790,17 @@ impl Play {
                 }
                 break;
             }
+        }
+        // online: i comandi all'altro, e il conto alla rovescia della sessione con i suoi suoni
+        self.net_send();
+        if let Some(o) = &self.online {
+            let left = o.session.countdown();
+            if self.countdown > 0.0 && left <= 0.0 {
+                app.say(Call::Go);
+            } else if left.ceil() < self.countdown.ceil() {
+                app.play(Event::Wall);
+            }
+            self.countdown = left;
         }
         // OMEGA ha cambiato forma: lo sfondo si guasta e prende il colore nuovo
         let form = self.omega_form();
@@ -2681,6 +2822,9 @@ impl Play {
 
     /// Punti per vincere: quelli del livello in CHALLENGE, altrimenti quelli delle opzioni.
     fn target(&self, app: &App) -> u16 {
+        if let Some(o) = &self.online {
+            return o.points;
+        }
         match (self.challenge, self.duel) {
             (Some((level, _)), _) | (None, Some(level)) => challenge_ui::rung(level).points,
             (None, None) => app.cfg.game.points_to_win.max(1),
@@ -2973,6 +3117,20 @@ impl Play {
             let size = 110.0 * s;
             let digit = format!("{}", self.countdown.ceil() as u32);
             r.text_centered(&digit, &app.assets.font_score, size, w / 2.0, h / 2.0, 0.0, white);
+            // online: chi sta da una parte e chi dall'altra
+            for side in 0..2 {
+                if let Some(name) = online::player_name(app, side) {
+                    let x = if side == 0 { w / 4.0 } else { 3.0 * w / 4.0 };
+                    crate::online_ui::draw_player_name(app, side, &name, x, h / 2.0, white);
+                }
+            }
+        }
+        // online: la partita è ferma perché i comandi dell'altro non arrivano
+        if self.online.as_ref().is_some_and(|o| o.stalled_for > ONLINE_WAIT_SHOWN) {
+            let (t1, font) = (r.text_1x(), &app.assets.font_text);
+            let half = r.text_width("WAITING FOR THE OTHER PLAYER", font, t1) / 2.0 + 8.0 * s;
+            draw_rectangle(w / 2.0 - half, h / 2.0 - 16.0 * s, 2.0 * half, 32.0 * s, BLACK);
+            r.text_centered("WAITING FOR THE OTHER PLAYER", font, t1, w / 2.0, h / 2.0, 0.0, white);
         }
         if self.paused {
             let t1 = r.text_1x();
@@ -3048,7 +3206,7 @@ impl Play {
         }
         match self.net_kind() {
             Some(kind) => Some(Theme::Kind(kind)),
-            None if self.duel.is_some() && !self.demo => Some(Theme::Kind(self.theme)),
+            None if (self.duel.is_some() || self.online.is_some()) && !self.demo => Some(Theme::Kind(self.theme)),
             None => (self.omega() && !self.demo && self.duel.is_none()).then_some(Theme::Omega),
         }
     }
@@ -3276,7 +3434,7 @@ impl Play {
 
     /// Touch: si mostra dove toccare per la pausa (non nella demo, in pausa né a partita finita).
     fn pause_hint(&self, app: &App) -> bool {
-        app.touch && !self.demo && !self.paused && self.game_over.is_none()
+        app.touch && !self.demo && !self.paused && self.game_over.is_none() && self.online.is_none()
     }
 
     /// Simbolo della pausa in cima alla linea centrale, dentro la zona che mette in pausa
@@ -3326,6 +3484,10 @@ impl Play {
     /// Al menu: se la partita non è finita resta da riprendere con RESUME (il ciclo principale la
     /// mette in `App::suspended`, vedi `suspend`).
     fn leave_for_menu(&mut self, app: &mut App) -> Scene {
+        // online la partita non si riprende: si lascia la stanza
+        if self.online.is_some() {
+            return Scene::Menu(Menu::new(app));
+        }
         self.suspend = self.game_over.is_none();
         if !self.suspend {
             app.run = None;
@@ -3358,8 +3520,12 @@ impl Play {
         }
         let [left, right] = self.game.score;
         let me = self.game.score[self.solo as usize] >= self.game.score[self.solo.opponent() as usize];
-        Some(match (!self.cpus.is_empty(), me, left >= right) {
+        // online come contro la CPU: YOU WIN per chi vince, e a chi perde il nome dell'altro
+        let online = self.online.is_some();
+        Some(match (!self.cpus.is_empty() || online, me, left >= right) {
             (true, true, _) => "you_win",
+            (true, false, true) if online => "p1_wins",
+            (true, false, false) if online => "p2_wins",
             (true, false, _) => "cpu_wins",
             (false, _, true) => "p1_wins",
             (false, _, false) => "p2_wins",

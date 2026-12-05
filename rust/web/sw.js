@@ -22,6 +22,7 @@ const FILES = [
     "gamepad.js",
     "storage.js",
     "fullscreen.js",
+    "net.js",
     "paddws.wasm",
     "manifest.webmanifest",
     "icon-64.png",

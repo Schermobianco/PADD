@@ -7,6 +7,7 @@
      La musica del SID la suona il gioco in tempo reale: sid_audio.js. I gamepad li legge
      gamepad.js; preferenze e classifica restano nel localStorage: storage.js. Sui
      dispositivi touch il primo tocco porta a schermo intero e lo schermo resta acceso: fullscreen.js.
+     Il collegamento con l'altro giocatore della partita online: net.js.
      Il gioco parte anche senza rete e si installa come app: sw.js (service worker). -->
 <html lang="en">
 <head>
@@ -101,6 +102,7 @@
 <script src="gamepad.js"></script>
 <script src="storage.js"></script>
 <script src="fullscreen.js"></script>
+<script src="net.js"></script>
 <script>
     load("paddws.wasm");
     document.getElementById("glcanvas").focus();

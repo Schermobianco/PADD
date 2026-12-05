@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 paddws-core = { path = "../core" }
+# partita online: previsione e correzione sul core
+paddws-net = { path = "../net" }
 # musica del SID sintetizzata in tempo reale
 paddws-sid = { path = "../sid" }
 macroquad = { version = "0.4.16", default-features = false, features = ["audio"] }

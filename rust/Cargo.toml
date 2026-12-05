@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "game", "trace", "c64", "mister-fw", "mister-ui", "sid"]
+members = ["core", "game", "trace", "c64", "mister-fw", "mister-ui", "sid", "net"]
 # copie di crate esterni con modifiche nostre: non fanno parte del workspace (né di test e clippy)
 exclude = ["vendor"]
 
