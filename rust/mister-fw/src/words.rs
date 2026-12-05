@@ -31,8 +31,8 @@
 //!   animazione, 5 STEER, 6 lato di chi guida, 7 su, 8 giù, 9-10 tiro della mossa, 11 BULLET
 //!   armato o in corso, 12 attivato dal destro, 13 BULLET scattato, 16-31 fermo); 23-24 giocatori
 //!   (riserva 3×4 bit con 8 = vuoto, 12-13 selezionato, 14-15 animazione del SUPER, 16-19 armato
-//!   con 8 = nessuno, 20-31 pausa); 25-44 capsule 0-3: x, y, vx, vy, flag (bit 3 presente, 0-2
-//!   bonus; BULLET = 15).
+//!   con 8 = nessuno, 20-29 pausa, 30-31 posto del bonus armato a schermo); 25-44 capsule 0-3: x, y,
+//!   vx, vy, flag (bit 3 presente, 0-2 bonus; BULLET = 15).
 //! - Tipi di racchetta (45-74): 45-46 bit 0-2 tipo, 3 muro del GUARDIAN in piedi, 4-7 colpi in
 //!   volo, 8-10 caricatore, 11 rallentata dal laser del BLASTER, 16-31 ricarica; 47-48 bit 0-7 settori del muro (bit 0 in alto, 5
 //!   settori), 16-31 pausa; 49-72 colpi del BLASTER, 4 per lato (prima il sinistro): x, y, vx;
@@ -148,7 +148,9 @@ impl Sink for [u32; WORDS] {
 ///   bit 13 scattato (`Next::bullet_on`);
 /// - parole 23-24 (giocatori): bit 0-3, 4-7 e 8-11 riserva (codici a 4 bit, `bonus_code`, 8 =
 ///   vuoto), 12-13 selezionato, 14-15 animazione del SUPER, 16-19 bonus armato (4 bit, 8 =
-///   nessuno; mai SLOW né BULLET, che agiscono subito), 20-31 pausa tra le attivazioni (12 bit);
+///   nessuno; mai SLOW né BULLET, che agiscono subito), 20-29 pausa tra le attivazioni (10 bit: al
+///   più 480 tick a 240 Hz), 30-31 posto (0-2) che il bonus armato tiene nella riserva a schermo
+///   (`NextPlayer::armed_slot`, 0 senza bonus armato);
 /// - capsule: flag come prima (bit 3 presente, 0-2 bonus): il BULLET è 15.
 #[inline(always)]
 pub fn encode_state<S: Sink>(m: &Match, events: u16, w: &mut S) {
@@ -219,7 +221,8 @@ pub fn encode_state<S: Sink>(m: &Match, events: u16, w: &mut S) {
                         | (pl.selected as u32) << 12
                         | (pl.super_anim as u32) << 14
                         | bonus_code(pl.armed) << 16
-                        | pl.cooldown << 20,
+                        | (pl.cooldown & 0x3FF) << 20
+                        | (pl.armed_slot as u32 & 3) << 30,
                 );
             }
             for (i, c) in n.capsules.iter().enumerate() {
@@ -303,7 +306,8 @@ pub fn trace_words(m: &Match, events: u16, out: &mut [u32; TRACE_WORDS]) -> usiz
             "timer di SLOW o BULLET oltre i 16 bit"
         );
         for pl in &n.players {
-            assert!(pl.cooldown <= 0xFFF, "pausa tra i bonus oltre i 12 bit della traccia");
+            assert!(pl.cooldown <= 0x3FF, "pausa tra i bonus oltre i 10 bit della traccia");
+            assert!(pl.armed_slot <= 2, "posto del bonus armato oltre i 3 della riserva");
         }
     }
     let mut w = [0; WORDS];

@@ -6,9 +6,9 @@ Uso:
 Le icone 9x9 sono le stesse di rust/game/src/next_ui.rs (stesso ordine dei codici dei bonus:
 0 TELEPORT, 1 SMASH, 2 SLOW, 3 CURVE, 4 GHOST, 5 SUPER, 6 STEER, 7 BULLET); le scritte usano Press Start 2P
 a 8 px come quelle dell'attract (`text_mask` di tools/gen_attract_assets.py), celle di 8x8 pixel. Per le mosse
-speciali: i loro nomi, "MAX" davanti al nome della mossa di livello 2 e i segni 9x9 della mossa
-armata accanto alla racchetta (SPECIAL_ICONS di next_ui.rs, per il giocatore di sinistra: quello di
-destra li specchia). La schermata HOW TO PLAY ha un generatore suo, tools/gen_howto_assets.py.
+speciali: i loro nomi e "MAX" davanti al nome della mossa di livello 2 (la mossa armata non ha un
+segno accanto alla racchetta: lampeggia la sua barra). La schermata HOW TO PLAY ha un generatore suo,
+tools/gen_howto_assets.py.
 """
 
 from __future__ import annotations
@@ -39,11 +39,6 @@ ICONS = [
 NAMES = ["TELEPORT", "SMASH", "SLOW", "CURVE", "GHOST", "SUPER", "STEER", "BULLET"]
 # mosse speciali, nell'ordine dei codici di `Special` meno 1
 MOVES = ["STRAIGHT SHOT", "RISING STRIKE"]
-# segni della mossa armata, nell'ordine dei codici di `Special` meno 1 (come SPECIAL_ICONS di next_ui.rs)
-SPECIAL_ICONS = [
-    ["....#....", ".....#...", "......#..", ".......#.", "#.#######", ".......#.", "......#..", ".....#...", "....#...."],
-    ["...######", ".......##", "......#.#", ".....#..#", "....#...#", "...#.....", "..#......", ".#.......", "#........"],
-]
 # tipi di racchetta, nell'ordine di `PaddleKind`, con la frase della schermata di scelta
 KINDS = ["ARCADE", "TITAN", "HAMMER", "TWIST", "BLASTER", "RUSH", "GUARDIAN"]
 TAGS = ["MORE BONUSES", "TALL BUT SLOW", "POWER SHOTS", "TILTS WITH SPEED", "SHOOTS CAPSULES", "LONG DASH",
@@ -85,26 +80,6 @@ def icon_rom() -> str:
               "    begin",
               "        r = icon_row(bonus, dy[3:0]);",
               "        icon_lit = (dx < 9 && dy < 9) ? r[8 - dx] : 1'b0;",
-              "    end",
-              "endfunction"]
-    return "\n".join(lines) + "\n"
-
-
-def special_rom() -> str:
-    lines = ["// segni 9x9 della mossa armata: riga `row` del segno della mossa `m` (0 STRAIGHT SHOT,",
-             "// 1 RISING STRIKE; bit 8 = colonna di sinistra, per il giocatore di sinistra)",
-             "function [8:0] special_row(input m, input [3:0] row);", "    case ({m, row})"]
-    for m, icon in enumerate(SPECIAL_ICONS):
-        for r, text in enumerate(icon):
-            bits = text.replace("#", "1").replace(".", "0")
-            if "1" in bits:
-                lines.append(f"        {{1'd{m}, 4'd{r}}}: special_row = 9'b{bits};")
-    lines += ["        default: special_row = 9'd0;", "    endcase", "endfunction",
-              "function special_lit(input m, input [9:0] dx, input [9:0] dy);",
-              "    reg [8:0] r;",
-              "    begin",
-              "        r = special_row(m, dy[3:0]);",
-              "        special_lit = (dx < 9 && dy < 9) ? r[8 - dx] : 1'b0;",
               "    end",
               "endfunction"]
     return "\n".join(lines) + "\n"
@@ -175,7 +150,7 @@ def sin_rom() -> str:
 
 def main() -> None:
     masks = text_masks()
-    parts = ["// Generato da tools/gen_next_assets.py: non modificare a mano.\n", icon_rom(), special_rom(), sin_rom()]
+    parts = ["// Generato da tools/gen_next_assets.py: non modificare a mano.\n", icon_rom(), sin_rom()]
     parts += [verilog_rom(name, mask) for name, mask in masks.items()]
     parts += [cols_rom(name, masks[name]) for name in COL_MASKS]
     parts.append(kind_letters_rom(masks))

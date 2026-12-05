@@ -4,7 +4,7 @@
 //! stessi comandi.
 
 use paddws_core::{Bonus, Event, Input, Match, PaddleKind, Params, PlayerInput, Rng, Side, Special, TICK_HZ, Tuning};
-use paddws_net::{Options, Session, setup_hash, wire};
+use paddws_net::{Options, Session, setup_hash, state_hash, wire};
 
 /// Tick di tempo vero tra due frame di un giocatore (60 frame al secondo).
 const FRAME: u64 = TICK_HZ as u64 / 60;
@@ -390,4 +390,16 @@ fn broken_packets_are_discarded() {
     assert_eq!(wire(far).top_offset, Some(i16::MAX as i32));
     assert_eq!(wire(far).direction, 1);
     assert_eq!(wire(wire(far)), wire(far));
+}
+
+#[test]
+fn the_state_hash_sees_the_place_of_the_armed_bonus() {
+    // il posto del bonus armato (`NextPlayer::armed_slot`) è stato del core: il rollback lo copia
+    // con `Match` e l'impronta lo vede anche quando cambia solo lui
+    let mut a = next(5);
+    a.next.as_mut().unwrap().players[0].armed = Some(Bonus::Smash);
+    let mut b = a.clone();
+    assert_eq!(state_hash(&a), state_hash(&b));
+    b.next.as_mut().unwrap().players[0].armed_slot = 2;
+    assert_ne!(state_hash(&a), state_hash(&b));
 }

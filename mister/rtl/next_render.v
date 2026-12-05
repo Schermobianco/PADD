@@ -1,10 +1,10 @@
-// Disegno della modalità NEXT in partita: le aggiunte sopra il campo di pong_render (riserve,
-// capsule, icona del bonus armato, racchetta che ruota con il SUPER, salto del TELEPORT, palla guidata
-// con STEER, palla cometa e scie, alone di SLOW, scritta del bonus attivato, segni dei tipi di
+// Disegno della modalità NEXT in partita: le aggiunte sopra il campo di pong_render (riserve, con il
+// bonus armato che lampeggia nel suo posto, capsule, racchetta che ruota con il SUPER, salto del
+// TELEPORT, palla guidata con STEER, palla cometa e scie, alone di SLOW, scritta del bonus attivato, segni dei tipi di
 // racchetta, colpi e munizioni del BLASTER, immagini dello scatto del RUSH, muro a settori del GUARDIAN) e, con le mosse speciali, la barra di ciascun giocatore nella banda in alto
-// sotto la riserva, la racchetta con la mossa armata (segno accanto, gialla al livello 2), il tiro
-// della mossa in volo, il punto dove RISING STRIKE s'impenna e il nome della mossa ("MAX" al livello
-// 2). Le schermate (scelta di bonus e racchetta, HOW TO PLAY, presentazione, sfilata del finale) sono
+// sotto la riserva (lampeggiante con la mossa armata), la racchetta con la mossa armata (gialla al
+// livello 2), il tiro della mossa in volo, il punto dove RISING STRIKE s'impenna e il nome della mossa
+// al colpo ("MAX" al livello 2). Le schermate (scelta di bonus e racchetta, HOW TO PLAY, presentazione, sfilata del finale) sono
 // dello schermo a oggetti (ui_render, rust/mister-ui).
 // Come rust/game/src/next_ui.rs, su uno schermo 320x240.
 //
@@ -22,6 +22,7 @@ module next_render (
 
     // partita NEXT
     input  wire        nxt,
+    input  wire        upright,             // punteggi dritti (1) o girati in verticale (0)
     input  wire signed [31:0] ball_x,
     input  wire signed [31:0] ball_y,
     input  wire signed [31:0] ball_r,
@@ -45,8 +46,7 @@ module next_render (
     input  wire        label_on,            // scritta "P1 SMASH!" del bonus attivato
     input  wire        label_player,
     input  wire [2:0]  label_bonus,
-    // tipo della scritta (LK_*: bonus, mossa armata, colpo della mossa) e frame dal suo inizio
-    // (fermi a 127)
+    // tipo della scritta (LK_*: bonus o colpo della mossa) e frame dal suo inizio (fermi a 127)
     input  wire [1:0]  label_kind,
     input  wire [6:0]  label_age,
     input  wire        warp_on,             // salto del TELEPORT in corso (l'avanzamento segue la palla)
@@ -123,7 +123,7 @@ localparam [23:0] RGB_WHITE = 24'hFFFFFF, RGB_GRAY = 24'hB4B4B4, RGB_BLACK = 24'
 // capsula e palla del SUPER, capsula del BULLET, bordo della racchetta di chi ha il BULLET
 localparam [23:0] RGB_ACCENT = 24'hFFD225;
 // codici dei bonus a 4 bit come nelle parole dei giocatori di pong_logic_rv (8 = posto vuoto)
-localparam [3:0] B_SUPER = 4'd5, B_STEER = 4'd6, B_BULLET = 4'd7, B_NONE = 4'd8;
+localparam [3:0] B_SUPER = 4'd5, B_BULLET = 4'd7, B_NONE = 4'd8;
 localparam [23:0] RGB_DETAIL = 24'hA9B0B8, RGB_DIM = 24'h3F3F3F;
 // tipi di racchetta (come `PaddleKind`)
 localparam [2:0] K_ARCADE = 3'd0, K_TITAN = 3'd1, K_HAMMER = 3'd2, K_TWIST = 3'd3, K_BLASTER = 3'd4,
@@ -327,16 +327,16 @@ wire [7:0] label_w_n = NX_P1_W + 9 + label_name_w + 1 + NX_BANG_W;
 // - LK_BONUS, "P1 SMASH!": si accende e si spegne come un vecchio televisore. In 72 frame: una riga
 //   bianca che si allarga (4 frame), l'immagine che si apre in altezza con i bordi bianchi (4), ferma,
 //   che si richiude (3), la riga che si stringe (4), il puntino;
-// la scritta è a scala 1 (righe del font 40-47, lettere 40-46), su un riquadro di 20 righe, sotto i
-// punteggi come nel gioco Rust (in fondo al campo ci sono i punti della scalata);
-// - LK_ARMED, mossa armata: solo i trattini sotto le lettere (due righe con la MAX), che si
-//   disegnano dal lato del giocatore, una lettera (8 pixel) ogni 2 frame, e si accendono di giallo mentre la
-//   palla arriva verso di lui;
+// la scritta è a scala 1 (righe del font 40-47, lettere 40-46 con i punteggi dritti; 62-69, lettere
+// 62-68 con i punteggi girati, sotto le cifre dell'avversario che arrivano alla riga 51), su un
+// riquadro di 20 righe, sotto i punteggi come nel gioco Rust (in fondo al campo ci sono i punti
+// della scalata);
 // - LK_HIT, colpo della mossa (60 frame): per 2 frame blocchi bianchi al posto delle lettere, poi la
-//   scritta, bianca fino al frame 4; i trattini accesi fino al 24; dal 44 lampeggia.
-localparam [1:0] LK_BONUS = 2'd0, LK_ARMED = 2'd1, LK_HIT = 2'd2;
-localparam integer LABEL_TOP = 40;      // prima riga del font della scritta
-localparam integer LABEL_MID = 46;      // riga centrale del riquadro (36-55)
+//   scritta, bianca fino al frame 4; i trattini sotto le lettere (due righe con la MAX) fino al 24; dal
+//   44 lampeggia. La mossa armata non scrive niente (lampeggia la sua barra): il valore 1 non c'è più.
+localparam [1:0] LK_BONUS = 2'd0, LK_HIT = 2'd2;
+localparam [9:0] LABEL_TOP_UP = 10'd40, LABEL_MID_UP = 10'd46;   // punteggi dritti: riquadro 36-55
+localparam [9:0] LABEL_TOP_ROT = 10'd62, LABEL_MID_ROT = 10'd68; // punteggi girati: riquadro 58-77 (sotto le cifre 8-51)
 // mezza altezza della fascia che si apre (frame 4-7) e si richiude (frame 64-66)
 function [3:0] crt_open(input [1:0] k);
     case (k)
@@ -346,8 +346,6 @@ endfunction
 reg        crt_line, crt_dot, crt_edge;
 reg [3:0]  crt_hh;                      // mezza altezza della fascia aperta
 reg [7:0]  crt_lw;                      // mezza larghezza della riga
-reg [9:0]  dash_rev;                    // trattini disegnati: pixel dal lato del giocatore
-reg [9:0]  dash_lit;                    // trattini accesi: pixel dal lato del giocatore
 // v * n / 4 con n da 1 a 4, senza moltiplicazioni
 function [7:0] quarters(input [7:0] v, input [2:0] n);
     case (n)
@@ -357,22 +355,16 @@ function [7:0] quarters(input [7:0] v, input [2:0] n);
         default: quarters = v;
     endcase
 endfunction
-// mossa armata: strada fatta dalla palla verso chi l'ha armata (dalla racchetta avversaria), in pixel
-// fino a 255; 0 se va dall'altra parte
-wire signed [10:0] arm_d = label_player ? $signed({1'b0, ball_col(ball_x)}) - $signed({1'b0, px_of(pad0_x)})
-                                        : $signed({1'b0, px_of(pad1_x)}) - $signed({1'b0, ball_col(ball_x)});
-wire       arm_toward = label_player ? ball_vx > 0 : ball_vx < 0;
-wire [7:0] arm_p = !arm_toward ? 8'd0 : (arm_d < 0) ? 8'd0 : (arm_d > 255) ? 8'd255 : arm_d[7:0];
-// trattini accesi: strada * larghezza della scritta / 256
-wire [15:0] arm_lit = arm_p * {1'b0, label_w_n};
 
 reg        cv [0:3];
 reg [2:0]  cbon [0:3];
 reg [9:0]  csx [0:3];                  // angolo in alto a sinistra della capsula
 reg [9:0]  csy [0:3];
-reg [3:0]  rs [0:5];                   // riserve (8 = posto vuoto)
-reg [1:0]  sl [0:1];
-reg [3:0]  arm [0:1];
+// riserve come si vedono, 3 * lato + posto (NextPlayer::shown_reserve): bonus (8 = posto vuoto), segno
+// della selezione, bonus armato (lampeggia)
+reg [3:0]  rs [0:5];
+reg        rsel [0:5];
+reg        rarm [0:5];
 reg        spin [0:1];
 reg [9:0]  pcx [0:1];                  // centro delle racchette
 reg [9:0]  pcy [0:1];
@@ -395,6 +387,7 @@ reg [9:0]  mx [1:TRAIL];               // coda: punto a metà tra le posizioni k
 reg [9:0]  my [1:TRAIL];
 reg [9:0]  label_x;
 reg [7:0]  label_w;
+reg [9:0]  label_top, label_mid;
 integer    i;
 // tipi di racchetta
 reg [2:0]  kd [0:1];
@@ -439,9 +432,9 @@ reg        gbv [0:4];
 reg signed [11:0] gbd [0:4];
 // mosse speciali
 reg        msup;
-reg [7:0]  mtr [0:1];                 // barra
+reg [7:0]  mtr [0:1];                 // barra (con la mossa armata resta al suo livello e lampeggia contro DIM)
 reg        marm [0:1];                // mossa armata (STRAIGHT SHOT o RISING STRIKE)
-reg        mrise [0:1];               // la mossa armata è RISING STRIKE
+reg        mrise [0:1];               // la mossa armata è RISING STRIKE: barra gialla (STRAIGHT: bianca)
 reg        mmax [0:1];                // mossa armata di livello 2: racchetta gialla
 reg        mok [0:1];                 // mossa possibile adesso
 reg [1:0]  mspf;                      // tiro della mossa in volo
@@ -579,6 +572,25 @@ always @(posedge clk) begin
     end
 end
 
+// Riserva a schermo dalla parola di un giocatore (`pw`, player0/1 di pong_logic_rv: riserva del core
+// nei bit 0-11, selezionato 12-13, armato 16-19, suo posto 30-31), come NextPlayer::shown_reserve del
+// core: il bonus armato tiene il posto `k` che aveva all'attivazione, gli altri bonus della riserva
+// seguono nell'ordine nei posti rimasti
+function shown_armed(input [31:0] pw, input [1:0] k);
+    shown_armed = pw[19:16] != B_NONE && pw[31:30] == k;
+endfunction
+// indice nel core del bonus nel posto `k` a schermo (quando non è quello armato)
+function [1:0] shown_index(input [31:0] pw, input [1:0] k);
+    shown_index = (pw[19:16] != B_NONE && k > pw[31:30]) ? k - 2'd1 : k;
+endfunction
+function [3:0] shown_code(input [31:0] pw, input [1:0] k);
+    reg [1:0] j;
+    begin
+        j = shown_index(pw, k);
+        shown_code = shown_armed(pw, k) ? pw[19:16] : (j == 2'd0) ? pw[3:0] : (j == 2'd1) ? pw[7:4] : pw[11:8];
+    end
+endfunction
+
 always @(posedge clk) begin
     if (snapshot) begin
         for (i = 0; i < 4; i = i + 1) begin
@@ -588,13 +600,14 @@ always @(posedge clk) begin
             csy[i] <= H - px_of(caps_y[32*i +: 32]) - CAP / 2;
         end
         for (i = 0; i < 3; i = i + 1) begin
-            rs[i] <= player0[4*i +: 4];
-            rs[i + 3] <= player1[4*i +: 4];
+            rs[i] <= shown_code(player0, i);
+            rs[i + 3] <= shown_code(player1, i);
+            // il segno della selezione segue il bonus selezionato nel suo posto a schermo
+            rsel[i] <= !shown_armed(player0, i) && player0[13:12] == shown_index(player0, i);
+            rsel[i + 3] <= !shown_armed(player1, i) && player1[13:12] == shown_index(player1, i);
+            rarm[i] <= shown_armed(player0, i);
+            rarm[i + 3] <= shown_armed(player1, i);
         end
-        sl[0] <= player0[13:12];
-        sl[1] <= player1[13:12];
-        arm[0] <= nxt ? player0[19:16] : B_NONE;
-        arm[1] <= nxt ? player1[19:16] : B_NONE;
         spin[0] <= nxt && player0[19:16] == B_SUPER && player0[15:14] == 2'd0;
         spin[1] <= nxt && player1[19:16] == B_SUPER && player1[15:14] == 2'd0;
         bon <= nxt && bullet;
@@ -658,6 +671,9 @@ always @(posedge clk) begin
             kgray[i] <= (nxt && (i ? player1[19:16] : player0[19:16]) != B_NONE && !tick[4]) ||
                         (nxt && bullet && bullet_side != i);
             // mosse speciali; la scia del salto va dalla y del frame prima a quella di adesso
+            // con la mossa armata la barra resta al suo livello (si paga al colpo) e lampeggia nel
+            // colore della mossa (fase accesa, tick[4] come i bonus armati nella riserva) contro il
+            // grigio scuro DIM (spenta)
             mtr[i] <= i ? super1[7:0] : super0[7:0];
             marm[i] <= nxt && sup && (i ? super1[11:8] != 4'd0 : super0[11:8] != 4'd0);
             mrise[i] <= (i ? super1[9:8] : super0[9:8]) == 2'd0;
@@ -728,6 +744,8 @@ always @(posedge clk) begin
         // scritta del bonus o della mossa: "P1 " + nome + "!" a scala 1, centrata in basso
         label_w <= label_w_n;
         label_x <= W / 2 - (label_w_n >> 1);
+        label_top <= upright ? LABEL_TOP_UP : LABEL_TOP_ROT;
+        label_mid <= upright ? LABEL_MID_UP : LABEL_MID_ROT;
         // televisore della scritta del bonus (vedi LK_BONUS); la riga è larga quanto il riquadro
         crt_line <= 1'b0;
         crt_dot <= 1'b0;
@@ -749,9 +767,6 @@ always @(posedge clk) begin
         end else if (label_age >= 7'd71) begin
             crt_dot <= 1'b1;
         end
-        // trattini della mossa armata: una lettera (8 pixel) ogni 2 frame, e quelli accesi
-        dash_rev <= {1'b0, label_age, 2'b0};
-        dash_lit <= arm_lit[15:8];
     end
 end
 
@@ -1326,7 +1341,7 @@ endfunction
 reg        on, gray_px, lb;
 reg        lbox, ltext, lcol, ldash;      // scritta del bonus o della mossa
 reg        pad_box;                       // pixel di una racchetta: la scritta passa sotto
-reg [9:0]  ldx, lpos;
+reg [9:0]  ldx;
 reg [6:0]  col;                        // indice della tavolozza (pal)
 reg [9:0]  dx, dy, sx;
 reg [TEXT_W-1:0] trow;
@@ -1353,8 +1368,9 @@ reg        mv_code, mv_on, hb_p;
 reg [9:0]  mv_dx, mv_dy, bq_x, bq_y;
 reg [7:0]  bq_lvl;
 reg [1:0]  bq;
-// riserve in partita: lato e posto del pixel, il suo bonus, se è il selezionato, e il pixel che ne esce
-reg        rv_p, rv_sel, rv_on;
+// riserve in partita: lato e posto del pixel, il suo bonus, se è il selezionato, se è il bonus armato
+// nella fase spenta del lampeggio, e il pixel che ne esce
+reg        rv_p, rv_sel, rv_dim, rv_on;
 reg [1:0]  rv_k;
 reg [3:0]  rv_b;
 reg [6:0]  rv_col;
@@ -1400,18 +1416,18 @@ always @(*) begin
     hb_p = x >= W / 2;
     mv_code = label_move == 2'd2;
     mv_dx = x - label_x - (NX_P1_W + 9) - (label_mx ? NX_MAX_W + 9 : 0);
-    mv_dy = y - LABEL_TOP;
+    mv_dy = y - label_top;
     ldx = x - label_x;
     lbox = 1'b0;
     ltext = 1'b0;
     lcol = 1'b0;
     ldash = 1'b0;
-    lpos = 10'd0;
     pad_box = 1'b0;
     rv_p = 1'b0;
     rv_k = 2'd0;
     rv_b = 4'd0;
     rv_sel = 1'b0;
+    rv_dim = 1'b0;
     rv_on = 1'b0;
     rv_col = BLACK;
     kcp[0] = KR_NONE;
@@ -1512,24 +1528,27 @@ always @(*) begin
     sh_occ = sh_kr != KR_NONE && (kd[sh_p] != K_NONE || spin[sh_p] || (wv && wsd == sh_p));
     if (!sh_occ && (kd[sh_p] != K_NONE || spin[sh_p] || (wv && wsd == sh_p)) && sh_up && sh_wvis)
         sh_kr = KR_SHADOW;
-    sh_name = name_lit(label_bonus, ldx - (NX_P1_W + 9), y - LABEL_TOP);
+    sh_name = name_lit(label_bonus, ldx - (NX_P1_W + 9), y - label_top);
 
     if (nxt) begin
         // --------------------------------------------------------------- partita
-        // riserve in alto: tre posti per lato, il selezionato in negativo con una freccetta. I posti
-        // non si toccano (4 pixel tra l'uno e l'altro): il lato e il posto vengono dal pixel e se ne
-        // disegna uno solo (rv_on e rv_col), messo al suo turno nel giro dei lati qui sotto
+        // riserve in alto: tre posti per lato, il selezionato in negativo con una freccetta, il bonus
+        // armato nel suo posto che lampeggia (spento: grigio scuro) con la racchetta grigia, a
+        // (tick / 16) % 2 come armed_blink di pong_top. I posti non si toccano (4 pixel tra l'uno e
+        // l'altro): il lato e il posto vengono dal pixel e se ne disegna uno solo (rv_on e rv_col),
+        // messo al suo turno nel giro dei lati qui sotto
         rv_p = x >= W / 2;
         rv_k = !rv_p ? (x >= 6 + CAP + 2) + (x >= 6 + 2 * (CAP + 4) - 2)
                      : (x < W - 6 - CAP - (CAP + 4) + CAP + 2) + (x < W - 6 - CAP - 2 * (CAP + 4) + CAP + 2);
         sx = !rv_p ? 6 + rv_k * (CAP + 4) : W - 6 - CAP - rv_k * (CAP + 4);
         rv_b = rs[3 * rv_p + rv_k];
-        rv_sel = sl[rv_p] == rv_k;
+        rv_sel = rsel[3 * rv_p + rv_k];
+        rv_dim = rarm[3 * rv_p + rv_k] && !tick[4];
         if (rv_b != B_NONE) begin
             if (cap_px(x, y, sx, 4, rv_b, rv_sel)) begin
                 rv_on = 1'b1;
                 // i bonus rari (SUPER e BULLET) in giallo
-                rv_col = (rv_b == B_SUPER || rv_b == B_BULLET) ? ACCENT : WHITE;
+                rv_col = rv_dim ? DIM : (rv_b == B_SUPER || rv_b == B_BULLET) ? ACCENT : WHITE;
             end
             // in negativo: dentro il riquadro pieno, l'icona resta nera
             if (rv_sel && x - sx < CAP && y - 4 < CAP && !cap_px(x, y, sx, 4, rv_b, 1'b1)) begin
@@ -1558,20 +1577,6 @@ always @(*) begin
             if (rv_on && rv_p == p) begin
                 on = 1'b1;
                 col = rv_col;
-            end
-            // icona grigia del bonus armato accanto alla racchetta
-            if (arm[p] != B_NONE && !(wv && wsd == p) &&
-                icon_lit(arm[p][2:0], x - (p == 0 ? pcx[0] + PW / 2 + 3 : pcx[1] - PW / 2 - 12), y - (pcy[p] - 4))) begin
-                on = 1'b1;
-                col = GRAY;
-            end
-            // mossa armata: il suo segno giallo nello stesso posto (a destra specchiato), come
-            // draw_special_icon di next_ui.rs
-            if (marm[p] && !(wv && wsd == p) &&
-                special_lit(mrise[p], (p == 0) ? x - (pcx[0] + PW / 2 + 3) : 8 - (x - (pcx[1] - PW / 2 - 12)),
-                            y - (pcy[p] - 4))) begin
-                on = 1'b1;
-                col = bcold[p] ? GRAY : ACCENT;
             end
             // righe di rotazione del SUPER attorno alla racchetta che gira
             if (spin[p] && sh_p == p && spz != 2'd0) begin
@@ -1715,22 +1720,19 @@ always @(*) begin
                     end
                 end
             end
-            // STEER: chi guida ha la racchetta ferma, grigia, con il volante giallo accanto
-            if (steer_on && steer_side == p) begin
-                if (span(x, pcx[p], PW / 2, PW) && span(y, pcy[p], kh[p] / 2, kh[p])) begin
-                    on = 1'b1;
-                    col = GRAY;
-                end
-                if (icon_lit(B_STEER[2:0], x - (p == 0 ? pcx[0] + PW / 2 + 3 : pcx[1] - PW / 2 - 12), y - (pcy[p] - 4))) begin
-                    on = 1'b1;
-                    col = ACCENT;
-                end
+            // STEER: chi guida ha la racchetta ferma e grigia (i segni sui bordi sono qui sotto)
+            if (steer_on && steer_side == p && span(x, pcx[p], PW / 2, PW) && span(y, pcy[p], kh[p] / 2, kh[p])) begin
+                on = 1'b1;
+                col = GRAY;
             end
         end
 
         // mosse speciali: barra di ciascun giocatore (grigia sotto il costo, bianca sopra, gialla quando la
-        // mossa si può fare, lampeggiante con la mossa armata), racchetta con la mossa armata (faccia
-        // gialla che lampeggia) e quadrato giallo dove RISING STRIKE s'impenna
+        // mossa si può fare; con la mossa armata lampeggia piena contro il grigio scuro della fase spenta,
+        // al ritmo del bonus armato nella riserva: bianca per STRAIGHT SHOT, gialla per RISING STRIKE;
+        // accanto alla racchetta non c'è un segno),
+        // racchetta con la mossa armata (faccia gialla che lampeggia) e quadrato giallo dove RISING
+        // STRIKE s'impenna
         if (msup) begin
             if (bq == 2'd1) begin
                 on = 1'b1;
@@ -1738,7 +1740,7 @@ always @(*) begin
             end
             if (bq == 2'd2) begin
                 on = 1'b1;
-                col = marm[hb_p] ? (tick[3] ? ACCENT : WHITE) : mok[hb_p] ? ACCENT : (mtr[hb_p] >= COST) ? WHITE : GRAY;
+                col = marm[hb_p] ? (!tick[4] ? DIM : mrise[hb_p] ? ACCENT : WHITE) : mok[hb_p] ? ACCENT : (mtr[hb_p] >= COST) ? WHITE : GRAY;
             end
             if (bq == 2'd3) begin
                 on = 1'b1;
@@ -1781,11 +1783,11 @@ always @(*) begin
         // sfondo), sotto alla palla e alla sua scia: la coprono le scie, le righe dello STRAIGHT, la cometa e l'alone qui
         // sotto, e la palla di pong_render in pong_top (`label`, acceso anche sotto la scia: lì la
         // palla non c'è)
-        lbox = x >= label_x - 4 && x < label_x + label_w + 4 && y >= LABEL_MID - 10 && y < LABEL_MID + 10;
-        ltext = (label_player ? nx_p2_lit(ldx, y - LABEL_TOP) : nx_p1_lit(ldx, y - LABEL_TOP)) ||
-                (label_mx && nx_max_lit(ldx - (NX_P1_W + 9), y - LABEL_TOP)) ||
+        lbox = x >= label_x - 4 && x < label_x + label_w + 4 && y >= label_mid - 10'd10 && y < label_mid + 10'd10;
+        ltext = (label_player ? nx_p2_lit(ldx, y - label_top) : nx_p1_lit(ldx, y - label_top)) ||
+                (label_mx && nx_max_lit(ldx - (NX_P1_W + 9), y - label_top)) ||
                 (label_move != 2'd0 ? mv_on : sh_name) ||
-                nx_bang_lit(ldx - (NX_P1_W + 9 + label_name_w + 1), y - LABEL_TOP);
+                nx_bang_lit(ldx - (NX_P1_W + 9 + label_name_w + 1), y - label_top);
         // colonne con una lettera (solo per le mosse): sotto di loro i trattini, al colpo i blocchi
         lcol = x - label_x < label_w &&
                ((label_player ? nx_p2_col(ldx) : nx_p1_col(ldx)) ||
@@ -1793,25 +1795,16 @@ always @(*) begin
                 (label_move == 2'd2 ? nx_move1_col(ldx - (NX_P1_W + 9) - (label_mx ? NX_MAX_W + 9 : 0))
                                     : nx_move0_col(ldx - (NX_P1_W + 9) - (label_mx ? NX_MAX_W + 9 : 0))) ||
                 nx_bang_col(ldx - (NX_P1_W + 9 + label_name_w + 1)));
-        ldash = lcol && (y == LABEL_TOP + 9 || (label_mx && y == LABEL_TOP + 11));
-        // distanza dal lato del giocatore che ha fatto la mossa
-        lpos = label_player ? label_x + label_w - 1 - x : x - label_x;
+        ldash = lcol && (y == label_top + 10'd9 || (label_mx && y == label_top + 10'd11));
         // le racchette stanno sopra alla scritta: sui pixel della racchetta (il rettangolo di
         // pong_render e quelli del suo tipo, anche la HAMMER più spessa) la scritta non si disegna e
         // restano pong_render e i segni qui sopra; accanto la scritta resta intera
         pad_box = kcp[0] != KR_NONE || kin[0] || kcp[1] != KR_NONE || kin[1];
         if (pad_box) ;
-        else if (label_on && label_kind == LK_ARMED) begin
-            // solo i trattini: l'ultimo disegnato bianco, poi grigi che si accendono mentre la palla arriva
-            if (ldash && lpos < dash_rev) begin
-                on = 1'b1;
-                lb = 1'b1;
-                col = (lpos + 8 >= dash_rev && dash_rev < label_w) ? WHITE : (lpos < dash_lit) ? ACCENT : DIM;
-            end
-        end else if (label_on && label_kind == LK_HIT) begin
+        else if (label_on && label_kind == LK_HIT) begin
             // colpo: blocchi bianchi, poi la scritta e i trattini accesi; nell'ultima parte lampeggia
             if (lbox && !(label_age >= 7'd44 && label_age[2]) &&
-                ((label_age < 7'd2 ? (lcol && y >= LABEL_TOP && y < LABEL_TOP + 7) : ltext) ||
+                ((label_age < 7'd2 ? (lcol && y >= label_top && y < label_top + 10'd7) : ltext) ||
                  (ldash && label_age < 7'd24))) begin
                 on = 1'b1;
                 lb = 1'b1;
@@ -1820,15 +1813,15 @@ always @(*) begin
         end else if (label_on) begin
             // bonus: riga, immagine che si apre e si chiude, puntino (vedi LK_BONUS)
             if (crt_dot || crt_line) begin
-                if ((y == LABEL_MID - 1 || y == LABEL_MID) &&
+                if ((y == label_mid - 10'd1 || y == label_mid) &&
                     x - (label_x + (label_w >> 1) - (crt_dot ? 10'd1 : crt_lw)) < (crt_dot ? 10'd2 : {crt_lw, 1'b0})) begin
                     on = 1'b1;
                     lb = 1'b1;
                     col = WHITE;
                 end
-            end else if (lbox && y - (LABEL_MID - crt_hh) < {crt_hh, 1'b0}) begin
+            end else if (lbox && y - (label_mid - {6'd0, crt_hh}) < {5'd0, crt_hh, 1'b0}) begin
                 // dentro la fascia aperta solo i bordi bianchi e la scritta: niente nero intorno
-                if (crt_edge && (y == LABEL_MID - crt_hh || y == LABEL_MID + crt_hh - 1)) begin
+                if (crt_edge && (y == label_mid - {6'd0, crt_hh} || y == label_mid + {6'd0, crt_hh} - 10'd1)) begin
                     on = 1'b1;
                     lb = 1'b1;
                     col = WHITE;

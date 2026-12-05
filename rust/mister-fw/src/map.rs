@@ -72,7 +72,8 @@ pub const R_PATCH0: u32 = 0x080;
 pub const PATCH_MAX: u32 = 16;
 /// Campi modificabili: indice = lato (posto della riserva: 3 * lato + posto; capsula: 0-3).
 pub const PATCH_SCORE: u32 = 1;
-/// bonus armato: codice a 4 bit, 8 = nessuno
+/// bonus armato: codice a 4 bit (bit 0-3), 8 = nessuno; nei bit 4-5 il posto che tiene nella
+/// riserva a schermo (`NextPlayer::armed_slot`, 0-2)
 pub const PATCH_ARMED: u32 = 2;
 /// posto della riserva: codice a 4 bit, 8 = vuoto
 pub const PATCH_RESERVE: u32 = 3;

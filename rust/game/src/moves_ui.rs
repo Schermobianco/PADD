@@ -932,7 +932,8 @@ impl HowTo {
                 p.super_meter_max as f32,
                 p.super_cost as f32,
                 false,
-                (true, false),
+                (true, false, None),
+                (u, u),
                 (ink.white, ink.gray, ink.accent),
             );
             let c = if fill == p.super_meter_max && max {

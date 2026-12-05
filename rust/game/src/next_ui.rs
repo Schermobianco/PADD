@@ -9,8 +9,8 @@ use std::collections::VecDeque;
 use macroquad::prelude::*;
 use paddws_core::fixed::{ONE, to_f32};
 use paddws_core::{
-    Bonus, Event, Events, GUARDIAN_SECTORS, MAX_SPECIAL_LEVEL, Match, PaddleKind, Side, Special, SuperAnim,
-    guardian_sector,
+    Bonus, Event, Events, GUARDIAN_SECTORS, MAX_SPECIAL_LEVEL, Match, PaddleKind, ReserveSlot, Side, Special,
+    SuperAnim, guardian_sector,
 };
 
 use crate::encoder::Action;
@@ -115,34 +115,6 @@ const ICONS: [[&str; 9]; Bonus::COUNT] = [
     ],
 ];
 
-/// Icone 9x9 delle mosse speciali, rivolte a destra (giocatore sinistro), nell'ordine di
-/// `Special::ALL`: la freccia orizzontale con la scia di STRAIGHT SHOT e quella che sale di
-/// RISING STRIKE.
-pub const SPECIAL_ICONS: [[&str; 9]; 2] = [
-    [
-        "....#....",
-        ".....#...",
-        "......#..",
-        ".......#.",
-        "#.#######",
-        ".......#.",
-        "......#..",
-        ".....#...",
-        "....#....",
-    ],
-    [
-        "...######",
-        ".......##",
-        "......#.#",
-        ".....#..#",
-        "....#...#",
-        "...#.....",
-        "..#......",
-        ".#.......",
-        "#........",
-    ],
-];
-
 /// Scelte predefinite quando scade il tempo.
 const DEFAULT_PICK: [Bonus; 3] = [Bonus::Smash, Bonus::Teleport, Bonus::Slow];
 /// Secondi per scegliere e pausa prima del servizio.
@@ -171,12 +143,11 @@ const BARRIER_BLINK_SECONDS: f64 = 0.25;
 const LABEL_SECONDS: f64 = 1.2;
 const CRT_STEP: f64 = 5.0 / 60.0;
 const CRT_DOT: f64 = 3.0 / 60.0;
-/// Scritta della mossa speciale. All'attivazione si disegnano i trattini sotto le lettere, uno ogni
-/// `SPECIAL_DASH_STEP` dal lato del giocatore (due righe con la MAX), che poi si accendono mentre la
-/// palla arriva verso di lui. Al colpo, per `SPECIAL_BLOCK` blocchi bianchi al posto delle lettere,
-/// poi le lettere, bianche fino a `SPECIAL_WHITE`; i trattini restano accesi per
-/// `SPECIAL_DASH_LIT`; da `SPECIAL_BLINK` lampeggia, fino a `SPECIAL_HIT_SECONDS`.
-const SPECIAL_DASH_STEP: f64 = 2.0 / 60.0;
+/// Scritta della mossa speciale, solo al colpo (con la mossa armata non si scrive niente: la dice
+/// la barra che lampeggia nel suo colore). Per `SPECIAL_BLOCK` blocchi bianchi al posto delle
+/// lettere, poi le lettere, bianche fino a `SPECIAL_WHITE`; i trattini sotto le lettere (due righe
+/// con la MAX) restano accesi per `SPECIAL_DASH_LIT`; da `SPECIAL_BLINK` lampeggia, fino a
+/// `SPECIAL_HIT_SECONDS`.
 const SPECIAL_BLOCK: f64 = 2.0 / 60.0;
 const SPECIAL_WHITE: f64 = 4.0 / 60.0;
 const SPECIAL_DASH_LIT: f64 = 24.0 / 60.0;
@@ -323,13 +294,16 @@ fn reserve_slot(w: f32, u: f32, size: f32, side: usize, i: usize) -> (f32, f32) 
 }
 
 /// Bonus della riserva di `side` sotto il punto `p` (coordinate di disegno), con un margine per
-/// il dito: l'area di ogni posto è larga quanto il passo tra le capsule e alta il doppio.
+/// il dito: l'area di ogni posto è larga quanto il passo tra le capsule e alta il doppio. Restituisce
+/// l'indice del bonus nella riserva del core: i posti a schermo seguono `shown_reserve`, e il posto
+/// del bonus armato non si può scegliere.
 pub fn reserve_slot_at(app: &App, game: &Match, side: usize, p: Vec2) -> Option<usize> {
     let n = game.next.as_ref()?;
     let (u, size) = (unit(app), to_f32(game.params.capsule_half) * 2.0);
-    (0..n.players[side].count()).find(|&i| {
+    n.players[side].shown_reserve().into_iter().enumerate().find_map(|(i, slot)| {
+        let ReserveSlot::Held(_, j) = slot else { return None };
         let (cx, cy) = reserve_slot(app.renderer.world_w, u, size, side, i);
-        (p.x - cx).abs() <= size / 2.0 + 2.0 * u && (p.y - cy).abs() <= size
+        ((p.x - cx).abs() <= size / 2.0 + 2.0 * u && (p.y - cy).abs() <= size).then_some(j as usize)
     })
 }
 
@@ -349,11 +323,6 @@ pub fn draw_bits(rows: &[&str; 9], x: f32, y: f32, u: f32, mirror: bool, color: 
             }
         }
     }
-}
-
-/// Icona della mossa speciale, rivolta verso l'avversario di `side` (0 = sinistro).
-pub fn draw_special_icon(special: Special, x: f32, y: f32, u: f32, side: usize, color: Color) {
-    draw_bits(&SPECIAL_ICONS[special as usize - 1], x, y, u, side == 1, color);
 }
 
 /// Raggi dei due archi delle righe di rotazione oltre la punta della racchetta, in pixel arcade.
@@ -444,7 +413,8 @@ fn draw_kick(
 /// Barra delle mosse speciali: rettangolo (x, y, w, h) in coordinate di disegno, riempito per
 /// `value / max` a partire dal lato destro (`from_right`) o sinistro, con le tacche del costo di
 /// una mossa. Sotto il costo il riempimento è grigio, sopra bianco; `ready` (una mossa
-/// disponibile) lo colora con l'accento e `flash` lo fa lampeggiare.
+/// disponibile) lo colora con l'accento e `flash` lo fa lampeggiare; `armed` (mossa armata) gli dà
+/// il colore della mossa. Le tacche sono larghe `tick_w` e sporgono di `tick_out` sopra e sotto.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_meter(
     (x, y, w, h): (f32, f32, f32, f32),
@@ -453,13 +423,16 @@ pub fn draw_meter(
     max: f32,
     cost: f32,
     from_right: bool,
-    (ready, flash): (bool, bool),
+    (ready, flash, armed): (bool, bool, Option<Color>),
+    (tick_w, tick_out): (f32, f32),
     (white, gray, accent): (Color, Color, Color),
 ) {
     let max = max.max(1.0);
     let inner = w - 2.0 * u;
     let fill = (value / max).clamp(0.0, 1.0) * inner;
-    let color = if ready {
+    let color = if let Some(c) = armed {
+        c
+    } else if ready {
         if flash { white } else { accent }
     } else if value >= cost {
         white
@@ -474,7 +447,8 @@ pub fn draw_meter(
     while k < max - 0.5 {
         let off = k / max * inner;
         let tx = if from_right { x + w - u - off } else { x + u + off };
-        draw_rectangle(tx - u / 2.0, y - u, u, h + 2.0 * u, if ready { accent } else { gray });
+        let color = if ready { accent } else { gray };
+        draw_rectangle(tx - tick_w / 2.0, y - tick_out, tick_w, h + 2.0 * tick_out, color);
         k += cost.max(1.0);
     }
 }
@@ -889,26 +863,12 @@ impl Pick {
 
 // --------------------------------------------------------------- partita
 
-/// Scritta di una mossa speciale: mossa, livello, se è già il colpo (altrimenti la mossa è armata e
-/// si vedono solo i trattini) e secondi dall'attivazione o dal colpo.
+/// Scritta del colpo di una mossa speciale: mossa, livello e secondi dal colpo.
 #[derive(Clone, Copy)]
 struct SpecialLabel {
     special: Special,
     level: u8,
-    hit: bool,
     t: f64,
-}
-
-/// Mossa armata dal giocatore `side`: quanta strada ha fatto la palla verso la sua racchetta (0
-/// dalla racchetta avversaria, 1 arrivata), 0 se va dall'altra parte.
-fn approach(game: &Match, side: usize) -> f32 {
-    let b = &game.ball;
-    let toward = if side == 0 { b.vx < 0 } else { b.vx > 0 };
-    let (pad, other) = (to_f32(game.paddles[side].x), to_f32(game.paddles[1 - side].x));
-    if !toward || pad == other {
-        return 0.0;
-    }
-    ((to_f32(b.x) - other) / (pad - other)).clamp(0.0, 1.0)
 }
 
 /// Stato grafico di NEXT durante la partita.
@@ -936,10 +896,8 @@ pub struct NextFx {
     /// secondi che restano dello scatto in avanti (booster accesi; RUSH anche le immagini)
     rush_ghost: [f64; 2],
     pad_home: [bool; 2],
-    /// mosse speciali: barra prima del tick (per capire chi ha speso), scritta della mossa per
-    /// giocatore, RISING STRIKE ancora da impennare prima del tick e quadrato del colpo o
-    /// dell'impennata (x, y, secondi)
-    meters: [u8; 2],
+    /// mosse speciali: scritta del colpo per giocatore, RISING STRIKE ancora da impennare prima
+    /// del tick e quadrato del colpo o dell'impennata (x, y, secondi)
     special_label: [Option<SpecialLabel>; 2],
     rise_pending: bool,
     burst: Option<(f32, f32, f64)>,
@@ -981,7 +939,6 @@ impl NextFx {
             barrier_flash: [(0.0, 0); 2],
             rush_ghost: [0.0; 2],
             pad_home: [true; 2],
-            meters: [0; 2],
             special_label: [None; 2],
             rise_pending: false,
             burst: None,
@@ -1049,15 +1006,9 @@ impl NextFx {
         self.label = Some((text.to_string(), LABEL_SECONDS - seconds));
     }
 
-    /// Scritta di una mossa speciale di livello `level` per il giocatore `side`: all'attivazione
-    /// o, con `hit`, al colpo.
-    pub fn show_special(&mut self, side: usize, special: Special, level: u8, hit: bool) {
-        self.special_label[side] = Some(SpecialLabel {
-            special,
-            level,
-            hit,
-            t: 0.0,
-        });
+    /// Scritta del colpo di una mossa speciale di livello `level` del giocatore `side`.
+    pub fn show_special(&mut self, side: usize, special: Special, level: u8) {
+        self.special_label[side] = Some(SpecialLabel { special, level, t: 0.0 });
     }
 
     /// Colpo di una mossa sulla racchetta del giocatore `side`, già avanti di `seconds` (per le
@@ -1070,7 +1021,6 @@ impl NextFx {
     pub fn before_tick(&mut self, game: &Match) {
         if let Some(n) = &game.next {
             self.counts = [n.players[0].count(), n.players[1].count()];
-            self.meters = [n.players[0].meter, n.players[1].meter];
             self.rise_pending = n.rise_break.is_some();
             self.bullet_before = n.bullet;
             self.kinds_before = [n.players[0].kind, n.players[1].kind];
@@ -1108,36 +1058,15 @@ impl NextFx {
             }
         }
         let b = &game.ball;
-        // mosse speciali: chi ha speso la barra ha attivato la mossa (il costo supera qualunque
-        // guadagno di un tick); con due attivazioni nello stesso tick conta lo STRAIGHT SHOT armato
-        let (straight, rise) = (events.has(Event::Straight), events.has(Event::Rise));
-        if straight || rise {
-            for side in 0..2 {
-                let pl = &n.players[side];
-                if pl.meter >= self.meters[side] {
-                    continue;
-                }
-                let (special, level) = if straight && (!rise || pl.straight > 0) {
-                    (Special::Straight, pl.straight)
-                } else {
-                    (Special::Rise, pl.rise)
-                };
-                self.show_special(side, special, level, false);
-            }
-        }
+        // mossa speciale: con la mossa armata non si scrive niente (lampeggia la barra, `draw_hud`);
+        // il nome compare al colpo
         if events.has(Event::SpecialHit)
             && let Some(special) = n.special_flight
         {
             let side = if b.vx > 0 { 0 } else { 1 };
-            self.show_special(side, special, n.special_level, true);
+            self.show_special(side, special, n.special_level);
             self.burst = Some((to_f32(b.x), to_f32(b.y), BURST_SECONDS));
             self.kick[side] = Some((special, n.special_level, 0.0));
-        }
-        // mossa armata che non c'è più senza il colpo (un punto, o le mosse spente): via i trattini
-        for (label, pl) in self.special_label.iter_mut().zip(&n.players) {
-            if label.is_some_and(|l| !l.hit) && pl.special_idle() {
-                *label = None;
-            }
         }
         // RISING STRIKE: un altro quadrato dove la palla s'impenna
         if self.rise_pending && n.rise_break.is_none() && n.special_flight == Some(Special::Rise) {
@@ -1303,11 +1232,10 @@ impl NextFx {
                 self.morph_name = None;
             }
         }
-        // la scritta della mossa armata resta finché c'è la mossa (`after_tick`)
         for label in &mut self.special_label {
             if let Some(l) = label {
                 l.t += dt;
-                if l.hit && l.t >= SPECIAL_HIT_SECONDS {
+                if l.t >= SPECIAL_HIT_SECONDS {
                     *label = None;
                 }
             }
@@ -1780,35 +1708,23 @@ impl NextFx {
                 flash = Some(if max && (t * 30.0) as u32 % 2 == 1 { white } else { accent });
             }
         }
+        // accanto alla racchetta non si disegna niente: il bonus armato lampeggia nel suo posto
+        // della riserva e la mossa armata nella barra (`draw_hud`)
         match pl.armed {
-            // STEER: racchetta ferma (grigia) con il volante accanto finché si guida la palla
-            _ if steering => {
-                body(gray);
-                let ix = if side == 0 { x + pw + 3.0 * u } else { x - pw - 12.0 * u };
-                draw_icon(Bonus::Steer, ix, r.screen_y(y) - 4.5 * u, u, accent);
-            }
+            // STEER: racchetta ferma e grigia finché si guida la palla (i segni sui bordi dove
+            // finisce la guida sono in `draw_field`)
+            _ if steering => body(gray),
             Some(Bonus::Super) if pl.super_anim == SuperAnim::Spin => {
                 // la racchetta vera (astronave del personaggio) ruota su se stessa attorno al centro
                 let angle = game.tick as f32 * 0.09;
                 draw_spin_lines((x, r.screen_y(y)), ph, angle, u, (white, gray));
                 body_rot(skin, -angle * front);
             }
-            Some(b) => {
-                body(if blink { gray } else { skin });
-                let ix = if side == 0 { x + pw + 3.0 * u } else { x - pw - 12.0 * u };
-                draw_icon(b, ix, r.screen_y(y) - 4.5 * u, u, gray);
-            }
-            // mossa armata: il suo segno accanto alla racchetta, come un bonus armato; al livello 2
-            // anche la racchetta nel colore di accento
+            // bonus armato: la racchetta lampeggia in grigio, in fase con il bonus nella riserva
+            Some(_) => body(if blink { gray } else { skin }),
+            // mossa armata: al livello 2 la racchetta nel colore di accento
             _ if pl.straight > 0 || pl.rise > 0 => {
-                let (special, level) = if pl.straight > 0 {
-                    (Special::Straight, pl.straight)
-                } else {
-                    (Special::Rise, pl.rise)
-                };
-                body(if level >= MAX_SPECIAL_LEVEL { accent } else { skin });
-                let ix = if side == 0 { x + pw + 3.0 * u } else { x - pw - 12.0 * u };
-                draw_special_icon(special, ix, r.screen_y(y) - 4.5 * u, u, side, accent);
+                body(if pl.straight.max(pl.rise) >= MAX_SPECIAL_LEVEL { accent } else { skin })
             }
             _ => body(flash.unwrap_or(skin)),
         }
@@ -1860,54 +1776,72 @@ impl NextFx {
         // le capsule rare (SUPER e BULLET) hanno il colore di accento
         let capsule_color = |b: Bonus| if b.rare() { accent } else { white };
         let slow = bullet_time(game).is_some();
+        // lampeggio del bonus e della mossa armati, con il ritmo e nella fase della racchetta grigia
+        // (`draw_pad`): spento quando la racchetta è grigia
+        let lit = !(game.tick / 16).is_multiple_of(2);
+        // bonus armato nella fase spenta: grigio scuro (#3F3F3F con i colori di default, il DIM del
+        // MiSTer)
+        let dim = Color::new(gray.r * 0.35, gray.g * 0.35, gray.b * 0.35, 1.0);
+        let empty = |cx: f32, cy: f32| {
+            draw_rectangle_lines(cx - size / 2.0, cy - size / 2.0, size, size, u, Color { a: 0.5, ..gray })
+        };
 
+        // riserve posto per posto (`shown_reserve`): il bonus armato nel posto che aveva, che
+        // lampeggia, gli altri nell'ordine; il segno della selezione sul posto del bonus selezionato
         for (side, pl) in n.players.iter().enumerate() {
-            for i in 0..3 {
+            for (i, slot) in pl.shown_reserve().into_iter().enumerate() {
                 let (cx, cy) = reserve_slot(w, u, size, side, i);
-                match pl.reserve[i] {
-                    Some(b) => draw_capsule(b, cx, cy, size, u, i == pl.selected as usize, capsule_color(b)),
-                    None => draw_rectangle_lines(
-                        cx - size / 2.0,
-                        cy - size / 2.0,
-                        size,
-                        size,
-                        u,
-                        Color { a: 0.5, ..gray },
-                    ),
-                }
-                if i == pl.selected as usize && pl.count() > 0 {
-                    draw_triangle(
-                        vec2(cx - 3.0 * u, cy + size / 2.0 + 2.0 * u),
-                        vec2(cx + 3.0 * u, cy + size / 2.0 + 2.0 * u),
-                        vec2(cx, cy + size / 2.0 + 5.0 * u),
-                        accent,
-                    );
+                match slot {
+                    ReserveSlot::Held(b, j) => {
+                        let selected = j == pl.selected;
+                        draw_capsule(b, cx, cy, size, u, selected, capsule_color(b));
+                        if selected {
+                            draw_triangle(
+                                vec2(cx - 3.0 * u, cy + size / 2.0 + 2.0 * u),
+                                vec2(cx + 3.0 * u, cy + size / 2.0 + 2.0 * u),
+                                vec2(cx, cy + size / 2.0 + 5.0 * u),
+                                accent,
+                            );
+                        }
+                    }
+                    ReserveSlot::Armed(b) => {
+                        draw_capsule(b, cx, cy, size, u, false, if lit { capsule_color(b) } else { dim })
+                    }
+                    ReserveSlot::Empty => empty(cx, cy),
                 }
             }
         }
 
-        // mosse speciali: barra accanto alla riserva, verso il centro, e scritta della mossa sotto
-        // la banda, nella metà del giocatore
+        // mosse speciali: barra sotto la riserva, come sul MiSTer (pixel arcade = `u`): dal bordo
+        // esterno del primo posto (6), un pixel per unità della barra più la cornice (66 con i
+        // valori di default), cornice dalla riga 22 alla 26; le tacche del costo, larghe 2, sporgono
+        // di 2 righe sopra e sotto (righe 20-28), sotto la freccetta della selezione (righe 18-20).
+        // Con la mossa armata la barra resta al suo livello (si paga al colpo) e lampeggia,
+        // alternando il colore della mossa (bianca per STRAIGHT SHOT, gialla per RISING STRIKE) e
+        // il grigio scuro della fase spenta con il ritmo del bonus armato
         if n.super_moves {
             let p = &game.params;
             let flash = (game.tick / 16).is_multiple_of(2);
-            let (bw, bh) = (44.0 * u, 6.0 * u);
+            let (bw, bh, by) = ((p.super_meter_max as f32 + 2.0) * u, 5.0 * u, 22.0 * u);
             for (side, pl) in n.players.iter().enumerate() {
-                let (cx, cy) = reserve_slot(w, u, size, side, 2);
-                let x = if side == 0 {
-                    cx + size / 2.0 + 6.0 * u
-                } else {
-                    cx - size / 2.0 - 6.0 * u - bw
-                };
+                let x = if side == 0 { 6.0 * u } else { w - 6.0 * u - bw };
                 let ready = pl.special_ready(p) && !game.serving();
+                let armed = (!pl.special_idle()).then_some(if !lit {
+                    dim
+                } else if pl.straight > 0 {
+                    white
+                } else {
+                    accent
+                });
                 draw_meter(
-                    (x, cy - bh / 2.0, bw, bh),
+                    (x, by, bw, bh),
                     u,
                     pl.meter as f32,
                     p.super_meter_max as f32,
                     p.super_cost as f32,
                     side == 1,
-                    (ready, ready && flash),
+                    (ready, ready && flash, armed),
+                    (2.0 * u, 2.0 * u),
                     (white, gray, accent),
                 );
             }
@@ -1938,16 +1872,13 @@ impl NextFx {
         if game.next.as_ref().is_some_and(|n| n.super_moves) {
             let p = &game.params;
             let font = &app.assets.font_text;
-            let dim = Color {
-                a: 0.45,
-                ..App::color(app.cfg.colors.lgray)
-            };
-            // sotto le riserve; con i punteggi dritti (che stanno proprio lì, a 42 righe su 480) sotto
-            // di loro, così il titolo non li copre
+            // sotto le riserve e la barra delle mosse (le sue tacche arrivano alla riga 28): la scritta
+            // comincia 3 pixel arcade più in basso; con i punteggi dritti (che stanno proprio lì, a 42
+            // righe su 480) sotto di loro, così il titolo non li copre
             let y = if app.cfg.game.scores_upright {
                 42.0 * h / 480.0 + 50.0 * s
             } else {
-                to_f32(p.capsule_margin_top) + 16.0 * s
+                to_f32(p.capsule_margin_top) + 12.0 * u
             };
             let size = r.text_1x();
             for (side, label) in self.special_label.iter().enumerate() {
@@ -1955,12 +1886,8 @@ impl NextFx {
                 let cx = if side == 0 { w / 4.0 } else { 3.0 * w / 4.0 };
                 let title = special_title(l.special, l.level);
                 let th = r.text_height(&title, font, size);
-                // lettere (dall'inchiostro), contate dal lato del giocatore
-                let mut letters: Vec<(f32, f32)> = r.ink_boxes(&title, font, size).into_iter().flatten().collect();
-                if side == 1 {
-                    letters.reverse();
-                }
-                let n_letters = letters.len();
+                // lettere (dall'inchiostro)
+                let letters: Vec<(f32, f32)> = r.ink_boxes(&title, font, size).into_iter().flatten().collect();
                 // trattini sotto le lettere: due righe con la MAX
                 let dash_y = y + th / 2.0 + 3.0 * u;
                 let dash = |(x0, x1): (f32, f32), color: Color| {
@@ -1968,27 +1895,6 @@ impl NextFx {
                         draw_rectangle(cx + x0, dash_y + row as f32 * 4.0 * u, x1 - x0, 2.0 * u, color);
                     }
                 };
-                if !l.hit {
-                    // armata: i trattini si disegnano dal lato del giocatore (l'ultimo bianco), poi si
-                    // accendono man mano che la palla arriva verso di lui: quando c'è il colpo
-                    let shown = ((l.t / SPECIAL_DASH_STEP) as usize + 1).min(n_letters);
-                    let lit = if shown == n_letters {
-                        (approach(game, side) * n_letters as f32) as usize
-                    } else {
-                        0
-                    };
-                    for (j, &letter) in letters.iter().take(shown).enumerate() {
-                        let color = if j + 1 == shown && shown < n_letters {
-                            white
-                        } else if j < lit {
-                            accent
-                        } else {
-                            dim
-                        };
-                        dash(letter, color);
-                    }
-                    continue;
-                }
                 // colpo: si accende, nell'ultima parte lampeggia
                 if l.t >= SPECIAL_BLINK && (l.t * 7.5) as i64 % 2 == 1 {
                     continue;

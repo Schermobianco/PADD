@@ -3669,7 +3669,7 @@ impl Play {
         n.players[0].reserve = [Some(Bonus::Smash), Some(Bonus::Curve), None];
         n.players[1].reserve = [Some(Bonus::Slow), None, None];
         n.players[0].meter = p.super_cost + p.super_cost / 4;
-        n.players[1].meter = p.super_cost / 4;
+        n.players[1].meter = p.super_cost + p.super_cost / 4;
         n.players[1].straight = 1;
         n.special_flight = Some(Special::Straight);
         n.special_level = 2;
@@ -3683,7 +3683,7 @@ impl Play {
         self.game.paddles[0].y = b.y;
         self.game.score = [6, 5];
         if let Some(fx) = &mut self.fx {
-            fx.show_special(0, Special::Straight, 2, true);
+            fx.show_special(0, Special::Straight, 2);
             // il giro delle schermate scatta dopo 30 frame (0,5 s): lì il colpo è a 0,1 s
             fx.show_kick(0, Special::Straight, 2, 0.1 - 0.5);
         }
@@ -3796,13 +3796,15 @@ impl Play {
         self.game_over = Some(app.attract.game_over_seconds() - FLASH_TIME - seconds);
     }
 
-    /// Per la verifica automatica: P1 ha armato una MAX STRAIGHT SHOT e la palla gli arriva contro,
-    /// a metà strada; la scritta del bonus di P2 si sta accendendo.
+    /// Per la verifica automatica: P1 ha armato una MAX STRAIGHT SHOT (barra che lampeggia, nessuna
+    /// scritta) e la palla gli arriva contro, a metà strada; la scritta del bonus di P2 si sta
+    /// accendendo.
     pub fn fill_super_armed(&mut self) {
         let p = self.game.params.clone();
         self.game.set_super_moves(true);
         let Some(n) = &mut self.game.next else { return };
         n.spawn_timer = u32::MAX;
+        n.players[0].meter = p.super_meter_max;
         n.players[0].straight = 2;
         n.players[1].meter = p.super_cost / 2;
         self.game.serve_timer = 0;
@@ -3813,7 +3815,6 @@ impl Play {
         b.vy = 0;
         self.game.score = [3, 4];
         if let Some(fx) = &mut self.fx {
-            fx.show_special(0, Special::Straight, 2, false);
             fx.show_label_at("P2 SMASH!", 0.12 - 0.5);
         }
     }

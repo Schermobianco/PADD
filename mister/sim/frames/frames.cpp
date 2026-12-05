@@ -37,6 +37,10 @@
 // la palla, le barre si riempiono ogni secondo, il giocatore fa la mezzaluna + A (STRAIGHT SHOT) e,
 // con la palla in arrivo, avanti-giù-giù/avanti + A (RISING STRIKE, armata per il colpo, che
 // s'impenna oltre i 7/8 del campo): salva sup_*.ppm e stampa le mosse.
+// Argomento "armed": come "supers", ma prima della mossa il bonus armato del giocatore tiene a turno
+// i tre posti della riserva e lampeggia (arm_s<posto>_*.ppm), poi la CPU guida un tiro con STEER
+// (arm_steer_*.ppm); la barra della mossa armata, senza scritta, è nei sup_q*.ppm (STRAIGHT SHOT) e
+// sup_r*.ppm (RISING STRIKE); la scritta della mossa al colpo nei sup_hit*.ppm (anche in "supers").
 // Argomento "howto": la schermata HOW TO PLAY delle mosse speciali da subito (niente attract né
 // scelte), un giro dell'animazione col joystick, uno con lo spinner e un pezzo col paddle (a ogni cambio
 // un frame fuori dalla schermata, così l'animazione riparte): howto_joy_*, howto_spin_* e
@@ -195,12 +199,20 @@ static void set_score(Vpong_top___024root* r, int side, int v) {
     w = side ? (w & 0xFFFF) | uint32_t(v) << 16 : (w & 0xFFFF0000u) | uint32_t(v);
 }
 
-// bonus armato di un lato (codice a 4 bit, 8 = nessuno)
+// bonus armato di un lato (codice a 4 bit, 8 = nessuno) e posto che tiene nella riserva a schermo
+// (NextPlayer::armed_slot, bit 30-31 della parola): senza posto quello dopo i bonus della riserva, come
+// se fosse stato attivato l'ultimo (con la riserva piena il terzo bonus non si vede)
 static int armed(Vpong_top___024root* r, int side) { return (word(r, W_PLAYER0 + side) >> 16) & 15; }
-static void set_armed(Vpong_top___024root* r, int side, int code) {
-    patch(r, PATCH_ARMED, side, code);
+static void set_armed(Vpong_top___024root* r, int side, int code, int slot = -1) {
     uint32_t& w = word(r, W_PLAYER0 + side);
-    w = (w & ~0xF0000u) | uint32_t(code) << 16;
+    if (slot < 0) {
+        slot = 0;
+        for (int k = 0; k < 3; k++) slot += ((w >> (4 * k)) & 8) == 0;
+        slot = std::min(slot, 2);
+    }
+    if (code >= 8) slot = 0;
+    patch(r, PATCH_ARMED, side, uint32_t(code | slot << 4));
+    w = (w & ~0xC00F0000u) | uint32_t(code) << 16 | uint32_t(slot) << 30;
 }
 
 // barra delle mosse speciali
@@ -289,7 +301,9 @@ int main(int argc, char** argv) {
     // "laser": come "challenge", ma la prima partita ha il conto alla rovescia (campo al laser, laser_*.ppm)
     const bool laser_test = arg == "laser";
     const bool ch_test = arg == "challenge" || anim_test || laser_test;
-    const bool sup_test = arg == "supers";
+    // "armed": come "supers", con il bonus armato nella riserva e STEER alla CPU (vedi il blocco arm_shot)
+    const bool armed_test = arg == "armed";
+    const bool sup_test = arg == "supers" || armed_test;
     const bool howto_test = arg == "howto";
     const bool chal_test = arg == "challenger";
     const bool bul_test = arg == "bullet";
@@ -818,7 +832,7 @@ int main(int argc, char** argv) {
                 steers++;
                 steer_frames = 0;
             }
-            prev_steer = steer;
+            if (!armed_test) prev_steer = steer;   // in "armed" lo aggiorna il suo blocco, più avanti
             const bool steer_shot = steer_test && steer && steers <= 2 && steer_frames++ % 4 == 0;
             if (steer_test && steers >= 2 && !steer) break;
             // "ghost": GHOST alla CPU, SLOW al giocatore (coda degli effetti); con GHOST in volo, nel frame
@@ -1177,8 +1191,11 @@ int main(int argc, char** argv) {
                         set_meter(r, 0, 64);
                         set_meter(r, 1, 64);
                     }
-                    // mezzaluna + A: giù, giù-avanti, avanti, avanti + A
-                    if (qcf_at < 0 && t >= 120 && int32_t(r->pong_top__DOT__ball_vx) > 0) qcf_at = frames;
+                    // mezzaluna + A: giù, giù-avanti, avanti, avanti + A ("armed": dopo la guida della CPU)
+                    const bool steered = steers >= 1 && !((r->pong_top__DOT__next_flags >> 5) & 1);
+                    if (qcf_at < 0 && t >= 120 && int32_t(r->pong_top__DOT__ball_vx) > 0 &&
+                        (!armed_test || steered || t > 1500))
+                        qcf_at = frames;
                     if (qcf_at >= 0) {
                         const int q = frames - qcf_at;
                         if (q < 3) sup_joy = 0x04;
@@ -1208,13 +1225,65 @@ int main(int argc, char** argv) {
                         sup_name = "sup_r" + std::to_string(frames - dp_at);
                     }
                     if (t % 40 == 0) { sup_shot = true; sup_name = "sup_t" + std::to_string(t); }
-                    // la scritta di una mossa appena cominciata: armata (i trattini) o il colpo
+                    // la scritta di una mossa, che c'è solo al colpo (la mossa armata non scrive niente):
+                    // stampa quando comincia e la salva al frame 8, gialla (sup_hit<mossa>_<frame>)
                     const int lm = r->pong_top__DOT__label_move, lk = r->pong_top__DOT__label_kind;
                     if (lm && r->pong_top__DOT__label_frames && r->pong_top__DOT__label_age == 0)
-                        std::printf("frame %d: mossa %d (%s), barre %d %d\n", frames, lm, lk == 2 ? "colpo" : "armata",
-                                    meter(r, 0), meter(r, 1));
+                        std::printf("frame %d: mossa %d (%s), barre %d %d\n", frames, lm,
+                                    lk == 2 ? "colpo" : "tipo inatteso", meter(r, 0), meter(r, 1));
+                    if (lm && lk == 2 && r->pong_top__DOT__label_frames && r->pong_top__DOT__label_age == 8) {
+                        sup_shot = true;
+                        sup_name = "sup_hit" + std::to_string(lm) + "_" + std::to_string(frames);
+                    }
                     if (dp_at >= 0 && frames > dp_at + 400) break;
                 }
+            }
+            // "armed": nei frame 10-99 della partita la riserva del giocatore (a sinistra) ha CURVE e SUPER
+            // e il bonus armato SMASH, riscritti a ogni frame, con il posto a schermo dello SMASH 0, 1 e 2
+            // (30 frame ciascuno; selezionato il SUPER, il CURVE, il SUPER: il segno deve essere nel posto
+            // 2, 0, 1): arm_s<posto>_<frame della partita> ogni 2 frame a metà di ogni posto (il lampeggio
+            // cambia ogni 4). Al frame 100 riserva vuota e niente armato. Dal frame 100 la CPU riceve STEER
+            // armato a ogni palla verso di sé finché non guida un tiro (arm_steer_<frame della guida>, ogni
+            // 4 frame); finita la guida (o dal frame 1500) il giocatore fa le mosse di "supers" (sup_q*: la
+            // barra bianca lampeggia con STRAIGHT SHOT armato, sup_r*: gialla con RISING STRIKE; sup_hit*: la
+            // scritta al colpo). Finisce 60 frame dopo RISING STRIKE armata.
+            bool arm_shot = false;
+            std::string arm_name;
+            if (armed_test && r->pong_top__DOT__mode == 5 && game_at >= 0) {
+                const int t = frames - game_at;
+                uint32_t& w0 = word(r, W_PLAYER0);
+                if (t >= 10 && t < 100) {
+                    const int slot = (t - 10) / 30, sel = slot == 1 ? 0 : 1;
+                    const int res[3] = {3, 5, 8};   // CURVE, SUPER, posto vuoto
+                    for (int k = 0; k < 3; k++) patch(r, PATCH_RESERVE, k, res[k]);
+                    patch(r, PATCH_SELECTED, 0, sel);
+                    // parola del giocatore: riserva e selezionato (restano animazione e pausa)
+                    w0 = (w0 & 0x3FF0C000u) | 3u | 5u << 4 | 8u << 8 | uint32_t(sel) << 12;
+                    set_armed(r, 0, 1, slot);   // SMASH
+                    if ((t - 10) % 30 >= 10 && (t - 10) % 30 < 20 && t % 2 == 0) {
+                        arm_shot = true;
+                        arm_name = "arm_s" + std::to_string(slot) + "_" + std::to_string(t);
+                    }
+                }
+                if (t == 100) {
+                    for (int k = 0; k < 3; k++) patch(r, PATCH_RESERVE, k, 8);
+                    patch(r, PATCH_SELECTED, 0, 0);
+                    w0 = (w0 & 0x3FF0C000u) | 0x888u;
+                    set_armed(r, 0, 8);
+                }
+                const int steer = (r->pong_top__DOT__next_flags >> 5) & 1;
+                if (t >= 100 && steers == 0 && armed(r, 1) == 8 && int32_t(r->pong_top__DOT__ball_vx) > 0 && !steer)
+                    set_armed(r, 1, 6);
+                if (steer && !prev_steer) {
+                    steers++;
+                    steer_frames = 0;
+                }
+                prev_steer = steer;
+                if (steer && steers == 1 && steer_frames++ % 4 == 0) {
+                    arm_shot = true;
+                    arm_name = "arm_steer_" + std::to_string(steer_frames - 1);
+                }
+                if (dp_at >= 0 && frames > dp_at + 60) break;
             }
             // "howto": HOW TO PLAY dal frame 2; i giri dell'animazione durano 145 frame col joystick e 132
             // con la manopola (moves_ui.rs a 60 Hz)
@@ -1975,9 +2044,11 @@ int main(int argc, char** argv) {
                 }
             }
             if (wanted.count(frames) || chal_shot || end_shot || warp_shot || steer_shot || ghost_shot || pick_shot || kpick_shot || kgame_shot || ch_shot ||
-                sup_shot || bul_shot || ht_shot || egg_shot || tr_shot || w_shot || jb_shot || ds_shot) {
+                sup_shot || bul_shot || ht_shot || egg_shot || tr_shot || w_shot || jb_shot || ds_shot || arm_shot) {
                 char name[64];
-                if (ds_shot)
+                if (arm_shot)
+                    std::snprintf(name, sizeof name, "%s.ppm", arm_name.c_str());
+                else if (ds_shot)
                     std::snprintf(name, sizeof name, "%s.ppm", ds_name.c_str());
                 else if (jb_shot)
                     std::snprintf(name, sizeof name, "%s.ppm", jb_name.c_str());

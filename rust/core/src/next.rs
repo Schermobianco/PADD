@@ -2,7 +2,8 @@
 //!
 //! Dalla mezzeria partono capsule verso i giocatori; chi ne tocca una con la
 //! racchetta mette il bonus nella sua riserva (3 posti), poi lo sceglie
-//! (`PlayerInput::select`) e lo attiva (`PlayerInput::activate`). Le capsule
+//! (`PlayerInput::select`) e lo attiva (`PlayerInput::activate`). Un bonus armato tiene il suo
+//! posto nella riserva finché non è usato (`NextPlayer::full`, `NextPlayer::shown_reserve`). Le capsule
 //! che arrivano a un giocatore contengono uno dei 3 bonus che ha scelto prima
 //! della partita, oppure, raramente, il SUPER o il BULLET (vedi `Params::super_cut`).
 //!
@@ -238,8 +239,9 @@ impl SuperAnim {
 /// non si attivano bonus. Così mossa e bonus non si sommano mai sullo stesso colpo e non
 /// servono regole di precedenza (i tipi di racchetta invece restano: vedi `next_on_hit`).
 ///
-/// La mossa spende tutti i settori pieni della barra (`super_cost` ciascuno, al massimo
-/// `MAX_SPECIAL_LEVEL`) e ha il livello di quanti ne ha spesi: col livello 2 è più forte.
+/// La mossa si arma con il livello dei settori pieni della barra (`super_cost` ciascuno, al massimo
+/// `MAX_SPECIAL_LEVEL`) e li spende quando il tiro parte (`next_on_hit`): col livello 2 è più
+/// forte. Se viene annullata prima del colpo (punto subito o mosse spente) la barra resta.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Special {
@@ -284,8 +286,13 @@ pub struct NextPlayer {
     /// bonus raccolti, sempre nei primi posti
     pub reserve: [Option<Bonus>; RESERVE_SLOTS],
     pub selected: u8,
-    /// bonus attivato che aspetta il prossimo colpo (o, per TELEPORT, la palla in arrivo)
+    /// bonus attivato che aspetta il prossimo colpo (o, per TELEPORT, la palla in arrivo). Tiene
+    /// il suo posto nella riserva finché non è usato: intanto la riserva ha un posto in meno
+    /// (`full`) e a schermo resta lì, lampeggiando (`shown_reserve`)
     pub armed: Option<Bonus>,
+    /// posto (0-2) che il bonus armato aveva nella riserva quando è stato attivato (l'indice di
+    /// `take_selected`), per il disegno. Vale solo con `armed`; senza è 0
+    pub armed_slot: u8,
     pub super_anim: SuperAnim,
     /// tick prima di poter attivare un altro bonus
     pub cooldown: u32,
@@ -320,6 +327,7 @@ impl NextPlayer {
             reserve: [None; RESERVE_SLOTS],
             selected: 0,
             armed: None,
+            armed_slot: 0,
             super_anim: SuperAnim::Spin,
             cooldown: 0,
             kind: None,
@@ -376,8 +384,38 @@ impl NextPlayer {
         self.reserve.iter().filter(|b| b.is_some()).count()
     }
 
+    /// Riserva piena: i bonus in riserva più quello armato, che tiene il suo posto finché non è
+    /// usato. Con la riserva piena le capsule passano oltre (quelle prese dal BLASTER si
+    /// distruggono). In partita la somma non supera mai `RESERVE_SLOTS` (l'attivazione sposta un
+    /// bonus dalla riserva ad `armed`); `>=` vale anche per le prove che scrivono lo stato a mano.
     pub fn full(&self) -> bool {
-        self.count() == RESERVE_SLOTS
+        self.count() + self.armed.is_some() as usize >= RESERVE_SLOTS
+    }
+
+    /// Posto a schermo del bonus `j` della riserva (indice del core): i posti da `armed_slot` in
+    /// poi scalano di uno per lasciare il suo al bonus armato. Fuori dai 3 posti solo con uno
+    /// stato scritto a mano (bonus armato più tre in riserva).
+    pub fn shown_slot(&self, j: usize) -> usize {
+        if self.armed.is_some() && j >= self.armed_slot as usize { j + 1 } else { j }
+    }
+
+    /// La riserva come si vede a schermo, posto per posto: il bonus armato nel posto che aveva
+    /// (`armed_slot`), gli altri nell'ordine della riserva nei posti rimasti. Esempio: riserva
+    /// A B C, si attiva B: il core ha A C e B armato nel posto 1, a schermo A, B armato, C; al
+    /// colpo A, C e un posto vuoto.
+    pub fn shown_reserve(&self) -> [ReserveSlot; RESERVE_SLOTS] {
+        let mut out = [ReserveSlot::Empty; RESERVE_SLOTS];
+        for (j, b) in self.reserve.iter().enumerate() {
+            if let Some(b) = *b
+                && let Some(slot) = out.get_mut(self.shown_slot(j))
+            {
+                *slot = ReserveSlot::Held(b, j as u8);
+            }
+        }
+        if let Some(b) = self.armed {
+            out[(self.armed_slot as usize).min(RESERVE_SLOTS - 1)] = ReserveSlot::Armed(b);
+        }
+        out
     }
 
     /// Bonus selezionato nella riserva (quello che `activate` userebbe), se c'è.
@@ -411,8 +449,9 @@ impl NextPlayer {
         }
     }
 
-    /// Toglie dalla riserva il bonus selezionato, compattando gli altri.
-    fn take_selected(&mut self) -> Option<Bonus> {
+    /// Toglie dalla riserva il bonus selezionato, compattando gli altri. Restituisce anche il
+    /// posto che aveva (per `armed_slot`).
+    fn take_selected(&mut self) -> Option<(u8, Bonus)> {
         let n = self.count();
         if n == 0 {
             return None;
@@ -425,8 +464,31 @@ impl NextPlayer {
         if self.selected as usize >= n - 1 {
             self.selected = self.selected.saturating_sub(1);
         }
-        bonus
+        bonus.map(|b| (i as u8, b))
     }
+
+    /// Arma `bonus`, che tiene il posto `slot` della riserva fino al colpo.
+    fn arm(&mut self, bonus: Bonus, slot: u8) {
+        self.armed = Some(bonus);
+        self.armed_slot = slot;
+    }
+
+    /// Toglie il bonus armato (al colpo): il suo posto torna libero.
+    fn disarm(&mut self) -> Option<Bonus> {
+        self.armed_slot = 0;
+        self.armed.take()
+    }
+}
+
+/// Un posto della riserva come si vede a schermo (`NextPlayer::shown_reserve`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReserveSlot {
+    Empty,
+    /// bonus in riserva con il suo indice nel core (`reserve[i]`): il segno della selezione va
+    /// sul posto il cui indice è `selected`
+    Held(Bonus, u8),
+    /// bonus armato, che lampeggia finché non è usato
+    Armed(Bonus),
 }
 
 /// Stato della modalità NEXT dentro `Match::next`.
@@ -856,8 +918,8 @@ impl Match {
     }
 
     /// Accende o spegne le mosse speciali della partita (opzione del menu e dell'OSD). Fuori da
-    /// NEXT non fa nulla. Va scelta prima di iniziare; spegnendole a partita in corso le mosse in
-    /// corso finiscono (altrimenti bloccherebbero i bonus) e le barre restano dove sono.
+    /// NEXT non fa nulla. Va scelta prima di iniziare; spegnendole a partita in corso le mosse
+    /// armate si annullano senza spendere la barra (altrimenti bloccherebbero i bonus).
     pub fn set_super_moves(&mut self, on: bool) {
         if let Some(n) = self.next.as_mut() {
             n.super_moves = on;
@@ -972,7 +1034,7 @@ impl Match {
         if bullet_on && pl.selected_bonus() == Some(Bonus::Bullet) {
             return;
         }
-        let Some(bonus) = pl.take_selected() else {
+        let Some((slot, bonus)) = pl.take_selected() else {
             // ARCADE: con la riserva vuota, doppio clic su USE chiama subito una capsula verso di
             // sé (se non ne sta già arrivando una)
             if pl.kind == Some(PaddleKind::Arcade) {
@@ -1007,15 +1069,17 @@ impl Match {
             }
             Bonus::Super => {
                 pl.super_anim = SuperAnim::ALL[rng.below(3) as usize];
-                pl.armed = Some(bonus);
+                pl.arm(bonus, slot);
             }
             // armato; se la palla è già nella sua metà campo e va verso di lui scatta da questo tick:
-            // rallenta già le racchette, che si muovono subito dopo
+            // rallenta già le racchette, che si muovono subito dopo. Come SLOW lascia libero il
+            // suo posto nella riserva
             Bonus::Bullet => {
                 n.bullet = Some(side);
                 n.bullet_trigger(ball, p);
             }
-            _ => pl.armed = Some(bonus),
+            // gli altri restano armati fino al colpo, nel posto che avevano (`armed_slot`)
+            _ => pl.arm(bonus, slot),
         }
     }
 
@@ -1051,8 +1115,9 @@ impl Match {
         }
     }
 
-    /// Mossa speciale di un giocatore, dopo il movimento delle racchette: si spendono tutti i
-    /// settori pieni della barra e la mossa si arma, di quel livello, per il prossimo colpo.
+    /// Mossa speciale di un giocatore, dopo il movimento delle racchette: la mossa si arma per il
+    /// prossimo colpo con il livello dei settori pieni della barra. La barra resta invariata finché
+    /// il tiro non parte (`next_on_hit`).
     fn next_special(&mut self, side: Side, special: Special, events: &mut Events) {
         let Match { next, params: p, .. } = self;
         let Some(n) = next.as_mut() else { return };
@@ -1061,7 +1126,6 @@ impl Match {
             return;
         }
         let level = pl.special_level(p);
-        pl.meter -= level * p.super_cost;
         match special {
             Special::Straight => {
                 pl.straight = level;
@@ -1164,7 +1228,8 @@ impl Match {
             let side = c.toward();
             let pl = &mut n.players[side as usize];
             let pad = &paddles[side as usize];
-            // con la riserva piena la capsula passa oltre; nel tick dello scatto tocca tutto il tratto
+            // con la riserva piena (il bonus armato conta: `full`) la capsula passa oltre; nel tick
+            // dello scatto tocca tutto il tratto
             if (touches(c, pad, half) || (pl.dashed && in_dash_span(c, pad, half) && touches_y(c, pad, half)))
                 && !pl.full()
             {
@@ -1271,7 +1336,8 @@ impl Match {
             }
             _ => {}
         }
-        match pl.armed.take() {
+        // il bonus armato parte con il colpo e il suo posto nella riserva torna libero
+        match pl.disarm() {
             Some(Bonus::Smash) => {
                 // schiacciata: veloce e angolata verso il lato lontano dalla racchetta avversaria
                 b.boost = p.smash_mul;
@@ -1296,10 +1362,15 @@ impl Match {
         if !n.super_moves {
             return;
         }
-        // mosse speciali: ogni colpo carica la barra (di più lo scatto); poi, se c'è, il tiro della
-        // mossa. Un bonus armato non c'è mai insieme alla mossa (vedi `Special`); gli effetti dei
-        // tipi di racchetta sì: la mossa sceglie l'angolo (TWIST non conta) e STRAIGHT SHOT
+        // mosse speciali: se una mossa è armata si paga ora (`level * super_cost`, il livello
+        // deciso all'armamento) prima del guadagno del colpo (di più lo scatto), poi parte il tiro
+        // della mossa. Un bonus armato non c'è mai insieme alla mossa (vedi `Special`); gli effetti
+        // dei tipi di racchetta sì: la mossa sceglie l'angolo (TWIST non conta) e STRAIGHT SHOT
         // moltiplica il boost che il colpo ha già (HAMMER, RUSH, scatto)
+        let armed_level = if pl.straight > 0 { pl.straight } else { pl.rise };
+        if armed_level > 0 {
+            pl.meter = pl.meter.saturating_sub(armed_level * p.super_cost);
+        }
         pl.gain(if dash { p.super_gain_dash } else { p.super_gain_hit }, p);
         if pl.straight > 0 {
             // orizzontale e più veloce (`super_straight_shift` al livello 2, di default il doppio;
@@ -1339,9 +1410,8 @@ impl Match {
     }
 
     /// Dopo un punto gli effetti sulla palla e il BULLET in corso finiscono; i bonus armati (anche
-    /// il BULLET non ancora scattato) restano. Le
-    /// mosse speciali in corso finiscono e chi ha subito il punto (l'avversario di `scorer`) carica
-    /// la barra.
+    /// il BULLET non ancora scattato) restano. Le mosse speciali armate si annullano senza spendere
+    /// la barra e chi ha subito il punto (l'avversario di `scorer`) carica la barra.
     pub(crate) fn next_on_point(&mut self, scorer: Side) {
         if let Some(n) = self.next.as_mut() {
             n.clear_shot();

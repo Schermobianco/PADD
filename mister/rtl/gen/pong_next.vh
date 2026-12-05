@@ -82,39 +82,6 @@ function icon_lit(input [2:0] bonus, input [9:0] dx, input [9:0] dy);
     end
 endfunction
 
-// segni 9x9 della mossa armata: riga `row` del segno della mossa `m` (0 STRAIGHT SHOT,
-// 1 RISING STRIKE; bit 8 = colonna di sinistra, per il giocatore di sinistra)
-function [8:0] special_row(input m, input [3:0] row);
-    case ({m, row})
-        {1'd0, 4'd0}: special_row = 9'b000010000;
-        {1'd0, 4'd1}: special_row = 9'b000001000;
-        {1'd0, 4'd2}: special_row = 9'b000000100;
-        {1'd0, 4'd3}: special_row = 9'b000000010;
-        {1'd0, 4'd4}: special_row = 9'b101111111;
-        {1'd0, 4'd5}: special_row = 9'b000000010;
-        {1'd0, 4'd6}: special_row = 9'b000000100;
-        {1'd0, 4'd7}: special_row = 9'b000001000;
-        {1'd0, 4'd8}: special_row = 9'b000010000;
-        {1'd1, 4'd0}: special_row = 9'b000111111;
-        {1'd1, 4'd1}: special_row = 9'b000000011;
-        {1'd1, 4'd2}: special_row = 9'b000000101;
-        {1'd1, 4'd3}: special_row = 9'b000001001;
-        {1'd1, 4'd4}: special_row = 9'b000010001;
-        {1'd1, 4'd5}: special_row = 9'b000100000;
-        {1'd1, 4'd6}: special_row = 9'b001000000;
-        {1'd1, 4'd7}: special_row = 9'b010000000;
-        {1'd1, 4'd8}: special_row = 9'b100000000;
-        default: special_row = 9'd0;
-    endcase
-endfunction
-function special_lit(input m, input [9:0] dx, input [9:0] dy);
-    reg [8:0] r;
-    begin
-        r = special_row(m, dy[3:0]);
-        special_lit = (dx < 9 && dy < 9) ? r[8 - dx] : 1'b0;
-    end
-endfunction
-
 function signed [9:0] sin_q8(input [5:0] i);
     case (i)
         6'd0: sin_q8 = 0;

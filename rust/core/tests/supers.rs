@@ -136,24 +136,71 @@ fn a_move_needs_the_cost_and_spends_it() {
     let pl = &m.next.as_ref().unwrap().players[0];
     assert_eq!((pl.meter, pl.straight, pl.rise), (cost - 1, 0, 0));
     assert_eq!(m.paddles[0].y, y);
-    // con un settore pieno parte al livello 1 e lo spende
+    // con un settore pieno si arma al livello 1 senza toccare la barra (si paga al colpo)
     set_meter(&mut m, Side::Left, cost + 3);
     assert!(special(&mut m, Side::Left, Special::Straight).has(Event::Straight));
-    assert_eq!(meter(&m, Side::Left), 3);
+    assert_eq!(meter(&m, Side::Left), cost + 3);
     assert_eq!(m.next.as_ref().unwrap().players[0].straight, 1);
-    // con due settori pieni li spende tutti e due: livello 2
+    // con due settori pieni si arma al livello 2, ancora con la barra intatta
     let mut m = make(true);
     m.ball.vx = fixed::int(1);
     set_meter(&mut m, Side::Left, 2 * cost + 1);
-    assert!(special(&mut m, Side::Left, Special::Straight).has(Event::Straight));
-    assert_eq!(meter(&m, Side::Left), 1);
-    assert_eq!(m.next.as_ref().unwrap().players[0].straight, 2);
+    assert!(special(&mut m, Side::Left, Special::Rise).has(Event::Rise));
+    assert_eq!(meter(&m, Side::Left), 2 * cost + 1);
+    assert_eq!(m.next.as_ref().unwrap().players[0].rise, 2);
     // non durante l'attesa della battuta
     let mut m = make(true);
     set_meter(&mut m, Side::Left, cost);
     m.serve_timer = 10;
     assert!(!special(&mut m, Side::Left, Special::Straight).has(Event::Straight));
     assert_eq!(meter(&m, Side::Left), cost);
+}
+
+#[test]
+fn meter_is_paid_at_the_hit_before_the_hit_gain() {
+    // livello 1 con avanzo: la barra resta intatta all'armamento e al colpo paga `cost` prima del guadagno
+    let mut m = make(true);
+    let p = m.params.clone();
+    set_meter(&mut m, Side::Left, p.super_cost + 3);
+    aim_at_paddle(&mut m, Side::Left);
+    assert!(special(&mut m, Side::Left, Special::Straight).has(Event::Straight));
+    assert_eq!(meter(&m, Side::Left), p.super_cost + 3, "invariata all'armamento");
+    assert!(until_hit(&mut m).has(Event::SpecialHit));
+    assert_eq!(meter(&m, Side::Left), 3 + p.super_gain_hit, "pagata al colpo prima del guadagno");
+
+    // livello 2 a barra piena (super_meter_max): il guadagno del colpo resta (non tagliato dal tetto)
+    let mut m = make(true);
+    let p = m.params.clone();
+    set_meter(&mut m, Side::Left, p.super_meter_max);
+    aim_at_paddle(&mut m, Side::Left);
+    assert!(special(&mut m, Side::Left, Special::Rise).has(Event::Rise));
+    assert_eq!(meter(&m, Side::Left), p.super_meter_max, "resta piena finché non colpisce");
+    assert!(until_hit(&mut m).has(Event::SpecialHit));
+    assert_eq!(
+        meter(&m, Side::Left),
+        p.super_meter_max - 2 * p.super_cost + p.super_gain_hit,
+        "spesi due settori prima del guadagno del colpo"
+    );
+
+    // anche con lo scatto che intercetta la palla (guadagno super_gain_dash)
+    let mut m = make(true);
+    let p = m.params.clone();
+    set_meter(&mut m, Side::Right, p.super_meter_max);
+    let pad = &m.paddles[1];
+    m.ball.y = pad.y;
+    m.ball.x = pad.left() - fixed::int(40);
+    m.ball.vx = fixed::int(1);
+    assert!(special(&mut m, Side::Right, Special::Straight).has(Event::Straight));
+    assert_eq!(meter(&m, Side::Right), p.super_meter_max);
+    let mut dash = Input::default();
+    dash.players[1].forward = true;
+    let e = m.step(&dash);
+    assert!(e.has(Event::Boost) && e.has(Event::SpecialHit));
+    assert_eq!(
+        meter(&m, Side::Right),
+        p.super_meter_max - 2 * p.super_cost + p.super_gain_dash,
+        "pagata prima del guadagno dello scatto"
+    );
 }
 
 /// STRAIGHT SHOT armato con `moves` settori e colpito.
@@ -228,14 +275,26 @@ fn moves_leave_at_least_their_minimum_speed() {
 }
 
 #[test]
-fn straight_shot_is_lost_at_a_point() {
+fn straight_shot_is_lost_at_a_point_without_spending_the_meter() {
+    // chi subisce il punto perde la mossa armata, tiene la barra e riceve il guadagno del punto
     let mut m = make(true);
-    fill(&mut m, Side::Left, 1);
+    let p = m.params.clone();
+    set_meter(&mut m, Side::Left, p.super_cost + 5);
+    set_meter(&mut m, Side::Right, p.super_cost + 7);
     m.ball.vx = fixed::int(1);
     assert!(special(&mut m, Side::Left, Special::Straight).has(Event::Straight));
+    assert!(special(&mut m, Side::Right, Special::Rise).has(Event::Rise));
     concede_left(&mut m);
     while !m.step(&Input::default()).has(Event::Score) {}
-    assert_eq!(m.next.as_ref().unwrap().players[0].straight, 0);
+    let n = m.next.as_ref().unwrap();
+    assert_eq!(n.players[0].straight, 0);
+    assert_eq!(n.players[1].rise, 0);
+    assert_eq!(
+        n.players[0].meter,
+        (p.super_cost + 5 + p.super_gain_conceded).min(p.super_meter_max),
+        "chi subisce il punto non paga la mossa annullata e carica comunque"
+    );
+    assert_eq!(n.players[1].meter, p.super_cost + 7, "chi segna tiene la barra intatta");
 }
 
 /// Arma RISING STRIKE con `moves` settori e la colpisce: la palla parte verso destra.
@@ -340,12 +399,14 @@ fn with_the_option_off_moves_do_nothing() {
         assert!(!e.has(Event::Straight) && !e.has(Event::Rise));
     }
     assert_eq!(meter(&m, Side::Left), 64);
-    // spente a partita in corso: la mossa armata finisce e non blocca i bonus
+    // spente a partita in corso: la mossa armata finisce, non blocca i bonus e la barra resta
     let mut m = make(true);
+    let cost = m.params.super_cost;
     m.ball.vx = fixed::int(1);
     fill(&mut m, Side::Left, 1);
     assert!(special(&mut m, Side::Left, Special::Straight).has(Event::Straight));
     m.set_super_moves(false);
+    assert_eq!(meter(&m, Side::Left), cost, "barra intatta spegnendo le mosse");
     m.next.as_mut().unwrap().players[0].reserve = [Some(Bonus::Smash), None, None];
     let mut activate = Input::default();
     activate.players[0].activate = true;

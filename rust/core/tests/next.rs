@@ -733,3 +733,200 @@ fn cpu_arcade_calls_a_capsule_with_a_double_click_when_empty() {
     });
     assert!(calls >= 2, "capsule chiamate dalla CPU ARCADE in un minuto: {calls}");
 }
+
+// --------------------------------------------------- bonus armato che tiene il suo posto
+
+use paddws_core::ReserveSlot::{Armed, Empty, Held};
+
+/// Riserva SMASH CURVE GHOST del giocatore sinistro, senza capsule casuali e fuori dalla battuta:
+/// attiva il bonus del posto `slot`.
+fn activate_from_full_reserve(slot: u8) -> Match {
+    let mut m = make();
+    m.serve_timer = 0;
+    m.ball.vx = fixed::int(1); // la palla va dall'altra parte
+    let n = m.next.as_mut().unwrap();
+    n.spawn_timer = u32::MAX;
+    n.players[0].reserve = [Some(Bonus::Smash), Some(Bonus::Curve), Some(Bonus::Ghost)];
+    n.players[0].selected = slot;
+    assert!(press(&mut m, Side::Left, false, true).contains(&Event::Activate));
+    m
+}
+
+#[test]
+fn armed_bonus_keeps_its_place_in_the_reserve() {
+    // riserva A B C, si attiva B: il core ha A C e B armato nel posto 1; a schermo A, B, C
+    let m = activate_from_full_reserve(1);
+    let pl = &m.next.as_ref().unwrap().players[0];
+    assert_eq!(pl.armed, Some(Bonus::Curve));
+    assert_eq!(pl.armed_slot, 1);
+    assert_eq!(pl.reserve, [Some(Bonus::Smash), Some(Bonus::Ghost), None]);
+    assert_eq!(pl.count(), 2);
+    assert!(pl.full(), "due in riserva e uno armato: piena");
+    assert_eq!(pl.shown_reserve(), [Held(Bonus::Smash, 0), Armed(Bonus::Curve), Held(Bonus::Ghost, 1)]);
+}
+
+#[test]
+fn armed_slot_is_the_place_the_bonus_had() {
+    // (posto attivato, bonus armato, riserva come si vede, selezionato dopo l'attivazione)
+    let cases = [
+        (0, Bonus::Smash, [Armed(Bonus::Smash), Held(Bonus::Curve, 0), Held(Bonus::Ghost, 1)], 0),
+        (1, Bonus::Curve, [Held(Bonus::Smash, 0), Armed(Bonus::Curve), Held(Bonus::Ghost, 1)], 1),
+        (2, Bonus::Ghost, [Held(Bonus::Smash, 0), Held(Bonus::Curve, 1), Armed(Bonus::Ghost)], 1),
+    ];
+    for (slot, bonus, shown, selected) in cases {
+        let m = activate_from_full_reserve(slot);
+        let pl = &m.next.as_ref().unwrap().players[0];
+        assert_eq!((pl.armed, pl.armed_slot), (Some(bonus), slot), "posto {slot}");
+        assert_eq!(pl.shown_reserve(), shown, "posto {slot}");
+        // la selezione non cambia rispetto a oggi; il suo segno va sul posto a schermo del
+        // bonus selezionato (j < armed_slot: j, altrimenti j + 1)
+        assert_eq!(pl.selected, selected, "posto {slot}");
+        let at = pl.shown_slot(pl.selected as usize);
+        assert_eq!(at, if pl.selected < slot { pl.selected as usize } else { pl.selected as usize + 1 });
+        assert_eq!(pl.shown_reserve()[at], Held(pl.selected_bonus().unwrap(), pl.selected), "posto {slot}");
+    }
+}
+
+#[test]
+fn shown_reserve_without_armed_bonus_is_the_reserve() {
+    let mut m = make();
+    let pl = &mut m.next.as_mut().unwrap().players[1];
+    assert_eq!(pl.shown_reserve(), [Empty; 3]);
+    pl.reserve = [Some(Bonus::Slow), Some(Bonus::Ghost), None];
+    assert_eq!(pl.shown_reserve(), [Held(Bonus::Slow, 0), Held(Bonus::Ghost, 1), Empty]);
+    assert_eq!(pl.shown_slot(1), 1);
+    assert!(!pl.full());
+}
+
+/// Capsula verso il giocatore sinistro, a 40 pixel dalla racchetta: true se la prende (nessun
+/// colpo intanto: la palla va dall'altra parte e il bonus armato resta).
+fn capsule_reaches_left(m: &mut Match, bonus: Bonus) -> bool {
+    let pad = &m.paddles[0];
+    let n = m.next.as_mut().unwrap();
+    n.capsules[0] = Some(Capsule {
+        x: pad.x + fixed::int(40),
+        y: pad.y,
+        vx: -m.params.capsule_speed,
+        vy: 0,
+        bonus,
+    });
+    let mut collected = false;
+    for _ in 0..TICK_HZ * 2 {
+        collected |= m.step(&Input::default()).has(Event::Collect);
+        if m.next.as_ref().unwrap().capsules[0].is_none() {
+            break;
+        }
+    }
+    assert!(m.next.as_ref().unwrap().capsules[0].is_none(), "capsula ancora in volo");
+    collected
+}
+
+#[test]
+fn capsule_passes_with_two_in_reserve_and_one_armed() {
+    let mut m = activate_from_full_reserve(1);
+    m.next.as_mut().unwrap().players[0].cooldown = 0;
+    assert!(!capsule_reaches_left(&mut m, Bonus::Teleport), "presa con la riserva piena");
+    let pl = &m.next.as_ref().unwrap().players[0];
+    assert_eq!(pl.armed, Some(Bonus::Curve));
+    assert_eq!(pl.reserve, [Some(Bonus::Smash), Some(Bonus::Ghost), None]);
+}
+
+#[test]
+fn capsule_is_collected_with_one_in_reserve_and_one_armed() {
+    let mut m = make();
+    m.serve_timer = 0;
+    m.ball.vx = fixed::int(1);
+    let n = m.next.as_mut().unwrap();
+    n.spawn_timer = u32::MAX;
+    n.players[0].reserve = [Some(Bonus::Smash), Some(Bonus::Curve), None];
+    assert!(press(&mut m, Side::Left, false, true).contains(&Event::Activate));
+    assert!(!m.next.as_ref().unwrap().players[0].full());
+    assert!(capsule_reaches_left(&mut m, Bonus::Teleport));
+    let pl = &m.next.as_ref().unwrap().players[0];
+    assert_eq!(pl.reserve, [Some(Bonus::Curve), Some(Bonus::Teleport), None]);
+    assert!(pl.full());
+    // SMASH armato nel posto 0, la capsula nuova in fondo
+    assert_eq!(pl.shown_reserve(), [Armed(Bonus::Smash), Held(Bonus::Curve, 0), Held(Bonus::Teleport, 1)]);
+}
+
+#[test]
+fn blaster_shot_destroys_the_capsule_with_two_in_reserve_and_one_armed() {
+    let mut m = make_kinds([Some(PaddleKind::Blaster), None]);
+    m.serve_timer = 0;
+    let n = m.next.as_mut().unwrap();
+    n.spawn_timer = u32::MAX;
+    n.players[0].reserve = [Some(Bonus::Smash), Some(Bonus::Curve), Some(Bonus::Steer)];
+    assert!(press(&mut m, Side::Left, false, true).contains(&Event::Activate));
+    let y = m.paddles[0].y;
+    m.next.as_mut().unwrap().capsules[0] = Some(Capsule {
+        x: m.params.width / 2,
+        y,
+        vx: m.params.capsule_speed,
+        vy: 0,
+        bonus: Bonus::Ghost,
+    });
+    m.ball.vx = -fixed::int(1);
+    m.ball.x = m.params.width - fixed::int(100);
+    let mut input = Input::default();
+    input.players[0].fire = true;
+    assert!(m.step(&input).has(Event::Fire));
+    assert!(idle(&mut m, TICK_HZ).contains(&Event::Collect));
+    let n = m.next.as_ref().unwrap();
+    assert!(n.capsules[0].is_none(), "distrutta");
+    assert_eq!(n.players[0].reserve, [Some(Bonus::Curve), Some(Bonus::Steer), None]);
+    assert_eq!(n.players[0].armed, Some(Bonus::Smash));
+}
+
+#[test]
+fn after_the_hit_the_place_is_free_and_the_reserve_compact() {
+    let mut m = activate_from_full_reserve(1);
+    aim_at_paddle(&mut m, Side::Left);
+    let mut hit = false;
+    for _ in 0..TICK_HZ * 2 {
+        if m.step(&Input::default()).has(Event::Hit) {
+            hit = true;
+            break;
+        }
+    }
+    assert!(hit);
+    let pl = &m.next.as_ref().unwrap().players[0];
+    assert_eq!((pl.armed, pl.armed_slot), (None, 0));
+    assert_eq!(pl.reserve, [Some(Bonus::Smash), Some(Bonus::Ghost), None]);
+    assert!(!pl.full());
+    assert_eq!(pl.shown_reserve(), [Held(Bonus::Smash, 0), Held(Bonus::Ghost, 1), Empty]);
+}
+
+#[test]
+fn a_point_keeps_the_armed_bonus_in_its_place() {
+    let mut m = activate_from_full_reserve(2);
+    // la palla va a fare punto a destra
+    m.ball.x = m.params.width - fixed::int(10);
+    m.ball.y = m.paddles[1].y + m.paddles[1].height;
+    let mut scored = false;
+    for _ in 0..TICK_HZ * 4 {
+        if m.step(&Input::default()).has(Event::Score) {
+            scored = true;
+            break;
+        }
+    }
+    assert!(scored);
+    let pl = &m.next.as_ref().unwrap().players[0];
+    assert_eq!((pl.armed, pl.armed_slot), (Some(Bonus::Ghost), 2));
+    assert!(pl.full());
+}
+
+#[test]
+fn slow_and_bullet_leave_their_place_free() {
+    for bonus in [Bonus::Slow, Bonus::Bullet] {
+        let mut m = make();
+        m.serve_timer = 0;
+        m.next.as_mut().unwrap().players[0].reserve = [Some(Bonus::Smash), Some(bonus), Some(Bonus::Curve)];
+        m.next.as_mut().unwrap().players[0].selected = 1;
+        assert!(press(&mut m, Side::Left, false, true).contains(&Event::Activate), "{bonus:?}");
+        let pl = &m.next.as_ref().unwrap().players[0];
+        assert_eq!((pl.armed, pl.armed_slot), (None, 0), "{bonus:?}");
+        assert_eq!(pl.reserve, [Some(Bonus::Smash), Some(Bonus::Curve), None], "{bonus:?}");
+        assert!(!pl.full(), "{bonus:?}");
+        assert_eq!(pl.shown_reserve(), [Held(Bonus::Smash, 0), Held(Bonus::Curve, 1), Empty], "{bonus:?}");
+    }
+}

@@ -88,7 +88,11 @@ fn patch(m: &mut Match, field: u32, value: u32) {
     let Some(n) = m.next.as_mut() else { return };
     let pl = &mut n.players[i & 1];
     match field & 0xFF {
-        PATCH_ARMED => pl.armed = bonus(value),
+        PATCH_ARMED => {
+            // bit 0-3 il bonus, 4-5 il posto che tiene nella riserva a schermo
+            pl.armed = bonus(value & 15);
+            pl.armed_slot = if pl.armed.is_some() { ((value >> 4) & 3).min(2) as u8 } else { 0 };
+        }
         PATCH_RESERVE => n.players[(i / 3) & 1].reserve[i % 3] = bonus(value),
         PATCH_SELECTED => pl.selected = value as u8,
         PATCH_COOLDOWN => pl.cooldown = value,

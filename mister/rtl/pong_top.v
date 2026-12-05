@@ -1195,7 +1195,9 @@ end
 // ------------------------------------------------------------------- bonus
 
 // parole dei giocatori della logica: riserva nei bit 0-11 (codici a 4 bit, 8 = vuoto), selezionato
-// 12-13, animazione del SUPER 14-15, armato 16-19 (8 = nessuno), pausa 20-31
+// 12-13, animazione del SUPER 14-15, armato 16-19 (8 = nessuno), pausa 20-29, posto del bonus armato
+// nella riserva a schermo 30-31 (lo usa next_render). L'attivazione toglie il bonus dalla riserva anche
+// se resta armato nel suo posto: il conteggio qui sotto cala come prima
 function [1:0] reserve_count(input [31:0] pw);
     reserve_count = {1'b0, !pw[3]} + {1'b0, !pw[7]} + {1'b0, !pw[11]};
 endfunction
@@ -1690,14 +1692,11 @@ wire [1:0] pad_gray = {nxt && player1[19:16] != 4'd8 && armed_blink,
                        nxt && player0[19:16] != 4'd8 && armed_blink} | bul_cold;
 
 // scritta "P1 SMASH!" per 1,2 s quando un giocatore attiva un bonus (si accende come un televisore,
-// LK_BONUS di next_render); con le mosse speciali, quando la mossa parte, i trattini sotto "P1
-// STRAIGHT SHOT!" finché resta armata (LK_ARMED), e al colpo la scritta per 1 s (LK_HIT), con "MAX"
-// davanti al livello 2 (come special_title di next_ui.rs). La mossa partita nel frame è quella
-// pagata: la barra è scesa di almeno mezza mossa (spende uno o due settori, 32 o 64; nel frame
-// cresce al più di 12), e la mossa e il livello sono quelli che il giocatore ha armato adesso. Se la
-// mossa armata sparisce senza colpo (un punto) i trattini se ne vanno; se la scritta di un bonus li
-// copre, finita lei tornano. Quando RISING STRIKE s'impenna (bit 14 di super0 che torna a zero con
-// la mossa ancora in volo) next_render mostra un quadrato nel punto per 12 frame.
+// LK_BONUS di next_render); con le mosse speciali la scritta "P1 STRAIGHT SHOT!" solo al colpo, per
+// 1 s (LK_HIT), con "MAX" davanti al livello 2 (come special_title di next_ui.rs): la mossa armata non
+// scrive niente (la sua barra lampeggia, in next_render). Quando RISING STRIKE s'impenna (bit 14 di
+// super0 che torna a zero con la mossa ancora in volo) next_render mostra un quadrato nel punto per
+// 12 frame.
 reg [1:0] prev_count [0:1];
 reg       label_player = 1'b0;
 reg [2:0] label_bonus = 3'd0;
@@ -1708,35 +1707,28 @@ function bullet_new(input who);
 endfunction
 reg [1:0] label_move = 2'd0;               // 0 bonus, 1 STRAIGHT SHOT, 2 RISING STRIKE
 reg       label_max = 1'b0;                // mossa di livello 2: "MAX" davanti al nome
-reg [6:0] label_frames = 7'd0;             // frame rimasti (con LK_ARMED resta a 1 finché c'è la mossa)
-localparam [1:0] LK_BONUS = 2'd0, LK_ARMED = 2'd1, LK_HIT = 2'd2;
+reg [6:0] label_frames = 7'd0;             // frame rimasti
+// tipi della scritta come in next_render (il valore 1, la mossa armata, non c'è più)
+localparam [1:0] LK_BONUS = 2'd0, LK_HIT = 2'd2;
 reg [1:0] label_kind = 2'd0;
 reg [6:0] label_age = 7'd0;                // frame dall'inizio della scritta, fermi a 127
-// livelli armati dei due giocatori (STRAIGHT SHOT nei bit 0-1, RISING STRIKE nei bit 2-3)
-wire [3:0] armed0 = super0[11:8], armed1 = super1[11:8];
-reg [7:0] prev_meter [0:1];
 reg       prev_rise = 1'b0;                // RISING STRIKE in volo, impennata da arrivare
 reg [3:0] rise_frames = 4'd0;              // quadrato dove s'è impennata
-wire [1:0] paid = {super1[7:0] + (P_SUPER_COST >>> 1) <= prev_meter[1], super0[7:0] + (P_SUPER_COST >>> 1) <= prev_meter[0]};
 always @(posedge clk) begin
     if (match_reset) begin
         label_frames <= 7'd0;
         prev_count[0] <= 2'd0;
         prev_count[1] <= 2'd0;
-        prev_meter[0] <= 8'd0;
-        prev_meter[1] <= 8'd0;
         prev_bullet <= 1'b0;
         prev_rise <= 1'b0;
         rise_frames <= 4'd0;
     end else begin
-        if (frame_start && label_frames != 7'd0 && label_kind != LK_ARMED) label_frames <= label_frames - 7'd1;
+        if (frame_start && label_frames != 7'd0) label_frames <= label_frames - 7'd1;
         if (frame_start && label_age != 7'd127) label_age <= label_age + 7'd1;
         if (frame_start && rise_frames != 4'd0) rise_frames <= rise_frames - 4'd1;
         if (sound_trigger) begin
             prev_count[0] <= reserve_count(player0);
             prev_count[1] <= reserve_count(player1);
-            prev_meter[0] <= super0[7:0];
-            prev_meter[1] <= super1[7:0];
             prev_bullet <= next_flags[11];
             prev_rise <= super0[14];
             if (sup && prev_rise && !super0[14] && next_flags[10:9] == 2'd2) rise_frames <= 4'd12;
@@ -1748,14 +1740,6 @@ always @(posedge clk) begin
                 label_kind <= LK_HIT;
                 label_age <= 7'd0;
                 label_frames <= 7'd60;
-            end else if (sup && (sound_events[10] || sound_events[11]) && paid != 2'b00) begin
-                // livelli armati: STRAIGHT SHOT nei bit 8-9, RISING STRIKE nei bit 10-11 (2 = MAX)
-                label_player <= !paid[0];
-                label_move <= ((paid[0] ? super0[9:8] : super1[9:8]) != 2'd0) ? 2'd1 : 2'd2;
-                label_max <= paid[0] ? (super0[9] || super0[11]) : (super1[9] || super1[11]);
-                label_kind <= LK_ARMED;
-                label_age <= 7'd0;
-                label_frames <= 7'd1;
             end else if (nxt && sound_events[5]) begin
                 label_move <= 2'd0;
                 label_player <= reserve_count(player0) < prev_count[0] ? 1'b0 : 1'b1;
@@ -1767,17 +1751,6 @@ always @(posedge clk) begin
                 label_kind <= LK_BONUS;
                 label_age <= 7'd0;
                 label_frames <= 7'd72;
-            end else if (label_kind == LK_ARMED && label_frames != 7'd0 && (label_player ? armed1 : armed0) == 4'd0) begin
-                // la mossa armata non c'è più senza il colpo: via i trattini
-                label_frames <= 7'd0;
-            end else if (sup && label_frames == 7'd0 && (armed0 != 4'd0 || armed1 != 4'd0)) begin
-                // finita un'altra scritta, tornano i trattini di una mossa ancora armata, già disegnati
-                label_player <= armed0 == 4'd0;
-                label_move <= ((armed0 != 4'd0 ? armed0[1:0] : armed1[1:0]) != 2'd0) ? 2'd1 : 2'd2;
-                label_max <= armed0 != 4'd0 ? (armed0[1] || armed0[3]) : (armed1[1] || armed1[3]);
-                label_kind <= LK_ARMED;
-                label_age <= 7'd127;
-                label_frames <= 7'd1;
             end
         end
     end
@@ -2198,7 +2171,7 @@ wire signed [31:0] draw1_motion = tp_hold[1] ? 32'sd0 : pad1_motion;
 next_render next_draw (
     .clk(clk), .snapshot(snapshot),
     .hc({1'b0, game_hc}), .vc({1'b0, vc}),
-    .nxt(nxt && (mode == M_GAME || mode == M_GAME_OVER || mode == M_DEMO)),
+    .nxt(nxt && (mode == M_GAME || mode == M_GAME_OVER || mode == M_DEMO)), .upright(upright),
     .ball_x(ball_x), .ball_y(ball_y), .ball_r(ball_r), .ball_boost(ball_boost), .ball_vx(ball_vx),
     .kick0({kick_max[0], kick_rise[0], kick_t[0]}), .kick1({kick_max[1], kick_rise[1], kick_t[1]}),
     .pad0_x(show0_x), .pad0_y(pad0_y), .pad1_x(show1_x), .pad1_y(pad1_y),
@@ -2440,8 +2413,9 @@ wire [4:0]  st_base = over_closes ? st_over : 5'd16;
 wire [4:0]  st_fade = bul_on ? {1'b0, st_base[4:1]} : st_base;
 wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && vc >= 9'd4 && hc >= 9'd3 &&
                        (hc[0] ^ vc[0]) && ghost_q != 9'd0;
-// il colore dell'oggetto scurito (circa 0,38): 3 bit per canale per 14
-wire [7:0]  ghost_r = ghost_q[8:6] * 8'd14, ghost_g = ghost_q[5:3] * 8'd14, ghost_b = ghost_q[2:0] * 8'd14;
+// il colore dell'oggetto scurito (circa 0,11, più tenue del PC: sul MiSTer il riflesso a 0,38 e a
+// 0,22 era troppo evidente): 3 bit per canale per 4
+wire [7:0]  ghost_r = {3'd0, ghost_q[8:6], 2'd0}, ghost_g = {3'd0, ghost_q[5:3], 2'd0}, ghost_b = {3'd0, ghost_q[2:0], 2'd0};
 wire [23:0] ghost_rgb = {ghost_r, ghost_g, ghost_b};
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
