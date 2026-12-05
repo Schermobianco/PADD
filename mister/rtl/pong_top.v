@@ -2413,10 +2413,20 @@ wire [4:0]  st_base = over_closes ? st_over : 5'd16;
 wire [4:0]  st_fade = bul_on ? {1'b0, st_base[4:1]} : st_base;
 wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && vc >= 9'd4 && hc >= 9'd3 &&
                        (hc[0] ^ vc[0]) && ghost_q != 9'd0;
-// il colore dell'oggetto scurito (circa 0,11, più tenue del PC: sul MiSTer il riflesso a 0,38 e a
-// 0,22 era troppo evidente): 3 bit per canale per 4
-wire [7:0]  ghost_r = {3'd0, ghost_q[8:6], 2'd0}, ghost_g = {3'd0, ghost_q[5:3], 2'd0}, ghost_b = {3'd0, ghost_q[2:0], 2'd0};
-wire [23:0] ghost_rgb = {ghost_r, ghost_g, ghost_b};
+// il riflesso si somma a quello che c'è sotto il vetro (tribune, sfondo dell'avversario o campo nero):
+// il colore dell'oggetto a circa 0,11 (3 bit per canale per 4), con saturazione. Non lo copre come sul
+// PC: sopra lo sfondo i pixel scuri del riflesso facevano buchi ben visibili, tanto più quanto era
+// scuro
+wire [23:0] glass_under = st_px ? st_rgb : bg_show ? bg_rgb : game_rgb;
+function [7:0] glass_add(input [7:0] under, input [2:0] obj);
+    reg [8:0] s;
+    begin
+        s = {1'b0, under} + {4'd0, obj, 2'd0};
+        glass_add = s[8] ? 8'hFF : s[7:0];
+    end
+endfunction
+wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_q[8:6]), glass_add(glass_under[15:8], ghost_q[5:3]),
+                         glass_add(glass_under[7:0], ghost_q[2:0])};
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
 // lo sfondo fuori dalla partita: nel JUKEBOX, nella storia dell'attract e nella scheda dell'avversario

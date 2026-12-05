@@ -599,8 +599,8 @@ impl Renderer {
 
     /// Inizia il riflesso degli oggetti nel vetro (le tribune, `stands`): quello che si disegna da qui
     /// a `end_ghost` finisce sul campo spostato di `offset` (unità del campo, verso destra e in
-    /// basso), in colori più scuri e a retino a scacchi di pixel arcade, senza trasparenze (come
-    /// sul Neo Geo). Fuori dalla sfocatura del bullet time. Restituisce false (e non cambia niente)
+    /// basso), sommato tenue a quello che c'è sotto, a retino a scacchi di pixel arcade (come sul
+    /// Neo Geo). Fuori dalla sfocatura del bullet time. Restituisce false (e non cambia niente)
     /// se il materiale non c'è.
     pub fn begin_ghost(&self, offset: Vec2) -> bool {
         let Some(ghost) = &self.ghost else { return false };
@@ -1217,8 +1217,10 @@ fn pass(material: &Material, src: &RenderTarget, dst: &RenderTarget, size: Vec2)
 
 // ------------------------------------------------------------ riflesso nel vetro
 
-/// Riflesso degli oggetti nel vetro, senza trasparenze: i pixel arcade (lato `Cell` pixel del
-/// bersaglio) a scacchi, nel colore dell'oggetto scurito; il resto non si disegna.
+/// Riflesso degli oggetti nel vetro: i pixel arcade (lato `Cell` pixel del bersaglio) a scacchi
+/// sommano a quello che c'è sotto (sfondo, tribune o campo nero) circa 0,11 del colore dell'oggetto
+/// (miscela additiva in `ghost_material`); il resto non si disegna. Coprire lo sfondo con il colore
+/// scurito faceva buchi scuri ben visibili.
 const GHOST_FRAGMENT: &str = r#"#version 100
 precision mediump float;
 varying lowp vec4 color;
@@ -1229,7 +1231,7 @@ void main() {
     vec4 c = color * texture2D(Texture, uv);
     vec2 p = floor(gl_FragCoord.xy / Cell);
     if (c.a < 0.5 || mod(p.x + p.y, 2.0) < 1.0) discard;
-    gl_FragColor = vec4(c.rgb * 0.38, 1.0);
+    gl_FragColor = vec4(c.rgb * 0.11, 1.0);
 }
 "#;
 
@@ -1242,6 +1244,11 @@ fn ghost_material() -> Option<Material> {
         },
         MaterialParams {
             uniforms: vec![UniformDesc::new("Cell", UniformType::Float1)],
+            // il riflesso si somma a quello che c'è già sotto
+            pipeline_params: PipelineParams {
+                color_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
+                ..Default::default()
+            },
             ..Default::default()
         },
     );
