@@ -304,7 +304,13 @@ end
 
 wire [17:0] faudio;
 wire signed [15:0] scope_v1, scope_v2, scope_v3;
-assign scope = {scope_v3, scope_v2, scope_v1};
+// PaddWS: con DUAL il filtro serve a turno i due chip e scrive le uscite degli oscilloscopi anche nel
+// passaggio del secondo (state 8-15), che le teneva per più di metà del microsecondo: chi le
+// campionava a fase fissa (sid_scope) poteva vedere solo il secondo chip, muto nel JUKEBOX. Si
+// prendono a state 8, subito dopo il passaggio del primo chip (scritte alla fine di state 7).
+reg [47:0] scope_l = 48'd0;
+always @(posedge clk) if (state == 4'd8) scope_l <= {scope_v3, scope_v2, scope_v1};
+assign scope = scope_l;
 
 sid_filter sid_filter
 (

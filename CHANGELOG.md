@@ -234,6 +234,9 @@ crea il commit e il tag `vX.Y.Z`.
   salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
+- MiSTer: nel **JUKEBOX** gli oscilloscopi delle tre voci restavano piatti (dalla 4.8.0-beta.1, con il
+  secondo SID): il filtro, che serve a turno i due chip, riscriveva le onde anche nel passaggio del
+  secondo, muto nel JUKEBOX, e l'oscilloscopio vedeva solo quelle. Ora prende quelle del primo.
 - C64: nella **scelta del personaggio** girando il paddle le immagini si rovinavano: la riga si
   calcolava con tabelle che in quella schermata sono coperte dal disegno, e il cursore usciva dalle
   righe valide. Ora per cambiare riga bisogna anche passare il confine di un margine, così il paddle
