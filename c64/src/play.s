@@ -18,6 +18,7 @@ ST_BOOT    = 0
 ST_PREP    = 1                  ; preparazione del titolo (a schermo spento)
 ST_STORY   = 2                  ; la storia: introduzione nell'attract, scheda, finali (story.s)
 ST_TITLE   = 3
+ST_GOTITLE = 4                  ; (con gli sfondi: go_title che aspetta il titolo, bg.s)
 ST_MENU    = 5
 ST_COUNT   = 6
 ST_PLAY    = 7
@@ -32,6 +33,8 @@ ST_CHALLENGER = 15              ; nuovo sfidante: HERE COMES A NEW CHALLENGER!
 ST_ENDING  = 16                 ; finale di CHALLENGE (ending.s)
 ST_WARNING = 17                 ; allarme prima di OMEGA (challenge.s)
 ST_JUKEBOX = 18                 ; JUKEBOX (jukebox.s)
+ST_MENUGO  = 19                 ; verso il menu dopo un frame a schermo spento (menu_later)
+.assert (MODE_BITMAP & MODE_HOWTO & 1) = 1 .and (MODE_TEXT | MODE_OFF) & 1 = 0, error, "menu_later: le bitmap dispari"
 
 EV_COIN = $10                   ; effetto del gettone nel player del SID
 
@@ -149,6 +152,7 @@ irq_plain:                      ; il frame, come sempre
     bne :+
     inc frame_count+1
 :   jmp irq_ack
+irq_pack = * - 2                ; (operando: con lo sfondo su PAL bg_fr, bgeng.s, che guarda la catena delle fasce)
 .ifndef FRAMETEST
 .segment "STKCODE"
 .endif
@@ -504,6 +508,9 @@ irq_ack:
     sta opt_asound
     sta opt_border
     sta opt_laser               ; campo al laser acceso, come su PC e MiSTer
+.ifdef BACKDROPS
+    sta opt_bg                  ; sfondi animati accesi (bg.s)
+.endif
     sta cfg_super               ; mosse speciali sempre accese (NEXT e CHALLENGE)
     lda #2                      ; all'accensione NEXT in CHALLENGE, come su PC e MiSTer
     sta opt_mode
@@ -542,6 +549,7 @@ loop:
     beq loop
     lda #0
     sta frame_flag
+bg_p_frame:                     ; (con lo sfondo jsr bg_run, bgeng.s)
     jsr frame
 .ifdef FRAMETEST
     jsr ft_check
@@ -672,7 +680,7 @@ scenes:
     .word boot_scene - 1, prep_scene - 1, story_scene - 1, title_scene - 1, go_title - 1
     .word menu_scene - 1, count_scene - 1, play_scene - 1, ov_scene - 1, pick_scene - 1
     .word intro_scene - 1, cl_scene - 1, cl_scene - 1, initials_scene - 1, scores_scene - 1
-    .word challenger_scene - 1, end_scene - 1, warn_scene - 1, jb_scene - 1
+    .word challenger_scene - 1, end_scene - 1, warn_scene - 1, jb_scene - 1, enter_menu - 1
 
 ; Un frame: registri ombra nel VIC (vblank), comandi, musica, scena, poi sprite e riserve. Il banco
 ; di prova (paddws-c64 frames) lo chiama per misurare i cicli di un frame intero. Prosegue in
@@ -706,6 +714,10 @@ EARLY_LATE = 300 / TV_LCYC
     ; la musica a un'ora fissa del raster, subito dopo i registri, in ogni scena: un passo per
     ; frame, mai rimandato né perso (a fine frame, nei frame pesanti, slittava)
     jsr frame_music
+.ifdef BACKDROPS
+bg_p_copy:                      ; (con lo sfondo jsr bg_rcopy, bgeng.s: i registri ombra appena
+    bit bg_p_copy               ; scritti nel VIC, che le fasce rimettono agli sprite del gioco)
+.endif
 .ifdef NTSC
     ; i lavori rimasti dal frame prima, solo se questo frame parte in orario: dopo uno sforamento
     ; (il frame prima finito dopo l'interrupt) un altro tick pesante più il lavoro rimasto
@@ -738,6 +750,18 @@ skip:
 .ifdef NTSC
     bit tv_late                 ; partito in ritardo: i colpi restano dove sono per un frame
     bmi :+
+.ifdef BACKDROPS
+    ; con lo sfondo acceso, dopo un passo pesante della musica o warp_early, i colpi aspettano un
+    ; frame (tv_late = $80 così anche LaserCheck sa che next_shots è stato rimandato)
+    lda bg_on
+    beq @shots_go
+    lda #(TV_BUDGET - (13600)) / TV_LCYC
+    jsr frame_after
+    bcc @shots_go
+    ror tv_late                 ; (C = 1 -> bit 7 = 1)
+    bmi :+
+@shots_go:
+.endif
 .endif
     jsr next_shots              ; NEXT: colpi del BLASTER (caratteri), anche loro nel vblank
 .ifdef NTSC
@@ -810,6 +834,10 @@ hud:
     cmp #ST_PLAY
     bne tail
     jsr om_tick
+.ifdef BACKDROPS
+bg_lcall:
+    jsr bg_load                 ; sfondi (bg.s): l'avvio dopo GO (bit senza lo sfondo, begin_match)
+.endif
 tail:
     jmp trail_end               ; NEXT: la coda della palla, se il frame ha ancora tempo
 other:
@@ -1026,7 +1054,7 @@ start:
 go:
     lda #EV_HIT
     jsr sid_fx
-    jsr enter_menu
+    jsr menu_later
     sec
     rts
 no:
@@ -1068,6 +1096,12 @@ done:
 ; Titolo: dall'auto-test, e anche dopo la classifica, il GAME OVER e il menu. Prima si prepara a
 ; schermo spento (strisce, logo), poi il titolo con la pallina (e NEXT, in NEXT).
 .proc go_title
+.ifdef BACKDROPS
+    jsr bg_title                ; il titolo sotto l'I/O, se lo sfondo l'ha coperto (bg.s): può
+    bcc :+                      ; volerci qualche frame (ST_GOTITLE)
+    rts
+:
+.endif
     jsr title_prep_enter
     lda #ST_PREP
     sta state
@@ -1118,9 +1152,14 @@ MI_LASER    = 10                ; campo al laser (opt_laser)
 MI_VOLUME   = 11                ; volume del SID (opt_volume, sid_volume)
 MI_ASOUND   = 12
 MI_BACK     = 13                ; di nuovo la pagina principale
+.ifdef BACKDROPS
+MI_BG       = 14                ; sfondi animati (opt_bg, bg.s), in GRAPHICS dopo il laser
+MI_COUNT    = 15
+.else
 MI_COUNT    = 14
+.endif
 MENU_ITEMS  = 8                 ; voci della pagina principale (9 con il JUKEBOX sbloccato: menu_n)
-SUB_ITEMS   = 3                 ; voci di GRAPHICS e AUDIO
+SUB_ITEMS   = 3                 ; voci di GRAPHICS e AUDIO (campo orizzontale: GRAPHICS ne ha 4)
 MENU_ROW0   = 4                 ; prima voce, una ogni 2 righe (fino alla 20)
 MENU_COL    = 8
 MENU_VCOL   = 25
@@ -1142,11 +1181,32 @@ M2_RUN    = $E000
 .assert __MENUCODE_LOAD__ = MENU_IMG .and __MENUCODE_RUN__ = MENU_RUN .and __MENUCODE_SIZE__ <= $400, lderror, "menu fuori posto o oltre il secondo schermo"
 .assert __MENUDATA_RUN__ = M2_RUN .and __MENUDATA_SIZE__ <= $400, lderror, "testi del menu fuori posto o oltre 4 pagine"
 .assert (MENU_IMG + $0400 - $0800 - 1) / $4000 = (MENU_IMG - $0800) / $4000, error, "menu su due banchi"
+; Verso il menu da una scena (gettone e Start nell'attract, RUN/STOP nel JUKEBOX e nella scelta di
+; NEXT). Dalla bitmap (MODE_BITMAP, MODE_HOWTO) prima un frame a schermo spento: le copie di
+; enter_menu vanno sui colori ($C400) e sulla bitmap ($E000) ancora a schermo. Il frame dopo
+; enter_menu (ST_MENUGO), con MODE_OFF già nel VIC (apply_shadows).
+.proc menu_later
+    lda sh_mode
+    lsr a
+    bcc enter_menu
+    lda #MODE_OFF
+    sta sh_mode
+    lda #ST_MENUGO
+    sta state
+    rts
+.endproc
+
 .proc enter_menu
     bit $fffb                   ; il vettore dell'NMI nel player: una voce, da fermare
     bpl :+
     jsr VOICE_HUSH
-:   lda #MENU_SRC
+:
+.ifdef ROTATED
+    lda #$7f                    ; (campo girato: un NMI del CIA2 ancora acceso arriverebbe in
+    sta $dd0d                   ; ef_copy con il KERNAL acceso, cioè al suo gestore: il banco lo
+    lda $dd0d                   ; vede nella prova ui NTSC, anche in HEAD)
+.endif
+    lda #MENU_SRC
     sta ef_src+2
     lda #MENU_BANK
     ldx #4
@@ -1197,10 +1257,17 @@ M2_RUN    = $E000
 ; Voci della pagina con i valori; la selezionata in bianco, le altre in grigio. Con il JUKEBOX
 ; sbloccato una voce in più nella pagina principale (menu_n).
 .proc draw_menu
+.ifdef BACKDROPS
+    ldy menu_page               ; voci della pagina
+    ldx page_n,y
+    tya
+    bne :+
+.else
     ldx #SUB_ITEMS
     lda menu_page
     bne :+
     ldx #MENU_ITEMS
+.endif
     lda hi_juke
     bne :+
     inx
@@ -1307,6 +1374,12 @@ done:
     lda opt_asound
     jmp on_off
 .endproc
+.ifdef BACKDROPS
+.proc v_bg
+    lda opt_bg
+    jmp on_off
+.endproc
+.endif
 .proc v_laser
     lda opt_laser
 .endproc                        ; (prosegue in on_off)
@@ -1385,7 +1458,11 @@ done:
 ; torna alla principale dalle altre pagine, all'attract dalla principale. Joystick sulle due porte,
 ; cursori e RETURN.
 .proc menu_scene
-    lda #KEY_STOP
+    lda #0                      ; JUKEBOX scelto un frame fa (juke, sotto): ora, a schermo spento
+mn_juke = * - 1                 ; (la copia va a $C000, lo schermo del menu; MENUCODE si ricopia
+    beq :+                      ; a ogni entrata nel menu, quindi riparte da 0)
+    jmp enter_jukebox
+:   lda #KEY_STOP
     jsr key_pressed
     bcc :+
     lda menu_page
@@ -1472,7 +1549,10 @@ fire:
 play:
     jmp start_game
 juke:
-    jmp enter_jukebox
+    lda #MODE_OFF               ; prima un frame a schermo spento (sopra)
+    sta sh_mode
+    sta mn_juke
+    rts
 back:
     ; la pagina principale, sulla voce della pagina da cui si torna
     lda menu_page
@@ -1692,7 +1772,12 @@ toggle:
     lda (ptr),y
     eor #1
     sta (ptr),y
-    cpx #MI_ASOUND
+    cpx #MI_CONTROL             ; selezionando di nuovo PADDLE dal menu si riparte da zero la taratura
+    bne :+
+    lda ctl_paddle
+    beq :++
+    jmp pot_reset
+:   cpx #MI_ASOUND
     bne :+
     jmp attract_song            ; la musica si ferma (o riparte) subito
 :   rts
@@ -1709,6 +1794,16 @@ title_hi:   .byte >s_title, >s_graphics, >s_audio
 title_col:  .byte 16, 16, 17
 s_title:    .byte "PADD WS", 0
 ; voci delle pagine GRAPHICS e AUDIO (per riga), e dove comincia ciascuna
+.ifdef BACKDROPS
+sub_items:  .byte MI_BORDER, MI_LASER, MI_BG, MI_BACK, MI_VOLUME, MI_ASOUND, MI_BACK
+page_base:  .byte 0, SUB_ITEMS + 1
+page_n:     .byte MENU_ITEMS, SUB_ITEMS + 1, SUB_ITEMS   ; voci per pagina
+; voci a due valori (change_value): la voce e la sua variabile
+TOGGLES = 6
+toggle_item: .byte MI_CONTROL, MI_FREE, MI_ASOUND, MI_BORDER, MI_LASER, MI_BG
+toggle_lo:  .byte <ctl_paddle, <opt_free, <opt_asound, <opt_border, <opt_laser, <opt_bg
+toggle_hi:  .byte >ctl_paddle, >opt_free, >opt_asound, >opt_border, >opt_laser, >opt_bg
+.else
 sub_items:  .byte MI_BORDER, MI_LASER, MI_BACK, MI_VOLUME, MI_ASOUND, MI_BACK
 page_base:  .byte 0, SUB_ITEMS
 ; voci a due valori (change_value): la voce e la sua variabile
@@ -1716,15 +1811,22 @@ TOGGLES = 5
 toggle_item: .byte MI_CONTROL, MI_FREE, MI_ASOUND, MI_BORDER, MI_LASER
 toggle_lo:  .byte <ctl_paddle, <opt_free, <opt_asound, <opt_border, <opt_laser
 toggle_hi:  .byte >ctl_paddle, >opt_free, >opt_asound, >opt_border, >opt_laser
+.endif
 
 value_fn:   .word v_game - 1, v_players - 1, v_level - 1, v_control - 1, v_free - 1, v_none - 1
             .word v_none - 1, v_none - 1, v_none - 1, v_border - 1, v_laser - 1, v_volume - 1
             .word v_asound - 1, v_none - 1
+.ifdef BACKDROPS
+            .word v_bg - 1
+.endif
 .assert * - value_fn = 2 * MI_COUNT, error, "menu: un valore per voce"
 
 ; nomi delle voci (la riga di PLAYERS ha tre nomi: pl_row, dopo le voci)
 item_names: .word s_game, 0, s_level, s_control, s_free, s_graphics, s_audio, s_play, s_jukebox
             .word s_border, s_laser, s_volume, s_asound, s_back
+.ifdef BACKDROPS
+            .word s_bg
+.endif
             .word s_players, s_opponent, s_blank   ; riga di PLAYERS: PL_PLAYERS, PL_OPPONENT, PL_BLANK
 .assert * - item_names = 2 * (MI_COUNT + 3), error, "menu: un nome per voce"
 s_game:     .byte "GAME", 0
@@ -1738,6 +1840,9 @@ s_asound:   .byte "ATTRACT SOUND", 0
 s_volume:   .byte "VOLUME", 0
 s_border:   .byte "BORDER", 0
 s_laser:    .byte "LASER FIELD", 0
+.ifdef BACKDROPS
+s_bg:       .byte "BACKGROUND", 0
+.endif
 s_play:     .byte "PLAY", 0
 s_jukebox:  .byte "JUKEBOX", 0
 s_back:     .byte "BACK", 0
@@ -1903,6 +2008,15 @@ s_free:     .byte "FREE PLAY", 0   ; (anche nell'attract)
     sta cd_digit
     sta over_next
     sta fx_pend
+.ifdef BACKDROPS
+    sta BG_IMGP                 ; le immagini dello sfondo di nuovo prima di READY (bg.s)
+    sta BG_LDP                  ; e il blocco del motore tutto da copiare dopo GO
+    jsr bg_kind                 ; senza lo sfondo in questa partita, a fine frame solo om_tick
+    lda #$20                    ; (jsr)
+    bcc :+
+    lda #$2c                    ; (bit)
+:   sta scene_done::bg_lcall
+.endif
     lda #COUNT_FRAMES           ; (prima dello schermo: laser_hide)
     sta timer
     ; schermo della partita (già pulito se si arriva dalle scelte di NEXT)
@@ -1935,7 +2049,12 @@ CD_COL = 19
     beq :+                      ; pronte (pad_prep le copia dalla cartuccia: con la voce di READY
     lda pp_side                 ; non si può, e senza immagini le racchette non si vedono)
     cmp #2
+  .ifdef BACKDROPS
+    bcc cd_wait
+    jsr bg_ready                ; C = 1: pronti anche GO e le immagini dello sfondo (bg.s)
+  .endif
     bcs :+
+cd_wait:
     rts
 :
 .endif

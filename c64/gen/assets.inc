@@ -69,8 +69,6 @@ CH_SOLID = 244
 BAR_C0 = 245
 BAR_CHARS = 5
 .define BAR_GLYPHS $FF, $00, $00, $00, $FF, $00, $00, $00, $FF, $C0, $C0, $C0, $FF, $00, $00, $00, $FF, $F0, $F0, $F0, $FF, $00, $00, $00, $FF, $FC, $FC, $FC, $FF, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $00, $00, $00
-; icone della mossa armata: STRAIGHT SHOT sinistro e destro, RISING STRIKE sinistro e destro
-.define SUPER_ICONS $00, $00, $04, $06, $FF, $06, $04, $00, $00, $00, $20, $60, $FF, $60, $20, $00, $00, $07, $03, $05, $08, $F0, $00, $00, $00, $E0, $C0, $A0, $10, $0F, $00, $00
 SID_FX_MOVE = 6
 .define SID_TRACK_MOVE $71, $93, $80, $28, $2B, $08, $80, $3C, $32, $0A, $FF
 SID_FX_SPECIAL = 7
@@ -163,9 +161,8 @@ PICK_FIRST = 64    ; scelta dei bonus: caratteri sostituiti (pagine intere)
 PICK_PAGES = 3
 SPRITE_BANDS = 10
 SPRITE_CAPS = 8
-SPRITE_ICONS = 7
 CAP_DRAW = 12
-SPRITES_N = 32
+SPRITES_N = 25
 FX_SPRITES = 2    ; effetti della palla: 2 aloni
 FX_RING_X = 9
 FX_RING_Y = 7

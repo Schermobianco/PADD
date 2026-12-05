@@ -56,6 +56,9 @@ OM_LATE_COPY = (TV_BUDGET - (5800)) / TV_LCYC      ; una pagina (circa 3.800 cic
 ; (sull'NTSC, più carico, più avanti)
 .ifdef NTSC
 OM_LATE_NET  = (TV_BUDGET - (1700)) / TV_LCYC
+.elseif .defined(BACKDROPS)
+OM_LATE_NET  = (TV_BUDGET - (3600)) / TV_LCYC
+OM_LATE_NAME = (TV_BUDGET - (4600)) / TV_LCYC
 .else
 OM_LATE_NET  = (TV_BUDGET - (3600)) / TV_LCYC
 .endif
@@ -118,7 +121,17 @@ done:
 ; mai. Sullo stato del tick prima, come la musica che la rete segue. Solo in
 ; partita con il codice di OMEGA copiato (om_on: begin_match lo azzera, nelle altre partite resta 0).
 .ifdef NTSC
+; la rete (circa 2.400 cicli con il resto di om_early) solo se la parte prima del frame (musica,
+; registri, comandi) è finita entro circa 2.300 cicli: quando la musica fa un passo pesante il frame
+; parte tardi, il tick dopo è spesso pesante anche lui (previsione della CPU, scatto) e la rete
+; aspetta il frame dopo (nel banco: 3 frame su 100 di OMEGA, i frame oltre il 90% da 6 a 2). Solo
+; con gli sfondi: senza, la soglia di prima (la rete un frame dopo cambia quello che si vede, da
+; decidere per il gioco senza sfondi)
+.ifdef BACKDROPS
+OM_EARLY_NET = (TV_BUDGET - (13100)) / TV_LCYC
+.else
 OM_EARLY_NET = (TV_BUDGET - (12700)) / TV_LCYC
+.endif
 .proc om_early
     lda state
     cmp #ST_PLAY
@@ -143,7 +156,16 @@ loaded:
     cmp #2                      ; pagine: intanto l'immagine dinamica), poi il resto
     bcs :+
     jmp pad_prep
-:   jsr om_rest                 ; caratteri del nome, una pagina della musica o il nome a schermo
+:
+.ifdef BACKDROPS
+    lda bg_on                   ; con lo sfondo: dopo un passo pesante della musica aspetta tutto
+    beq :+
+    lda #OM_EARLY_NET
+    jsr frame_after
+    bcs done
+:
+.endif
+    jsr om_rest                 ; caratteri del nome, una pagina della musica o il nome a schermo
     lda #OM_EARLY_NET           ; poi la rete, se il frame è ancora all'inizio (niente di pesante
     jsr frame_after             ; prima)
     bcs done
@@ -177,8 +199,7 @@ done:
 .proc om_init
     lda #K_ARCADE
     sta om_kind
-    lda #0
-    sta om_flash
+    sta om_flash                ; (K_ARCADE = 0)
     sta om_left
     sta nm_s
     sta nm_on
@@ -186,6 +207,7 @@ done:
     sta om_amp
     rts
 .endproc
+.assert K_ARCADE = 0, error, "om_init: K_ARCADE deve essere 0"
 
 ; Un frame della partita contro OMEGA.
 .proc om_frame
@@ -202,13 +224,16 @@ done:
     cmp om_kind
     beq same
     sta om_kind
-    jsr nm_erase                ; il nome della forma nuova (quello di prima via; lampo e immagine
-    lda om_kind                 ; li ha già cambiati il tick, next_morph e le immagini preparate)
+    ldy nm_on                   ; se il nome di prima è ancora a schermo lo toglie om_name al
+    bne old_nm                  ; frame dopo (stato 3, tenendo nm_k vecchio per nm_erase)
     sta nm_k
     lda #1
+    .byte $2c                   ; (bit assoluto: salta lda #3)
+old_nm:
+    lda #3
     sta nm_s
     ; forma = punti dell'avversario (omega_form), al più l'ultima
-    lda nx_morph
+    txa
     eor #4
     tay
     lda score+1,y
@@ -238,10 +263,10 @@ stop:
 .endif
 rest:
     jsr om_name
-.ifdef NTSC
-    bcs stop                    ; (all'inizio del frame una cosa sola: caratteri, una pagina della
-.else                           ; musica, nome a schermo o rete)
-    bcs net                     ; (ha copiato i caratteri del nome: niente altre copie)
+    bcs copied                  ; (una cosa sola per frame: caratteri, disegno/cancellazione nome,
+.ifndef NTSC                    ; una pagina della musica o la rete; il nome appare prima della musica)
+    jsr nm_show                 ; C = 1 se ha disegnato o cancellato il nome: musica e rete al frame dopo
+    bcs copied
 .endif
     ; una pagina della sezione per frame, se c'è tempo e nessuna voce (READY, GO)
     lda om_left
@@ -264,34 +289,49 @@ rest:
     lda #SID_SONG_OMEGA
     jsr sid_song
 copied:
-.ifdef NTSC
     rts
-.endif
 net:
 .ifdef NTSC
     jmp nm_show                 ; (la rete la decide om_early)
 .else
-    jsr nm_show
     jmp om_net
 .endif
 .endproc
 om_rest = om_frame::rest        ; (om_early)
 
-; Nome della forma nuova: prima i caratteri (om_name, C = 1 se li ha copiati in questo frame), poi a
-; schermo (nm_show, dopo la musica) NM_FRAMES frame, gli ultimi NM_BLINK a tratti (2 frame
-; accesi, 2 spenti), poi via.
+; Nome della forma nuova: prima toglie quello di prima se rimasto a schermo (stato 3, al frame
+; dopo la trasformazione), poi i caratteri (stato 1: om_name, C = 1 se ha lavorato in questo
+; frame), poi a schermo (stato 2: nm_show, dopo la musica) NM_FRAMES frame, gli ultimi NM_BLINK a
+; tratti (2 frame accesi, 2 spenti), poi via.
 ; Disegno e cancellazione (al più circa 1.800 cicli) solo se il frame ha tempo, se no al prossimo.
-nm_s:   .byte 0                 ; 0 niente, 1 caratteri da copiare, 2 a schermo
+nm_s:   .byte 0                 ; 0 niente, 1 caratteri da copiare, 2 a schermo, 3 vecchio da togliere
 nm_k:   .byte 0                 ; tipo della forma
 nm_t:   .byte 0                 ; frame rimasti a schermo
 nm_on:  .byte 0                 ; 1: disegnato
 .proc om_name
     lda nm_s
+    cmp #3
+    bne copy
+    lda #OM_LATE_NET
+    jsr frame_after
+    bcs no
+    jsr nm_erase
+    lda om_kind
+    sta nm_k
+    lda #1
+    sta nm_s
+    sec
+    rts
+copy:
     cmp #1
     bne no
     bit $fffb                   ; i caratteri: come le pagine della musica
     bmi no
+.if (!.defined(NTSC)) .and .defined(BACKDROPS)
+    lda #OM_LATE_NAME
+.else
     lda #OM_LATE_COPY
+.endif
     jsr frame_after
     bcs no
     lda nm_k
@@ -324,9 +364,13 @@ on:
     bne no
     lda #OM_LATE_NET
     jsr frame_after
-    bcs no
+    bcs defer
     jsr nm_draw
     inc nm_on
+    sec
+    rts
+defer:
+    inc nm_t                    ; (rimandato: non perde un frame di durata del nome)
 no:
     clc
     rts
@@ -335,6 +379,7 @@ off:
     lda nm_on
     bne hide
     sta nm_s
+    clc
     rts
 hide:
     lda nm_on
@@ -342,7 +387,9 @@ hide:
     lda #OM_LATE_NET
     jsr frame_after
     bcs no
-    jmp nm_erase
+    jsr nm_erase
+    sec
+    rts
 .endproc
 
 ; Il nome nm_k (le mappe delle presentazioni, TN_k_* di gen/assets.inc) con i suoi colori, in alto
@@ -363,6 +410,14 @@ done:
     clc
 .endproc
 ; (prosegue) C = 1 cancella.
+nm_k_side = nx_morph            ; (0 OMEGA a sinistra, 4 a destra)
+nm_wipe   = m_b                 ; temporanee in pagina zero (dichiarate prima dell'uso; nessuna jsr)
+nm_cw     = m_b + 1
+nm_cn     = m_b + 2
+nm_col    = v_col
+nm_r      = v_row
+nm_i      = m_lo
+nm_y      = m_t
 .proc nm_cells
     ror nm_wipe                 ; bit 7: cancella
     ldx nm_k
@@ -444,14 +499,6 @@ next:
     bne row
     rts
 .endproc
-nm_k_side = nx_morph            ; (0 OMEGA a sinistra, 4 a destra)
-nm_wipe: .byte 0
-nm_cw:  .byte 0
-nm_cn:  .byte 0
-nm_col: .byte 0
-nm_r:   .byte 0
-nm_i:   .byte 0
-nm_y:   .byte 0
 ; i nomi delle presentazioni per tipo: larghezza e celle, mappa (codici, poi colori)
 nm_0:   .byte TN_0_MAP
         .byte TN_0_CLR
@@ -485,20 +532,13 @@ nm_6:   .byte TN_6_MAP
     bne sig
     ldy ch_active+1
     beq sig
-    lda sid_fc+1                ; ampiezza: taglio / 32, al più 3
+    lda sid_fc+1                ; ampiezza * 16: (taglio / 32, al più 3) * 16
     lsr a
-    lsr a
-    lsr a
-    lsr a
-    lsr a
-    cmp #4
+    and #$f0
+    cmp #$30
     bcc :+
-    lda #3
-:   asl a
-    asl a
-    asl a
-    asl a
-    pha
+    lda #$30
+:   pha
     lda ch_freq_lo+1            ; passo: la frequenza / 16
     lsr a
     lsr a
@@ -553,6 +593,48 @@ col:
     cpx #ROT_FIELD_COLS
     bne col
     rts
+.elseif .defined(BACKDROPS)
+    ; (con gli sfondi, per i loro cicli; le colonne 19 e 20 di ogni riga: ptr fermo alla colonna 19 della riga 0, Y = 40 * riga
+    ; con il riporto nel byte alto; dopo la riga 24 Y = <1000, che nelle righe prima non capita:
+    ; circa 80 cicli per riga invece di 95)
+    lda #<(SCREEN + 19)
+    sta ptr
+    lda #>(SCREEN + 19)
+    sta ptr+1
+    ldy #0
+row:
+    lda m_t
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    ora om_amp
+    tax
+    lda #3                      ; (ampiezza 0: dritta)
+    cpx #16
+    bcc :+
+    lda om_wave - 16,x          ; spostamento + 3
+:   tax
+    lda om_lch,x
+    sta (ptr),y
+    iny
+    lda om_rch,x
+    sta (ptr),y
+    tya
+    clc
+    adc #39
+    tay
+    bcc :+
+    inc ptr+1
+:   lda m_t
+    clc
+    adc om_step
+    sta m_t
+    cpy #<1000
+    bne row
+.repeat 24, i
+.assert <(40 * (i + 1)) <> <1000, error, "rete di OMEGA: la fine del giro"
+.endrepeat
 .else
 row:
     lda row_lo,x

@@ -20,10 +20,20 @@
 #       (-Name autostart -Define AUTOSTART: parte subito con una partita, per le schermate;
 #       con anche AUTONEXT la partita è NEXT, con AUTOCHALLENGE CHALLENGE, dalle scelte; il
 #       programma e la cartuccia prendono il nome dato)
+#       (-Define BACKDROPS: gli sfondi animati, solo campo orizzontale; $BackdropsDefault qui sotto
+#       li accende in tutte le cartucce orizzontali, -NoBackdrops per farne una senza)
 # Richiede cc65 in C:\DEV\@Compiler\cc65 (o PADDWS_COMPILERS) e Python (.venv del repository, se
 # no quello nel PATH).
 
-param([string]$Name = "paddws", [switch]$Ntsc, [switch]$Rotated, [string[]]$Define = @())
+param([string]$Name = "paddws", [switch]$Ntsc, [switch]$Rotated, [string[]]$Define = @(), [switch]$NoBackdrops)
+
+# sfondi animati nelle cartucce orizzontali: si accende quando il banco con lo sfondo è verde
+$BackdropsDefault = $false
+$hasBackdrops = @($Define | Where-Object { $_ -match '^BACKDROPS(=|$)' }).Count -gt 0
+if ($BackdropsDefault -and -not $Rotated -and -not $NoBackdrops -and -not $hasBackdrops) {
+    $Define += "BACKDROPS"
+    $hasBackdrops = $true
+}
 
 $ErrorActionPreference = "Stop"
 $c64 = $PSScriptRoot
@@ -45,7 +55,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 # .lbl e .map); $Defs sono già coppie "-D", "SIMBOLO".
 function Build-Part([string]$Src, [string]$Base, [string]$Ext, [string]$Cfg, [string[]]$Defs, [switch]$Labels) {
     $obj = Join-Path $out "$Base.o"
-    & "$bin\ca65.exe" --cpu 6502 -g @Defs @tv -I "$c64\src" @genNtsc -I "$c64\gen" @binRot --bin-include-dir "$c64\gen" -o $obj -l "$out\$Base.lst" "$c64\src\$Src"
+    & "$bin\ca65.exe" --cpu 6502 -g @Defs @tv -I "$c64\src" @genNtsc -I "$c64\gen" @bgInc @binRot --bin-include-dir "$c64\gen" -o $obj -l "$out\$Base.lst" "$c64\src\$Src"
     if ($LASTEXITCODE -ne 0) { exit 1 }
     $link = @(if ($Labels) { "-Ln", "$out\$Base.lbl", "-m", "$out\$Base.map" })
     & "$bin\ld65.exe" -C "$c64\$Cfg" -o "$out\$Base$Ext" @link $obj
@@ -53,6 +63,13 @@ function Build-Part([string]$Src, [string]$Base, [string]$Ext, [string]$Cfg, [st
 }
 
 $defs = @(); foreach ($d in $Define) { $defs += @("-D", $d) }
+# sfondi animati (-Define BACKDROPS): geometria e temi in $out\bggen (tools/gen_c64_bgtheme.py)
+$bgInc = @()
+if ($hasBackdrops) {
+    & $py "$root\tools\gen_c64_bgtheme.py" "$out\bggen"
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+    $bgInc = @("-I", "$out\bggen")
+}
 Build-Part "main.s" $Name ".prg" "paddws.cfg" $defs -Labels
 $voices = @()
 foreach ($k in 0..7) {

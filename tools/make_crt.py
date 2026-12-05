@@ -6,6 +6,8 @@ Uso:
     PAD_BANK; senza, le astronavi a righe dello schermo di c64/gen/padpairs.bin dal banco PAD2_BANK;
     --name: il nome nell'intestazione del .crt, al posto di "PADD WS": lo mostrano VICE e il
     C64 Ultimate, e distingue le quattro cartucce)
+    Se c'è PROGRAMMA.prg.bg non vuoto (sfondi animati, build con -Define BACKDROPS), i temi vanno
+    nella ROMH dei banchi da BG_BANK0, il titolo dell'attract in quella di BG_TBANK (c64/src/bg.inc).
 
 Banchi e indirizzi in c64/src/ef.inc:
 - BOOT.bin: gli 8 KB della ROMH del banco 0 (c64/src/crt.s), a $E000 nel modo Ultimax
@@ -57,6 +59,7 @@ flash restano a $FF.
 
 from __future__ import annotations
 
+import os
 import re
 import struct
 import sys
@@ -163,6 +166,61 @@ def win_bank(first: bytes) -> bytes:
     if len(bank) != HALF:
         sys.exit(f"banco della vittoria: {len(bank)} byte invece di {HALF}")
     return bank
+
+
+def bg_chips(program: Path, pick: bytes, chips: list[bytes]) -> list[bytes]:
+    """Sfondi animati (c64/src/bg.inc, solo con -Define BACKDROPS): PROGRAMMA.prg.bg ha per tipo
+    k (BG_CHUNK byte) il blocco che va in RAM dopo GO e il codice in ROM; con il tema, la ROMH del
+    banco BG_BANK0 + k sono le sue 32 immagini (c64/gen/backdrops/<tema>.img.bin; il tema del tipo
+    lo dice tools/gen_c64_bgtheme.py, kind_themes), poi quei due.
+    Dopo gli otto tipi il codice del banco BG_TBANK, la cui ROMH ha prima la copia del titolo
+    dell'attract (8 pagine di gen/pick_bank.bin da $0900). Senza temi (file assente o di soli
+    zeri: ld65 riempie le aree anche senza segmenti) niente."""
+    path = Path(str(program) + ".bg")
+    data = path.read_bytes() if path.exists() else b""
+    if not data.strip(b"\0"):
+        return []
+    size = const("BG_CHUNK", "bg.inc")
+    bank0, tbank = const("BG_BANK0", "bg.inc"), const("BG_TBANK", "bg.inc")
+    img_size = const("BG_BLKSRC", "bg.inc") - const("BG_IMG", "bg.inc")
+    if len(data) != 8 * size + HALF - img_size - const("BG_RAM_PAGES", "bg.inc") * 256:
+        sys.exit(f"{path}: {len(data)} byte, non 8 tipi e il banco del titolo")
+    from gen_c64_bgtheme import kind_themes  # il tema di ogni tipo (anche quello di riserva)
+    themes = kind_themes()
+    # PROGRAMMA.prg.bgi: per tipo i dati del tema nei blocchi delle immagini che non usa
+    over = Path(str(program) + ".bgi")
+    over = over.read_bytes() if over.exists() else b""
+    if over and len(over) != 8 * img_size:
+        sys.exit(f"{program}.bgi: {len(over)} byte, non 8 tipi")
+    used = {(int.from_bytes(c[10:12], "big"), int.from_bytes(c[12:14], "big")) for c in chips}
+    out = []
+    for kind, theme in enumerate(themes):
+        part = data[kind * size:(kind + 1) * size]
+        if not part.strip(b"\0"):
+            continue
+        img_path = Path(__file__).resolve().parent.parent / "c64" / "gen" / "backdrops" / f"{theme}.img.bin"
+        test_dir = os.environ.get("PADDWS_BG_TEST")   # (solo prove: le immagini del tema di prova)
+        if test_dir and (Path(test_dir) / f"{theme}.img.bin").exists():
+            img_path = Path(test_dir) / f"{theme}.img.bin"
+        img = img_path.read_bytes()
+        if len(img) != img_size:
+            sys.exit(f"{theme}.img.bin: {len(img)} byte invece di {img_size}")
+        ov = over[kind * img_size:(kind + 1) * img_size] if over else b""
+        if ov.strip(b"\0"):
+            for b in range(0, img_size, 64):  # solo nei blocchi vuoti
+                if ov[b:b + 64].strip(b"\0") and img[b:b + 64].strip(b"\0"):
+                    sys.exit(f"sfondi: i dati del tema {theme} coprono l'immagine {b // 64}")
+            img = bytes(a | c for a, c in zip(img, ov))
+        out.append((bank0 + kind, img + part))
+    title = pick[0x900:0x900 + img_size]
+    tcode = data[8 * size:]
+    if len(title) != img_size or not tcode.strip(b"\0"):
+        sys.exit("sfondi: il titolo o il codice del suo banco mancano")
+    out.append((tbank, title + bytes(const("BG_RAM_PAGES", "bg.inc") * 256) + tcode))
+    for bank, rom in out:
+        if (bank, 0xA000) in used or len(rom) != HALF:
+            sys.exit(f"sfondi: la ROMH del banco {bank} è già usata (o non sono 8 KB)")
+    return [chip(bank, 0xA000, rom) for bank, rom in out]
 
 
 def main() -> None:
@@ -291,10 +349,11 @@ def main() -> None:
     if len(pcode2) != 0x100 or any(bg[here:here + 0x100]):
         sys.exit(f"{program}.parade2: {len(pcode2)} byte invece di 256, o il suo posto nei dati non vuoto")
     bg[here:here + 0x100] = pcode2
-    # testi e tabelle del menu (PROGRAMMA.prg.menu2): nella ROML del banco M2_BANK
+    # testi e tabelle del menu e, da $8400, il titolo con la pallina (PROGRAMMA.prg.menu2): nella
+    # ROML del banco M2_BANK
     menu2 = Path(str(program) + ".menu2").read_bytes()
-    if len(menu2) != 0x400:
-        sys.exit(f"{program}.menu2: {len(menu2)} byte invece di 1024")
+    if len(menu2) != 0x800:
+        sys.exit(f"{program}.menu2: {len(menu2)} byte invece di 2048")
     chips.append(chip(M2_BANK, 0x8000, menu2.ljust(HALF, b"\0")))
     kpick = kcode + bytes(bg)
     for i in range(0, len(kpick), HALF):
@@ -328,6 +387,7 @@ def main() -> None:
     assert M2_BANK > ST_BANK + (len(story) - 1) // (2 * HALF) and ST_BANK > PAD2_BANK + 12
     for i in range(0, len(story), HALF):
         chips.append(chip(ST_BANK + i // (2 * HALF), 0x8000 + i // HALF % 2 * HALF, bytes(story[i:i + HALF])))
+    chips += bg_chips(program, pick, chips)
     out.write_bytes(header + b"".join(chips))
     print(f"{out}: {len(chips)} pezzi da 8 KB")
 

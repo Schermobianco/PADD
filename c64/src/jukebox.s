@@ -272,7 +272,7 @@ pnext:
     jsr math_invalidate
     lda #0
     jsr sid_song
-    jmp enter_menu
+    jmp menu_later
 :   ; comandi come nel menu: joystick sulle due porte, cursori, RETURN e SPAZIO
     lda joy_edge
     ora joy_edge+1

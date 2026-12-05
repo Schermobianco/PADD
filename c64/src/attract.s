@@ -9,11 +9,21 @@
 ; (next_draw): sul C64 senza l'animazione del PC, la scritta c'è o non c'è.
 ; Le scritte del titolo (INSERT COIN, i crediti, il copyright) le scrive print_str nelle celle della
 ; bitmap, con i glifi del set di caratteri (il font della ROM).
+;
+; Il titolo con la pallina (title_enter, title_frame e quello che chiamano solo loro, compresi i
+; conti della pallina; segmento TICODE) non sta in MAIN: è nella ROML del banco M2_BANK dopo i
+; testi del menu, e gira nello schermo di testo ($C000-$C3FF, spento dalla preparazione alla fine
+; del titolo; in MODE_BITMAP i puntatori degli sprite stanno a $C7F8). title_prep_frame lo copia
+; una pagina alla volta (ti_copy); chi usa lo schermo di testo dopo il titolo (menu, storia) non
+; deve ripassare dal titolo senza la preparazione (go_title).
+.define TI_SEG "TICODE"
+.define TI_DATA "TICODE"
 
-.segment "RODATA"
+.segment TI_DATA
 s_label:     .byte "INSERT COIN", 0                      ; (FREE PLAY: s_free del menu)
 s_credit:    .byte "CREDIT ", 0, 0              ; la cifra al posto del primo 0
 s_copy:      .byte AT_COPYRIGHT_TEXT, 0
+.segment "RODATA"
 stripe_y:    .byte AT_STRIPE_Y0, AT_STRIPE_Y1, AT_STRIPE_Y2
 mask_left:  .byte $00, $80, $c0, $e0, $f0, $f8, $fc, $fe   ; i primi n pixel di un byte
 mask_right: .byte $ff, $7f, $3f, $1f, $0f, $07, $03, $01   ; tutti tranne i primi n
@@ -500,6 +510,31 @@ title_rows_hi:
 LOGO_PART = 17
 .assert AT_LOGO_H = 3 * LOGO_PART, error, "title_prep_frame: il logo in tre parti"
 
+; Il titolo con la pallina (TICODE) nella cartuccia: ROML del banco M2_BANK, dopo le 4 pagine di
+; MENUDATA; gira a $C000, nello schermo di testo (spento). title_prep_frame lo copia una pagina
+; (circa 3.300 cicli) per frame: la pagina 0 con l'ultima parte della pulizia (i colori), la 1 con
+; le prime tre strisce, la 2 con le altre tre, la 3 su un frame dedicato dopo il logo (prima di
+; ws_on e title_enter).
+TI_RUN   = $C000
+TI_SRC   = $80 + 4
+TI_PAGES = 4
+.import __TICODE_RUN__, __TICODE_SIZE__
+.assert __TICODE_RUN__ = TI_RUN .and __TICODE_SIZE__ <= TI_PAGES * 256, lderror, "titolo fuori posto o oltre 4 pagine"
+
+; Pagine A..A + X - 1 del titolo dalla cartuccia (X > 0). Nessuna voce può essere in corso (la copia
+; accende la ROM): go_title ha appena cambiato canzone (sid_song la ferma).
+.proc ti_copy
+    tay
+    clc
+    adc #TI_SRC
+    sta ef_src+2
+    tya
+    adc #>TI_RUN                ; (C = 0: TI_SRC + A < 256)
+    tay
+    lda #M2_BANK
+    jmp ef_copy
+.endproc
+
 ; Un frame della preparazione; C = 1 quando il titolo è pronto (e la bitmap accesa).
 .proc title_prep_frame
     lda at_clear
@@ -509,12 +544,21 @@ LOGO_PART = 17
     adc #BM_PARTS               ; parte BM_PARTS - at_clear
     jsr bm_clear_part
     dec at_clear
-    clc
+    bne :+
+    lda #0                      ; con l'ultima parte (i colori) la pagina 0 del titolo
+    ldx #1
+    jsr ti_copy
+:   clc
     rts
 run:
     ldx at_f
     cpx #2
     bcs logo
+    inx                         ; pagina del titolo f + 1
+    txa
+    ldx #1
+    jsr ti_copy
+    ldx at_f
     ; strisce 3 * f .. 3 * f + 2: le pari a sinistra, le dispari a destra
     txa
     asl a
@@ -541,6 +585,7 @@ next:
     jmp tick
 logo:
     cpx #5
+    beq page3
     bcs done
     lda #AT_LOGO_C0
     ldx #AT_LOGO_C1 - AT_LOGO_C0 + 1
@@ -558,6 +603,11 @@ tick:
     jsr at_tick
     clc
     rts
+page3:
+    lda #3                      ; quarta pagina del titolo (i conti della pallina)
+    ldx #1
+    jsr ti_copy
+    jmp tick
 done:
     jsr ws_on
     lda #MODE_BITMAP
@@ -686,7 +736,9 @@ next:
     rts
 .endproc
 
-; WS nella striscia destra (copiato dal titolo).
+.segment TI_SEG                 ; (a $C000, copiato da title_prep_frame)
+
+; WS nella striscia destra (copiato dal titolo, chiamato a fine title_prep_frame dopo ti_copy).
 .proc ws_on
     lda #AT_WS_C0
     ldx #AT_WS_C1 - AT_WS_C0 + 1
@@ -947,6 +999,8 @@ credit:
     rts
 .endproc
 
+.segment "CODE"
+
 ; A = byte basso, X = byte alto dell'indirizzo della riga di pixel Y della bitmap (colonna 0): la
 ; riga di celle Y / 8 (byte bassi multipli di 64) più Y % 8. Y resta.
 .proc bm_row
@@ -1115,6 +1169,8 @@ end:
 
 ; ------------------------------------------------------------------------------------ pallina
 
+.segment TI_SEG
+
 ; La pallina rimbalza contro i bordi e contro i pixel neri, un asse alla volta (attract.rs).
 .proc title_ball
     ; già bloccata (una scritta le è comparsa sopra)? la si lascia uscire
@@ -1216,7 +1272,7 @@ sprite:
 .segment "BSS"
 at_nx: .res 2
 at_ny: .res 2
-.segment "CODE"
+.segment TI_SEG
 
 .proc flip_vx
     sec
@@ -1241,6 +1297,8 @@ at_ny: .res 2
     lda #EV_WALL
     jmp at_sound
 .endproc
+
+; (prosegue in TICODE: anche i conti della pallina stanno nelle 4 pagine a $C000)
 
 ; Pallina dentro lo schermo (0..316, 0..196 pixel).
 .proc clamp_ball

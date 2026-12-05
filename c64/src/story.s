@@ -829,6 +829,7 @@ cd_f:      .byte 0              ; frame della scheda
 cd_kind:   .byte 0              ; avversario (OMEGA_KIND per OMEGA)
 cd_quote:  .byte 0              ; 0 la sua frase, 1 quella della copia
 cd_stage:  .byte 0              ; pezzi copiati (CARD_PIECES), poi 0 nome, 1 mestiere e casa, 2 frase
+                                ; ($FF: uscita, a schermo spento)
 
 .proc card_init
     ldy ch_level                ; l'avversario: il tipo del livello, poi OMEGA
@@ -895,7 +896,9 @@ CARD_PIECES = 3
 
 .proc card_frame
     lda cd_stage
-    cmp #CARD_PIECES
+    bpl :+
+    jmp intro_now               ; uscita, a schermo spento da questo frame: la presentazione (salto:
+:   cmp #CARD_PIECES            ; il codice qui sparisce)
     bcs show
     jsr st_load
     bcc next
@@ -955,9 +958,15 @@ next:
 done:
     rts
 leave:
-    ; la presentazione (salto: il codice qui sparisce)
+    ; prima un frame a schermo spento: la presentazione copia il suo codice (il VS a KV_RUN, OMEGA
+    ; a IN_RUN) a $C400, i colori della scheda ancora a schermo; MODE_OFF vale dall'interrupt della
+    ; riga 250 (irq_handler, di nuovo lui), cioè dal frame delle copie
     jsr story_off
-    jmp intro_now
+    lda #MODE_OFF
+    sta sh_mode
+    lda #$ff
+    sta cd_stage
+    rts
 .endproc
 fixed_lo: .byte <ST_CARD_FIXED0, <ST_CARD_FIXED1, <ST_CARD_FIXED2, <ST_CARD_FIXED3
           .byte <ST_CARD_FIXED4, <ST_CARD_FIXED5, <ST_CARD_FIXED6, <ST_CARD_FIXED7

@@ -17,6 +17,9 @@ JOY_RIGHT = $08
 JOY_FIRE  = $10
 
 PADDLE_SELECT = $7f             ; bit 6-7 = %01: paddle della porta 1
+POT_SPAN_MIN   = 48             ; span minimo della taratura (evita guadagno eccessivo all'avvio)
+POT_HYST_FULL  = 8              ; isteresi a fascia mobile (span >= 128: ferma rumore ±8)
+POT_HYST_SHORT = 10             ; isteresi più larga con span corto (< 128)
 TAP_FRAMES = (10 * TV_HZ + 25) / 50 ; doppio tocco entro 200 ms = rapido, come sul MiSTer
 SCROLL_FRAMES = (50 * TV_HZ + 25) / 50 ; NEXT con il joystick: il bonus selezionato cambia da solo ogni secondo
 
@@ -53,13 +56,29 @@ dir_prev:   .res 2
 fast:       .res 2
 tap_age:    .res 4              ; frame dall'ultima pressione: giocatore * 2 + (0 su, 1 giù)
 pot_raw:    .res 2
-pot:        .res 2              ; filtrato
+pot:        .res 2              ; filtrato e tarato (0..255)
 btn_prev:   .res 1              ; pulsanti dei paddle al frame prima
 scroll_t:   .res 2              ; frame al prossimo cambio del bonus selezionato
 keys:       .res 8              ; righe della tastiera, bit a 1 = premuto
 keys_prev:  .res 8
 keys_edge:  .res 8              ; appena premuti
 keys_any:   .res 1              ; qualche tasto premuto all'ultima scansione
+
+; Stato del filtro (mediana di 3 + isteresi a fascia mobile) e della taratura automatica dei
+; paddle: 10 byte nella RAM bassa libera (NEXTBSS) e 9 in DATA (BSS è pieno sull'NTSC girato).
+.segment "NEXTBSS"
+pot_p1:     .res 2              ; ultimi due campioni grezzi (finestra della mediana di 3)
+pot_p2:     .res 2
+pot_filt:   .res 2              ; valore filtrato dopo l'isteresi a fascia mobile
+pot_min:    .res 2              ; minimo e massimo delle mediane lette (si allargano soltanto)
+pot_max:    .res 2
+.segment "LOWBSS"
+pot_warm:   .res 1              ; 3 frame di riempimento finestra dopo l'avvio o cambio dal menu
+.segment "DATA"
+pot_elo:    .byte 0, 0          ; origine effettiva del tratto mappato su 0..255
+pot_slo:    .byte $55, $55      ; fattore Q8.8 = floor(65535 / span_eff), byte basso e alto
+pot_shi:    .byte 5, 5
+pot_hyst:   .byte POT_HYST_SHORT, POT_HYST_SHORT
 
 .segment "CODE"
 
@@ -93,9 +112,222 @@ keys_any:   .res 1              ; qualche tasto premuto all'ultima scansione
     lda #128
     sta pot
     sta pot+1
+    jmp pot_reset
+.endproc
+.segment "CODE"
+
+; Azzera filtro e taratura dei paddle (all'avvio e quando nel menu si seleziona PADDLE):
+; i primi 3 frame riempiono la mediana di 3 (scartano anche il transitorio di porta dopo il cambio).
+; Sta in LOWCODE (6 byte) per risparmiare spazio in MAIN sull'NTSC con sfondi.
+.segment "LOWCODE"
+.proc pot_reset
+    lda #3
+    sta pot_warm
     rts
 .endproc
 .segment "CODE"
+
+; A = (m_lo * m_t) >> 8, m_t = byte basso (prodotto 8x8 senza tabelle dei quadrati: funziona anche
+; nelle schermate in bitmap come kpick.s e la scelta dei bonus, dove $F000-$F7FF è la bitmap).
+; Preserva Y e m_lo.
+.proc mul8_hi
+    lda #0
+    ldx #8
+    lsr m_t
+:   bcc :+
+    clc
+    adc m_lo
+:   ror a
+    ror m_t
+    dex
+    bne :--
+    rts
+.endproc
+
+; Aggiorna filtro (mediana di 3 + isteresi a fascia mobile adattiva) e taratura automatica per
+; entrambi i paddle (Y = 0 POTX sinistro, Y = 1 POTY destro). Chiamata da read_input solo con
+; ctl_paddle != 0. Scrive il valore normalizzato 0..255 in pot,y.
+.proc pot_update
+    ldy #0
+loop:
+    ; sposta la finestra di 3 campioni: pot_p2 <- pot_p1 <- pot_raw
+    lda pot_p1,y
+    tax
+    lda pot_p2,y
+    sta v_col                   ; c = campione di 2 frame fa
+    txa
+    sta pot_p2,y                ; b = campione di 1 frame fa
+    lda pot_raw,y
+    sta pot_p1,y                ; A = a (campione attuale)
+    ldx pot_warm
+    cpx #2
+    jcs next                    ; primi 2 frame: riempie solo la finestra
+    ; mediana di (a = A, b = pot_p2,y, c = v_col)
+    ldx pot_p2,y
+    stx m_t
+    cmp m_t
+    bcc :+
+    sta m_t                     ; a >= b: m_t = a, m_lo = b
+    txa
+:   sta m_lo                    ; m_lo = min(a, b), m_t = max(a, b)
+    lda v_col
+    cmp m_lo
+    bcs :+
+    lda m_lo
+    bcc med_ok                  ; (sempre)
+:   cmp m_t
+    bcc med_ok
+    lda m_t
+med_ok:
+    sta v_row                   ; v_row = mediana (picchi isolati eliminati prima di min/max)
+    ldx pot_warm
+    beq normal
+    ; terzo frame (pot_warm == 1): inizializza min, max e stato filtrato dalla prima mediana
+    sta pot_min,y
+    sta pot_max,y
+    sta pot_filt,y
+    jsr pot_recalc
+    bpl scale                   ; (sempre: pot_shi è 1..5, N = 0 all'uscita da pot_recalc)
+normal:
+    ; taratura automatica sulla mediana (si allargano soltanto; ricalcolo solo se cambiano)
+    ldx #0
+    cmp pot_min,y
+    bcs :+
+    sta pot_min,y
+    inx
+:   cmp pot_max,y
+    bcc :+
+    beq :+
+    sta pot_max,y
+    inx
+:   txa
+    beq :+
+    jsr pot_recalc
+:   ; isteresi a fascia mobile (follow-band) di semilarghezza pot_hyst,y:
+    ; |med - pot_filt| <= H -> fermo; oltre -> insegue med -/+ H in modo continuo senza salti
+    lda v_row
+    sec
+    sbc pot_filt,y
+    bcc down
+    cmp pot_hyst,y
+    bcc scale
+    beq scale
+    lda v_row
+    sec
+    sbc pot_hyst,y
+    sta pot_filt,y
+    bcs scale                   ; (sempre: med > pot_filt + H >= H)
+down:
+    eor #$ff
+    adc #1                      ; (C = 0 -> pot_filt - med)
+    cmp pot_hyst,y
+    bcc scale
+    beq scale
+    lda v_row
+    clc
+    adc pot_hyst,y
+    sta pot_filt,y
+scale:
+    ; normalizza pot_filt,y in 0..255: clamp((pot_filt - eff_lo) * pot_scale >> 8, 0, 255)
+    lda pot_filt,y
+    sec
+    sbc pot_elo,y
+    bcs :+
+    lda #0
+    beq store                   ; (sempre)
+:   sta m_lo                    ; d = pot_filt - eff_lo
+    lda pot_slo,y
+    sta m_t
+    jsr mul8_hi                 ; A = (d * scale_lo) >> 8 (preserva Y e m_lo)
+    ldx pot_shi,y               ; parte intera (1..5): aggiunge d * scale_hi con saturazione
+    clc
+:   adc m_lo
+    bcs sat
+    dex
+    bne :-
+    bcc store                   ; (sempre)
+sat:
+    lda #$ff
+store:
+    sta pot,y
+next:
+    iny
+    cpy #2
+    jne loop
+    lda pot_warm
+    beq :+
+    dec pot_warm
+:   rts
+.endproc
+
+; Ricalcola isteresi adattiva, origine effettiva (pot_elo) e fattore Q8.8 = floor(65535 / span_eff)
+; per il paddle Y. Chiamata solo quando pot_min o pot_max cambiano. Preserva Y e v_row.
+.proc pot_recalc
+    lda pot_max,y
+    sec
+    sbc pot_min,y               ; A = raw_span (0..255)
+    sta m_lo
+    cmp #128
+    lda #POT_HYST_FULL
+    bcs :+
+    lda #POT_HYST_SHORT
+:   sta pot_hyst,y              ; H = 8 (span >= 128) o 10 (span < 128)
+    asl a                       ; 2 * H
+    sta m_t
+    lda m_lo
+    sec
+    sbc m_t                     ; inner_span = raw_span - 2 * H (corsa raggiungibile da pot_filt)
+    bcc narrow
+    cmp #POT_SPAN_MIN
+    bcc narrow
+    sta v_col                   ; divisore = inner_span (48..239)
+    lda pot_min,y
+    clc
+    adc pot_hyst,y              ; eff_lo = pot_min + H (dove arriva pot_filt al fine corsa basso)
+    sta pot_elo,y
+    bcc div                     ; (sempre: pot_min + H < pot_max <= 255)
+narrow:
+    ; all'avvio (span corto): finestra POT_SPAN_MIN centrata su (min + max) / 2
+    lda #POT_SPAN_MIN
+    sta v_col
+    lda pot_min,y
+    clc
+    adc pot_max,y
+    ror a                       ; (min + max) / 2 con riporto nel bit 7
+    sec
+    sbc #POT_SPAN_MIN / 2
+    bcs :+
+    lda #0
+:   cmp #256 - POT_SPAN_MIN
+    bcc :+
+    lda #255 - POT_SPAN_MIN
+:   sta pot_elo,y
+div:
+    ; Q8.8 = floor(65535 / eff_span) in m_lo:m_t (divisore in v_col, 48..239)
+    lda #$ff
+    sta m_lo
+    sta m_t
+    lda #0                      ; resto
+    ldx #16
+dloop:
+    asl m_t
+    rol m_lo
+    rol a                       ; C = 9° bit di (resto * 2 + 1)
+    bcs dsub
+    cmp v_col
+    bcc dnext
+dsub:
+    sbc v_col                   ; (C = 1 da bcs o da cmp >=)
+    inc m_t
+dnext:
+    dex
+    bne dloop
+    lda m_t
+    sta pot_slo,y
+    lda m_lo
+    sta pot_shi,y
+    rts
+.endproc
 
 ; Lettura di tutti i comandi del frame.
 .proc read_input
@@ -137,9 +369,10 @@ keys_any:   .res 1              ; qualche tasto premuto all'ultima scansione
     sta joy_edge+1
     and #JOY_FIRE
     sta fire_edge+1
-    ; pulsanti dei paddle (porta 1, bit 2 e 3): valgono come fuoco
+    ; pulsanti dei paddle (porta 1, bit 2 e 3): valgono come fuoco; prima aggiorna filtro e taratura
     lda ctl_paddle
     beq keyboard
+    jsr pot_update
     lda joy+1
     and #JOY_LEFT | JOY_RIGHT
     tax
@@ -283,25 +516,16 @@ player:
     asl a
     asl a
     tax                         ; X = giocatore * 4
-    ; paddle: posizione assoluta, (pot * corsa) / 256 con la corsa = altezza del campo - racchetta
-    lda pot_raw,y
-    sec
-    sbc pot,y
-    bcs :+
-    eor #$ff
-    adc #1
-:   cmp #2                      ; piccolo tremolio del potenziometro: si ignora
-    bcc :+
-    lda pot_raw,y
-    sta pot,y
-:   lda #<(P_HEIGHT >> 16)
+    ; paddle: posizione assoluta dal valore filtrato e tarato (pot, 0..255):
+    ; (pot * (corsa + 1)) / 256 copre esattamente 0..corsa con corsa = altezza del campo - racchetta
+    lda #<(P_HEIGHT >> 16) + 1
     sec
     sbc pad_h+2,x
     sty v_n
-    tay                         ; Y = corsa
+    tay                         ; Y = corsa + 1
     ldx v_n
-    lda pot,x                   ; A = posizione del paddle
-    jsr umul8                   ; m_t = (pot * corsa) / 256
+    lda pot,x                   ; A = posizione filtrata e tarata del paddle (0..255)
+    jsr umul8                   ; m_t = (pot * (corsa + 1)) / 256 (0..corsa)
     ldy v_n
     tya
     asl a

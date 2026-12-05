@@ -169,6 +169,40 @@ impl Machine {
         {
             cpu.rot_joy = Some((state, paddle));
         }
+        // sfondi: le attese del cambio a metà racchetta (vedi `IrqWait`), sulle etichette `irqw_*`
+        // (tutte, anche quelle ripetute nella ROM di ogni tema); nelle build senza, il `cpx
+        // irq_stage+1 / beq *-3 / bne` di bg_load. ar_line, ft_stage e ft_line sono operandi del
+        // codice degli interrupt (`= * - 1`, non nelle etichette, play.s): da irq_frame il primo
+        // `lda # / sta $D012` (ft_line) e il primo `lda # / sta irq_stage+1` (ft_stage), da
+        // irq_arm_r il suo `lda # / sta $D012` (ar_line)
+        if let (Some(&stage), Some(&frame), Some(&arm_r)) = (labels.get("irq_stage"), labels.get("irq_frame"), labels.get("irq_arm_r")) {
+            let [lo, hi] = (stage + 1).to_le_bytes();
+            let mem = &cpu.mem;
+            let mut at: Vec<u16> = all_labels.iter().filter(|(_, s)| s.starts_with("irqw_")).map(|&(a, _)| a).collect();
+            if at.is_empty()
+                && let Some(&load) = labels.get("bg_load")
+            {
+                at.extend((load..load.saturating_add(64)).find(|&a| mem[a as usize..a as usize + 6] == [0xEC, lo, hi, 0xF0, 0xFB, 0xD0]));
+            }
+            at.dedup();
+            let lda_sta = |a: usize, to: [u8; 2]| mem[a] == 0xA9 && mem[a + 2] == 0x8D && mem[a + 3..a + 5] == to;
+            let from = |start: u16, to: [u8; 2]| (start as usize..start as usize + 48).find(|&a| lda_sta(a, to)).map(|a| a as u16 + 1);
+            let raster = [0x12, 0xD0];
+            let ops = (from(frame, raster), from(frame, [lo, hi]), lda_sta(arm_r as usize, raster).then_some(arm_r + 1));
+            if !at.is_empty()
+                && let (Some(ft_line), Some(ft_stage), Some(ar_line)) = ops
+            {
+                cpu.irq_wait = Some(cpu6502::IrqWait {
+                    at,
+                    stage: stage + 1,
+                    frame: frame as u8,
+                    saved: None,
+                    ar_line,
+                    ft_stage,
+                    ft_line,
+                });
+            }
+        }
         Ok(Self {
             cpu,
             labels,

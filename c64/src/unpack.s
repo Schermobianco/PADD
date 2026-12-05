@@ -61,6 +61,9 @@ BOOT_RAM    = $F800
     sta __STKCODE_RUN__ - 1,x
     dex
     bne :-
+.ifdef BACKDROPS
+    jsr bg_boot                 ; sfondi animati: la chiamata alla ROM (bg.s)
+.endif
 .ifdef FRAMETEST
     ; la prova dei frame per VICE (play.s, ft_check) sotto lo stack
     ldx #<__FTCODE_SIZE__

@@ -6,6 +6,9 @@
 //!       paddws-c64 [--build DIR] ui                 scene e menu: nessun ciclo infinito
 //!       paddws-c64 [--build DIR] frames             cicli di ogni frame (attract, partita)
 //!       paddws-c64 params [--check]                 scrive (o controlla) c64/gen/params.inc
+//!       paddws-c64 [--build DIR] bgrun N [FILE]     sfondo: partita libera con gli interrupt veri (bgbench.rs)
+
+mod bgbench;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -13,14 +16,15 @@ use std::process::ExitCode;
 use paddws_c64::params_inc::{c64_params, params_inc};
 use paddws_c64::cpu6502::{EF_HALF, EF_OFF, EasyFlash};
 use paddws_c64::{
-    IRQ_LEAD, Machine, c64_dir, default_build_dir, frame_budget, frame_cycles, ntsc, rotated, set_ntsc, set_rotated,
+    IRQ_LEAD, Machine, c64_dir, default_build_dir, frame_budget, frame_cycles, line_cycles, ntsc, raster_lines, rotated,
+    set_ntsc, set_rotated,
 };
 use paddws_core::fixed::{self, mul, mul_recip};
 use paddws_core::challenge::{OMEGA, OMEGA_LEVEL, RUNGS, Score, TABLE_SIZE, Table};
 use paddws_core::{Bonus, Cpu, Input, Match, PaddleKind, PlayerInput, Rng, Side, Special};
 
 const USAGE: &str =
-    "Uso: paddws-c64 [--ntsc] [--rotated] [--build DIR] [--prg NOME] math [PROVE] | game [--ticks N] | sid | ui | frames | ending | profile | paddles | params [--check] | vice FILE";
+    "Uso: paddws-c64 [--ntsc] [--rotated] [--build DIR] [--prg NOME] math [PROVE] | game [--ticks N] | sid | ui | frames | ending | profile | paddles | paddle | params [--check] | vice FILE | bgrun N [FILE]";
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -57,8 +61,23 @@ fn main() -> ExitCode {
             ok
         }),
         Some("ending") => with_machine(&build, ending_alone),
+        Some("bgrun") => with_machine(&build, |m| {
+            let n = command.get(1).and_then(|n| n.parse().ok()).unwrap_or(5000);
+            bgbench::bgrun(m, n, command.get(2).map(std::path::Path::new))
+        }),
         Some("profile") => with_machine(&build, profile),
+        Some("dma") => dma(),
         Some("paddles") => with_machine(&build, paddles),
+        Some("paddle") => with_machine(&build, |m| match paddle_ui(m) {
+            Ok(s) => {
+                println!("PASS: {s}");
+                true
+            }
+            Err(e) => {
+                println!("FAIL: paddle: {e}");
+                false
+            }
+        }),
         Some("vice") => match (Machine::load_named(&build, &prg), command.get(1)) {
             (Ok(mut m), Some(file)) => vice(&mut m, std::path::Path::new(file)),
             (Err(e), _) => {
@@ -91,12 +110,36 @@ fn with_machine(build: &std::path::Path, f: impl FnOnce(&mut Machine) -> bool) -
     match Machine::load(build) {
         Ok(mut m) => {
             // PADDWS_C64_TOUCH=FILE: gli indirizzi letti o eseguiti dal 6502 in questa prova, sommati
-            // a quelli già nel file (un byte per indirizzo), per cercare codice e tabelle mai usati
+            // a quelli già nel file (un byte per indirizzo: bit 0 fuori dalla partita, bit 1 in
+            // partita), per cercare codice e tabelle mai usati o usati solo fuori dalla partita
             let touch = std::env::var_os("PADDWS_C64_TOUCH");
             if touch.is_some() {
                 *m.cpu.touched.borrow_mut() = vec![0; 0x10000];
+                m.cpu.touch_play = Some((m.addr("state"), ST_PLAY));
+            }
+            // PADDWS_C64_COVER=PREFISSO: copertura (cpu6502::Cov) in PREFISSO.ram, .ramx, .ramw, .rom,
+            // .romx (flag, passaggi u32, ultimo PC che ha scritto u16; little endian)
+            let cover = std::env::var_os("PADDWS_C64_COVER");
+            if cover.is_some() {
+                m.cpu.cov = Some(Box::default());
             }
             let ok = f(&mut m);
+            if let (Some(pre), Some(c)) = (cover, m.cpu.cov.as_ref()) {
+                let pre = pre.to_string_lossy().into_owned();
+                let u32s = |v: &[u32]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+                let files: [(&str, Vec<u8>); 5] = [
+                    ("ram", c.ram.borrow().clone()),
+                    ("ramx", u32s(&c.ram_x)),
+                    ("ramw", c.ram_w.iter().flat_map(|x| x.to_le_bytes()).collect()),
+                    ("rom", c.rom.borrow().clone()),
+                    ("romx", u32s(&c.rom_x)),
+                ];
+                for (ext, data) in files {
+                    if let Err(e) = std::fs::write(format!("{pre}.{ext}"), data) {
+                        eprintln!("{pre}.{ext}: {e}");
+                    }
+                }
+            }
             if let Some(file) = touch {
                 let mut all = m.cpu.touched.borrow().clone();
                 if let Ok(old) = std::fs::read(&file) {
@@ -567,6 +610,13 @@ fn ui(m: &mut Machine) -> bool {
             return false;
         }
     }
+    match paddle_ui(m) {
+        Ok(s) => println!("  {s}"),
+        Err(e) => {
+            println!("FAIL: paddle: {e}");
+            return false;
+        }
+    }
     println!("PASS: scene e menu tornano tutte");
     true
 }
@@ -629,10 +679,13 @@ fn menu_pages_ui(m: &mut Machine) -> Result<(), String> {
     if !at(m, 2, 16, "PADD WS") || !at(m, 14, 8, "GRAPHICS") || !at(m, 16, 8, "AUDIO") || !at(m, 18, 8, "PLAY") {
         return Err("pagina principale: titolo o voci GRAPHICS, AUDIO, PLAY fuori posto".into());
     }
-    // GRAPHICS: BORDER, LASER FIELD, BACK
+    // GRAPHICS: BORDER, LASER FIELD, (con gli sfondi BACKGROUND,) BACK
+    let bg = m.try_addr("opt_bg").is_some();
+    let back = if bg { 3 } else { 2 };
     fire(m, 5);
     if m.read_u8("menu_page", 0) != 1 || m.read_u8("menu_sel", 0) != 0 || !at(m, 2, 16, "GRAPHICS")
-        || !at(m, 4, 8, "BORDER") || !at(m, 6, 8, "LASER FIELD") || !at(m, 8, 8, "BACK") || at(m, 10, 8, "PLAY")
+        || !at(m, 4, 8, "BORDER") || !at(m, 6, 8, "LASER FIELD") || (bg && !at(m, 8, 8, "BACKGROUND"))
+        || !at(m, 4 + 2 * u16::from(back), 8, "BACK") || at(m, 6 + 2 * u16::from(back), 8, "PLAY")
     {
         return Err("GRAPHICS: pagina, titolo o voci sbagliati".into());
     }
@@ -642,7 +695,7 @@ fn menu_pages_ui(m: &mut Machine) -> Result<(), String> {
         return Err("LASER FIELD: il fuoco non cambia opt_laser o il valore a schermo".into());
     }
     fire(m, 1);
-    fire(m, 2);
+    fire(m, back);
     if m.read_u8("menu_page", 0) != 0 || m.read_u8("menu_sel", 0) != 5 || !at(m, 2, 16, "PADD WS") {
         return Err("BACK da GRAPHICS: non la pagina principale su GRAPHICS".into());
     }
@@ -791,7 +844,7 @@ fn supers_ui(m: &mut Machine) -> Result<String, String> {
     // P2 arma una MAX RISING STRIKE: nel campo non compare niente
     frames(m, 40);
     if !row_empty(m, p2_row) || !row_empty(m, p2_row + 1) {
-        return Err("mossa armata: qualcosa nel campo (sul C64 la dicono solo l'icona e la racchetta)".into());
+        return Err("mossa armata: qualcosa nel campo (sul C64 la dicono solo la barra che lampeggia e la racchetta)".into());
     }
     // il colpo (EV_SPECIAL) con la mossa in volo e la palla che lascia P2: la scritta gialla
     let title = |m: &Machine, s: &str, row: usize, col: usize| -> bool {
@@ -825,7 +878,7 @@ fn supers_ui(m: &mut Machine) -> Result<String, String> {
     }
     m.write_u8("sm_on", 0, 0);
     // barra: 40 su 64, cioè la prima metà gialla (un settore pieno), poi 8 su 16 (4 pixel) e vuota
-    let c0 = assets_supers().0;
+    let c0 = bar_c0();
     m.write_u8("sm_meter", 4, 40);
     m.write_u8("sm_shown", 4, 0);
     m.cpu.x = 4;
@@ -908,6 +961,80 @@ const SID_SONG_THEME: u8 = 7;
 const SID_SONG_OMEGA: u8 = 10;
 /// prima canzone di OMEGA nella ROM del MiSTer (SID_SONG_OMEGA0 di sid_music.vh), una per forma
 const OMEGA_SECTIONS: usize = 7;
+
+/// Riga del bilancio di un tema (partite per tema): `cyc` i frame di partita (frame intero, solo
+/// programma). Percentili per rango (il valore con almeno quella parte dei frame sotto o uguale).
+fn theme_budget(name: &str, cyc: &[(u64, u64)]) -> String {
+    if cyc.is_empty() {
+        return format!("{name:9} nessun frame di partita");
+    }
+    let mut prog: Vec<u64> = cyc.iter().map(|c| c.1).collect();
+    prog.sort_unstable();
+    let q = |p: f64| prog[((p * prog.len() as f64).ceil() as usize).clamp(1, prog.len()) - 1];
+    let (b90, b100) = (FRAME_BUDGET(), frame_cycles());
+    let over = |f: &dyn Fn(&(u64, u64)) -> u64, lim: u64| cyc.iter().filter(|c| f(c) > lim).count();
+    let full = |c: &(u64, u64)| c.0;
+    let only = |c: &(u64, u64)| c.1;
+    format!(
+        "{name:9} {} frame; programma {} / {} / {} / {} / {}; oltre il 90% {} (intero {}), oltre il frame {} (intero {}); margine {} / {}",
+        cyc.len(),
+        q(0.5),
+        q(0.9),
+        q(0.99),
+        q(0.999),
+        prog[prog.len() - 1],
+        over(&only, b90),
+        over(&full, b90),
+        over(&only, b100),
+        over(&full, b100),
+        b90 as i64 - q(0.99) as i64,
+        b90 as i64 - q(0.999) as i64
+    )
+}
+
+/// Proporzione ammessa dal giro normale (frame di partita oltre il 90% e oltre il frame, come
+/// `allow_90` e `allow_100` in `frames`): 1 su D, None se nessuno.
+fn allowed_share() -> (Option<u64>, Option<u64>) {
+    match (std::env::var_os("PADDWS_C64_STRICT").is_some(), ntsc()) {
+        (true, _) => (None, None),
+        (false, false) => (Some(5000), None),
+        (false, true) if rotated() => (Some(200), Some(3000)),
+        (false, true) => (Some(300), Some(3000)),
+    }
+}
+
+/// Criterio per tema (informazione): frame di partita (frame intero) oltre il 90% e oltre il frame
+/// in percentuale, contro la proporzione che il giro normale ammette, e "dentro" o "fuori".
+fn theme_criterion(name: &str, cyc: &[(u64, u64)]) -> String {
+    if cyc.is_empty() {
+        return format!("{name:9} nessun frame di partita");
+    }
+    let n = cyc.len() as u64;
+    let (a90, a100) = allowed_share();
+    let part = |over: u64, d: Option<u64>| {
+        let lim = d.map_or(0.0, |d| 100.0 / d as f64);
+        let ok = d.map_or(over == 0, |d| over * d <= n);
+        format!("{over} ({:.3}%; limite {lim:.3}%) {}", 100.0 * over as f64 / n as f64, if ok { "dentro" } else { "fuori" })
+    };
+    let o90 = cyc.iter().filter(|c| c.0 > frame_budget()).count() as u64;
+    let o100 = cyc.iter().filter(|c| c.0 > frame_cycles()).count() as u64;
+    format!("{name:9} {n} frame; oltre il 90% {}; oltre il frame {}", part(o90, a90), part(o100, a100))
+}
+
+/// Riga del raster dove finisce il programma (solo programma: fino al ritorno da frame) nei frame
+/// di partita al p99, p99,67 e p99,9 e nel più lungo. Il frame comincia all'interrupt della riga
+/// 250: le fasce che il raster passa prima di quella riga rubano cicli al programma, le altre no.
+fn theme_raster(name: &str, cyc: &[(u64, u64)]) -> String {
+    if cyc.is_empty() {
+        return format!("{name:9} nessun frame di partita");
+    }
+    let mut prog: Vec<u64> = cyc.iter().map(|c| c.1).collect();
+    prog.sort_unstable();
+    let q = |p: f64| prog[((p * prog.len() as f64).ceil() as usize).clamp(1, prog.len()) - 1];
+    let line = |c: u64| (250 + c / line_cycles()) % raster_lines();
+    let (a, b, c, d) = (q(0.99), q(0.9967), q(0.999), prog[prog.len() - 1]);
+    format!("{name:9} riga {} ({a} cicli), {} ({b}), {} ({c}), massimo {} ({d})", line(a), line(b), line(c), line(d))
+}
 
 /// Le tracce di una sezione di OMEGA (o di un tema, nel jukebox) dove le legge SID_SONG_OMEGA.
 fn load_omega(m: &mut Machine, tracks: &[&[u8]]) -> Result<(), String> {
@@ -2339,6 +2466,10 @@ fn hud_redraw(m: &mut Machine, skip: &dyn Fn(usize, usize) -> bool) -> Vec<([u8;
     let (writes, write_cycles) = (m.cpu.writes.len(), m.cpu.write_cycles.len());
     let marks = (m.cpu.mark_at, m.cpu.mark, m.cpu.mark_fx_at, m.cpu.mark_fx);
     let (vic, cia2, frame_start) = (m.cpu.vic.clone(), m.cpu.cia2.clone(), m.cpu.frame_start);
+    // (con lo sfondo: niente interrupt veri nel ridisegno di prova, e il loro stato come prima)
+    let (irq, probe_idx, bg_code) = (m.cpu.irq.clone(), m.cpu.probe_idx.take(), m.cpu.bg_code.take());
+    let logs = (m.cpu.probe_log.len(), m.cpu.bg_log.len(), m.cpu.dbg_log.len());
+    m.cpu.irq.on = false;
     m.cpu.mark_at = None;
     m.cpu.mark_fx_at = None;
     // il frame appena cominciato: frame_late e simili dicono che c'è tempo
@@ -2365,6 +2496,9 @@ fn hud_redraw(m: &mut Machine, skip: &dyn Fn(usize, usize) -> bool) -> Vec<([u8;
             m.write_u8("pk_p", 0, p as u8);
             m.write_u8("pk_i", 0, i as u8);
             m.write_u8("m_t", 0, m.read_u8("hud_res", 3 * p + i));
+            // (C = 0: il posto intero; con C = 1 hud_slot rifà solo i colori, il cambio di fase del
+            // bonus armato che lampeggia)
+            m.cpu.p &= !1;
             m.call("hud_slot");
         }
     }
@@ -2373,6 +2507,17 @@ fn hud_redraw(m: &mut Machine, skip: &dyn Fn(usize, usize) -> bool) -> Vec<([u8;
             let shown = m.read_u8("sm_shown", x);
             m.write_u8("sm_meter", x, shown.wrapping_sub(1));
             m.write_u8("sm_shown", x, 0);
+            // il colore a schermo (sm_shown + 1: 0 i settori, se no quello della mossa armata a
+            // quella fase): la mossa e la fase che lo danno, perché bar lo ricava da sm_arm e tick
+            let (arm, lit) = match m.read_u8("sm_shown", x + 1) {
+                0 => (0, true),
+                COL_DGRAY => (1, false),
+                COL_YELLOW => (3, true),
+                _ => (1, true),
+            };
+            m.write_u8("sm_arm", x, arm);
+            let tick = m.read_u8("tick", 0);
+            m.write_u8("tick", 0, if lit { tick & !0x10 } else { tick | 0x10 });
             m.cpu.x = x as u8;
             m.call("bar");
         }
@@ -2396,6 +2541,10 @@ fn hud_redraw(m: &mut Machine, skip: &dyn Fn(usize, usize) -> bool) -> Vec<([u8;
     m.cpu.write_cycles.truncate(write_cycles);
     (m.cpu.mark_at, m.cpu.mark, m.cpu.mark_fx_at, m.cpu.mark_fx) = marks;
     (m.cpu.vic, m.cpu.cia2, m.cpu.frame_start) = (vic, cia2, frame_start);
+    (m.cpu.irq, m.cpu.probe_idx, m.cpu.bg_code) = (irq, probe_idx, bg_code);
+    m.cpu.probe_log.truncate(logs.0);
+    m.cpu.bg_log.truncate(logs.1);
+    m.cpu.dbg_log.truncate(logs.2);
     out
 }
 
@@ -2888,6 +3037,11 @@ fn golden_file(gold: &[[u64; GOLD_PARTS]], spec: &str) -> bool {
     };
     let per = if v2 { GOLD_PARTS } else { 4 };
     let skip_screen = std::env::var("PADDWS_C64_GOLDEN_SKIP").is_ok_and(|v| v == "0");
+    // PADDWS_C64_GOLDEN_ALL: non si ferma al primo frame diverso, li conta per parte (e scrive i
+    // primi intervalli di frame diversi)
+    let all = std::env::var_os("PADDWS_C64_GOLDEN_ALL").is_some();
+    let mut diffs = [0u32; GOLD_PARTS];
+    let mut runs: Vec<(usize, usize, usize)> = Vec::new();
     let mut screens = (0u32, 0u32);
     for (i, (got, want)) in gold.iter().zip(want.chunks(per)).enumerate() {
         for p in 0..per.min(6) {
@@ -2905,11 +3059,26 @@ fn golden_file(gold: &[[u64; GOLD_PARTS]], spec: &str) -> bool {
                 _ => true,
             };
             if compare && got[p] != want[p] {
-                println!("FAIL: frame {i} diverso dal riferimento: {}", PARTS[p]);
-                return false;
+                if !all {
+                    println!("FAIL: frame {i} diverso dal riferimento: {}", PARTS[p]);
+                    return false;
+                }
+                diffs[p] += 1;
+                match runs.last_mut() {
+                    Some(r) if r.2 == p && r.1 + 1 >= i => r.1 = i,
+                    _ => runs.push((i, i, p)),
+                }
             }
         }
     }
+    if diffs.iter().any(|&d| d > 0) {
+        println!("FAIL: frame diversi per parte: {diffs:?}");
+        for (a, b, p) in runs.iter().take(40) {
+            println!("  frame {a}-{b}: {}", PARTS[*p]);
+        }
+        return false;
+    }
+
     if gold.len() * per != want.len() {
         println!("FAIL: {} frame, nel riferimento {}", gold.len(), want.len() / per);
         return false;
@@ -2973,7 +3142,7 @@ impl PadCheck {
 }
 
 /// Salto del TELEPORT in partita NEXT: in ogni frame del salto c'è almeno un'astronave (quella che si
-/// scompone nella racchetta o quella che si ricompone nello sprite dell'icona), accesa e con il suo
+/// scompone nella racchetta o quella che si ricompone nello sprite 1 o 2), accesa e con il suo
 /// puntatore; all'inizio della scomposizione (wp_sunk sotto 8: tutte le righe ancora piene o in
 /// luce) e alla fine della ricomposizione (wp_out da 30: tutte piene) la sua immagine ha dei pixel.
 /// Prima il disegno aspettava un frame che non arrivava mai (frame_late era sempre vero a quel
@@ -2995,7 +3164,8 @@ const WM_CH: usize = 102;
 
 impl WarpCheck {
     const SPN_PAD: u16 = 3;
-    const SPN_ICON: u16 = 1;
+    /// sprite 1 o 2 del lato che salta: l'astronave che ricompare (warp_fx, finché dura wp_on)
+    const SPN_WARP: u16 = 1;
 
     fn check(&mut self, m: &Machine) {
         if m.read_u8("wp_on", 0) == 0 {
@@ -3039,10 +3209,10 @@ impl WarpCheck {
         }
         if m.read_u8("wp_ex", 0) != 0 {
             any = true;
-            let ptr = m.read_u8("sh_ptr", Self::SPN_ICON + side) as usize;
+            let ptr = m.read_u8("sh_ptr", Self::SPN_WARP + side) as usize;
             let img: Vec<u8> = (0..63).map(|i| m.cpu.mem[0xC000 + ptr * 64 + i]).collect();
             let empty = src && m.read_u8("wp_out", 0) >= 30 && !drawn(&img);
-            if enable & (1 << (Self::SPN_ICON + side)) == 0 || empty {
+            if enable & (1 << (Self::SPN_WARP + side)) == 0 || empty {
                 let why = if empty { "vuoto" } else { "spento" };
                 self.bad.push(format!("astronave che compare (lato {side}): sprite {why}"));
             }
@@ -3311,33 +3481,36 @@ fn gesture_joy(m: &Machine, rng: &mut Rng, queue: &mut std::collections::VecDequ
     Some(0)
 }
 
-/// Barra e icone delle mosse speciali da c64/gen/assets.inc: primo carattere della barra
-/// (BAR_C0) e le quattro icone (SUPER_ICONS, 8 righe ciascuna; nel campo girato quelle girate con
-/// il campo, ROT_SUPER_ICONS di gen/rotated/rotated.inc: le frecce verso l'avversario).
-fn assets_supers() -> &'static (u8, Vec<u8>) {
-    static ASSETS: std::sync::OnceLock<(u8, Vec<u8>)> = std::sync::OnceLock::new();
-    ASSETS.get_or_init(|| {
+/// Primo carattere della barra delle mosse speciali (BAR_C0 di c64/gen/assets.inc).
+fn bar_c0() -> u8 {
+    static C0: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
+    *C0.get_or_init(|| {
         let inc = std::fs::read_to_string(c64_dir().join("gen/assets.inc")).unwrap_or_default();
-        let c0 = inc_const(&inc, "BAR_C0").unwrap_or(0) as u8;
-        let (file, name) = if rotated() { ("gen/rotated/rotated.inc", ".define ROT_SUPER_ICONS ") } else { ("gen/assets.inc", ".define SUPER_ICONS ") };
-        let icons = std::fs::read_to_string(c64_dir().join(file))
-            .unwrap_or_default()
-            .lines()
-            .find_map(|l| l.strip_prefix(name))
-            .map(|l| {
-                l.split(',')
-                    .filter_map(|v| u8::from_str_radix(v.trim().trim_start_matches('$'), 16).ok())
-                    .collect()
-            })
-            .unwrap_or_default();
-        (c0, icons)
+        inc_const(&inc, "BAR_C0").unwrap_or(0) as u8
     })
 }
 
+/// Colore del lampeggio nell'HUD (supers.s, next_hud): fase accesa con `tick & $10` a 0; gli
+/// altri (giallo, grigio scuro) sono con i colori del VIC-II più sotto.
+const COL_WHITE: u8 = 1;
+/// Bonus di next.s che servono al controllo del posto armato.
+const B_SLOW: u8 = 2;
+const B_SUPER: u8 = 5;
+const B_BULLET: u8 = 7;
+const B_NONE: u8 = 8;
+
 /// Mosse speciali a schermo nelle partite del banco frames (supers.s): codice delle mosse al suo
-/// posto, mosse armate (e quelle del giocatore sinistro), barre (caratteri e colori), icone e
-/// racchetta gialla, scritta, palla gialla, effetti del SID partiti; frame con le mosse e il più
-/// pesante.
+/// posto, mosse armate (e quelle del giocatore sinistro), barre (caratteri e colori), racchetta
+/// gialla, scritta, palla gialla, effetti del SID partiti; frame con le mosse e il più pesante.
+/// Il lampeggio (accanto alla racchetta non c'è più un'icona): con una mossa armata le quattro
+/// celle della sua barra a fase accesa del colore della mossa (letta da `sm_arm`, non dallo
+/// schermo: bianche la STRAIGHT SHOT, gialle la RISING STRIKE) e grigio scuro a fase spenta; il
+/// colore dell'altra mossa è un errore come un altro; con un bonus armato
+/// (`nx_armed`, il posto in `nx_armed + 1`) le quattro celle del suo posto nella riserva dell'HUD
+/// col colore del bonus a fase accesa e grigio scuro a fase spenta, gli altri posti con un bonus
+/// mai grigio scuro. La scrittura può arrivare un frame dopo il cambio di fase (next_hud
+/// rimandato da frame_late_hud): vale la fase di questo frame o quella del frame prima. Un frame
+/// sbagliato è un FAIL.
 #[derive(Default)]
 struct SuperFrames {
     frames: u32,
@@ -3346,13 +3519,23 @@ struct SuperFrames {
     armed: u32,
     by_p1: u32,
     bars: u32,
-    icons: u32,
+    /// frame con la barra della mossa armata giusta, a fase accesa e spenta; sbagliati
+    bar_blink: [u32; 2],
+    /// frame con il posto del bonus armato giusto, a fase accesa e spenta; sbagliati
+    slot_blink: [u32; 2],
+    bad: u32,
+    /// i primi tratti sbagliati: primo frame e cosa, frame di fila; il frame dell'ultimo errore
+    bad_ex: Vec<(String, u32)>,
+    last_bad: Option<u32>,
     yellow_pad: u32,
     labels: u32,
     yellow_ball: u32,
     sounds: u32,
     last_moving: bool,
     last_arm: [u8; 2],
+    /// bonus armato e posto del frame prima, per lato
+    last_bonus: [(u8, u8); 2],
+    last_tick: Option<u8>,
     last_fxp: u8,
 }
 
@@ -3362,8 +3545,42 @@ impl SuperFrames {
     /// nel campo girato: nella fascia, riga 14 chi gioca in basso e 10 chi gioca in alto, colonna 31
     const BAR_ROTATED: [u16; 2] = [0xC000 + 14 * 40 + 31, 0xC000 + 10 * 40 + 31];
 
+    /// Le quattro celle (scostamenti nello schermo) del posto `slot` della riserva del lato `side`:
+    /// righe 0-1, colonne 2s e 2s+1 a sinistra, 38-2s e 39-2s a destra; nel campo girato righe
+    /// `hud_row` e la dopo, colonne 31+2s e 32+2s.
+    fn slot_cells(m: &Machine, side: u16, slot: u16) -> [u16; 4] {
+        let (row, col) = if rotated() {
+            (u16::from(m.read_u8("hud_row", side)), 31 + 2 * slot)
+        } else if side == 0 {
+            (0, 2 * slot)
+        } else {
+            (0, 38 - 2 * slot)
+        };
+        let a = row * 40 + col;
+        [a, a + 1, a + 40, a + 41]
+    }
+
+    /// Colori (color RAM) di quelle celle.
+    fn colors(m: &Machine, cells: impl IntoIterator<Item = u16>) -> Vec<u8> {
+        cells.into_iter().map(|o| m.cpu.mem[0xD800 + o as usize] & 15).collect()
+    }
+
+    fn fail(&mut self, m: &Machine, what: String) {
+        self.bad += 1;
+        let f = m.cpu.frame_no;
+        // (un errore nel frame dopo il precedente allunga il tratto, se no ne comincia un altro)
+        let same = self.last_bad.is_some_and(|l| f == l || f == l + 1);
+        if same && let Some(last) = self.bad_ex.last_mut() {
+            last.1 += u32::from(self.last_bad != Some(f));
+        } else if self.bad_ex.len() < 8 {
+            self.bad_ex.push((format!("frame {f} (tick {}): {what}", m.read_u8("tick", 0)), 1));
+        }
+        self.last_bad = Some(f);
+    }
+
     fn check(&mut self, m: &Machine, cycles: u64) {
         if m.read_u8("state", 0) != ST_PLAY || m.read_u8("m_next", 0) == 0 || m.read_u8("sm_on", 0) == 0 {
+            self.last_tick = None;
             return;
         }
         self.frames += 1;
@@ -3374,39 +3591,86 @@ impl SuperFrames {
         {
             self.code_bad += 1;
         }
-        let (c0, icons) = assets_supers();
-        let c0 = *c0;
+        let c0 = bar_c0();
         let bar = if rotated() { Self::BAR_ROTATED } else { Self::BAR };
         let bars = bar
             .iter()
             .all(|&a| (0..4).all(|k| (c0..c0 + 5).contains(&m.cpu.mem[a as usize + k])));
         self.bars += bars as u32;
-        for side in 0..2usize {
+        // fase accesa di questo frame e del frame prima (la scrittura può arrivare un frame dopo)
+        let tick = m.read_u8("tick", 0);
+        let phases = [tick & 0x10 == 0, self.last_tick.unwrap_or(tick) & 0x10 == 0];
+        let stable = self.last_tick.is_some();
+        self.last_tick = Some(tick);
+        for (side, &bar_at) in bar.iter().enumerate() {
             let arm = m.read_u8("sm_arm", side as u16 * 4);
             if arm != 0 && self.last_arm[side] == 0 {
                 self.armed += 1;
                 self.by_p1 += (side == 0 && m.read_u8("cpu_side", 0) != 0) as u32;
             }
-            self.last_arm[side] = arm;
-            // l'icona della mossa (righe 0-7 della prima colonna dello sprite dell'icona), per
-            // mossa e lato
-            // (campo girato: lo sprite 1 della metà del giocatore, i registri di quella in basso in
-            // sh_img; il colore della racchetta nel multicolore, sprite 4)
-            let (sprite, ptr, enable, pad_col) = if !rotated() {
-                let sprite = 1 + side as u16;
-                (sprite, m.read_u8("sh_ptr", sprite), m.read_u8("sh_enable", 0), m.read_u8("sh_col", 3 + side as u16))
-            } else if side == 1 {
-                (1, m.read_u8("sh_ptr", 1), m.read_u8("sh_enable", 0), m.read_u8("sh_col", 4))
-            } else {
-                (1, m.read_u8("sh_img", 16 + 1), m.read_u8("sh_img", 33), m.read_u8("sh_img", 24 + 4))
-            };
-            let img = 0xC000 + ptr as usize * 64;
-            let want = &icons[((arm >= 3) as usize * 2 + side) * 8..][..8];
-            if arm != 0 && enable & (1 << sprite) != 0 && (0..8).all(|r| m.cpu.mem[img + 3 * r] == want[r]) {
-                self.icons += 1;
+            // barra della mossa armata (la stessa anche al frame prima): a fase accesa bianca la
+            // STRAIGHT SHOT (sm_arm 1-2), gialla la RISING STRIKE (3-4); grigio scuro a fase spenta.
+            // La barra si paga al colpo: mentre è armata resta piena almeno fino al costo del suo
+            // livello (32 al livello 1, 64 al livello 2).
+            if arm != 0 && self.last_arm[side] == arm && stable {
+                let cols = Self::colors(m, (0..4).map(|k| bar_at - 0xC000 + k));
+                let on_col = if arm <= 2 { COL_WHITE } else { COL_YELLOW };
+                let want = |on: bool| if on { on_col } else { COL_DGRAY };
+                let need = if arm & 1 != 0 { 32u8 } else { 64u8 };
+                let shown = m.read_u8("sm_shown", side as u16 * 4).saturating_sub(1);
+                if shown < need {
+                    self.fail(
+                        m,
+                        format!("barra della mossa armata {arm} del lato {side}: livello a schermo {shown} < {need}"),
+                    );
+                } else {
+                    match phases.iter().position(|&on| cols.iter().all(|&c| c == want(on))) {
+                        Some(i) => self.bar_blink[usize::from(!phases[i])] += 1,
+                        None => self.fail(m, format!("barra della mossa armata {arm} del lato {side}: colori {cols:?}, attesi {} (fase {})", want(phases[0]), if phases[0] { "accesa" } else { "spenta" })),
+                    }
+                }
             }
+            self.last_arm[side] = arm;
+            // racchetta gialla (mossa MAX), campo girato: colore nel multicolore, sprite 4
+            let pad_col = if !rotated() {
+                m.read_u8("sh_col", 3 + side as u16)
+            } else if side == 1 {
+                m.read_u8("sh_col", 4)
+            } else {
+                m.read_u8("sh_img", 24 + 4)
+            };
             if arm != 0 && arm & 1 == 0 && pad_col & 15 == 7 {
                 self.yellow_pad += 1;
+            }
+            // posto del bonus armato nella riserva (lo stesso bonus e posto anche al frame prima)
+            let o = side as u16 * 4;
+            let (b, slot) = (m.read_u8("nx_armed", o), m.read_u8("nx_armed", o + 1));
+            let was = self.last_bonus[side];
+            self.last_bonus[side] = (b, slot);
+            if b == B_NONE || b == B_SLOW || b == B_BULLET || (b, slot) != was || !stable {
+                continue;
+            }
+            if slot > 2 {
+                self.fail(m, format!("bonus armato {b} del lato {side} nel posto {slot}"));
+                continue;
+            }
+            let on_col = if b == B_SUPER { COL_YELLOW } else { COL_WHITE };
+            let want = |on: bool| if on { on_col } else { COL_DGRAY };
+            let cols = Self::colors(m, Self::slot_cells(m, side as u16, u16::from(slot)));
+            match phases.iter().position(|&on| cols.iter().all(|&c| c == want(on))) {
+                Some(i) => self.slot_blink[usize::from(!phases[i])] += 1,
+                None => self.fail(m, format!("posto {slot} del bonus armato {b} del lato {side}: colori {cols:?}, attesi {} (fase {})", want(phases[0]), if phases[0] { "accesa" } else { "spenta" })),
+            }
+            // gli altri posti con un bonus: mai grigio scuro (il lampeggio è solo nel posto armato)
+            for s in (0..3u8).filter(|&s| s != slot) {
+                let r = m.read_u8("nx_res", o + u16::from(if s < slot { s } else { s - 1 }));
+                if r == B_NONE {
+                    continue;
+                }
+                let cols = Self::colors(m, Self::slot_cells(m, side as u16, u16::from(s)));
+                if cols.contains(&COL_DGRAY) {
+                    self.fail(m, format!("posto {s} del lato {side} (bonus {r}, non armato; armato {b} nel posto {slot}) in grigio scuro: {cols:?}"));
+                }
             }
         }
         if m.read_u8("mv_st", 0) | m.read_u8("mv_st", 1) != 0 {
@@ -3428,18 +3692,31 @@ impl SuperFrames {
 
     fn line(&self) -> String {
         format!(
-            "{} frame (cicli max {}), {} mosse armate ({} di P1 con il gesto), barre in {} frame, icona in {}, racchetta gialla in {}, scritta in {}, palla gialla in {}, {} effetti del SID",
+            "{} frame (cicli max {}), {} mosse armate ({} di P1 con il gesto), barre in {} frame, barra lampeggiante {}/{} (accesa/spenta), posto armato lampeggiante {}/{}, sbagliati {}, racchetta gialla in {}, scritta in {}, palla gialla in {}, {} effetti del SID",
             self.frames,
             self.worst,
             self.armed,
             self.by_p1,
             self.bars,
-            self.icons,
+            self.bar_blink[0],
+            self.bar_blink[1],
+            self.slot_blink[0],
+            self.slot_blink[1],
+            self.bad,
             self.yellow_pad,
             self.labels,
             self.yellow_ball,
             self.sounds
         )
+    }
+
+    /// Lampeggio sbagliato in qualche frame: FAIL con gli esempi.
+    fn blink_ok(&self) -> Result<(), String> {
+        if self.bad > 0 {
+            let ex: Vec<String> = self.bad_ex.iter().map(|(e, n)| format!("{e} (per {n} frame di fila)")).collect();
+            return Err(format!("lampeggio sbagliato {} volte (frame per lato e controllo): {}", self.bad, ex.join("; ")));
+        }
+        Ok(())
     }
 
     fn ok(&self) -> Result<(), String> {
@@ -3449,10 +3726,14 @@ impl SuperFrames {
                 self.code_bad
             ));
         }
+        self.blink_ok()?;
         let all = [
             self.armed,
             self.by_p1,
-            self.icons,
+            self.bar_blink[0],
+            self.bar_blink[1],
+            self.slot_blink[0],
+            self.slot_blink[1],
             self.yellow_pad,
             self.labels,
             self.yellow_ball,
@@ -3674,6 +3955,343 @@ fn prep_rotated(m: &mut Machine, screens: &[u8], prep: &dyn Fn(&mut Machine) -> 
     Ok(())
 }
 
+/// PADDWS_C64_TAIL=DIR (osservazione, per i tempi dello sfondo): per ogni frame di partita una riga
+/// in DIR/frames.txt (cicli, eventi, arrivo ai marcatori, cicli inclusivi per subroutine prima e dopo
+/// l'ingresso nell'area visibile, riga 51) e, per fasce di cicli del frame (PADDWS_C64_TAIL_LIMITS,
+/// 0,12000,14000,16000 se manca), i profili esclusivo e inclusivo in DIR/buckets.txt.
+/// PADDWS_C64_TAIL_MARKS=etichetta,...: i marcatori (il primo arrivo del PC).
+struct TailProf {
+    dir: PathBuf,
+    limits: Vec<u64>,
+    marks: Vec<String>,
+    vars: Vec<(String, u16)>,
+    n: Vec<u64>,
+    sum: Vec<u64>,
+    exc: Vec<Vec<u64>>,
+    exc_post: Vec<Vec<u64>>,
+    inc: Vec<Vec<u64>>,
+    inc_post: Vec<Vec<u64>>,
+    calls: Vec<Vec<u64>>,
+    jsr: Vec<bool>,
+    out: std::io::BufWriter<std::fs::File>,
+    theme: Option<Theme>,
+}
+
+/// PADDWS_C64_THEME: le y delle fasce e, per frame, sprite e DMA di ogni fascia
+type Theme = (Vec<u64>, Vec<Vec<(u8, u64)>>);
+
+impl TailProf {
+    fn new(m: &mut Machine) -> Option<Self> {
+        let dir = PathBuf::from(std::env::var_os("PADDWS_C64_TAIL")?);
+        std::fs::create_dir_all(&dir).ok()?;
+        let limits: Vec<u64> = std::env::var("PADDWS_C64_TAIL_LIMITS")
+            .unwrap_or_else(|_| "0,12000,14000,16000".into())
+            .split(',')
+            .filter_map(|v| v.trim().parse().ok())
+            .collect();
+        let marks: Vec<String> = std::env::var("PADDWS_C64_TAIL_MARKS")
+            .unwrap_or_else(|_| {
+                "frame_music,warp_early,next_shots,run_scene,play_scene,build_input,cpu_input,dash_before,match_step,dash_after,next_fx_scene,ch_tick,scene_done,compute_sprites,next_hud,om_tick,trail_end".into()
+            })
+            .split(',')
+            .map(str::to_string)
+            .filter(|l| m.try_addr(l).is_some())
+            .collect();
+        let mut idx = vec![0u8; 0x10000];
+        for (k, l) in marks.iter().enumerate() {
+            idx[m.addr(l) as usize] = k as u8 + 1;
+        }
+        m.cpu.marks_idx = Some(idx);
+        m.cpu.marks_t = vec![u64::MAX; marks.len()];
+        let names = [
+            ("events", 0u16),
+            ("events", 1),
+            ("m_next", 0),
+            ("cg_active", 0),
+            ("nx_kind", 0),
+            ("nx_kind", 4),
+            ("nx_btimer", 0),
+            ("serve_timer", 0),
+            ("flash", 0),
+            ("fx_pend", 0),
+            ("nx_super", 0),
+            ("sv_n", 0),
+            ("frame_flag", 0),
+            ("cpu_side", 0),
+            ("ch_level", 0),
+        ];
+        // PADDWS_C64_TAIL_VARS=etichetta[+n],...: altri byte da registrare (dopo questi)
+        let extra = std::env::var("PADDWS_C64_TAIL_VARS").unwrap_or_default();
+        let extra: Vec<(String, u16)> = extra
+            .split(',')
+            .filter(|v| !v.is_empty())
+            .map(|v| v.split_once('+').map_or((v.to_string(), 0), |(l, o)| (l.to_string(), o.parse().unwrap_or(0))))
+            .collect();
+        let vars = names
+            .iter()
+            .map(|&(l, o)| (l.to_string(), o))
+            .chain(extra)
+            .filter_map(|(l, o)| m.try_addr(&l).map(|a| (format!("{l}+{o}"), a.wrapping_add(o))))
+            .collect();
+
+        let file = std::fs::File::create(dir.join("frames.txt")).ok()?;
+        let k = limits.len();
+        let z = || vec![vec![0u64; 0x10000]; k];
+        Some(Self {
+            dir,
+            limits,
+            marks,
+            vars,
+            n: vec![0; k],
+            sum: vec![0; k],
+            exc: z(),
+            exc_post: z(),
+            inc: z(),
+            inc_post: z(),
+            calls: z(),
+            theme: std::env::var("PADDWS_C64_THEME").ok().map(|p| {
+                let t = std::fs::read_to_string(p).expect("PADDWS_C64_THEME");
+                let mut ls = t.lines();
+                let ys = ls.next().unwrap_or("").split_whitespace().map(|v| v.parse().unwrap()).collect();
+                ls.next();
+                let rows = ls
+                    .map(|l| {
+                        l.split_whitespace()
+                            .map(|c| c.split_once(':').map(|(n, d)| (n.parse().unwrap(), d.parse().unwrap())).unwrap())
+                            .collect()
+                    })
+                    .collect();
+                (ys, rows)
+            }),
+            jsr: vec![false; 0x10000],
+            out: std::io::BufWriter::new(file),
+        })
+    }
+
+    /// Fasce dello sfondo simulate (solo nelle partite NEXT), PADDWS_C64_BANDS=prima:passo:quante:costo[/costo...]
+    /// (riga della Y della prima fascia, passo in righe, quante; i cicli rubati da ogni fascia,
+    /// l'ultimo vale per le altre), oppure PADDWS_C64_THEME=file (themes.py: le y delle fasce e per
+    /// frame sprite e DMA di ogni fascia, in ciclo; il gestore costa 129 cicli fino a 3 sprite, 177
+    /// oltre). La prima non ha interrupt e costa dalla sua riga (solo il DMA), se `bg_hold` è 0; le
+    /// altre dall'interrupt, 300 cicli prima della loro riga, se la zona della riga (26 righe del
+    /// campo per zona) ha il suo bit in `bg_ok` (o, per gli esperimenti, se la maschera della fase
+    /// le ammette: PADDWS_C64_BAND_OK=m0,m1,... esadecimali, per fase: 0 prima del primo marcatore
+    /// di PADDWS_C64_TAIL_MARKS), se no lo sfondo si spegne per il resto del frame.
+    /// PADDWS_C64_BAND_OFF=stato,...: sfondo spento per tutto il frame se uno degli stati vale prima
+    /// del frame (stati noti prima del tick). Uno stato è una o più condizioni unite da `&`, ognuna
+    /// `etichetta[+n][op valore]` con op tra `!=`, `==`, `<`, `>=` e `#` (almeno tanti bit a 1;
+    /// senza: byte diverso da zero), per esempio `nx_btimer,om_on>=4&nm_s,sd_on#2`. Ritorna vero se lo
+    /// sfondo è acceso (`frames` scrive allora `bg_on`).
+    fn bands(&self, m: &mut Machine, irq: u64, frame: u32) -> bool {
+        let spec = std::env::var("PADDWS_C64_BANDS").unwrap_or_default();
+        if spec.is_empty() && self.theme.is_none() {
+            return false;
+        }
+        let off = std::env::var("PADDWS_C64_BAND_OFF").unwrap_or_default();
+        let holds = |c: &str| {
+            let (v, op, want) = ["!=", "==", ">=", "<", "#"]
+                .iter()
+                .find_map(|op| c.split_once(op).map(|(l, w)| (l, *op, w.parse::<u8>().unwrap_or(0))))
+                .unwrap_or((c, "!=", 0));
+            let (l, o) = v.split_once('+').map_or((v, 0u16), |(l, o)| (l, o.parse().unwrap_or(0)));
+            m.try_addr(l).is_some_and(|a| {
+                let b = m.cpu.read(a.wrapping_add(o));
+                match op {
+                    "==" => b == want,
+                    ">=" => b >= want,
+                    "<" => b < want,
+                    "#" => b.count_ones() >= u32::from(want),
+                    _ => b != want,
+                }
+            })
+        };
+        if off.split(',').filter(|s| !s.is_empty()).any(|s| s.split('&').all(holds)) {
+            return false;
+        }
+
+        // (y della fascia, cicli rubati)
+        let list: Vec<(u64, u64)> = match &self.theme {
+            Some((ys, rows)) => {
+                let row = &rows[frame as usize % rows.len()];
+                ys.iter()
+                    .zip(row)
+                    .enumerate()
+                    .map(|(k, (&y, &(n, dma)))| (y, dma + if k == 0 { 0 } else if n <= 3 { 129 } else { 177 }))
+                    .collect()
+            }
+            None => {
+                let f: Vec<&str> = spec.split(':').collect();
+                let (first, step, n): (u64, u64, usize) = (f[0].parse().unwrap(), f[1].parse().unwrap(), f[2].parse().unwrap());
+                let costs: Vec<u64> = f[3].split('/').map(|c| c.parse().unwrap()).collect();
+                (0..n).map(|k| (first - 50 + step * k as u64, *costs.get(k).unwrap_or(costs.last().unwrap()))).collect()
+            }
+        };
+        let lines = paddws_c64::raster_lines();
+        let cpl = paddws_c64::line_cycles();
+        let mut b = Box::<paddws_c64::cpu6502::Bands>::default();
+        for (k, &(y, cost)) in list.iter().enumerate() {
+            let at = irq + (lines - 250 + 50 + y) * cpl;
+            b.at.push(if k == 0 { at } else { at - 300 });
+            b.irq.push(k > 0);
+            b.cost.push(cost);
+            b.zone.push((y / 26).min(7) as u8);
+        }
+        b.stop_at = 255;
+        if let Ok(ok) = std::env::var("PADDWS_C64_BAND_OK") {
+            b.ok = ok.split(',').filter_map(|v| u8::from_str_radix(v.trim_start_matches("0x"), 16).ok()).collect();
+        } else {
+            b.ok_addr = m.try_addr("bg_ok");
+            b.hold_addr = m.try_addr("bg_hold");
+        }
+        m.cpu.bands = Some(b);
+        true
+    }
+
+    /// Prima del frame: l'ingresso nell'area visibile è alla riga 51.
+    fn before(m: &mut Machine, irq: u64) {
+        let lines = paddws_c64::raster_lines();
+        let vis = (lines - 250 + 51) * paddws_c64::line_cycles();
+        m.cpu.split_at = Some(irq + vis);
+        match &mut m.cpu.profile_post {
+            Some(p) => p.fill(0),
+            None => m.cpu.profile_post = Some(vec![0; 0x10000]),
+        }
+        m.cpu.marks_t.fill(u64::MAX);
+    }
+
+    fn record(&mut self, m: &Machine, frame_no: u32, state: usize, c: u64, split: u64, irq: u64) {
+        use std::io::Write;
+        let (Some(p), Some(pp), Some(inc)) = (&m.cpu.profile, &m.cpu.profile_post, &m.cpu.inclusive) else { return };
+        for (a, &k) in inc.calls.iter().enumerate() {
+            if k > 0 {
+                self.jsr[a] = true;
+            }
+        }
+        if state != ST_PLAY as usize {
+            return;
+        }
+        for (b, &lim) in self.limits.iter().enumerate() {
+            if c <= lim && lim > 0 {
+                continue;
+            }
+            self.n[b] += 1;
+            self.sum[b] += c;
+            for a in 0..0x10000 {
+                if p[a] > 0 {
+                    self.exc[b][a] += p[a];
+                    self.exc_post[b][a] += pp[a];
+                }
+                if inc.cycles[a] > 0 {
+                    self.inc[b][a] += inc.cycles[a];
+                    self.inc_post[b][a] += inc.post[a];
+                    self.calls[b][a] += u64::from(inc.calls[a]);
+                }
+            }
+        }
+        let vars: Vec<String> = self.vars.iter().map(|(_, a)| m.cpu.read(*a).to_string()).collect();
+        let marks: Vec<String> = m
+            .cpu
+            .marks_t
+            .iter()
+            .map(|&t| if t == u64::MAX { "-".to_string() } else { (t - irq).to_string() })
+            .collect();
+        let mut incs = Vec::new();
+        for a in 0..0x10000 {
+            if inc.cycles[a] >= 30 {
+                incs.push(format!("{a:04X}:{}:{}", inc.cycles[a], inc.post[a]));
+            }
+        }
+        let post: u64 = pp.iter().sum();
+        // fasce: pagate / fascia dello spegnimento (255 nessuna, 254 sfondo spento per il frame) /
+        // cicli rubati
+        let bands = m.cpu.bands.as_ref().map_or("0/254/0".to_string(), |b| format!("{}/{}/{}", b.taken, b.stop_at, b.stolen));
+        let _ = writeln!(
+            self.out,
+            "{frame_no} {c} {split} {post} {} {} {} {bands}",
+            vars.join(","),
+            marks.join(","),
+            incs.join(",")
+        );
+    }
+
+    fn finish(&mut self, m: &Machine) {
+        use std::io::Write;
+        let _ = self.out.flush();
+        let labels: Vec<(u16, String)> = m.sorted_labels().to_vec();
+        let name_at = |a: usize| labels.iter().find(|l| l.0 as usize == a && !l.1.starts_with("__")).map_or_else(|| format!("${a:04X}"), |l| l.1.clone());
+        // routine di un indirizzo: l'ultima etichetta non oltre (nel .lbl ci sono le .proc, non le
+        // etichette locali)
+        let mut owner = vec![0usize; 0x10000];
+        let mut cur = 0usize;
+        let lab: std::collections::HashSet<u16> = labels.iter().filter(|l| !l.1.starts_with("__")).map(|l| l.0).collect();
+        for (a, o) in owner.iter_mut().enumerate() {
+            if lab.contains(&(a as u16)) {
+                cur = a;
+            }
+            *o = cur;
+        }
+        let mut s = String::new();
+        let header = format!("marcatori: {}\nvariabili: {}\n", self.marks.join(","), self.vars.iter().map(|v| v.0.clone()).collect::<Vec<_>>().join(","));
+        s.push_str(&header);
+        for b in 0..self.limits.len() {
+            let n = self.n[b].max(1);
+            s.push_str(&format!("\n== frame di partita oltre {}: {} (media {} cicli)\n", self.limits[b], self.n[b], self.sum[b] / n));
+            let mut ex: std::collections::HashMap<usize, (u64, u64)> = std::collections::HashMap::new();
+            for (a, &o) in owner.iter().enumerate() {
+                if self.exc[b][a] > 0 {
+                    let e = ex.entry(o).or_default();
+                    e.0 += self.exc[b][a];
+                    e.1 += self.exc_post[b][a];
+                }
+            }
+            let mut rows: Vec<_> = ex.into_iter().collect();
+            rows.sort_by_key(|r| std::cmp::Reverse(r.1.0));
+            s.push_str("esclusivo (per routine = etichetta del .lbl): cicli per frame, prima della riga 51, dopo\n");
+            for (a, (t, post)) in rows.iter().take(60) {
+                s.push_str(&format!("  ${a:04X} {:<22} {:6} {:6} {:6}\n", name_at(*a), t / n, (t - post) / n, post / n));
+            }
+            let mut rows: Vec<(usize, u64)> = (0..0x10000).filter(|&a| self.inc[b][a] > 0).map(|a| (a, self.inc[b][a])).collect();
+            rows.sort_by_key(|r| std::cmp::Reverse(r.1));
+            s.push_str("inclusivo: cicli per frame, prima della riga 51, dopo, chiamate per frame\n");
+            for (a, t) in rows.iter().take(90) {
+                let post = self.inc_post[b][*a];
+                s.push_str(&format!(
+                    "  ${a:04X} {:<22} {:6} {:6} {:6} {:5.2}\n",
+                    name_at(*a),
+                    t / n,
+                    (t - post) / n,
+                    post / n,
+                    self.calls[b][*a] as f64 / n as f64
+                ));
+            }
+        }
+        let _ = std::fs::write(self.dir.join("buckets.txt"), s);
+        // per indirizzo: cicli esclusivi per fascia di cicli del frame (somme, con il numero dei
+        // frame in testa), per legarli alle righe del sorgente con il file di debug di ld65
+        let mut a = format!("frame: {}\n", self.n.iter().map(u64::to_string).collect::<Vec<_>>().join(","));
+        for addr in 0..0x10000 {
+            if self.exc[0][addr] > 0 {
+                let v: Vec<String> = (0..self.limits.len()).map(|b| self.exc[b][addr].to_string()).collect();
+                a.push_str(&format!("{addr:04X} {}\n", v.join(",")));
+            }
+        }
+        let _ = std::fs::write(self.dir.join("addrs.txt"), a);
+    }
+}
+
+/// Partita come dal menu: il banco salta il menu e chiama start_game da dove si trova (anche dal
+/// titolo o dalla storia, in bitmap). Nel gioco dalla bitmap il menu arriva dopo un frame a schermo
+/// spento (menu_later, play.s) ed è a caratteri: lì le copie di start_game non si vedono. Qui lo
+/// schermo spento al posto del menu, perché il controllo delle copie a schermo acceso
+/// non conti quelle che nel gioco non ci sono.
+fn start_from_menu(m: &mut Machine) {
+    if m.read_u8("sh_mode", 0) & 1 != 0 {
+        m.write_u8("sh_mode", 0, 2); // MODE_OFF
+        m.call("apply_shadows");
+    }
+    m.call("start_game");
+}
+
 fn frames(m: &mut Machine) -> bool {
     const NAMES: [&str; 12] = SCENES;
     // Golden test, PADDWS_C64_GOLDEN=record:FILE o check:FILE: lo stato visibile di ogni frame
@@ -3766,9 +4384,73 @@ fn frames(m: &mut Machine) -> bool {
     let frame_no = std::cell::Cell::new(0u32);
     // frame di partita, e quelli finiti dopo l'interrupt del frame dopo (oltre il frame intero)
     let play_over = std::cell::Cell::new((0u32, 0u32));
+    // con lo sfondo, solo per informazione: frame di partita con il solo programma (fino al ritorno
+    // da frame in bg_run) oltre il 90% e oltre il frame
+    let prog_over = std::cell::Cell::new((0u32, 0u32));
+    // partite per tema (in fondo): i loro frame non entrano nei conti del budget di sopra (li conta
+    // la sezione per tema di bgbench), i controlli di correttezza sì
+    let theme_runs = std::cell::Cell::new(false);
+    // oggetti del gioco a schermo (ObjStart): oggetti provati, frame, non disegnati, e i primi
+    let obj_count = std::cell::Cell::new((0u64, 0u32, 0u32));
+    let obj_ex: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+    // tratti a interrupt spenti nei frame di partita, oltre una riga raster: per (sfondo acceso
+    // all'inizio del tratto, bg_on non 0; partite per tema; PC d'ingresso, PC d'uscita) volte,
+    // cicli in tutto, il più lungo e dove (frame, tema); e i temi in cui capitano (bit 0-7 i
+    // temi, bit 8 il giro normale)
+    type ISpan = (u32, u64, u64, u32, &'static str, u16);
+    let i_agg: std::cell::RefCell<std::collections::BTreeMap<(bool, bool, u16, u16), ISpan>> = std::cell::RefCell::new(std::collections::BTreeMap::new());
+    m.cpu.i_watch = m.try_addr("bg_on");
+    // partite per tema: (frame intero, solo programma) dei frame di partita, per il bilancio
+    let theme_cyc = std::cell::RefCell::new(Vec::<(u64, u64)>::new());
+    // PADDWS_C64_FRAMELOG=FILE: una riga per frame (numero, partite per tema, tema, stato prima e
+    // dopo, impronta dello stato del gioco, cicli del programma e del frame intero, sfondo acceso),
+    // per confrontare le stesse partite con e senza lo sfondo
+    let flog = std::cell::RefCell::new(
+        std::env::var_os("PADDWS_C64_FRAMELOG").and_then(|p| std::fs::File::create(p).ok()).map(std::io::BufWriter::new),
+    );
+    // lo stato della partita (game.s, math.s e cpu.s): da events a pad_speed in pagina zero, il
+    // generatore della partita (rng), i registri
+    // della CPU, configurazione e comandi, il resto della partita fino a kc_wait, il livello
+    let fp_addrs: Vec<(u16, usize)> = [
+        ("events", 0u16, 70usize),
+        ("rng", 0, 4),
+        ("cpu_rng", 0, 72),
+        ("cfg_seed", 3, 31),
+        ("m_evo", 0, 28),
+        ("ch_level", 0, 1),
+    ]
+    .iter()
+    .filter_map(|&(n, back, k)| m.try_addr(n).map(|a| (a - back, k)))
+    .collect();
+    // PADDWS_C64_KIRQ_FROM=1: gli interrupt passati dal KERNAL, per PC interrotto e $01 (diagnosi)
+    if std::env::var_os("PADDWS_C64_KIRQ_FROM").is_some() {
+        m.cpu.kernal_from = Some(Default::default());
+    }
+    // con il FRAMELOG anche i cicli per categoria del codice (cpu6502::CatProf)
+    if flog.borrow().is_some() {
+        m.cpu.catp = Some(Box::default());
+        bgbench::cat_install(m, &[]);
+        // (su NTSC il ciclo d'ingresso in tv_lateness, play.s)
+        let tvl = m.try_addr("tv_lateness").unwrap_or(0);
+        if let Some(c) = m.cpu.catp.as_mut() {
+            c.watch = tvl;
+        }
+        // PADDWS_C64_FRAMELOG_PROF=1: anche i cicli per routine (l'ultima etichetta prima del PC)
+        if std::env::var_os("PADDWS_C64_FRAMELOG_PROF").is_some()
+            && let Some(c) = m.cpu.catp.as_mut()
+        {
+            c.enable_per_pc();
+        }
+    }
+    let prof_labels: Vec<(u16, String)> = m.sorted_labels().to_vec();
     m.cpu.frame_flag_at = Some(m.addr("frame_flag"));
     m.cpu.mark_fx_at = Some(m.addr("sid_fx_start"));
     let pick_raw = std::env::var_os("PADDWS_C64_PICK_RAW").is_some();
+    let tail = std::cell::RefCell::new(TailProf::new(m));
+    // build con lo sfondo animato (BACKDROPS): con il motore acceso i frame girano con gli
+    // interrupt veri (bgbench.rs); PADDWS_C64_BG=0 lo lascia spento dal menu
+    let bg_off = std::env::var("PADDWS_C64_BG").is_ok_and(|v| v == "0");
+    let bg = std::cell::RefCell::new(if golden.is_none() { bgbench::Bench::new(m) } else { None });
     let frame = |m: &mut Machine,
                  stats: &mut [(u64, u64, u32, u32); 12],
                  voiced: &mut (u32, u32, u64, u32, u64)|
@@ -3788,6 +4470,11 @@ fn frames(m: &mut Machine) -> bool {
             }
         }
         m.cpu.writes.clear();
+        // oggetti del gioco a schermo (ObjStart): registri e scritture dall'inizio del frame
+        let obj_start = if golden.is_none() && state == ST_PLAY as usize { ObjStart::take(m) } else { None };
+        m.cpu.vic_log = obj_start.as_ref().map(|_| Vec::new());
+        // tratti a interrupt spenti: solo nei frame di partita
+        m.cpu.i_spans = (state == ST_PLAY as usize && golden.is_none()).then(Vec::new);
         let addr = m.addr("frame");
         let nmis = m.cpu.nmis;
         let phase = m.read_u8("sid_phase", 0);
@@ -3811,11 +4498,41 @@ fn frames(m: &mut Machine) -> bool {
         let (irq_at, left_at) = clock.get();
         let irq = if left_at == m.cpu.cycles { irq_at } else { m.cpu.cycles };
         m.cpu.frame_start = Some(irq);
-        let begin = if irq + IRQ_LEAD >= m.cpu.cycles { irq + IRQ_LEAD } else { m.cpu.cycles + 19 };
+        if let Some(c) = m.cpu.catp.as_mut() {
+            c.reset(irq);
+        }
+        // con lo sfondo: l'interrupt della riga 250 vero (se il frame prima ha sforato è già
+        // passato), poi il ciclo di play_main chiama bg_run
+        let bgm = bg.borrow_mut().as_mut().is_some_and(|b| b.begin(m));
+        let addr = if bgm { m.cpu.read16(m.addr("bg_p_frame") + 1) } else { addr };
+        let begin = if bgm {
+            m.cpu.set_i(false);
+            if m.read_u8("frame_flag", 0) == 0 && !m.cpu.idle_irq(irq + 2 * frame_cycles(), Some(m.addr("frame_flag")))? {
+                let rd = |n: &str| m.try_addr(n).map_or("-".to_string(), |a| format!("${:02X}", m.cpu.mem[a as usize]));
+                return Err(format!(
+                    "sfondo: l'interrupt del frame non arriva; BG_STOPP {}, bg_on {}, frame_flag {}, stato {}; {}",
+                    // (BG_STOPP = BG_V2 + 13, bg.inc: un simbolo che non è nel file delle etichette)
+                    m.try_addr("BG_STOPP").map_or(format!("${:02X}", m.cpu.mem[0xC3E8 + 13]), |a| format!("${:02X}", m.cpu.mem[a as usize])),
+                    rd("bg_on"),
+                    rd("frame_flag"),
+                    rd("state"),
+                    m.cpu.irq_dump()
+                ));
+            }
+            if let Some(b) = bg.borrow_mut().as_mut() {
+                b.after_irq(m);
+            }
+            m.cpu.cycles + bgbench::LOOP_TAIL
+        } else if irq + IRQ_LEAD >= m.cpu.cycles {
+            irq + IRQ_LEAD
+        } else {
+            m.cpu.cycles + 19
+        };
         m.cpu.idle(begin)?;
         let start = m.cpu.cycles;
-        let late = start - (irq + IRQ_LEAD);
+        let late = start.saturating_sub(irq + IRQ_LEAD);
         frame_no.set(frame_no.get() + 1);
+        m.cpu.frame_no = frame_no.get();
         if golden.is_some() {
             // raster congelato: niente cicli rubati, riga fissa per tutto il frame
             m.cpu.frame_start = None;
@@ -3832,7 +4549,30 @@ fn frames(m: &mut Machine) -> bool {
         // fine della parte del frame che non si rimanda (scene_done; con PADDWS_C64_MARK un'altra)
         m.cpu.mark_at = Some(scene_done_at);
         m.cpu.mark = None;
-        if heavy_limit.is_some() {
+        if tail.borrow().is_some() {
+            TailProf::before(m, irq);
+            m.cpu.bands = None;
+        }
+        // (con il motore vero nella build le fasce simulate e bg_on scritto qui non servono: lo
+        // spegnerebbero)
+        if let Some(t) = tail.borrow().as_ref()
+            && bg.borrow().is_none()
+        {
+            // bg_on, la scelta del menu: 0 spento, se no le righe che le fasce possono rubare al
+            // lavoro rimandabile (PADDWS_C64_BG_ON, 1 se manca). Con bg_ok e bg_hold nel programma
+            // (regola scritta) il banco lo scrive così com'è e le fasce partono se non è 0; senza,
+            // lo scrive solo nei frame con lo sfondo acceso (BAND_OFF del banco)
+            let v = std::env::var("PADDWS_C64_BG_ON").ok().and_then(|v| v.parse().ok()).unwrap_or(1u8);
+            let rule = m.try_addr("bg_hold").is_some() && std::env::var_os("PADDWS_C64_BAND_OK").is_none();
+            if rule {
+                m.write_u8("bg_on", 0, v);
+            }
+            let on = state == ST_PLAY as usize && m.read_u8("m_next", 0) != 0 && (!rule || v != 0) && t.bands(m, irq, frame_no.get());
+            if !rule && m.try_addr("bg_on").is_some() {
+                m.write_u8("bg_on", 0, if on { v.max(1) } else { 0 });
+            }
+        }
+        if heavy_limit.is_some() || tail.borrow().is_some() {
             match &mut m.cpu.profile {
                 Some(p) => p.fill(0),
                 None => m.cpu.profile = Some(vec![0; 0x10000]),
@@ -3840,11 +4580,15 @@ fn frames(m: &mut Machine) -> bool {
             match &mut m.cpu.inclusive {
                 Some(inc) => {
                     inc.cycles.fill(0);
+                    inc.post.fill(0);
                     inc.calls.fill(0);
                     inc.open.clear();
                 }
                 None => m.cpu.inclusive = Some(Box::default()),
             }
+        }
+        if bgm && let Some(b) = bg.borrow_mut().as_mut() {
+            b.before_call(m);
         }
         // cicli dall'interrupt: quelli del frame (con quelli rubati dal VIC-II) più l'attesa e il
         // ritardo con cui è partito
@@ -3956,6 +4700,21 @@ fn frames(m: &mut Machine) -> bool {
                     return Err(format!("{}: {e}", file.display()));
                 }
             }
+            // PADDWS_C64_GOLDEN_BM=FILE: per ogni frame, in coda a FILE, lo stato (1 byte) e
+            // l'impronta (8 byte) della bitmap ($E000-$FF3F) e dei suoi colori ($C400-$C7E7) nella
+            // preparazione e nel titolo (0 negli altri stati): il golden non guarda la bitmap
+            if let Some(file) = std::env::var_os("PADDWS_C64_GOLDEN_BM") {
+                use std::io::Write;
+                let st = mem[m.addr("state") as usize];
+                let print = if matches!(st, 1 | 3) { fnv(&[&mem[0xE000..0xFF40], &mem[0xC400..0xC7E8]]) } else { 0 };
+                let done = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| {
+                    f.write_all(&[st])?;
+                    f.write_all(&print.to_le_bytes())
+                });
+                if let Err(e) = done {
+                    return Err(format!("{}: {e}", file.display()));
+                }
+            }
             // PADDWS_C64_SPRITE_DUMP=FILE: per ogni frame i registri del VIC ($D000-$D02E), i
             // puntatori degli sprite e le 8 immagini (63 byte l'una, anche degli sprite spenti), per
             // confrontare due versioni sprite per sprite (le racchette disegnate a schermo)
@@ -3998,7 +4757,7 @@ fn frames(m: &mut Machine) -> bool {
         // campo girato: l'interrupt della mezzeria (gli sprite 1-5 della metà in basso) e la lettura
         // degli sprite di quella metà, che il banco non esegue (ROT_SPLIT_CYCLES, una stima per eccesso)
         // l'altro campo, in NEXT: gli interrupt del cambio di sprite a metà racchetta (half_split_cycles)
-        let split = if !matches!(state, 6..=8) {
+        let split = if bgm || !matches!(state, 6..=8) {
             0
         } else if rotated() {
             ROT_SPLIT_CYCLES
@@ -4007,10 +4766,126 @@ fn frames(m: &mut Machine) -> bool {
         } else {
             0
         };
-        let c = m.cpu.cycles - irq + split;
+        // il lavoro del frame, quello che conta per il budget: con lo sfondo anche pianificatore,
+        // tema, riempimento e coda di bg_run (c_full, fino alla fine del frame); il solo programma
+        // (fino al ritorno da frame in bg_run, c_prog) resta per informazione e per il profilo
+        let c_full = m.cpu.cycles - irq + split;
+        let c_prog = if bgm { bg.borrow().as_ref().and_then(|b| b.prog_end(m, irq)).map_or(c_full, |e| e - irq) } else { c_full };
+        let c = c_full;
         let end = m.cpu.cycles;
+        if let Some(w) = flog.borrow_mut().as_mut() {
+            use std::io::Write;
+            let mut h: u64 = 0xCBF2_9CE4_8422_2325;
+            // (dei registri della CPU, campi da 8 byte: solo il lato della CPU, cpu_side; l'altro
+            // tiene i resti delle partite di prima)
+            let (cpu_rng, cpu_side) = (m.try_addr("cpu_rng"), m.try_addr("cpu_side").map(|a| m.cpu.mem[a as usize]));
+            for &(a, k) in &fp_addrs {
+                for i in 0..k {
+                    if Some(a) == cpu_rng && cpu_side.is_some_and(|s| i % 8 / 4 != usize::from(s.min(4)) / 4) {
+                        continue;
+                    }
+                    h = (h ^ u64::from(m.cpu.mem[a as usize + i])).wrapping_mul(0x100_0000_01B3);
+                }
+            }
+            let lev = m.read_u8("ch_level", 0);
+            let th = if lev >= 7 { 7 } else { m.read_u8("rung_kind", u16::from(lev)) & 7 };
+            // (poi per categoria, cpu6502::CAT_*: cicli del processore e cicli rubati)
+            let mut cats = m.cpu.catp.as_ref().map_or(String::new(), |c| {
+                c.cpu.iter().chain(c.vic.iter()).map(|v| format!(" {v}")).collect()
+            });
+            // (su NTSC " T:" cicli dall'interrupt all'ingresso in tv_lateness, -1 se non c'è passato,
+            // e tv_late dopo il frame)
+            if let (Some(c), Some(tl)) = (m.cpu.catp.as_ref(), m.try_addr("tv_late")) {
+                let at = c.watch_at.map_or(-1, |a| a as i64 - irq as i64);
+                cats.push_str(&format!(" T:{at},{}", m.cpu.mem[tl as usize]));
+                // (con il profilo: " W:" le routine prima di tv_lateness, "nome=cpu/rubati" separati da ",")
+                if !c.pre.is_empty() {
+                    let mut w: Vec<(&str, u32, u32)> = Vec::new();
+                    for &(pc, a, b) in &c.pre {
+                        let name = if pc == 0xFFFE {
+                            "(interrupt)"
+                        } else {
+                            let k = prof_labels.partition_point(|(x, _)| *x <= pc);
+                            if k == 0 { "?" } else { prof_labels[k - 1].1.as_str() }
+                        };
+                        match w.last_mut() {
+                            Some(l) if l.0 == name => {
+                                l.1 += a;
+                                l.2 += b;
+                            }
+                            _ => w.push((name, a, b)),
+                        }
+                    }
+                    let v: Vec<String> = w.iter().map(|(n, a, b)| format!("{n}={a}/{b}")).collect();
+                    cats.push_str(&format!(" W:{}", v.join(",")));
+                }
+            }
+            // (con PADDWS_C64_FRAMELOG_PROF, nei frame di partita: " |" e per categoria e routine
+            // "categoria:nome=cpu/rubati")
+            if let Some(c) = m.cpu.catp.as_ref()
+                && !c.per_pc.is_empty()
+                && state == usize::from(ST_PLAY)
+            {
+                // (per etichetta: le etichette dentro le .proc hanno nomi ripetuti, l'indirizzo le distingue)
+                let mut agg: std::collections::BTreeMap<(usize, u16, &str), (u64, u64)> = std::collections::BTreeMap::new();
+                for &i in &c.touched {
+                    let (cat, pc) = (i as usize >> 16, (i & 0xFFFF) as u16);
+                    let (at, name) = if pc == 0xFFFE {
+                        (pc, "(interrupt)")
+                    } else {
+                        let k = prof_labels.partition_point(|(a, _)| *a <= pc);
+                        if k == 0 { (0, "?") } else { (prof_labels[k - 1].0, prof_labels[k - 1].1.as_str()) }
+                    };
+                    let e = agg.entry((cat, at, name)).or_insert((0, 0));
+                    e.0 += u64::from(c.per_pc[i as usize].0);
+                    e.1 += u64::from(c.per_pc[i as usize].1);
+                }
+                cats.push_str(" |");
+                for ((cat, at, name), (a, b)) in agg {
+                    cats.push_str(&format!(" {cat}:{name}@{at:04X}={a}/{b}"));
+                }
+            }
+            // PADDWS_C64_FRAMELOG_RAW=1: in fondo anche i byte dell'impronta, per area
+            if std::env::var_os("PADDWS_C64_FRAMELOG_RAW").is_some() {
+                for &(a, k) in &fp_addrs {
+                    cats.push_str(&format!(" {a:04X}:"));
+                    for i in 0..k {
+                        cats.push_str(&format!("{:02x}", m.cpu.mem[a as usize + i]));
+                    }
+                }
+            }
+            let _ = writeln!(
+                w,
+                "{} {} {th} {state} {} {h:016x} {c_prog} {c_full} {}{cats}",
+                frame_no.get(),
+                u8::from(theme_runs.get()),
+                m.read_u8("state", 0),
+                u8::from(bgm)
+            );
+        }
+        if std::env::var_os("PADDWS_C64_BG_LIST").is_some() && bg.borrow().is_some() {
+            eprintln!(
+                "frame {} stato {state} sfondo {bgm} irq {irq} inizio +{} programma {c} intero {c_full} flag {} interrupt {}",
+                frame_no.get(),
+                start - irq,
+                m.cpu.mem[m.addr("frame_flag") as usize],
+                m.cpu.irq.served
+            );
+        }
+        if let Some(t) = tail.borrow_mut().as_mut() {
+            t.record(m, frame_no.get(), state, c_prog, split, irq);
+        }
+        // PADDWS_C64_CYCLOG=FILE: per ogni frame, in coda a FILE, lo stato (1 byte) e i cicli (4 byte)
+        if let Some(file) = std::env::var_os("PADDWS_C64_CYCLOG") {
+            use std::io::Write;
+            let rec = [&[state as u8][..], &(c as u32).to_le_bytes()[..]].concat();
+            let done = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| f.write_all(&rec));
+            if let Err(e) = done {
+                return Err(format!("{}: {e}", file.display()));
+            }
+        }
         // finito dopo l'interrupt del frame dopo: quello parte subito, in ritardo
-        let spill = c.saturating_sub(frame_cycles());
+        let spill = c_full.saturating_sub(frame_cycles());
         // PADDWS_C64_SPILL: l'elenco dei frame di partita finiti dopo l'interrupt (cicli oltre, e
         // quanti sono degli interrupt del cambio di sprite)
         if spill > 0 && state == ST_PLAY as usize && std::env::var_os("PADDWS_C64_SPILL").is_some() {
@@ -4119,7 +4994,11 @@ fn frames(m: &mut Machine) -> bool {
                 paddle_shown(m, &mut shown.borrow_mut());
             }
         }
-        m.cpu.frame_start = None;
+        // (con gli interrupt veri il raster continua: le fasce e i cambi a metà racchetta del
+        // resto del frame)
+        if !bgm {
+            m.cpu.frame_start = None;
+        }
         // presentazione nuova, o la sfida dopo le scelte dello sfidante (il tema di un avversario a
         // caso): la copia del file voce dalla cartuccia (circa 60.000 cicli, tre frame a schermo
         // fermo) è un caricamento, fuori dal budget
@@ -4157,12 +5036,64 @@ fn frames(m: &mut Machine) -> bool {
         if loading {
             clock.set((0, u64::MAX));
         } else {
-            if spill > 0 {
+            if spill > 0 && !theme_runs.get() {
                 let (n, worst, gone) = spills.get();
                 spills.set((n + 1, worst.max(spill), gone + lost));
             }
             m.cpu.idle(next)?;
             clock.set((next, m.cpu.cycles));
+        }
+        let vlog = m.cpu.vic_log.take();
+        if let (Some(o), Some(log)) = (&obj_start, &vlog)
+            && !loading
+        {
+            let (n, bad) = o.check(m, log, irq);
+            let (objs, frames_seen, missed) = obj_count.get();
+            obj_count.set((objs + n as u64, frames_seen + 1, missed + bad.len() as u32));
+            let mut ex = obj_ex.borrow_mut();
+            for b in bad {
+                if ex.len() < 8 {
+                    let lev = m.read_u8("ch_level", 0);
+                    let th = if lev >= 7 { 7 } else { usize::from(m.read_u8("rung_kind", u16::from(lev)) & 7) };
+                    let part = if theme_runs.get() { format!("partita per tema {}", bgbench::THEMES[th]) } else { "giro normale".into() };
+                    ex.push(format!("frame {} ({part}, stato {state}, m_next {}, sfondo {bgm}): {b}", frame_no.get(), m.read_u8("m_next", 0)));
+                }
+            }
+        }
+        // (rimesso per i messaggi degli sprite toccati: le scritture di qualsiasi codice)
+        m.cpu.vic_log = vlog;
+        if bgm && let Some(b) = bg.borrow_mut().as_mut() {
+            b.frame_no = frame_no.get();
+            b.end_frame(m, irq, next, state == ST_PLAY as usize, c_prog, c_full);
+        } else if theme_runs.get()
+            && state == ST_PLAY as usize
+            && let Some(b) = bg.borrow_mut().as_mut()
+        {
+            b.stab_idle();
+        }
+        if let Some(sp) = m.cpu.i_spans.take() {
+            let tr = theme_runs.get();
+            let th = if tr {
+                let lev = m.read_u8("ch_level", 0);
+                if lev >= 7 { 7 } else { usize::from(m.read_u8("rung_kind", u16::from(lev)) & 7) }
+            } else {
+                8
+            };
+            let mut agg = i_agg.borrow_mut();
+            for &(s, e, pc0, pc1, on) in sp.iter().filter(|s| s.1 - s.0 > line_cycles()) {
+                let a = agg.entry((on != 0, tr, pc0, pc1)).or_insert((0, 0, 0, 0, "", 0));
+                a.0 += 1;
+                a.1 += e - s;
+                if e - s > a.2 {
+                    a.2 = e - s;
+                    a.3 = frame_no.get();
+                    a.4 = if th < 8 { bgbench::THEMES[th] } else { "giro normale" };
+                }
+                a.5 |= 1 << th;
+            }
+            if let Some(b) = bg.borrow_mut().as_mut() {
+                b.i_prev = sp;
+            }
         }
         let _ = end;
         // (con la voce di CHALLENGE il player aspetta: non è un tick rimandato; sull'NTSC nemmeno
@@ -4207,12 +5138,19 @@ fn frames(m: &mut Machine) -> bool {
         // le immagini della partita) il frame
         let limit = if state == ST_PLAY as usize { FRAME_BUDGET() } else { frame_cycles() };
         s.3 += (c > limit) as u32;
-        if state == ST_PLAY as usize {
+        if state == ST_PLAY as usize && theme_runs.get() {
+            theme_cyc.borrow_mut().push((c, c_prog));
+        }
+        if state == ST_PLAY as usize && !theme_runs.get() {
             let (n, over) = play_over.get();
             play_over.set((n + 1, over + (c > frame_cycles()) as u32));
+            if bgm {
+                let (o90, o100) = prog_over.get();
+                prog_over.set((o90 + (c_prog > limit) as u32, o100 + (c_prog > frame_cycles()) as u32));
+            }
         }
         let now = m.read_u8("state", 0);
-        if c > limit {
+        if c > limit && !theme_runs.get() {
             worst_frames.borrow_mut().push((
                 c,
                 frame_no.get(),
@@ -4244,7 +5182,9 @@ fn frames(m: &mut Machine) -> bool {
         } else if brd == 0 && now as usize != state {
             // primo frame di una scena di partita (begin_match, pesante): border_game lo colora al
             // prossimo, quando il frame ha tempo
-        } else if matches!(now, 4 | 6 | 7 | 8) {
+        } else if matches!(now, 6..=8) {
+            // (il 4 non è più la demo: con gli sfondi è ST_GOTITLE, go_title che aspetta il titolo
+            // con la schermata di prima, e il bordo dello sfondo)
             // (nel bullet time il grigio pulsante comincia dallo scuro: qui frame_count è fermo)
             let bullet = m.read_u8("sid_slow", 0) & 0x80 != 0;
             let k = match brd {
@@ -4260,6 +5200,9 @@ fn frames(m: &mut Machine) -> bool {
             }
         } else if brd != 0 {
             b[4] += 1;
+        }
+        if b[4] != border.get()[4] && std::env::var_os("PADDWS_C64_BORDER_DBG").is_some() {
+            eprintln!("bordo: frame {}, stato {state} -> {now}, sh_brd {brd}, sfondo {}", frame_no.get(), bgm);
         }
         border.set(b);
         // READY al primo frame del conto alla rovescia di CHALLENGE, GO al via
@@ -4318,6 +5261,10 @@ fn frames(m: &mut Machine) -> bool {
     ] {
         m.write_u8(name, 0, v);
     }
+    // sfondo animato acceso dal menu (play_main lo accende all'avvio)
+    if bg.borrow().is_some() && !bg_off {
+        m.write_u8("opt_bg", 0, 1);
+    }
     m.call("boot_enter");
     m.write_u8("state", 0, 0);
     m.call("attract_song");
@@ -4328,7 +5275,7 @@ fn frames(m: &mut Machine) -> bool {
             fail!();
         }
     }
-    m.call("start_game");
+    start_from_menu(m);
     let mut pad_on = true;
     for _ in 0..50 * 60 * 3 {
         if let Err(e) = frame(m, &mut stats, &mut voiced) {
@@ -4354,7 +5301,7 @@ fn frames(m: &mut Machine) -> bool {
     // preparando: dal menu ci si arriva solo a schermata disegnata, quindi ch_phase a 0; se no
     // math_step non rifà le tabelle dei quadrati e la partita NEXT aspetta per sempre)
     m.write_u8("ch_phase", 0, 0);
-    m.call("start_game");
+    start_from_menu(m);
     let mut next_on = false;
     let mut next_pads = PadCheck::default();
     let mut warp = WarpCheck::default();
@@ -4472,9 +5419,10 @@ fn frames(m: &mut Machine) -> bool {
     // NEXT contro la CPU con le mosse speciali (SUPER MOVES): P1 insegue la palla e, con la palla
     // in arrivo, fa i gesti del joystick; la CPU usa le mosse. Il codice delle mosse nella RAM del
     // secondo schermo deve essere quello del .prg (l'attract l'ha coperto, la scelta lo rimette);
-    // barre, icone, racchetta gialla, scritta, palla gialla ed effetti del SID devono comparire
+    // barre, lampeggio della barra e del posto armato, racchetta gialla, scritta, palla gialla ed
+    // effetti del SID devono comparire
     m.write_u8("cfg_super", 0, 1);
-    m.call("start_game");
+    start_from_menu(m);
     let mut moves = SuperFrames::default();
     let mut queue = std::collections::VecDeque::new();
     for f in 0..50 * 30 + 50 * 60 * 3 {
@@ -4520,7 +5468,7 @@ fn frames(m: &mut Machine) -> bool {
         m.write_u8("match_song", 0, SID_SONG_THEME);
         m.write_u8("cfg_super", 0, supers);
         theme_forced.set(true);
-        m.call("start_game");
+        start_from_menu(m);
         for _ in 0..50 * 30 + 50 * 60 * 2 {
             m.cpu.joy_port2 = joy(m, &mut rng, false);
             if m.read_u8("state", 0) == 7
@@ -4557,19 +5505,77 @@ fn frames(m: &mut Machine) -> bool {
         "  mosse speciali con il BULLET sempre in gioco: {}",
         forced_moves.line()
     );
+    if let Err(e) = forced_moves.blink_ok() {
+        println!("FAIL: NEXT con il BULLET: {e}");
+        fail!();
+    }
     m.cpu.joy_port2 = 0xFF;
     if forced.2 == 0 {
         println!("FAIL: NEXT con il BULLET: il tema imposto non suona");
         fail!();
     }
     if let Some(g) = &golden {
+        // In più, con lo sfondo spento dal menu (il golden non accende il motore): una partita
+        // per avversario, come le partite per tema in fondo (allenamento di CHALLENGE, livello + 1,
+        // OMEGA sbloccato per l'occasione), senza voci (opt_volume a 0: niente NMI, che seguono i
+        // cicli). PADDWS_C64_GOLDEN_THEMES=0 le salta (riferimenti registrati prima, senza).
+        if !std::env::var("PADDWS_C64_GOLDEN_THEMES").is_ok_and(|v| v == "0") {
+            const THEME_PLAY: u32 = 50 * 40;
+            let n0 = gold.borrow().len();
+            theme_runs.set(true);
+            let (saved_omega, saved_volume) = (m.read_u8("hi_omega", 0), m.read_u8("opt_volume", 0));
+            let mut lines = Vec::new();
+            for level in 0..=CH_OMEGA {
+                let kind = if level == CH_OMEGA { 7 } else { usize::from(m.read_u8("rung_kind", u16::from(level)) & 7) };
+                m.write_u8("hi_omega", 0, if level == CH_OMEGA { 0 } else { saved_omega });
+                let name = bgbench::THEMES[kind];
+                quiet_inputs(m);
+                m.write_u8("opt_volume", 0, 0);
+                m.write_u8("opt_mode", 0, 2);
+                m.write_u8("opt_players", 0, 4);
+                m.write_u8("opt_opp", 0, level + 1);
+                start_from_menu(m);
+                let (mut played, mut back) = (0u32, false);
+                for _ in 0..50 * 60 * 4 {
+                    let state = m.read_u8("state", 0);
+                    played += u32::from(state == ST_PLAY);
+                    m.cpu.joy_port2 = match state {
+                        ST_PLAY if played < THEME_PLAY => joy(m, &mut rng, false),
+                        ST_PICK | ST_INITIALS => joy(m, &mut rng, false),
+                        _ => 0xFF,
+                    };
+                    if let Err(e) = frame(m, &mut stats, &mut voiced) {
+                        println!("FAIL: golden, partita per tema {name} (livello {level}): {e}");
+                        return false;
+                    }
+                    if played > 0 && m.read_u8("state", 0) <= ST_MENU {
+                        back = true;
+                        break;
+                    }
+                }
+                m.cpu.joy_port2 = 0xFF;
+                if played == 0 || !back {
+                    println!("FAIL: golden, partita per tema {name} (livello {level}): {played} frame di partita, ritorno al menu {back}");
+                    return false;
+                }
+                lines.push(format!("{name} {played}"));
+            }
+            m.write_u8("hi_omega", 0, saved_omega);
+            m.write_u8("opt_volume", 0, saved_volume);
+            theme_runs.set(false);
+            println!(
+                "  golden, partite per tema con lo sfondo spento e senza voci: {} (frame di partita), {} frame dal frame {n0}",
+                lines.join(", "),
+                gold.borrow().len() - n0
+            );
+        }
         return golden_file(&gold.borrow(), g);
     }
-    // CHALLENGE (con le mosse speciali, che la CPU usa): P1 gioca finché supera un livello, poi
-    // lascia la racchetta e non continua; le iniziali si scelgono a caso, la classifica torna
+    // CHALLENGE (con le mosse speciali, che la CPU usa): P1 gioca finché supera un livello (se
+    // prima perde, continua), poi lascia la racchetta e non continua; le iniziali si scelgono a caso, la classifica torna
     // all'attract
     m.write_u8("opt_players", 0, 4);
-    m.call("start_game");
+    start_from_menu(m);
     let mut ch_moves = SuperFrames::default();
     let mut seen = [false; 15];
     let mut play = true;
@@ -4590,6 +5596,10 @@ fn frames(m: &mut Machine) -> bool {
         m.cpu.joy_port2 = match state {
             7 | 9 if play => joy(m, &mut rng, false),
             9 | 13 => joy(m, &mut rng, false),
+            // livello perso prima di averne superato uno: continua (Free Play, il fuoco a frame
+            // alterni), così il livello superato capita a prescindere da come va la partita; dopo,
+            // il continue rifiutato come sopra
+            12 if play && f % 2 == 0 => !0x10,
             _ => 0xFF,
         };
         match frame(m, &mut stats, &mut voiced) {
@@ -4619,6 +5629,10 @@ fn frames(m: &mut Machine) -> bool {
         println!("FAIL: CHALLENGE con le mosse speciali: {}", ch_moves.line());
         fail!();
     }
+    if let Err(e) = ch_moves.blink_ok() {
+        println!("FAIL: CHALLENGE con le mosse speciali: {e}");
+        fail!();
+    }
     println!("  mosse speciali in CHALLENGE: {}", ch_moves.line());
     // CHALLENGE con un nuovo sfidante: P2 (porta 1) entra nella prima presentazione e sceglie a
     // caso; nella sfida P1 lascia la racchetta, così vince P2, che riprende il livello da destra
@@ -4646,7 +5660,7 @@ fn frames(m: &mut Machine) -> bool {
         joy
     };
     m.write_u8("opt_players", 0, 4);
-    m.call("start_game");
+    start_from_menu(m);
     let mut seen = [false; 16];
     let (mut joined, mut right_frames, mut t) = (false, 0, 0u32);
     for _ in 0..50 * 60 * 8 {
@@ -4882,6 +5896,9 @@ fn frames(m: &mut Machine) -> bool {
     let juke_ok = (|| -> Result<String, String> {
         quiet_inputs(m);
         m.write_u8("hi_juke", 0, 0);
+        // come dal menu: prima un frame a schermo spento (la copia va sullo schermo del menu)
+        m.write_u8("sh_mode", 0, 2); // MODE_OFF
+        m.call("apply_shadows");
         m.call("enter_jukebox");
         let (mut worst, mut sections, mut songs) = (0u64, std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
         for f in 0..50 * 3 * 8 + 50 * 70 {
@@ -4908,6 +5925,15 @@ fn frames(m: &mut Machine) -> bool {
         m.write_u8("keys_edge", 7, 0x80);
         m.call("jbscene");
         m.write_u8("keys_edge", 7, 0);
+        // dalla bitmap il menu arriva dopo un frame a schermo spento (menu_later): le copie di
+        // enter_menu non vanno sui colori e sulla bitmap a schermo
+        if m.read_u8("state", 0) == ST_MENUGO {
+            m.call("apply_shadows");
+            if m.cpu.mem[0xD011] & 0x10 != 0 {
+                return Err("uscita dal jukebox: il menu copiato a schermo acceso".into());
+            }
+            m.call("enter_menu");
+        }
         if m.read_u8("state", 0) != ST_MENU
             || m.cpu.read(store) != 0x99
             || m.cpu.read16(store + 1) != 0xD400
@@ -4933,6 +5959,204 @@ fn frames(m: &mut Machine) -> bool {
         Ok(s) => println!("  {s}"),
         Err(e) => {
             println!("FAIL: {e}");
+            fail!();
+        }
+    }
+    // Partite con lo sfondo per tema: l'allenamento di CHALLENGE (voce OPPONENT, opt_opp = livello
+    // + 1) contro l'avversario di ogni livello della scala, così ogni tema (rung_kind) gira in una
+    // partita vera con il motore: TITAN con la fascia a contatto, HAMMER, TWIST, BLASTER, RUSH,
+    // GUARDIAN, ARCADE; poi OMEGA, sbloccato per l'allenamento (hi_omega = 0, opt_opp = CH_OMEGA +
+    // 1; hi_omega rimesso dopo). P1 gioca per THEME_PLAY frame, poi lascia
+    // la racchetta e la CPU vince; si torna al menu. I frame contano a parte (sezione per tema di
+    // bgbench, e qui i frame fuori dalla partita oltre il frame): PASS/FAIL dei conti di sopra non
+    // cambiano; i controlli di correttezza (mappa della memoria, sprite, uscita, ritardi) sì.
+    // (anche con lo sfondo spento dal menu, PADDWS_C64_BG=0: il bilancio del solo gioco per tema)
+    if bg.borrow().is_some() {
+        const THEME_PLAY: u32 = 50 * 40;
+        let f0 = frame_no.get();
+        theme_runs.set(true);
+        if let Some(b) = bg.borrow_mut().as_mut() {
+            b.section = 1;
+        }
+        let mut t_stats = [(0u64, 0u64, 0u32, 0u32); 12];
+        let mut t_voiced = (0u32, 0u32, 0u64, 0u32, 0u64);
+        let mut lines = Vec::new();
+        let mut budget_lines = Vec::new();
+        let (mut crit_lines, mut line_lines) = (Vec::new(), Vec::new());
+        let mut theme_ok = true;
+        let saved_omega = m.read_u8("hi_omega", 0);
+        for level in 0..=CH_OMEGA {
+            let kind = if level == CH_OMEGA { 7 } else { usize::from(m.read_u8("rung_kind", u16::from(level)) & 7) };
+            if level == CH_OMEGA {
+                m.write_u8("hi_omega", 0, 0);
+            }
+            let name = bgbench::THEMES[kind];
+            // PADDWS_C64_SAME_INPUT=1: comandi a caso da un seme per livello, di nuovo al primo frame
+            // di gioco, così le stesse partite con lo sfondo acceso e spento si confrontano (né il
+            // giro prima né la durata della scelta le spostano)
+            // Anche il seme della partita (seed_from_time: frame_count e i timer A dei due CIA, che
+            // nel banco con e senza sfondo valgono diversamente): frame_count a 0 e i due timer
+            // letti come costanti (lda #, nop: stessi cicli)
+            // PADDWS_C64_SAME_INPUT=rec:FILE registra per livello i comandi a caso (stato del
+            // generatore all'inizio e al primo frame di gioco), frame_count e il seme della partita
+            // del giro così com'è; play:FILE li rimette (seed_from_time legge il seme registrato
+            // come costanti): le partite di un giro registrato, con lo sfondo acceso o spento
+            let same_mode = std::env::var("PADDWS_C64_SAME_INPUT").unwrap_or_default();
+            let same = same_mode == "1";
+            let rec = same_mode.strip_prefix("rec:").map(str::to_string);
+            let replay: Option<Vec<u32>> = same_mode.strip_prefix("play:").map(|f| {
+                std::fs::read_to_string(f)
+                    .unwrap_or_default()
+                    .lines()
+                    .map(|l| l.split_whitespace().map(|x| u32::from_str_radix(x, 16).unwrap_or(0)).collect::<Vec<u32>>())
+                    .find(|v| v.first() == Some(&u32::from(level)))
+                    .unwrap_or_default()
+            });
+            // (lo stato di Rng: dal Debug, "Rng(n)")
+            let rng_state = |r: &Rng| format!("{r:?}").trim_start_matches("Rng(").trim_end_matches(')').parse::<u32>().unwrap_or(0);
+            let fc_at = m.addr("frame_count") as usize;
+            let fc0 = u16::from_le_bytes([m.cpu.mem[fc_at], m.cpu.mem[fc_at + 1]]);
+            let rng0 = rng_state(&rng);
+            // NTSC: la fase del frame su sei senza comandi fuori dalla partita (tv_six, tv_skip): con
+            // e senza sfondo il giro prima lascia fasi diverse, e la scelta prende i comandi in
+            // frame diversi
+            let tv = m.try_addr("tv_six").map(|a| a as usize);
+            let tv0 = tv.map_or(0, |a| u32::from(m.cpu.mem[a]) | u32::from(m.cpu.mem[a + 1]) << 8);
+            if let Some(a) = tv {
+                if let Some(v) = replay.as_ref().filter(|v| v.len() >= 6) {
+                    m.cpu.mem[a] = v[5] as u8;
+                    m.cpu.mem[a + 1] = (v[5] >> 8) as u8;
+                } else if same_mode == "1" {
+                    m.cpu.mem[a] = 0;
+                    m.cpu.mem[a + 1] = 0;
+                }
+            }
+            if let Some(v) = replay.as_ref().filter(|v| v.len() >= 5) {
+                rng = Rng::new(v[1]);
+                m.cpu.mem[fc_at..fc_at + 2].copy_from_slice(&(v[4] as u16).to_le_bytes());
+                if let Some(b) = bg.borrow_mut().as_mut() {
+                    b.fc = v[4] as u16;
+                }
+                // lda frame_count / lda frame_count+1 / lda $dc04 / lda $dd04 (ognuno seguito da
+                // sta cfg_seed+k) diventano lda # con il byte registrato
+                if let Some(s) = m.try_addr("seed_from_time") {
+                    let s = s as usize;
+                    let seed = v[3].to_le_bytes();
+                    for (k, at) in [s, s + 5, s + 10, s + 16].into_iter().enumerate() {
+                        if k < 2 {
+                            m.cpu.mem[at..at + 2].copy_from_slice(&[0xA9, seed[k]]);
+                        } else {
+                            m.cpu.mem[at..at + 3].copy_from_slice(&[0xA9, seed[k], 0xEA]);
+                        }
+                    }
+                }
+            }
+            if same {
+                rng = Rng::new(0x7E3A_5100 + u32::from(level));
+                let fc = m.addr("frame_count") as usize;
+                m.cpu.mem[fc] = 0;
+                m.cpu.mem[fc + 1] = 0;
+                if let Some(b) = bg.borrow_mut().as_mut() {
+                    b.fc = 0; // (con lo sfondo acceso il banco rimette frame_count da qui)
+                }
+                if let Some(s) = m.try_addr("seed_from_time") {
+                    let s = s as usize;
+                    for i in s..s + 24 {
+                        if m.cpu.mem[i..i + 3] == [0xAD, 0x04, 0xDC] {
+                            m.cpu.mem[i..i + 3].copy_from_slice(&[0xA9, 0x5A, 0xEA]);
+                        } else if m.cpu.mem[i..i + 3] == [0xAD, 0x04, 0xDD] {
+                            m.cpu.mem[i..i + 3].copy_from_slice(&[0xA9, 0xA5, 0xEA]);
+                        }
+                    }
+                }
+            }
+            quiet_inputs(m);
+            m.write_u8("opt_mode", 0, 2);
+            m.write_u8("opt_players", 0, 4);
+            m.write_u8("opt_opp", 0, level + 1);
+            start_from_menu(m);
+            let (mut played, mut back) = (0u32, false);
+            for _ in 0..50 * 60 * 4 {
+                let state = m.read_u8("state", 0);
+                played += u32::from(state == ST_PLAY);
+                if same && state == ST_PLAY && played == 1 {
+                    rng = Rng::new(0x7E3A_5200 + u32::from(level));
+                }
+                if state == ST_PLAY && played == 1 {
+                    if let Some(v) = replay.as_ref().filter(|v| v.len() >= 5) {
+                        rng = Rng::new(v[2]);
+                    }
+                    if let Some(f) = &rec {
+                        use std::io::Write;
+                        let seed = m.addr("cfg_seed") as usize;
+                        let seed = u32::from_le_bytes([m.cpu.mem[seed], m.cpu.mem[seed + 1], m.cpu.mem[seed + 2], m.cpu.mem[seed + 3]]);
+                        if let Ok(mut w) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+                            let _ = writeln!(w, "{level:x} {rng0:x} {:x} {seed:x} {fc0:x} {tv0:x}", rng_state(&rng));
+                        }
+                    }
+                }
+                m.cpu.joy_port2 = match state {
+                    ST_PLAY if played < THEME_PLAY => joy(m, &mut rng, false),
+                    ST_PICK | ST_INITIALS => joy(m, &mut rng, false),
+                    _ => 0xFF,
+                };
+                if let Err(e) = frame(m, &mut t_stats, &mut t_voiced) {
+                    println!("FAIL: partita per tema {name} (livello {level}): {e}");
+                    theme_ok = false;
+                    break;
+                }
+                if played > 0 && m.read_u8("state", 0) <= ST_MENU {
+                    back = true;
+                    break;
+                }
+            }
+            m.cpu.joy_port2 = 0xFF;
+            if let Some(b) = bg.borrow_mut().as_mut() {
+                b.stab_end(kind);
+            }
+            let cyc = std::mem::take(&mut *theme_cyc.borrow_mut());
+            budget_lines.push(theme_budget(bgbench::THEMES[kind], &cyc));
+            crit_lines.push(theme_criterion(bgbench::THEMES[kind], &cyc));
+            line_lines.push(theme_raster(bgbench::THEMES[kind], &cyc));
+            if !theme_ok {
+                break;
+            }
+            let shown = bg.borrow().as_ref().map_or(0, |b| b.themes[1][kind].frames);
+            if played == 0 || (shown == 0 && !bg_off) || !back {
+                println!("FAIL: partita per tema {name} (livello {level}): {played} frame di partita, {shown} con il motore, ritorno al menu {back}");
+                theme_ok = false;
+            }
+            lines.push(format!("{name} {played}"));
+        }
+        m.write_u8("hi_omega", 0, saved_omega);
+        theme_runs.set(false);
+        if let Some(b) = bg.borrow_mut().as_mut() {
+            b.section = 0;
+        }
+        let other: u32 = t_stats.iter().enumerate().filter(|&(i, _)| i != ST_PLAY as usize).map(|(_, s)| s.3).sum();
+        println!(
+            "  partite per tema: {} (frame di partita), {} frame in tutto dal frame {f0}, fuori dalla partita oltre il frame {other} (a parte: non nei conti del budget)",
+            lines.join(", "),
+            frame_no.get() - f0
+        );
+        println!(
+            "  bilancio delle partite per tema (cicli dei frame di partita: solo programma mediana, p90, p99, p99,9, massimo; oltre il 90% e oltre il frame del solo programma e del frame intero, con pianificatore e tema; margine 90% - p99 e 90% - p99,9 del solo programma):"
+        );
+        for l in &budget_lines {
+            println!("    {l}");
+        }
+        println!("  criterio per tema (informazione: frame di partita, frame intero, oltre il 90% e oltre il frame contro la proporzione ammessa nel giro normale):");
+        for l in &crit_lines {
+            println!("    {l}");
+        }
+        println!(
+            "  fine del programma per tema (riga del raster nei frame di partita al p99, p99,67, p99,9 e nel più lungo; il frame parte alla riga 250, {} righe):",
+            raster_lines()
+        );
+        for l in &line_lines {
+            println!("    {l}");
+        }
+        if !theme_ok {
             fail!();
         }
     }
@@ -5122,12 +6346,18 @@ fn frames(m: &mut Machine) -> bool {
         }
     }
     // Fuori dalla partita nessun frame oltre il suo tempo. In partita l'obiettivo è il 90% del
-    // frame per ogni frame (PADDWS_C64_STRICT: fallisce al primo oltre); senza, il controllo
+    // frame per ogni frame. Il frame è tutto il suo lavoro: con lo sfondo acceso anche pianificatore,
+    // tema, riempimento e coda di bg_run, come in HEAD, dove tutto il lavoro del frame stava nel 90%
+    // (decisione dell'utente, 2026-12-03: il margine resta per tutto, non solo per il gioco; il
+    // solo programma è una riga informativa) (PADDWS_C64_STRICT: fallisce al primo oltre); senza, il controllo
     // tiene ferme le misure del 2026-11-23, con un margine (i conteggi oscillano con le partite
     // del giocatore simulato): PAL al più lo 0,02% dei frame di partita oltre il 90% e nessuno
     // oltre il frame (misurati: 0); NTSC lo 0,33% e lo 0,033% (misurati 6 e 0 su 45.525; nella
     // prova sbilanciata PADDWS_C64_PICK_RAW, raffiche del BLASTER con il TELEPORT nel bullet time,
     // 87 e 7 su 47.597)
+    if let Some(t) = tail.borrow_mut().as_mut() {
+        t.finish(m);
+    }
     let (play_frames, play_late) = play_over.get();
     let over_play = stats[ST_PLAY as usize].3;
     let over_other = over - over_play;
@@ -5144,8 +6374,45 @@ fn frames(m: &mut Machine) -> bool {
     println!(
         "  frame di partita: {play_frames}, oltre il 90% del frame {over_play} (ammessi {allow_90}), oltre il frame {play_late} (ammessi {allow_100}); fuori dalla partita oltre il frame {over_other}"
     );
+    if bg.borrow().is_some() {
+        let (o90, o100) = prog_over.get();
+        println!("    con lo sfondo, il solo programma (informazione): oltre il 90% {o90}, oltre il frame {o100}");
+    }
     if over_other > 0 || over_play > allow_90 || play_late > allow_100 {
         println!("FAIL: frame oltre il budget");
+        fail!();
+    }
+    let (objs, obj_frames, obj_missed) = obj_count.get();
+    println!(
+        "  oggetti del gioco a schermo (sprite 1, 2, 5, 6, 7 accesi dal gioco, su qualunque sprite hardware; non quelli dalla riga 250, nel bordo in basso): {objs} in {obj_frames} frame di partita, non disegnati {obj_missed}"
+    );
+    if obj_missed > 0 {
+        println!("FAIL: {obj_missed} oggetti del gioco non disegnati a schermo");
+        for e in obj_ex.borrow().iter() {
+            println!("    {e}");
+        }
+        fail!();
+    }
+    i_spans_report(m, &i_agg.borrow());
+    if let Some(h) = m.cpu.kernal_from.as_ref() {
+        let mut v: Vec<(&(u16, u8), &u64)> = h.iter().collect();
+        v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
+        let labels = m.sorted_labels();
+        let name = |pc: u16| {
+            if pc == 0xFFF0 {
+                return "attesa del banco fra i frame ($FFF0)".to_string();
+            }
+            labels.iter().filter(|(a, _)| *a <= pc).max_by_key(|(a, _)| *a).map_or(format!("${pc:04X}"), |(a, n)| format!("{n}+{} (${pc:04X})", pc - a))
+        };
+        let tot: u64 = h.values().sum();
+        println!("  interrupt passati dal KERNAL: {tot}; per PC interrotto e $01:");
+        for ((pc, p1), n) in v.iter().take(16) {
+            println!("    {n:8} {} $01=${p1:02X}", name(*pc));
+        }
+    }
+    if let Some(b) = bg.borrow().as_ref()
+        && !b.report("partite con lo sfondo")
+    {
         fail!();
     }
     if failed.get() {
@@ -5443,6 +6710,240 @@ fn prep_images(m: &mut Machine) -> Result<String, String> {
     Ok(format!("immagini delle racchette nella cartuccia: le {} pagine di gen/padpairs.bin dal banco {bank}", file.len() / 256))
 }
 
+/// Oggetti del gioco a schermo: ogni sprite fra 1, 2, 5, 6, 7 che il gioco accende in un frame di
+/// partita (registri ombra prima del frame: capsule, l'astronave del TELEPORT, la banda EVO) deve essere disegnato da
+/// uno sprite hardware qualunque, acceso, con la sua Y, X, puntatore, colore, bit alto,
+/// espansioni e multicolore, nelle righe in cui il VIC lo disegna. Lo stato dei registri si segue
+/// dall'inizio del frame (prima dell'interrupt della riga 250) scrittura per scrittura, di
+/// qualsiasi codice (`vic_log`), fino all'interrupt del frame dopo: Y e $D015 già alla riga Y (il
+/// confronto è a fine riga), il resto da Y + 1 a Y + altezza (21, 42 con l'espansione).
+/// Tratti a interrupt spenti nei frame di partita, oltre una riga raster (informazione): il più
+/// lungo, poi l'elenco per durata (PC d'ingresso e d'uscita, con l'etichetta più vicina sotto), con
+/// le volte e dove capitano. PADDWS_C64_ISPANS=N: le prime N righe (20).
+#[allow(clippy::type_complexity)]
+fn i_spans_report(m: &Machine, agg: &std::collections::BTreeMap<(bool, bool, u16, u16), (u32, u64, u64, u32, &'static str, u16)>) {
+    let cpl = line_cycles();
+    let all = m.sorted_labels();
+    // (BG_KIRQ di bg.inc, $C7C6, 25 byte: l'ingresso degli interrupt passati dal KERNAL, con $01 =
+    // $36 mentre gira la ROM di un tema; non ha etichetta, e lì ci sono quelle degli overlay)
+    let kirq = m.try_addr("bg_p_frame").map(|_| 0xC7C6u16);
+    let lab = |pc: u16| {
+        if let Some(k) = kirq
+            && (k..k + 25).contains(&pc)
+        {
+            return format!("BG_KIRQ+{} (${pc:04X})", pc - k);
+        }
+        all.iter().filter(|(a, _)| *a <= pc).max_by_key(|(a, _)| *a).map_or(format!("${pc:04X}"), |(a, n)| {
+            if pc == *a { format!("{n} (${pc:04X})") } else { format!("{n}+{} (${pc:04X})", pc - a) }
+        })
+    };
+    let lines = |c: u64| c as f64 / cpl as f64;
+    // (dall'ingresso di una fascia, sopra $F000, al rti di irq_ack: l'interrupt del raster del
+    // gioco passato dall'ingresso, `bmi bg_r`; i nomi lì sono delle etichette dei temi)
+    let ack = m.try_addr("irq_ack").unwrap_or(0); // (il campo girato non ce l'ha)
+    let via = |p0: u16, p1: u16| if p0 >= 0xF000 && (ack..ack + 8).contains(&p1) { " (interrupt del raster del gioco)" } else { "" };
+    if agg.is_empty() {
+        println!("  interrupt spenti in partita: nessun tratto oltre una riga raster ({cpl} cicli)");
+        return;
+    }
+    let n = std::env::var("PADDWS_C64_ISPANS").ok().and_then(|v| v.parse().ok()).unwrap_or(20usize);
+    // (prima a sfondo acceso, bg_on non 0 all'inizio del tratto: quelli che contano per le fasce)
+    for on in [true, false] {
+        let mut rows: Vec<_> = agg.iter().filter(|(k, _)| k.0 == on).collect();
+        rows.sort_by_key(|(_, v)| std::cmp::Reverse(v.2));
+        let sfondo = if on { "a sfondo acceso" } else { "a sfondo spento" };
+        let Some(((_, _, p0, p1), top)) = rows.first() else {
+            println!("  interrupt spenti in partita {sfondo}: nessun tratto oltre una riga raster ({cpl} cicli)");
+            continue;
+        };
+        println!(
+            "  interrupt spenti in partita {sfondo} (informazione): il più lungo {} cicli ({:.1} righe), da {} a {}, frame {} ({}); {} tratti oltre una riga",
+            top.2,
+            lines(top.2),
+            lab(*p0),
+            lab(*p1),
+            top.3,
+            top.4,
+            rows.iter().map(|(_, v)| v.0).sum::<u32>()
+        );
+        println!("    tratti oltre una riga ({cpl} cicli) {sfondo}, per durata (il più lungo, volte, media; da, a; dove):");
+        for ((_, tr, p0, p1), v) in rows.iter().take(n) {
+            let mut dove: Vec<&str> = (0..8).filter(|k| v.5 >> k & 1 != 0).map(|k| bgbench::THEMES[k]).collect();
+            if v.5 & 0x100 != 0 {
+                dove.insert(0, "giro normale");
+            }
+            println!(
+                "      {} cicli ({:.1} righe), {} volte, media {}; da {} a {}{}; {}{}",
+                v.2,
+                lines(v.2),
+                v.0,
+                v.1 / u64::from(v.0.max(1)),
+                lab(*p0),
+                lab(*p1),
+                via(*p0, *p1),
+                if *tr { "partite per tema: " } else { "" },
+                dove.join(", ")
+            );
+        }
+    }
+}
+
+struct ObjStart {
+    vic: [u8; 0x2F],
+    ptr: [[u8; 8]; 4],
+    want: Vec<(usize, [u8; 9])>,
+}
+
+impl ObjStart {
+    fn take(m: &Machine) -> Option<Self> {
+        m.try_addr("sh_y")?;
+        let mut vic = [0u8; 0x2F];
+        vic.copy_from_slice(&m.cpu.mem[0xD000..0xD02F]);
+        let mut ptr = [[0u8; 8]; 4];
+        for (k, p) in ptr.iter_mut().enumerate() {
+            let at = 0xC000 + 0x400 * k + 0x3F8;
+            p.copy_from_slice(&m.cpu.mem[at..at + 8]);
+        }
+        let bit = |l: &str, n: u16| m.read_u8(l, 0) >> n & 1;
+        let enable = m.read_u8("sh_enable", 0);
+        let want = [1u16, 2, 5, 6, 7]
+            .iter()
+            .filter(|&&n| enable >> n & 1 != 0)
+            .map(|&n| {
+                (
+                    usize::from(n),
+                    [
+                        m.read_u8("sh_y", n),
+                        m.read_u8("sh_x", n),
+                        m.read_u8("sh_col", n) & 15,
+                        m.read_u8("sh_ptr", n),
+                        bit("sh_msb", n),
+                        1,
+                        bit("sh_yexp", n),
+                        bit("sh_mc", n),
+                        bit("sh_xexp", n),
+                    ],
+                )
+            })
+            .collect();
+        Some(Self { vic, ptr, want })
+    }
+
+    /// Oggetti controllati e quelli non disegnati (sprite ombra, valori del gioco, e perché lo
+    /// sprite hardware dello stesso numero non lo disegna).
+    fn check(&self, m: &Machine, log: &[(u16, u8, u64)], irq: u64) -> (usize, Vec<String>) {
+        let screen = usize::from(m.cpu.mem[0xD018] >> 4) & 3;
+        let cpl = line_cycles();
+        let lines = raster_lines() as u32;
+        let ord = |l: u32| (l + lines - 250) % lines;
+        let hw = |h: usize| -> [u8; 9] {
+            let v = &self.vic;
+            let b = |r: usize| v[r] >> h & 1;
+            [v[2 * h + 1], v[2 * h], v[0x27 + h] & 15, self.ptr[screen][h], b(0x10), b(0x15), b(0x17), b(0x1C), b(0x1D)]
+        };
+        // scritture per sprite: (riga in ordine dal frame, sprite, valore, campo)
+        let mut ev: Vec<(u32, usize, usize, u8, u16)> = Vec::new();
+        for &(addr, v, cyc) in log {
+            let line = ((250 + cyc.saturating_sub(irq + 1) / cpl) % u64::from(lines)) as u32;
+            let o = ord(line);
+            match addr {
+                0xD000..=0xD00F => ev.push((o, usize::from(addr - 0xD000) / 2, if addr & 1 == 1 { 0 } else { 1 }, v, addr)),
+                0xD027..=0xD02E => ev.push((o, usize::from(addr - 0xD027), 2, v & 15, addr)),
+                0xD010 | 0xD015 | 0xD017 | 0xD01C | 0xD01D => {
+                    let k = match addr {
+                        0xD010 => 4,
+                        0xD015 => 5,
+                        0xD017 => 6,
+                        0xD01C => 7,
+                        _ => 8,
+                    };
+                    for h in 0..8 {
+                        ev.push((o, h, k, v >> h & 1, addr));
+                    }
+                }
+                a if (0xC000..0xD000).contains(&a) && usize::from(a - 0xC000) >> 10 == screen => {
+                    ev.push((o, usize::from(a & 7), 3, v, a));
+                }
+                _ => {}
+            }
+        }
+        const FIELDS: [&str; 9] = ["Y", "X", "colore", "puntatore", "bit alto di X", "acceso", "espansione in Y", "multicolore", "espansione in X"];
+        let mut bad = Vec::new();
+        let mut skipped = 0;
+        for &(n, want) in &self.want {
+            let h_rows = if want[6] != 0 { 42 } else { 21 };
+            let y = u32::from(want[0]);
+            let (yr, y0, y1) = (ord(y), ord(y + 1), ord(y + h_rows + 1));
+            // (Y 249 o più giù: il confronto della Y cade prima dell'interrupt del frame e lo
+            // sprite si disegna dalla riga 250, nel bordo in basso, con i registri del frame prima:
+            // non si controlla)
+            if y0 < yr {
+                skipped += 1;
+                continue;
+            }
+            let mut why = Vec::new();
+            let drawers: Vec<usize> = (0..8)
+                .filter(|&h| {
+                let mut cur = hw(h);
+                let (mut at_y, mut at_rest) = (false, false);
+                let mut fail: Option<String> = None;
+                let look = |cur: &[u8; 9]| (0..9).find(|&k| cur[k] != want[k]).map(|k| format!("{} {} invece di {}", FIELDS[k], cur[k], want[k]));
+                for &(o, hh, k, val, addr) in &ev {
+                    if hh != h {
+                        continue;
+                    }
+                    if o >= yr && !at_y {
+                        at_y = true;
+                        if cur[0] != want[0] || cur[5] != want[5] {
+                            fail = fail.or(Some(format!("alla riga {y}: Y {} acceso {}", cur[0], cur[5])));
+                        }
+                    }
+                    if o >= y0 && !at_rest {
+                        at_rest = true;
+                        if let Some(f) = look(&cur) {
+                            fail = fail.or(Some(format!("dalla riga {}: {f}", y + 1)));
+                        }
+                    }
+                    let during = (o >= y0 && o < y1) || (o == yr && matches!(k, 0 | 5));
+                    if during && val != want[k] {
+                        fail = fail.or(Some(format!("${addr:04X} = ${val:02X} alla riga {}", (o + 250) % lines)));
+                    }
+                    cur[k] = val;
+                }
+                if !at_y && (cur[0] != want[0] || cur[5] != want[5]) {
+                    fail = fail.or(Some(format!("Y {} acceso {}", cur[0], cur[5])));
+                }
+                if !at_rest && let Some(f) = look(&cur) {
+                    fail = fail.or(Some(f));
+                }
+                match fail {
+                    None => true,
+                    Some(f) => {
+                        if h == n {
+                            why.push(format!("sprite {h}: {f}"));
+                        }
+                        false
+                    }
+                }
+            })
+                .collect();
+            if drawers.is_empty() {
+                bad.push(format!(
+                    "sprite ombra {n} ({}: Y {} X {}{} puntatore {} colore {}) non disegnato; {}",
+                    if n >= 5 { "capsula" } else { "capsula o TELEPORT" },
+                    want[0],
+                    u16::from(want[1]) | u16::from(want[4]) << 8,
+                    if want[6] != 0 { " espanso in Y" } else { "" },
+                    want[3],
+                    want[2],
+                    why.join("; ")
+                ));
+            }
+        }
+        (self.want.len() - skipped, bad)
+    }
+}
+
 /// Racchette a schermo in partita NEXT, frame per frame: per tipo frame provati, frame con lo
 /// sprite diverso dall'immagine giusta per lo stato del tick, il più lungo di fila.
 #[derive(Default)]
@@ -5692,6 +7193,50 @@ const COL_GRAY: u8 = 15;
 
 /// Profilo: cicli per routine (solo le istruzioni della routine, non quelle che chiama) in una
 /// partita EVO contro la CPU, su tutti i frame e su quelli oltre PROFILE_HEAVY.
+/// `dma`: cicli che il VIC-II ruba a una fascia di sprite (21 righe, non espansi) con 1-8 sprite
+/// di seguito, sul modello del banco, con e senza badline, eseguendo NOP o un misto di letture e
+/// scritture (per le fasce dello sfondo).
+fn dma() -> bool {
+    use paddws_c64::cpu6502::Cpu;
+    let lines = paddws_c64::raster_lines();
+    let cpl = paddws_c64::line_cycles();
+    // codice: $600 byte di NOP o del misto (LDA abs, STA abs, INC zp, NOP), poi RTS: dalla riga 90
+    // alla 130 circa, con la fascia alle righe 100-120
+    let mix: [&[u8]; 2] = [&[0xEA], &[0xAD, 0x00, 0x90, 0x8D, 0x01, 0x90, 0xE6, 0x10, 0xEA]];
+    println!("dma: cicli rubati da una fascia di 21 righe (sprite consecutivi dal primo), {}", if paddws_c64::ntsc() { "NTSC" } else { "PAL" });
+    for (mi, code) in mix.iter().enumerate() {
+        for den in [false, true] {
+            let mut row = String::new();
+            for (first, n) in [(0u8, 0u8), (7, 1), (6, 2), (5, 3), (4, 4), (3, 5), (0, 8), (3, 3), (1, 3)] {
+                let mut cpu = Cpu::new();
+                for (i, a) in (0x1000u16..0x1600).enumerate() {
+                    cpu.mem[a as usize] = code[i % code.len()];
+                }
+                // RTS dopo l'ultima istruzione intera
+                let end = 0x1000 + (0x600 / code.len()) * code.len();
+                cpu.mem[end] = 0x60;
+                cpu.mem[0xD011] = if den { 0x1B } else { 0x0B };
+                let mut on = 0u8;
+                for k in first..first + n {
+                    on |= 1 << k;
+                    cpu.mem[0xD001 + 2 * k as usize] = 100;
+                }
+                cpu.mem[0xD015] = on;
+                cpu.frame_start = Some(1000);
+                cpu.cycles = 1000 + (lines - 250 + 90) * cpl;
+                let before = cpu.vic.stolen;
+                if cpu.call(0x1000, 100_000).is_err() {
+                    return false;
+                }
+
+                row.push_str(&format!(" {}:{}={}", if n == 0 { 0 } else { first }, n, cpu.vic.stolen - before));
+            }
+            println!("  {} {}:{row}", ["NOP", "misto"][mi], if den { "badline" } else { "senza badline" });
+        }
+    }
+    true
+}
+
 fn profile(m: &mut Machine) -> bool {
     const PROFILE_HEAVY: u64 = 14_000;
     for r in ["title_unpack", "clear_vars", "math_init", "video_init", "input_init", "sid_init"] {
@@ -6976,6 +8521,7 @@ fn compare_next(m: &Machine, n: &paddws_core::Next, shot_speed: i32, f: &mut imp
         }
         f(&format!("selezionato[{i}]"), pl.selected as i64, u8_at("nx_sel", o));
         f(&format!("armato[{i}]"), code(pl.armed), u8_at("nx_armed", o));
+        f(&format!("posto armato[{i}]"), pl.armed_slot as i64, u8_at("nx_armed", o + 1));
         f(&format!("animazione[{i}]"), pl.super_anim as i64, u8_at("nx_anim", o));
         f(&format!("pausa[{i}]"), pl.cooldown as i64, u16_at("nx_cool", o));
         f(
@@ -7638,6 +9184,8 @@ fn dash(m: &mut Machine) -> Result<String, String> {
 const ST_ENDING: u8 = 16;
 const ST_WARNING: u8 = 17;
 const ST_JUKEBOX: u8 = 18;
+/// verso il menu dopo un frame a schermo spento (menu_later, play.s)
+const ST_MENUGO: u8 = 19;
 /// livello in classifica con OMEGA battuto ("ALL+")
 const SCORE_LEVEL_OMEGA: u8 = paddws_core::challenge::SCORE_LEVEL_OMEGA;
 const ST_OVER: u8 = 8;
@@ -8939,4 +10487,513 @@ fn screen_colors(m: &Machine) -> Vec<u8> {
     }
     v.push(bitmap as u8 | (mc_text as u8) << 1);
     v
+}
+
+/// Avvia una macchina pulita per le prove dei paddle (con gli stessi passi di `start` e `play_main`).
+fn boot_paddle_machine(build: &std::path::Path) -> Result<Machine, String> {
+    let mut m = Machine::load(build)?;
+    m.call("title_unpack");
+    m.call("clear_vars");
+    m.call("math_init");
+    m.call("irq_init");
+    m.call("video_init");
+    m.call("input_init");
+    m.call("sid_init");
+    m.cpu.write(0xDC01, 0xFF);
+    m.cpu.frame_flag_at = Some(m.addr("frame_flag"));
+    m.write_u8("opt_level", 0, 1);
+    m.write_u8("opt_free", 0, 1);
+    m.write_u8("opt_asound", 0, 1);
+    m.write_u8("opt_border", 0, 1);
+    m.write_u8("opt_laser", 0, 1);
+    m.write_u8("cfg_super", 0, 1);
+    m.write_u8("opt_mode", 0, 2);
+    m.write_u8("opt_players", 0, 4); // OPT_CHALLENGE
+    m.write_u8("ctl_paddle", 0, 1);
+    m.call("pot_reset");
+    Ok(m)
+}
+
+/// Esegue un frame intero di `frame` con valori POTX/POTY finti, restituendo `(cicli, cicli_ef)`.
+fn step_paddle_frame(m: &mut Machine, pot0: u8, pot1: u8) -> Result<(u64, u64), String> {
+    m.cpu.mem[0xD419] = pot0;
+    m.cpu.mem[0xD41A] = pot1;
+    let irq = m.cpu.cycles;
+    m.cpu.frame_start = Some(irq);
+    m.cpu.idle(irq + IRQ_LEAD)?;
+    m.write_u8("frame_flag", 0, 0);
+    let ef0 = m.cpu.ef_cycles;
+    let addr = m.addr("frame");
+    m.cpu.call(addr, 2_000_000)?;
+    let c = m.cpu.cycles - irq;
+    let ef = m.cpu.ef_cycles - ef0;
+    m.cpu.frame_start = None;
+    let next = irq + frame_cycles();
+    if m.cpu.cycles < next {
+        m.cpu.idle(next)?;
+    }
+    Ok((c, ef))
+}
+
+/// Avvia la scelta del personaggio NEXT (ST_PICK, pk_kind = 1) e aspetta che `kp_load` accenda lo schermo.
+fn enter_kpick_live(m: &mut Machine, pot0: u8, pot1: u8) -> Result<(), String> {
+    m.call("start_game");
+    for _ in 0..80 {
+        step_paddle_frame(m, pot0, pot1)?;
+        if m.read_u8("state", 0) == ST_PICK
+            && m.read_u8("pk_kind", 0) != 0
+            && (m.cpu.mem[0xD011] & 0x10 != 0)
+            && m.read_u8("pk_phase", 0) == 0
+        {
+            return Ok(());
+        }
+    }
+    Err("scelta del personaggio: lo schermo non si accende".into())
+}
+
+/// Prova completa dei paddle (taratura automatica, filtro mediana+isteresi adattiva, selezione):
+/// 1) corsa piena 0..255 (entrambi i paddle): corsa intera 0..corsa, fluidità, reattività <= 2 frame,
+///    tremolio ±3 e rumore ±8 con picchi isolati di ±38..40 senza oscillazioni;
+/// 2) corsa corta tipo Ultimate 64 (0..90 e poi 255 fisso oltre): copertura intera del campo, nessun
+///    tremolio con ±3 e ±8 + picchi, span minimo iniziale senza esplosione del guadagno, azzeramento
+///    taratura quando si riseleziona PADDLE nel menu;
+/// 3) scelta del personaggio (kpick.s) e dei bonus (pick.s): cambi di riga a ogni frame per 3 secondi
+///    confrontati byte per byte con l'arrivo lento (bitmap, colori, Color RAM, sprite), nessuna copia
+///    `ef_copy` a schermo acceso, cicli entro il frame e isteresi sui confini fra righe.
+fn paddle_ui(src: &mut Machine) -> Result<String, String> {
+    let build = src.build.clone();
+    let height = if rotated() { 240u8 } else { 200u8 };
+
+    // --- 1 e 2: partita a due giocatori (POTX sinistro, POTY destro) ---
+    let mut m = boot_paddle_machine(&build)?;
+    m.write_u8("opt_mode", 0, 1); // EVO
+    m.write_u8("opt_players", 0, 2); // TWO (due umani, cpu_side = $FF)
+    m.call("start_game");
+    m.write_u8("state", 0, 7); // ST_PLAY (subito in partita)
+    m.write_i32("serve_timer", 0, 0);
+    let pad_h0 = m.read_u8("pad_h", 2);
+    let corsa = height - pad_h0;
+    let feed = |m: &mut Machine, p0: u8, p1: u8| -> (u8, u8) {
+        m.cpu.mem[0xD419] = p0;
+        m.cpu.mem[0xD41A] = p1;
+        m.call("read_input");
+        m.call("build_input");
+        m.call("apply_input");
+        (m.read_u8("in_offset", 0), m.read_u8("in_offset", 4))
+    };
+
+    // 1a. Span minimo iniziale: piccoli spostamenti all'avvio non fanno esplodere il guadagno
+    m.call("pot_reset");
+    for _ in 0..6 {
+        feed(&mut m, 120, 120);
+    }
+    let base = feed(&mut m, 120, 120).0;
+    let (mut min_s, mut max_s) = (base, base);
+    for v in [120u8, 122, 124, 122, 120, 118, 120] {
+        let o = feed(&mut m, v, v).0;
+        min_s = min_s.min(o);
+        max_s = max_s.max(o);
+    }
+    if max_s - min_s > 12 {
+        return Err(format!("span minimo all'avvio: escursione {min_s}..{max_s} troppo ampia"));
+    }
+
+    // 1b. Corsa piena 0..255 su entrambi i paddle (sinistro sale/scende, destro inverso)
+    m.call("pot_reset");
+    let sweep = |lo: u8, hi: u8, step: u8| -> Vec<u8> {
+        let mut s = Vec::new();
+        for _ in 0..4 {
+            s.push(lo);
+        }
+        let mut v = lo as i32;
+        while v < hi as i32 {
+            v = (v + step as i32).min(hi as i32);
+            s.push(v as u8);
+        }
+        for _ in 0..4 {
+            s.push(hi);
+        }
+        while v > lo as i32 {
+            v = (v - step as i32).max(lo as i32);
+            s.push(v as u8);
+        }
+        for _ in 0..4 {
+            s.push(lo);
+        }
+        s
+    };
+    let seq255 = sweep(0, 255, 4);
+    let (mut lo0, mut hi0, mut lo1, mut hi1) = (255u8, 0u8, 255u8, 0u8);
+    // Primo giro: taratura
+    for &v in &seq255 {
+        let (o0, o1) = feed(&mut m, v, 255 - v);
+        if o0 > corsa || o1 > corsa {
+            return Err(format!("corsa piena: offset fuori limite ({o0}, {o1}) > {corsa}"));
+        }
+        lo0 = lo0.min(o0);
+        hi0 = hi0.max(o0);
+        lo1 = lo1.min(o1);
+        hi1 = hi1.max(o1);
+    }
+    // Secondo giro a taratura fatta: controlla copertura piena e assenza di salti
+    let (mut slo0, mut shi0, mut max_jump) = (255u8, 0u8, 0u8);
+    let mut prev = feed(&mut m, 0, 255).0;
+    for &v in &seq255 {
+        let (o0, _) = feed(&mut m, v, 255 - v);
+        slo0 = slo0.min(o0);
+        shi0 = shi0.max(o0);
+        max_jump = max_jump.max(o0.abs_diff(prev));
+        prev = o0;
+    }
+    if lo0 != 0 || hi0 != corsa || lo1 != 0 || hi1 != corsa || slo0 != 0 || shi0 != corsa {
+        return Err(format!(
+            "corsa piena 0..255 non copre 0..{corsa}: P1={lo0}..{hi0} ({slo0}..{shi0}), P2={lo1}..{hi1}"
+        ));
+    }
+    if max_jump > 6 {
+        return Err(format!("corsa piena 0..255: salto di {max_jump} px in un frame"));
+    }
+
+    // 1c. Reattività: girando da fermo a 10 unità/frame si muove entro 2 frame
+    for _ in 0..10 {
+        feed(&mut m, 128, 128);
+    }
+    let rest = feed(&mut m, 128, 128).0;
+    let mut lag = 0u32;
+    for k in 1..=10u8 {
+        let o = feed(&mut m, 128 + k * 10, 128).0;
+        if o != rest {
+            lag = u32::from(k);
+            break;
+        }
+    }
+    if lag == 0 || lag > 2 {
+        return Err(format!("reattività: movimento dopo {lag} frame (atteso <= 2)"));
+    }
+
+    // 1d. Tremolio da fermo: ±3 e ±8 con picchi isolati di ±38..40:
+    // - centrato su 128: zero movimenti su tutti i 240 frame
+    // - appena fermato fuori centro (136 dopo discesa): si assesta verso il centro senza mai invertire verso (0 oscillazioni)
+    let mut prng = 0x1234_5678u32;
+    let mut next_r = || -> u32 {
+        prng ^= prng << 13;
+        prng ^= prng >> 17;
+        prng ^= prng << 5;
+        prng
+    };
+    for (amp, spike, label) in [(3i32, 0i32, "±3"), (8, 38, "±8 + picchi ±38")] {
+        // Porta pot_filt esattamente al centro (128): 120 scende fino a 120+8=128, poi 128 fermo
+        for &v in &[144u8, 144, 144, 120, 120, 120, 128, 128, 128] {
+            feed(&mut m, v, v);
+        }
+        let settled = feed(&mut m, 128, 128).0;
+        let mut moves = 0u32;
+        for i in 0..240usize {
+            let mut d = (next_r() % (2 * amp as u32 + 1)) as i32 - amp;
+            if spike > 0 && i % 13 == 6 {
+                d = if (i / 13) % 2 == 0 { spike } else { -spike };
+            }
+            let v = (128 + d).clamp(0, 255) as u8;
+            let o = feed(&mut m, v, v).0;
+            if o != settled {
+                moves += 1;
+            }
+        }
+        if moves != 0 {
+            return Err(format!("tremolio {label} su corsa piena: {moves} movimenti da fermo"));
+        }
+    }
+    // Verifica anche da appena fermato fuori centro (discesa da 150 a 128 -> pot_filt = 136):
+    // il rumore ±8 può solo farlo scendere verso 128, mai oscillare avanti e indietro
+    for &v in &[150u8, 150, 150, 128, 128, 128] {
+        feed(&mut m, v, v);
+    }
+    let mut prev_off = feed(&mut m, 128, 128).0;
+    for i in 0..240usize {
+        let mut d = (next_r() % 17) as i32 - 8;
+        if i % 13 == 6 {
+            d = if (i / 13) % 2 == 0 { 38 } else { -38 };
+        }
+        let v = (128 + d).clamp(0, 255) as u8;
+        let o = feed(&mut m, v, v).0;
+        if o > prev_off {
+            return Err(format!("tremolio fuori centro frame {i}: risalito {prev_off} -> {o}"));
+        }
+        prev_off = o;
+    }
+
+    // 2a. Corsa corta tipo Ultimate 64 (0..90): deve coprire tutta 0..corsa senza tremare né saltare
+    m.call("pot_reset");
+    let seq90 = sweep(0, 90, 3);
+    for &v in &seq90 {
+        feed(&mut m, v, v);
+    }
+    let (mut slo, mut shi, mut sjump) = (255u8, 0u8, 0u8);
+    let mut sprev = feed(&mut m, 0, 0).0;
+    for &v in &seq90 {
+        let o = feed(&mut m, v, v).0;
+        if o > corsa {
+            return Err(format!("corsa corta 0..90: offset {o} > {corsa}"));
+        }
+        slo = slo.min(o);
+        shi = shi.max(o);
+        sjump = sjump.max(o.abs_diff(sprev));
+        sprev = o;
+    }
+    if slo != 0 || shi != corsa {
+        return Err(format!("corsa corta 0..90: copre {slo}..{shi} invece di 0..{corsa}"));
+    }
+    if sjump > 12 {
+        return Err(format!("corsa corta 0..90: salto di {sjump} px in un frame"));
+    }
+    // Rumore ±8 + picchi isolati ±38 (inclusi picchi a 255) sulla corsa corta: zero movimenti e max intatto
+    let max_before = m.read_u8("pot_max", 0);
+    // Centra pot_filt su 45 (H=10 su span < 128: salita a 55 -> pot_filt=45, poi 45 fermo)
+    for &v in &[55u8, 55, 55, 45, 45, 45] {
+        feed(&mut m, v, v);
+    }
+    let sset = feed(&mut m, 45, 45).0;
+    let mut smoves = 0u32;
+    for i in 0..200usize {
+        let d = (next_r() % 17) as i32 - 8;
+        let v = if i % 13 == 6 {
+            match (i / 13) % 3 {
+                0 => 255u8, // picco isolato a fondo scala: la mediana lo scarta e non sporca pot_max
+                1 => (45 + 38) as u8,
+                _ => (45 - 38) as u8,
+            }
+        } else {
+            (45 + d).clamp(0, 255) as u8
+        };
+        let o = feed(&mut m, v, v).0;
+        if o != sset {
+            smoves += 1;
+        }
+    }
+    if smoves != 0 {
+        return Err(format!("corsa corta 0..90 con rumore ±8 e picchi: {smoves} movimenti da fermo"));
+    }
+    if m.read_u8("pot_max", 0) != max_before {
+        return Err(format!(
+            "picchi isolati hanno sporcato pot_max: {} -> {}",
+            max_before,
+            m.read_u8("pot_max", 0)
+        ));
+    }
+
+    // 2b. Saturazione sostenuta a 255 oltre 0..90 (tipica dell'Ultimate 64 a fine corsa): accettata come max
+    for _ in 0..6 {
+        feed(&mut m, 255, 255);
+    }
+    let sat_top = feed(&mut m, 255, 255).0;
+    if m.read_u8("pot_max", 0) != 255 || sat_top != corsa {
+        return Err(format!(
+            "saturazione 255 oltre 0..90: pot_max={}, offset={sat_top} (attesi 255, {corsa})",
+            m.read_u8("pot_max", 0)
+        ));
+    }
+    for _ in 0..6 {
+        feed(&mut m, 0, 0);
+    }
+    let sat_bot = feed(&mut m, 0, 0).0;
+    if sat_bot != 0 {
+        return Err(format!("ritorno a 0 dopo saturazione 255: offset={sat_bot} != 0"));
+    }
+
+    // 2c. Reset della taratura quando si seleziona di nuovo PADDLE dal menu (change_value)
+    m.call("enter_menu");
+    m.write_u8("menu_page", 0, 0);
+    m.write_u8("menu_sel", 0, 3); // MI_CONTROL
+    m.cpu.a = 1;
+    m.call("change_value"); // PADDLE -> JOYSTICK
+    if m.read_u8("ctl_paddle", 0) != 0 {
+        return Err("menu CONTROL: non passa a JOYSTICK".into());
+    }
+    m.cpu.a = 1;
+    m.call("change_value"); // JOYSTICK -> PADDLE (chiama pot_reset)
+    if m.read_u8("ctl_paddle", 0) != 1 || m.read_u8("pot_warm", 0) != 3 {
+        return Err(format!(
+            "menu CONTROL -> PADDLE: ctl_paddle={}, pot_warm={}",
+            m.read_u8("ctl_paddle", 0),
+            m.read_u8("pot_warm", 0)
+        ));
+    }
+
+    // --- 3: scelta del personaggio (kpick.s) e dei bonus (pick.s) con paddle e cambi rapidi ---
+    let target_kind: u8 = 4; // BLASTER
+    // Valori POT (tarati 0..255) al centro di ciascuna delle 7 righe
+    let pot_for_kind = |k: u8| -> u8 { ((u16::from(k) * 256 + 128) / 7).min(255) as u8 };
+
+    // 3a. Riferimento lento: entra nella scelta, tara 0..255, va piano su target_kind e aspetta fine disegno
+    let mut slow = boot_paddle_machine(&build)?;
+    enter_kpick_live(&mut slow, 128, 128)?;
+    for &v in &[0u8, 0, 0, 255, 255, 255, pot_for_kind(target_kind)] {
+        step_paddle_frame(&mut slow, v, 128)?;
+    }
+    for _ in 0..24 {
+        step_paddle_frame(&mut slow, pot_for_kind(target_kind), 128)?;
+    }
+    if slow.read_u8("pk_cursor", 0) != target_kind || slow.read_u8("pv_kind", 0) != target_kind {
+        return Err(format!(
+            "scelta lenta: pk_cursor={}, pv_kind={} (atteso {target_kind})",
+            slow.read_u8("pk_cursor", 0),
+            slow.read_u8("pv_kind", 0)
+        ));
+    }
+
+    // 3b. Prova rapida con paddle: cambia personaggio a ogni frame per 150 frame (~3 s), poi si ferma
+    // sullo stesso target_kind e controlla che lo schermo finale sia identico byte per byte
+    let mut fast = boot_paddle_machine(&build)?;
+    enter_kpick_live(&mut fast, 128, 128)?;
+    for &v in &[0u8, 0, 0, 255, 255, 255] {
+        step_paddle_frame(&mut fast, v, 128)?;
+    }
+    let mut worst_pick_cyc = 0u64;
+    let mut changes_seen = 0u32;
+    let mut prev_cur = fast.read_u8("pk_cursor", 0);
+    // (Alterna valori ben distanti così la mediana di 3 cambia riga a ogni frame/coppia di frame)
+    let rapid_seq = [0u8, 0, 6, 6, 1, 1, 5, 5, 2, 2, 4, 4, 3, 3];
+    for f in 0..160usize {
+        let p = pot_for_kind(rapid_seq[f % rapid_seq.len()]);
+        let (cyc, ef) = step_paddle_frame(&mut fast, p, 128)?;
+        worst_pick_cyc = worst_pick_cyc.max(cyc);
+        if cyc > frame_cycles() {
+            return Err(format!("scelta rapida paddle frame {f}: {cyc} cicli > {}", frame_cycles()));
+        }
+        if ef != 0 && (fast.cpu.mem[0xD011] & 0x10 != 0) {
+            return Err(format!("scelta rapida paddle frame {f}: ef_copy a schermo acceso ({ef} cicli)"));
+        }
+        let cur = fast.read_u8("pk_cursor", 0);
+        let sh = fast.read_u8("kp_shown", 0);
+        if cur >= 7 || sh >= 7 {
+            return Err(format!("scelta rapida paddle frame {f}: cursore/pannello fuori 0..6 ({cur}, {sh})"));
+        }
+        if cur != prev_cur {
+            changes_seen += 1;
+            prev_cur = cur;
+        }
+    }
+    if changes_seen < 40 {
+        return Err(format!("scelta rapida paddle: solo {changes_seen} cambi di riga"));
+    }
+    // Anche 60 frame di cambi a ogni singolo frame col joystick (destra alternato a rilascio/pressione)
+    fast.write_u8("ctl_paddle", 0, 0);
+    let mut joy_changes = 0u32;
+    for f in 0..120usize {
+        fast.cpu.joy_port2 = if f % 2 == 0 { !0x08u8 } else { 0xFF }; // JOY_RIGHT a impulsi
+        let (cyc, ef) = step_paddle_frame(&mut fast, 128, 128)?;
+        worst_pick_cyc = worst_pick_cyc.max(cyc);
+        if cyc > frame_cycles() {
+            return Err(format!("scelta rapida joystick frame {f}: {cyc} cicli > {}", frame_cycles()));
+        }
+        if ef != 0 && (fast.cpu.mem[0xD011] & 0x10 != 0) {
+            return Err(format!("scelta rapida joystick frame {f}: ef_copy a schermo acceso"));
+        }
+        let cur = fast.read_u8("pk_cursor", 0);
+        if cur != prev_cur {
+            joy_changes += 1;
+            prev_cur = cur;
+        }
+    }
+    fast.cpu.joy_port2 = 0xFF;
+    if joy_changes < 35 {
+        return Err(format!("scelta rapida joystick: solo {joy_changes} cambi di riga"));
+    }
+    // Torna ai paddle, si ferma su target_kind e aspetta che finisca pannello + anteprima
+    fast.write_u8("ctl_paddle", 0, 1);
+    for _ in 0..24 {
+        let (cyc, ef) = step_paddle_frame(&mut fast, pot_for_kind(target_kind), 128)?;
+        worst_pick_cyc = worst_pick_cyc.max(cyc);
+        if cyc > frame_cycles() {
+            return Err(format!("assestamento scelta: {cyc} cicli > {}", frame_cycles()));
+        }
+        if ef != 0 && (fast.cpu.mem[0xD011] & 0x10 != 0) {
+            return Err("assestamento scelta: ef_copy a schermo acceso".into());
+        }
+    }
+    if fast.read_u8("pk_cursor", 0) != target_kind
+        || fast.read_u8("kp_shown", 0) != target_kind
+        || fast.read_u8("pv_kind", 0) != target_kind
+    {
+        return Err(format!(
+            "scelta rapida finale: pk_cursor={}, kp_shown={}, pv_kind={} (atteso {target_kind})",
+            fast.read_u8("pk_cursor", 0),
+            fast.read_u8("kp_shown", 0),
+            fast.read_u8("pv_kind", 0)
+        ));
+    }
+    // Confronto byte per byte dello schermo finale (bitmap, colori, Color RAM, sprite anteprima)
+    if fast.cpu.mem[0xE000..0xFF40] != slow.cpu.mem[0xE000..0xFF40] {
+        let n = (0xE000..0xFF40).filter(|&a| fast.cpu.mem[a] != slow.cpu.mem[a]).count();
+        return Err(format!("scelta rapida: bitmap diversa dal riferimento ({n} byte)"));
+    }
+    if fast.cpu.mem[0xC000..0xC3E8] != slow.cpu.mem[0xC000..0xC3E8] {
+        let n = (0xC000..0xC3E8).filter(|&a| fast.cpu.mem[a] != slow.cpu.mem[a]).count();
+        return Err(format!("scelta rapida: colori bitmap diversi dal riferimento ({n} byte)"));
+    }
+    if fast.cpu.mem[0xD800..0xDBE8] != slow.cpu.mem[0xD800..0xDBE8] {
+        let n = (0xD800..0xDBE8).filter(|&a| fast.cpu.mem[a] != slow.cpu.mem[a]).count();
+        return Err(format!("scelta rapida: Color RAM diversa dal riferimento ({n} byte)"));
+    }
+    let spr_rng = if rotated() { 0x180..0x280 } else { 0x100..0x200 };
+    if fast.cpu.under_io[spr_rng.clone()] != slow.cpu.under_io[spr_rng] {
+        return Err("scelta rapida: sprite di anteprima diversi dal riferimento".into());
+    }
+
+    // 3c. Isteresi sul confine tra due righe nella scelta (confine tra riga 2 e 3: pot = 110)
+    // Senza toccare il filtro grezzo, si oscilla di ±3 unità normalizzate sul confine: pk_cursor resta fermo
+    fast.write_u8("pk_cursor", 0, 2);
+    for v in [107u8, 110, 113, 110, 108, 112, 110] {
+        fast.write_u8("pot", 0, v);
+        fast.cpu.x = 0;
+        let addr = fast.addr("pick_player");
+        fast.cpu.call(addr, 100_000)?;
+        if fast.read_u8("pk_cursor", 0) != 2 {
+            return Err(format!("isteresi scelta: saltato a {} su pot={v} al confine 2/3", fast.read_u8("pk_cursor", 0)));
+        }
+    }
+    // Superato il margine (118 * 7 = 826 -> riga 3, frazione 58 >= 48) deve cambiare subito
+    fast.write_u8("pot", 0, 118);
+    fast.cpu.x = 0;
+    let addr = fast.addr("pick_player");
+    fast.cpu.call(addr, 100_000)?;
+    if fast.read_u8("pk_cursor", 0) != 3 {
+        return Err(format!("isteresi scelta: non passa a 3 su pot=118 (resta {})", fast.read_u8("pk_cursor", 0)));
+    }
+
+    // 3d. Conferma personaggio e verifica scelta dei bonus (pk_kind = 0, dove $F000-$F7FF ha ancora la bitmap)
+    fast.cpu.joy_port1 = !0x04u8; // pulsante paddle P1 = JOY_LEFT su porta 1 (2 frame per coprire tv_skip NTSC)
+    step_paddle_frame(&mut fast, pot_for_kind(target_kind), 128)?;
+    step_paddle_frame(&mut fast, pot_for_kind(target_kind), 128)?;
+    fast.cpu.joy_port1 = 0xFF;
+    let mut in_bonus = false;
+    for _ in 0..120 {
+        step_paddle_frame(&mut fast, 128, 128)?;
+        if fast.read_u8("state", 0) == ST_PICK && fast.read_u8("pk_kind", 0) == 0 && fast.read_u8("pk_phase", 0) == 0 {
+            in_bonus = true;
+            break;
+        }
+    }
+    if !in_bonus {
+        return Err("scelta dei bonus con paddle: non raggiunta dopo la conferma della racchetta".into());
+    }
+    let mut seen_bonus = 0u8;
+    for v in (0u8..=255).step_by(5) {
+        let (cyc, _) = step_paddle_frame(&mut fast, v, 128)?;
+        if cyc > frame_cycles() {
+            return Err(format!("scelta bonus paddle: {cyc} cicli > {}", frame_cycles()));
+        }
+        let c = fast.read_u8("pk_cursor", 0);
+        if c >= 6 {
+            return Err(format!("scelta bonus paddle: pk_cursor={c} >= 6 (tabelle bitmap?)"));
+        }
+        seen_bonus |= 1 << c;
+    }
+    if seen_bonus != 0b0011_1111 {
+        return Err(format!("scelta bonus paddle: raggiunti solo bit {seen_bonus:06b}"));
+    }
+
+    Ok(format!(
+        "paddle: corsa 0..{corsa} su 0..255 e 0..90 (+255), 0 tremolio (±3 e ±8+picchi), reattività {lag} frame, scelta rapida identica ({changes_seen}p+{joy_changes}j cambi, max {worst_pick_cyc} cicli)"
+    ))
 }

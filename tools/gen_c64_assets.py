@@ -202,7 +202,7 @@ SPRITE_BANDS = 10  # altezze della banda grigia EVO (la più alta: area di 8 pix
 CAP = 12           # lato della capsula disegnata, come sul MiSTer (la capsula del C64 è di 10 pixel)
 BONUSES = len(ICONS)
 B_SUPER = 5
-B_BULLET = 7       # solo dalle capsule, mai armato: niente icona del bonus armato
+B_BULLET = 7       # solo dalle capsule, mai armato
 assert BONUSES == B_BULLET + 1
 
 
@@ -541,37 +541,24 @@ def fx_squares() -> list[str]:
 
 
 def next_sprites() -> tuple[bytes, list[str]]:
-    """NEXT: capsule in campo (CAP x CAP, il SUPER anche in negativo per il lampeggio) e icone 9x9
-    del bonus armato (non del BULLET, che non resta armato)."""
+    """NEXT: capsule in campo (CAP x CAP, il SUPER anche in negativo per il lampeggio). Il bonus
+    armato lampeggia nel suo posto delle riserve (pick.s), senza sprite."""
     data = b"".join(sprite_of(capsule(b, False)) for b in range(BONUSES))
     data += sprite_of(capsule(B_SUPER, True))
-    icons = [b for b in range(BONUSES) if b != B_BULLET]
-    assert icons == list(range(len(icons))), "icone per codice del bonus"
-    data += b"".join(sprite_of([[icon_lit(b, x, y) for x in range(9)] for y in range(9)]) for b in icons)
-    return data, [f"SPRITE_CAPS = {BONUSES}", f"SPRITE_ICONS = {len(icons)}", f"CAP_DRAW = {CAP}"]
+    return data, [f"SPRITE_CAPS = {BONUSES}", f"CAP_DRAW = {CAP}"]
 
 
 # ------------------------------------------------------------------------- mosse speciali
 #
-# NEXT con le mosse speciali (c64/src/supers.s): barra di ciascun giocatore accanto alle riserve,
-# icona della mossa armata accanto alla racchetta, effetti del SID dell'attivazione e del colpo.
+# NEXT con le mosse speciali (c64/src/supers.s): barra di ciascun giocatore accanto alle riserve
+# (lampeggia con la mossa armata), effetti del SID dell'attivazione e del colpo.
 
 BAR_CHARS = 5           # barra: un carattere per 0, 2, 4, 6 e 8 pixel pieni
 BAR_ORIG = 0xC3         # originali dei caratteri della barra nella pagina $FF00 (dopo VOICE_COUNT)
-# icone 8x8 (bit 7 = pixel a sinistra), per il giocatore sinistro: STRAIGHT SHOT (freccia verso
-# l'avversario) e RISING STRIKE (dritta, poi in alto); il destro le ha specchiate
-SUPER_ICONS = {
-    "STRAIGHT": (0x00, 0x00, 0x04, 0x06, 0xFF, 0x06, 0x04, 0x00),
-    "RISE": (0x00, 0x07, 0x03, 0x05, 0x08, 0xF0, 0x00, 0x00),
-}
 # la ROM della musica (la stessa del MiSTer e del player 6502)
 SID_GEN = ROOT / "mister" / "rtl" / "gen"
 SID_VH = SID_GEN / "sid_music.vh"
 SID_HEX = SID_GEN / "sid_music.hex"
-
-
-def mirror8(b: int) -> int:
-    return int(f"{b:08b}"[::-1], 2)
 
 
 def bar_glyph(px: int) -> bytes:
@@ -581,7 +568,7 @@ def bar_glyph(px: int) -> bytes:
 
 
 def supers_assets(lines: list[str], bar: list[int]) -> None:
-    """Barra, icone e tracce degli effetti delle mosse speciali (definizioni in assets.inc).
+    """Barra e tracce degli effetti delle mosse speciali (definizioni in assets.inc).
 
     Il set di caratteri è pieno: la barra ha BAR_CHARS caratteri suoi (`bar`, contigui, vuoti nel
     set, che si vedono solo in NEXT); supers.s li scrive a inizio partita e restano. Le tracce MOVE
@@ -594,11 +581,6 @@ def supers_assets(lines: list[str], bar: list[int]) -> None:
     lines.append(f"BAR_CHARS = {BAR_CHARS}")
     glyphs = b"".join(bar_glyph(2 * i) for i in range(BAR_CHARS))
     lines.append(".define BAR_GLYPHS " + ", ".join(f"${b:02X}" for b in glyphs))
-    icons = []
-    for name in ("STRAIGHT", "RISE"):
-        icons += [SUPER_ICONS[name], tuple(mirror8(b) for b in SUPER_ICONS[name])]
-    lines.append("; icone della mossa armata: STRAIGHT SHOT sinistro e destro, RISING STRIKE sinistro e destro")
-    lines.append(".define SUPER_ICONS " + ", ".join(f"${b:02X}" for icon in icons for b in icon))
     vh = SID_VH.read_text(encoding="utf-8")
     rom = [int(v, 16) for v in SID_HEX.read_text(encoding="utf-8").split()]
 
@@ -2094,7 +2076,7 @@ def main() -> None:
     line8[0] = 0xFF
     bands = b"".join(sprite(4, h) for h in range(1, SPRITE_BANDS + 1))
     lines.append(f"SPRITE_BANDS = {SPRITE_BANDS}")
-    # NEXT: capsule (8 più il SUPER in negativo) e icone del bonus armato (7, non il BULLET)
+    # NEXT: capsule (8 più il SUPER in negativo)
     nxt, nxt_lines = next_sprites()
     lines += nxt_lines
     sprites = sprite(4, 4) + sprite(6, 6) + bytes(128) + bytes(line24) + bytes(line8) + bands + nxt

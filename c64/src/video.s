@@ -17,8 +17,7 @@ SP_PAD1  = SP_BALL4 + 3
 SP_BAND1 = SP_BALL4 + 6                    ; banda grigia EVO di 1 riga (poi 2, 3...)
 SP_CAP0  = SP_BAND1 + SPRITE_BANDS         ; NEXT: capsula del bonus 0 (poi 1, 2..., il BULLET 7)
 SP_CAPINV = SP_CAP0 + SPRITE_CAPS          ; NEXT: capsula del SUPER in negativo (lampeggio)
-SP_ICON0 = SP_CAPINV + 1                   ; NEXT: icona del bonus armato 0 (poi 1, 2...)
-.assert SPRITE_CAPS = B_BULLET + 1 .and SPRITE_ICONS = B_BULLET, error, "capsule per bonus, icone senza il BULLET"
+.assert SPRITE_CAPS = B_BULLET + 1, error, "una capsula per bonus"
 SPR_X0   = 24                  ; coordinate degli sprite del primo pixel del campo
 SPR_Y0   = 50
 HALF_PX  = $8000
@@ -64,8 +63,8 @@ COLOR_WHITE  = 3                ; %11: $D026, bianco dello scafo
 ; sprite della partita: la palla sopra tutto, poi le bande grigie EVO sopra le racchette
 SPN_BAND = 1                    ; 1 e 2: bande delle racchette sinistra e destra
 SPN_PAD  = 3                    ; 3 e 4: racchette
-; NEXT (niente bande): 1 e 2 icone dei bonus armati, 5-7 capsule; la quarta capsula prende lo
-; sprite 1 o 2 se il giocatore non ha un bonus armato
+; NEXT (niente bande): 5-7 capsule, la quarta su 1 o 2 (con BACKDROPS prima 1 e 2, poi 5-7); il
+; salto del TELEPORT usa lo sprite 1 o 2 del lato che salta (warp_fx), che le capsule lasciano
 SPN_ICON = 1
 SPN_CAP  = 5
 CAP_BLINK = 8                   ; SUPER in negativo ogni 8 tick (0,16 s, come sul MiSTer)
@@ -920,7 +919,12 @@ bar_orig:     .res 8 * BAR_CHARS ; caratteri che la barra delle mosse speciali p
 .assert bar_orig = $FFC3, error, "originali dei caratteri della barra fuori posto (gen/pick_bank.bin)"
 opt_laser:    .res 1            ; voce LASER FIELD del menu (campo al laser, play.s)
 dd_skip:      .res 1            ; draw_digit: bit 7 = non scrivere i caratteri vuoti
+.ifdef BACKDROPS
+opt_bg:       .res 1            ; voce BACKGROUND del menu (sfondi animati, bg.s): 0 spenti
+bg_flags:     .res 1            ; titolo e GO coperti dallo sfondo (bg.inc: BGF_*)
+.else
 hibss_free:   .res 2            ; liberi dopo la rimozione dell'easter egg RED (tieniamo VOICE_VOL fisso)
+.endif
 egg_buf:      .res 3            ; il comando di SID_SONG_EGG dalla cartuccia (egg_stage, sid.s, jukebox)
 ; VOLUME del menu: qui, a un indirizzo fisso, perché lo legge anche il player delle voci (voice.s)
 opt_volume:   .res 1            ; passo, da 0 (0%) a VOLUME_STEPS - 1 (100%)
@@ -1365,81 +1369,64 @@ pads:
 :   rts
 .endproc
 
-; NEXT: icone grigie dei bonus armati accanto alle racchette (gialla quella della mossa speciale
-; armata, sm_icon) e capsule in volo (bianche, il SUPER giallo e a tratti in negativo, il BULLET
-; giallo), come in mister/rtl/next_render.v. Nel bullet time le capsule bianche diventano grigie.
+; NEXT: capsule in volo (bianche, il SUPER giallo e a tratti in negativo, il BULLET giallo), come
+; in mister/rtl/next_render.v. Nel bullet time le capsule bianche diventano grigie. Il bonus armato
+; e la mossa speciale armata non hanno sprite: lampeggiano il posto delle riserve e la barra.
 .proc next_sprites
-    lda #0
-    sta ns_icons
-    ldy #0                      ; lato
-armed:
-    tya
-    asl a
-    asl a
-    tax
-    stx m_lo
-    lda #COL_GRAY
-    sta m_t
-    ; STEER: il volante giallo accanto a chi guida, al posto del bonus armato
-    lda nx_steer
-    beq :+
-    lda nx_steer_s
-    cmp m_lo
-    bne :+
-    lda #COL_YELLOW
-    sta m_t
-    lda #B_STEER
-    jmp show
-:   jsr sm_icon                 ; mossa speciale armata: la sua icona, gialla
-    bcs show
-    lda nx_armed,x
-    cmp #B_NONE
-    beq next_side
-show:
-    clc
-    adc #SP_ICON0
-    sta sh_ptr+SPN_ICON,y
-    lda m_t
-    sta sh_col+SPN_ICON,y
-    ; x: a sinistra 3 pixel oltre la faccia, a destra 12 pixel prima (racchetta larga 4)
-    lda pd_draw_lo,y
-    clc
-    adc icon_dx_lo,y
-    sta v_n
-    lda pd_draw_hi,y
-    adc icon_dx_hi,y
-    sta v_col
-    lda v_n
-    clc
-    adc #SPR_X0
-    sta sh_x+SPN_ICON,y
-    lda v_col
-    adc #0
-    and #1
-    beq :+
-    lda bit_of+SPN_ICON,y
-    ora sh_msb
-    sta sh_msb
-:   ; y: 4 righe sopra il centro della racchetta
-    lda #<(SPR_Y0 + (P_HEIGHT >> 16) - 4)
-    sec
-    sbc pad_y+2,x
-    sta sh_y+SPN_ICON,y
-    lda bit_of+SPN_ICON,y
-    ora sh_enable
-    sta sh_enable
-    ora ns_icons
-    sta ns_icons
-next_side:
+    ; con il salto del TELEPORT lo sprite 1 o 2 di chi salta resta a warp_fx, che viene dopo: dal
+    ; frame dell'evento (il lato come lo prende warp_fx: verso dove va la palla)
+    lda wp_on
+    bne held
+    lda events
+    and #EV_TELEPORT
+    beq :+                      ; (A = 0: nessuno)
+    ldy #0
+    lda ball_vx+3
+    bmi side
     iny
-    cpy #2
-    bne armed
-    ; capsule: 5, 6, 7 e il primo tra 1 e 2 rimasto libero
+    bne side                    ; (sempre)
+held:
+    ldy wp_side
+side:
+    lda bit_of+SPN_ICON,y
+:   sta ns_icons
     ldy #0
 cap:
     lda cap_on,y
     jeq cap_next
     lda cap_sprite,y
+.ifdef BACKDROPS
+    ; capsule: lo sprite di cap_sprite (5, 6, 7), o con 0 il primo tra 1 e 2 rimasto libero (la
+    ; quarta); con $80 il primo libero tra 1 e 2, se no tra 5, 6 e 7 (con lo sfondo tutte: lo
+    ; sfondo cede la cella di quello sprite; bg_start le mette a $80, bg_stop le rimette)
+    beq :+
+    bpl have
+:   sta ns_n                    ; (0 o $80, per dopo)
+    ldx #SPN_ICON
+    lda ns_icons
+    and #bit_of_icon1
+    beq take
+    inx
+    lda ns_icons
+    and #bit_of_icon2
+    beq take
+    bit ns_n
+    jpl cap_next                ; nessuno sprite libero: questa non si vede
+    ldx #SPN_CAP
+:   lda bit_of,x
+    and ns_icons
+    beq take
+    inx
+    cpx #8
+    bne :-
+    jmp cap_next
+take:
+    lda bit_of,x                ; (preso: la capsula dopo prende un altro)
+    ora ns_icons
+    sta ns_icons
+    txa
+.else
+    ; capsule: 5, 6, 7 e il primo tra 1 e 2 rimasto libero
     cpy #3
     bne have
     lda ns_icons
@@ -1451,6 +1438,7 @@ cap:
     and #bit_of_icon2
     bne cap_next                ; nessuno sprite libero: questa non si vede
     lda #SPN_ICON + 1
+.endif
 have:
     sta ns_n
     sty ns_k
@@ -1511,19 +1499,16 @@ cap_next:
     iny
     cpy #4
     jne cap
-    jmp warp_fx                 ; salto del TELEPORT (usa lo sprite dell'icona)
+    jmp warp_fx                 ; salto del TELEPORT (lo sprite di chi salta, tenuto libero sopra)
 .endproc
 
 bit_of_icon1 = 1 << SPN_ICON
 bit_of_icon2 = 1 << (SPN_ICON + 1)
-cap_sprite: .byte SPN_CAP, SPN_CAP + 1, SPN_CAP + 2, 0
-; icona del bonus armato rispetto alla colonna sinistra della racchetta disegnata
-icon_dx_lo: .byte <7, <(-12)
-icon_dx_hi: .byte >7, >(-12)
+cap_sprite: .byte SPN_CAP, SPN_CAP + 1, SPN_CAP + 2, 0  ; (con BACKDROPS la cambia lo sfondo)
 
 .endif
 .segment "BSS"
-ns_icons: .res 1                ; sprite delle icone in uso (bit)
+ns_icons: .res 1                ; sprite già presi (bit): il salto del TELEPORT, le capsule
 ns_n:     .res 1
 ns_k:     .res 1
 .segment "CODE"
@@ -1603,22 +1588,12 @@ snap:
     rts
 .endproc
 
-; Prima del tick: quali racchette sono a casa (pad_x = pad_home, i 4 byte; prima il byte 2, che di
-; solito è quello diverso).
+; Prima del tick: quali racchette sono a casa (pad_x è sempre pad_home o pad_fwd: basta il byte 2).
 .proc dash_before
     .repeat 2, s
     ldx #0
     lda pad_x+4*s+2
     cmp pad_home+4*s+2
-    bne :+
-    lda pad_x+4*s
-    cmp pad_home+4*s
-    bne :+
-    lda pad_x+4*s+1
-    cmp pad_home+4*s+1
-    bne :+
-    lda pad_x+4*s+3
-    cmp pad_home+4*s+3
     bne :+
     inx
 :   stx pd_home+s
@@ -1634,7 +1609,9 @@ snap:
     beq done
     lda pd_home
     beq right
-    beq32 pad_x, pad_home, right
+    lda pad_x+2
+    cmp pad_home+2
+    beq right
     lda ball_vx+3
     bmi right
     lda #1
@@ -1642,7 +1619,9 @@ snap:
 right:
     lda pd_home+1
     beq done
-    beq32 pad_x+4, pad_home+4, done
+    lda pad_x+4+2
+    cmp pad_home+4+2
+    beq done
     lda ball_vx+3
     bpl done
     lda #1
@@ -2914,7 +2893,7 @@ head:
     ; in due metà, una per frame (circa 2.700 cicli l'una): la prima nello sprite usato meno di
     ; recente, la seconda nel frame dopo, che lo mostra; senza tempo si riprova al prossimo
     lda #TRAIL_LATE_HALF
-    jsr frame_after
+    jsr frame_yield
     bcs keep
     ldx tr_half
     bne second
@@ -2937,7 +2916,7 @@ find_it:
     lda #0                      ; (una metà lasciata: lo sprite resta non valido)
     sta tr_half
     lda #TRAIL_LATE_FIND
-    jsr frame_after
+    jsr frame_yield
     jcs done
     jsr trail_cache
     jsr trail_layout
@@ -2959,7 +2938,7 @@ other:
     ; da disegnare, se c'è tempo, nello sprite usato meno di recente tra quelli che non si vedono;
     ; se no al prossimo frame, con questa firma
     lda #TRAIL_LATE
-    jsr frame_after
+    jsr frame_yield
     bcc draw_it
     ldx tr_cm
     inx
@@ -3873,7 +3852,8 @@ quit:
     lda ef_src+2
     sta src+2
     php
-    sei
+sei_op:
+    sei                         ; (con lo sfondo acceso nop: bgeng.s, bg_start)
     lda #$33
     sta $01
     ldy #0
@@ -4077,7 +4057,9 @@ mux_rnext: .byte <irq_finish, <irq_finish, <irq_finish, <irq_arm_l, <irq_finish,
     cmp #3
     bne :+
     dey                         ; la riga prima è una badline: una in più
-:   bit $fffb
+:
+voice:                          ; (con lo sfondo l'operando è un byte >= $80, bgeng.s: sempre come con una voce)
+    bit $fffb
     bpl done
     cmp #4                      ; con una voce una riga in più; due se quella prima è la badline
     bne :+                      ; (riga & 7 = 4; con 3 la badline è già saltata)
@@ -4108,7 +4090,7 @@ pp_n:     .res 2                ; righe delle immagini del lato
 LATE_BIG   = (TV_BUDGET - (9000)) / TV_LCYC
 LATE_SMALL = (TV_BUDGET - (4700)) / TV_LCYC
 .ifdef NTSC
-LATE_HUD   = (TV_BUDGET - (1400)) / TV_LCYC         ; NTSC: hud_slot costa ~550 cicli, e ne può seguire un altro
+LATE_HUD   = (TV_BUDGET - (2600)) / TV_LCYC         ; NTSC: un posto costa ~550-1.200 cicli, e dopo c'è ancora om_tick e la coda
 .else
 LATE_HUD   = LATE_SMALL
 .endif
@@ -4127,11 +4109,11 @@ LATE_GUARD = (TV_BUDGET - (3600)) / TV_LCYC          ; GUARDIAN dal muro intero 
 .endproc
 .proc frame_late_hud
     lda #LATE_HUD
-    bne frame_after
+    bne frame_yield
 .endproc
 .proc frame_late_small
     lda #LATE_SMALL
-.endproc
+.endproc                        ; (prosegue in frame_yield, poi frame_after: niente codice in mezzo)
 ; C = 1 se sono passate almeno A righe dall'interrupt. Un frame oltre il suo tempo trova il raster
 ; di nuovo alle righe dopo l'interrupt: lo distingue frame_flag, che l'interrupt della riga 250 ha
 ; rialzato (play_main lo azzera prima del frame), e allora è tardi, così un frame già sforato non
@@ -4140,6 +4122,24 @@ LATE_GUARD = (TV_BUDGET - (3600)) / TV_LCYC          ; GUARDIAN dal muro intero 
 ; chiamata: le scritte di HOW TO PLAY ne fanno tante, al limite del frame). frame_flag sempre dopo
 ; il raster: letto prima, l'interrupt poteva arrivare in mezzo (flag a 0, raster già a 250: presto).
 ; (Il banco di prova alza frame_flag dopo un frame intero, come l'interrupt.)
+; frame_yield: come frame_after per il lavoro solo cosmetico (coda della palla, colori del bullet
+; time, posti delle riserve), che con lo sfondo acceso lascia il tempo alle sue fasce: la soglia
+; si accorcia di bg_on righe (0: sfondo spento, la soglia di sempre). Senza sfondi (campo girato,
+; cartuccia senza BACKDROPS) è frame_after. bg_on (le righe concesse alle fasce, dal menu) sta
+; sotto $8000 perché la legge anche il codice dello sfondo nella ROM.
+.ifndef BACKDROPS
+frame_yield = frame_after
+.else
+.segment "IRQLOW"
+bg_on:     .byte 0              ; righe concesse alle fasce dello sfondo (dal menu; 0 spento)
+.segment "CODE"
+.proc frame_yield
+    sec
+    sbc bg_on
+    bcs frame_after
+    lda #0                      ; (sempre tardi)
+.endproc
+.endif
 .proc frame_after
     sta late_lines
     lda $d011
@@ -4408,6 +4408,16 @@ WARP_LATE = (TV_BUDGET - (WARP_COST + 200)) / TV_LCYC
 .proc warp_early
     lda wp_pend
     beq done
+.if .defined(NTSC) .and .defined(BACKDROPS)
+    ; NTSC con lo sfondo acceso: se la musica del frame è già stata pesante (come om_early), il
+    ; salto aspetta il frame dopo (circa 2.000 cicli in meno sul frame del passo della musica)
+    lda bg_on
+    beq :+
+    lda #OM_EARLY_NET
+    jsr frame_after
+    bcs done
+:
+.endif
     ; chi salta (e riceve la palla) rifà in questo tick la previsione del TELEPORT, o quella della
     ; CPU (senza quella tenuta da parte: circa 900-1.500 cicli l'una): con il disegno del salto il
     ; frame andava oltre il budget. Il disegno aspetta il frame dopo
@@ -4484,7 +4494,7 @@ stop:
 going:
     sta wp_d
     lda #WARP_LATE              ; frame già avanti: resta l'immagine di prima, e il disegno si fa
-    jsr frame_after             ; all'inizio del frame dopo (warp_early)
+    jsr frame_yield             ; all'inizio del frame dopo (warp_early; cede tempo allo sfondo)
     ldx wp_src
     inx
     bne :++
@@ -4595,8 +4605,9 @@ arrival:
     lda #1
     sta wp_ex
 place:
-    ; sprite: il pezzo che affonda nella racchetta (immagine dinamica), quello che esce nell'icona,
-    ; tutti e due nel colore dedicato di chi salta (m_t; om_white lascia Y)
+    ; sprite: il pezzo che affonda nella racchetta (immagine dinamica), quello che esce nello sprite
+    ; 1 o 2 del lato (next_sprites lo lascia libero), tutti e due nel colore dedicato di chi salta
+    ; (m_t; om_white lascia Y)
     ldy wp_side
     tya
     asl a
@@ -4623,9 +4634,8 @@ place:
     lda m_t
     sta sh_col+SPN_PAD,y
 :                               ; (nessun pezzo ancora: la racchetta resta com'è)
-icon:
     lda wp_ex
-    beq no_icon
+    beq remember
     lda #SP_WARP
     sta sh_ptr+SPN_ICON,y
     lda m_t
@@ -4650,12 +4660,6 @@ icon:
     sta sh_yexp
     lda bit_of+SPN_ICON,y
     ora sh_enable
-    sta sh_enable
-    jmp remember
-no_icon:
-    lda bit_of+SPN_ICON,y
-    eor #$ff
-    and sh_enable
     sta sh_enable
 remember:
     ; righe del centro delle racchette, per il prossimo salto

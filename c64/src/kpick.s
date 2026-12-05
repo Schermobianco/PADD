@@ -70,7 +70,7 @@ kp_x:      .byte 0
     bcc :+
     jsr kp_split_off
     jsr math_invalidate
-    jmp enter_menu
+    jmp menu_later
 :   lda kp_pg
     cmp #KP_LOADED
     bcs live
@@ -357,21 +357,20 @@ panels:
     sta kp_r
     ldy kp_part,x
     beq first
-:   lda kp_r
     clc
-    adc #KP_PART_ROWS
-    sta kp_r
+:   adc #KP_PART_ROWS
     dey
     bne :-
+    sta kp_r
     tay
-:   lda src+1
-    clc
+    lda #0
+:   clc
     adc #KP_MC_ROW_BYTES
-    sta src+1
     bcc :+
     inc src+2
 :   dey
     bne :--
+    sta src+1
 first:
     ; righe: KP_PART_ROWS o quelle che restano
     lda #KP_PANEL_H
@@ -413,9 +412,32 @@ row:
     lda cdst+1                  ; Color RAM: come i colori, da $D800
     sta rdst+1
     lda cdst+2
-    clc
-    adc #>($D800 - SCREEN)
+    ora #>($D800 - SCREEN)
     sta rdst+2
+.assert (SCREEN & $1800) = 0, error, "kp_panel: Color RAM da SCREEN con ora"
+.if .defined(ROTATED) .and .defined(NTSC)
+    lda src+1                   ; ciclo srotolato x2 (88 byte = 44 giri: compensa rp_place su NTSC)
+    sta src2+1
+    lda src+2
+    sta src2+2
+    lda dst+1
+    sta dst2+1
+    lda dst+2
+    sta dst2+2
+    ldy #KP_PANEL_W * 8 - 1
+src:
+    lda $ff00,y
+dst:
+    sta $ffff,y
+    dey
+src2:
+    lda $ff00,y
+dst2:
+    sta $ffff,y
+    dey
+    bpl src
+.assert (KP_PANEL_W * 8) .mod 2 = 0, error, "kp_panel: lunghezza riga pari"
+.else
     ldy #KP_PANEL_W * 8 - 1
 src:
     lda $ff00,y
@@ -423,6 +445,7 @@ dst:
     sta $ffff,y
     dey
     bpl src
+.endif
     lda src+1
     clc
     adc #KP_PANEL_W * 8
@@ -574,17 +597,6 @@ kp_next   = * - 1
 
 ; ------------------------------------------------------------------------------------ dati
 
-kp_label_col: .byte KP_LABEL_COL0, KP_LABEL_COL1
-kp_cur_spr:   .byte 6, 7        ; sprite delle cornici (kp_cursors)
-kp_ok_col:    .byte KP_OK_COL0, KP_OK_COL1
-kp_hint_col:  .byte KP_HINT_COL0, KP_HINT_COL1
-kp_tag_col:   .byte KP_TAG_COL0, KP_TAG_COL1
-kp_panel_col: .byte KP_PANEL_COL0, KP_PANEL_COL1
-; per indice kp_cpu (sinistro, destro, destro della CPU): nome e sigla
-kp_name_lo:   .byte <ks_p1, <ks_p2, <ks_cpu
-kp_tag_lo:    .byte <ks_1p, <ks_2p, <ks_cpu
-kp_panel_bank: .byte KP_MC_BANK
-kp_panel_page: .byte KP_MC_PAGE
 ks_p1:    .byte "P1 ", 0
 ks_p2:    .byte "P2 ", 0
 ks_cpu:   .byte "CPU", 0
@@ -596,6 +608,17 @@ ks_title: .byte "PICK YOUR PADDLE", 0
 ks_hint:  .byte " STICK + FIRE ", 0
 ks_blank: .byte "              ", 0
 .assert >ks_p1 = >(ks_blank + 14), error, "stringhe in pagine diverse (kp_print)"
+kp_label_col: .byte KP_LABEL_COL0, KP_LABEL_COL1
+kp_cur_spr:   .byte 6, 7        ; sprite delle cornici (kp_cursors)
+kp_ok_col:    .byte KP_OK_COL0, KP_OK_COL1
+kp_hint_col:  .byte KP_HINT_COL0, KP_HINT_COL1
+kp_tag_col:   .byte KP_TAG_COL0, KP_TAG_COL1
+kp_panel_col: .byte KP_PANEL_COL0, KP_PANEL_COL1
+; per indice kp_cpu (sinistro, destro, destro della CPU): nome e sigla
+kp_name_lo:   .byte <ks_p1, <ks_p2, <ks_cpu
+kp_tag_lo:    .byte <ks_1p, <ks_2p, <ks_cpu
+kp_panel_bank: .byte KP_MC_BANK
+kp_panel_page: .byte KP_MC_PAGE
 
 ; ------------------------------------------------------------------------------------ riga 1
 

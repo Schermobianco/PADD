@@ -474,7 +474,9 @@ show:
 ; dell'attract sotto l'I/O (e_restore, 16 frame).
 .proc pr_restore
     jsr irq_normal              ; (ending.s: lo split spento)
-    lda #MODE_OFF
+    lda #$0b                    ; schermo spento subito: senza lo split il resto del frame
+    sta $d011                   ; mostrerebbe la bitmap della sfilata come caratteri, e la prima
+    lda #MODE_OFF               ; copia qui sotto va nel set di caratteri a schermo
     sta sh_mode
     lda pr_r
     cmp #4

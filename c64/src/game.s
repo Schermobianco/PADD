@@ -385,22 +385,14 @@ PAD_FWD_OFS = pad_fmax - pad_max
 .assert pad_acc = pad_max + 8 .and pad_facc = pad_acc + 8, error, "pad_update: vettori consecutivi"
 .assert pad_fwacc = pad_fmax + 8 .and pad_fwfacc = pad_fwacc + 8, error, "pad_update: vettori consecutivi"
 .assert P_HEIGHT & $FFFF = 0, error, "pad_update: altezza del campo intera"
+.assert (^P_PAD_START <> ^P_PAD_FWD) .and (^(P_WIDTH - P_PAD_START) <> ^(P_WIDTH - P_PAD_FWD)), error, "pad_x: casa e avanzata con byte 2 diverso"
 
 .proc pad_update
     lda pad_dir,x
     jeq _nodir
-    ; a casa o avanzata: valori diversi (RUSH). Prima la parte intera, quella che cambia
+    ; a casa o avanzata: valori diversi (RUSH). pad_x è sempre pad_home o pad_fwd (basta il byte 2)
     lda pad_x+2,x
     cmp pad_home+2,x
-    bne _fwd
-    lda pad_x+3,x
-    cmp pad_home+3,x
-    bne _fwd
-    lda pad_x+1,x
-    cmp pad_home+1,x
-    bne _fwd
-    lda pad_x,x
-    cmp pad_home,x
     bne _fwd
     txa
     bcs _sel                    ; (uguali: C = 1)
@@ -643,6 +635,14 @@ _blaster:
     jsr next_fire
     jmp _command
 _forward:
+.ifdef DASHTEST
+    lda frame_count             ; (prova per VICE, -Define DASHTEST: scatto avanti e indietro ogni
+    and #15                     ; 16 frame, le racchette quasi sempre fuori casa)
+    bne :+
+    jsr toggle_forward
+    jmp _command
+:
+.endif
     lda in_flags,x
     and #IN_FORWARD
     beq _command
@@ -766,7 +766,9 @@ _mark:
     lda m_next
     sta nx_dash,x
 _toggle:
-    beq32 {pad_x,x}, {pad_home,x}, _home
+    lda pad_x+2,x               ; pad_x è sempre pad_home o pad_fwd (basta il byte 2)
+    cmp pad_home+2,x
+    beq _home
     mov32 {pad_x,x}, {pad_home,x}
     rts
 _home:

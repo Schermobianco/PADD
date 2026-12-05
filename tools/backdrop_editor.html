@@ -1,0 +1,2127 @@
+<!doctype html>
+<!--
+  Editor dei fogli degli sfondi a sprite del C64 (PADD WS).
+
+  Un foglio (assets/backdrops/c64/<tema>.png) contiene le 32 immagini di sprite di un tema, i blocchi
+  96-127: 8 colonne e 4 righe di celle da 24x21 pixel dello schermo, la cella b con l'angolo in
+  (1 + 25 * (b % 8), 1 + 22 * (b // 8)), separate da righe del colore 16. Le celle sono a risoluzione
+  di dato: 12 pixel doppi (2x1, multicolore) per 21 righe.
+  Colori: 0 nero = trasparente (%00), 15 grigio chiaro = %01 ($D025), 1 bianco = %11 ($D026), un
+  altro colore = %10, il colore proprio della cella (uno solo per cella). Il formato e le regole
+  sono nel docstring di tools/gen_c64_backdrops.py, che legge il foglio e scrive i dati del motore.
+
+  Viste: il foglio (le 32 celle, con chi le usa), la cella (a risoluzione di dato, con accanto come
+  si vede in gioco), l'oggetto (gli oggetti fatti di più sprite della scena, disegnati interi alla
+  misura dello schermo: si disegna attraverso le celle) e il campo (un fotogramma fermo con gli
+  oggetti al loro posto e il campo finto davanti). Le pose degli oggetti animati si scorrono con il
+  cursore e si riproducono in loop.
+
+  Vincoli controllati mentre si disegna: un colore proprio per cella; il colore proprio è dello
+  sprite hardware ("hwcol" della scena: nel gioco conta quello); le righe di contatto delle coppie
+  di fasce che si toccano (le dice lo strumento) restano uguali in tutte le celle collegate. Un
+  foglio che lo strumento rifiuterebbe non si salva.
+
+  L'impronta: lo strumento scrive nel blocco tEXt "paddws-bg" l'impronta dei pixel del suo disegno e
+  non ridisegna un foglio i cui pixel non le corrispondono più (ritoccato a mano). L'editor salva
+  l'impronta che ha letto (o quella dello strumento dopo "Ripristina tutto il foglio"): un foglio
+  aperto e salvato senza modifiche resta "non ritoccato", uno modificato diventa "ritoccato".
+
+  Si apre per tema: File, Apri (Ctrl+O) elenca i temi e apre insieme il foglio
+  (assets/backdrops/c64/<tema>.png) e la sua scena (c64/gen/backdrops/<tema>.json, che è
+  un'uscita dello strumento e non si sceglie a parte). Con il server di tools/c64_editor.py
+  (--backdrop), che legge e scrive i file del repository, dà righe di contatto e disegni dello
+  strumento e lancia "Rigenera e controlla". Senza server, in Edge o Chrome, l'editor chiede una
+  volta la cartella del repository e da lì apre e salva, senza rigenerare; nei browser che non
+  danno accesso alle cartelle si scelgono insieme il PNG e il suo json.
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor sfondi C64</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #15171c; --panel: #1d2027; --panel2: #262a33; --line: #343945; --text: #e5e7ee;
+  --muted: #959cad; --accent: #7aa2ff; --accent2: #3d5fb8; --danger: #ff5a5f; --ok: #4fd08a;
+  --work: #0e1014; --warn: #ffc34d; --contact: #ffb347;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text); font: 13px/1.35 system-ui, "Segoe UI", sans-serif;
+  display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden;
+}
+button, select, input { font: inherit; color: inherit; }
+button {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
+button.on { background: var(--accent2); border-color: var(--accent); }
+select, input[type=number], input:not([type]) {
+  background: var(--work); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px;
+}
+kbd { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+
+#bar { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--panel);
+  border-bottom: 1px solid var(--line); }
+#bar .brand { font-weight: 600; margin-right: 10px; letter-spacing: .02em; }
+.menu { position: relative; }
+.menu > .mbtn { background: transparent; border-color: transparent; }
+.menu.open > .mbtn { background: var(--panel2); border-color: var(--line); }
+.drop { display: none; position: absolute; top: 100%; left: 0; z-index: 20; min-width: 300px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px;
+  box-shadow: 0 8px 24px #0008; }
+.menu.open .drop { display: block; }
+.drop button { display: flex; width: 100%; justify-content: space-between; gap: 18px;
+  background: transparent; border-color: transparent; text-align: left; }
+.drop button:hover { background: var(--panel2); }
+#docname { margin-left: auto; color: var(--muted); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; max-width: 45vw; }
+
+#opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 10px;
+  background: var(--panel); border-bottom: 1px solid var(--line); min-height: 34px; }
+#views { display: flex; gap: 2px; }
+#hint { color: var(--muted); }
+
+main { display: grid; grid-template-columns: 46px 1fr 340px; min-height: 0; }
+#tools { background: var(--panel); border-right: 1px solid var(--line); display: flex;
+  flex-direction: column; gap: 4px; padding: 6px 5px; }
+#tools button { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+#tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; }
+#tools.off button { opacity: .35; }
+#stage { position: relative; background: var(--work); min-width: 0; min-height: 0; overflow: auto; }
+#cv { display: block; margin: auto; touch-action: none; cursor: crosshair; }
+#cv.field { cursor: pointer; }
+#sheetGrid { display: grid; grid-template-columns: repeat(8, minmax(118px, 1fr)); gap: 8px; padding: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px;
+  cursor: pointer; font-size: 11px; min-width: 0; }
+.card:hover { border-color: var(--accent); }
+.card.sel { outline: 2px solid var(--accent); }
+.card.unused { opacity: .45; }
+.card.bad { border-color: var(--danger); }
+.card canvas { display: block; width: 72px; height: 63px; image-rendering: pixelated; margin-bottom: 4px; }
+.card .top { display: flex; align-items: center; gap: 6px; }
+.card .top b { font-size: 12px; }
+.card .who, .card .nm { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .lk { color: var(--contact); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .sw { width: 12px; height: 12px; }
+
+#side { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto;
+  padding: 0 10px 12px; }
+#side section { border-bottom: 1px solid var(--line); padding: 8px 0; }
+#side section[hidden] { display: none; }
+#side h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+label { display: inline-flex; align-items: center; gap: 4px; }
+.small { color: var(--muted); font-size: 12px; }
+.note { color: var(--warn); font-size: 12px; }
+
+.cur { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sw { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #0009;
+  box-shadow: inset 0 0 0 1px #fff2; flex: none; display: inline-block; }
+.sw.big { width: 34px; height: 34px; }
+.sw.t { background: repeating-conic-gradient(#888 0 25%, #555 0 50%) 0 0 / 10px 10px; }
+#curNames { color: var(--muted); font-size: 12px; }
+#palette { display: grid; grid-template-columns: 1fr; gap: 2px; }
+#palette button { display: flex; align-items: center; gap: 6px; padding: 2px 4px; text-align: left;
+  background: transparent; border-color: transparent; font-size: 12px; }
+#palette button:hover { background: var(--panel2); }
+#palette button.p .sw { outline: 2px solid #fff; outline-offset: 1px; }
+#palette button.s .sw { outline: 2px dashed #fff; outline-offset: 1px; }
+#palette kbd { margin-left: auto; }
+#checks { margin: 0; padding-left: 16px; max-height: 220px; overflow-y: auto; }
+#checks li { margin: 2px 0; }
+.bad { color: var(--danger); }
+.good { color: var(--ok); }
+.warn { color: var(--warn); }
+.pvwrap { background: #000; border-radius: 4px; padding: 8px; overflow: auto; max-height: 300px; }
+#pv, #pvField { image-rendering: pixelated; display: block; }
+#members { list-style: none; margin: 4px 0 0; padding: 0; max-height: 170px; overflow-y: auto; font-size: 12px; }
+#members li { display: flex; align-items: center; gap: 6px; padding: 1px 2px; }
+#members a, #cellUsers a { color: var(--accent); cursor: pointer; }
+#regenOut { white-space: pre-wrap; font: 11px/1.3 ui-monospace, Consolas, monospace; max-height: 220px;
+  overflow: auto; background: var(--work); border: 1px solid var(--line); border-radius: 4px;
+  padding: 4px 6px; margin: 6px 0 0; }
+#regenGif { display: block; max-width: 100%; image-rendering: pixelated; margin-top: 6px; cursor: zoom-in; }
+#colorGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#colorGrid button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 5px;
+  font-size: 12px; text-align: left; min-height: 64px; }
+#colorGrid button .sw { width: 100%; height: 20px; }
+#colorGrid button.curc { border-color: var(--accent); }
+#colorGrid .w { color: var(--warn); font-size: 11px; }
+
+#status { display: flex; gap: 16px; padding: 3px 10px; background: var(--panel);
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap;
+  overflow: hidden; }
+#status .msg { margin-left: auto; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+#status .msg.err { color: var(--warn); }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 16px 18px; min-width: 380px; max-width: 760px; }
+dialog::backdrop { background: #0009; }
+dialog h2 { margin: 0 0 10px; font-size: 16px; }
+dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 14px 0 0; }
+dialog button.primary { background: var(--accent2); border-color: var(--accent); }
+#askText { white-space: pre-wrap; }
+#openList { display: grid; gap: 4px; margin-top: 8px; }
+#openList button { display: grid; grid-template-columns: 8em 1fr; gap: 12px; text-align: left; }
+#openList .p { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+#dlgHelp table { border-collapse: collapse; }
+#dlgHelp td { padding: 2px 10px 2px 0; vertical-align: top; }
+#dlgHelp td:first-child { white-space: nowrap; color: var(--accent); font-family: ui-monospace, Consolas, monospace; }
+#dlgGif img { display: block; image-rendering: pixelated; max-width: 100%; }
+</style>
+</head>
+<body>
+
+<header id="bar">
+  <span class="brand">Editor sfondi C64</span>
+  <div class="menu"><button class="mbtn">File</button><div class="drop">
+    <button data-cmd="open"><span class="openLabel">Apri un tema…</span><kbd>Ctrl+O</kbd></button>
+    <hr>
+    <button data-cmd="save">Salva<kbd>Ctrl+S</kbd></button>
+    <button data-cmd="saveAs">Salva una copia…<kbd>Ctrl+Maiusc+S</kbd></button>
+    <hr>
+    <button data-cmd="regen">Rigenera e controlla<kbd>F9</kbd></button>
+  </div></div>
+  <div class="menu"><button class="mbtn">Modifica</button><div class="drop">
+    <button data-cmd="undo">Annulla<kbd>Ctrl+Z</kbd></button>
+    <button data-cmd="redo">Ripeti<kbd>Ctrl+Y</kbd></button>
+    <hr>
+    <button data-cmd="cut">Taglia<kbd>Ctrl+X</kbd></button>
+    <button data-cmd="copy">Copia<kbd>Ctrl+C</kbd></button>
+    <button data-cmd="paste">Incolla<kbd>Ctrl+V</kbd></button>
+    <button data-cmd="del">Cancella la selezione<kbd>Canc</kbd></button>
+    <button data-cmd="selectAll">Seleziona tutto<kbd>Ctrl+A</kbd></button>
+    <button data-cmd="deselect">Togli la selezione<kbd>Esc</kbd></button>
+    <hr>
+    <button data-cmd="swap">Scambia i colori<kbd>X</kbd></button>
+    <button data-cmd="clear">Svuota la cella (o l'oggetto)</button>
+  </div></div>
+  <div class="menu"><button class="mbtn">Immagine</button><div class="drop">
+    <button data-cmd="flipV">Capovolgi (la selezione, o tutto)<kbd>Maiusc+V</kbd></button>
+    <button data-cmd="flipH">Specchia (la selezione, o tutto)<kbd>Maiusc+H</kbd></button>
+    <button data-cmd="shiftU">Sposta il disegno in su<kbd>Ctrl+↑</kbd></button>
+    <button data-cmd="shiftD">Sposta il disegno in giù<kbd>Ctrl+↓</kbd></button>
+    <button data-cmd="shiftL">Sposta il disegno a sinistra<kbd>Ctrl+←</kbd></button>
+    <button data-cmd="shiftR">Sposta il disegno a destra<kbd>Ctrl+→</kbd></button>
+    <hr>
+    <button data-cmd="color">Colore proprio della cella…<kbd>K</kbd></button>
+    <button data-cmd="fixBad">Correggi le celle non valide</button>
+    <hr>
+    <button data-cmd="restoreCell">Ripristina la cella dal disegno dello strumento…</button>
+    <button data-cmd="restoreAll">Ripristina tutto il foglio dal disegno dello strumento…</button>
+  </div></div>
+  <div class="menu"><button class="mbtn">Vista</button><div class="drop">
+    <button data-cmd="vSheet">Foglio<kbd>Maiusc+1</kbd></button>
+    <button data-cmd="vCell">Cella<kbd>Maiusc+2</kbd></button>
+    <button data-cmd="vObject">Oggetto<kbd>Maiusc+3</kbd></button>
+    <button data-cmd="vField">Campo<kbd>Maiusc+4</kbd></button>
+    <hr>
+    <button data-cmd="prev">Cella o oggetto precedente<kbd>PagSu</kbd></button>
+    <button data-cmd="next">Cella o oggetto seguente<kbd>PagGiù</kbd></button>
+    <button data-cmd="posePrev">Posa precedente<kbd>,</kbd></button>
+    <button data-cmd="poseNext">Posa seguente<kbd>.</kbd></button>
+    <button data-cmd="play">Riproduci le pose<kbd>Spazio</kbd></button>
+    <hr>
+    <button data-cmd="zoomIn">Ingrandisci<kbd>+</kbd></button>
+    <button data-cmd="zoomOut">Rimpicciolisci<kbd>−</kbd></button>
+    <button data-cmd="fit">Adatta alla finestra<kbd>Ctrl+0</kbd></button>
+    <button data-cmd="toggleGrid">Griglia dei pixel<kbd>G</kbd></button>
+  </div></div>
+  <div class="menu"><button class="mbtn">Aiuto</button><div class="drop">
+    <button data-cmd="help">Comandi e scorciatoie<kbd>F1</kbd></button>
+  </div></div>
+  <span id="docname"></span>
+</header>
+
+<div id="opts">
+  <div id="views">
+    <button data-view="sheet">Foglio</button><button data-view="cell">Cella</button>
+    <button data-view="object">Oggetto</button><button data-view="field">Campo</button>
+  </div>
+  <label><input type="checkbox" id="optFill"> Forme piene</label>
+  <label title="Un pixel disegnato in una riga di contatto va anche nelle celle collegate"><input type="checkbox" id="optLink" checked> Righe di contatto collegate</label>
+  <span id="hint"></span>
+</div>
+
+<main>
+  <aside id="tools">
+    <button data-tool="pencil" title="Matita (B)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+    <button data-tool="eraser" title="Gomma (E)"><svg viewBox="0 0 24 24"><path d="M9 19h11"/><path d="M4.5 14.5l9-9 6 6-7.5 7.5H9z"/><path d="M9 10l6 6"/></svg></button>
+    <button data-tool="line" title="Linea (L)"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg></button>
+    <button data-tool="rect" title="Rettangolo (R)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12"/></svg></button>
+    <button data-tool="fill" title="Riempimento (F)"><svg viewBox="0 0 24 24"><path d="M4 11l7-7 7 7-7 7z"/><path d="M4 11h14"/><path d="M20 15c0 2 1.2 3 1.2 4a1.2 1.2 0 0 1-2.4 0c0-1 1.2-2 1.2-4z"/></svg></button>
+    <button data-tool="select" title="Selezione (A): trascina per selezionare, dentro per spostare (Ctrl copia)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2.5"/></svg></button>
+    <button data-tool="picker" title="Contagocce (I, o Alt+clic)"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-2 2-6-6z"/><path d="M13 9l-8 8v3h3l8-8"/></svg></button>
+  </aside>
+  <div id="stage"><div id="sheetGrid"></div><canvas id="cv"></canvas></div>
+  <aside id="side">
+    <section>
+      <h3>Tema</h3>
+      <div class="row" id="rowTheme"><select id="theme" style="flex:1"></select></div>
+      <div class="row" id="rowLocal">
+        <button data-cmd="open" class="openLabel">Apri un tema…</button>
+      </div>
+      <div class="small" id="themeInfo"></div>
+      <div class="note" id="themeNote"></div>
+    </section>
+    <section>
+      <h3>Colori</h3>
+      <div class="cur">
+        <div id="swPrim" class="sw big" title="Primario: tasto sinistro"></div>
+        <div id="swSec" class="sw big" title="Secondario: tasto destro"></div>
+        <button data-cmd="swap" title="Scambia (X)">⇄</button>
+        <span id="curNames"></span>
+      </div>
+      <div id="palette"></div>
+      <div class="row"><button data-cmd="color">Colore proprio della cella…</button></div>
+      <div class="small" id="colorInfo"></div>
+    </section>
+    <section id="secCell">
+      <h3>Cella</h3>
+      <div class="small" id="cellInfo"></div>
+      <div class="small" id="cellUsers"></div>
+    </section>
+    <section id="secObject">
+      <h3>Oggetto</h3>
+      <div class="row"><select id="group" style="flex:1; max-width:100%"></select></div>
+      <div class="small" id="groupInfo"></div>
+      <ul id="members"></ul>
+    </section>
+    <section id="secAnim">
+      <h3>Pose</h3>
+      <div class="row">
+        <button data-cmd="posePrev" title="Posa precedente (,)">◀</button>
+        <input type="range" id="poseRange" min="0" max="0" value="0" style="flex:1">
+        <button data-cmd="poseNext" title="Posa seguente (.)">▶</button>
+      </div>
+      <div class="row">
+        <button data-cmd="play" id="btnPlay">Riproduci</button>
+        <label>Velocità <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
+        <label><input type="checkbox" id="optOnion"> Buccia di cipolla</label>
+      </div>
+      <div class="small" id="poseInfo"></div>
+    </section>
+    <section id="secField">
+      <h3>Campo</h3>
+      <div class="row">
+        <label><input type="checkbox" id="optChars" checked> Campo finto</label>
+        <label title="Gli oggetti che lampeggiano (blink), come i lampi dei cannoni"><input type="checkbox" id="optBlink"> Intermittenti</label>
+        <label><input type="checkbox" id="optSheetCol"> Colori del foglio</label>
+      </div>
+      <div class="small">Fermo, con tutti gli oggetti al loro posto iniziale (il motore a volte ne lascia fuori
+        qualcuno). I percorsi (segs, radial, lattice) non si simulano: per quelli c'è l'anteprima di
+        "Rigenera e controlla". Clic su un oggetto per sceglierlo, doppio clic per aprirlo.</div>
+    </section>
+    <section>
+      <h3>Guide e controlli</h3>
+      <div class="row">
+        <label><input type="checkbox" id="showGrid" checked> Pixel</label>
+        <label><input type="checkbox" id="showBox" checked> Bordi delle celle</label>
+        <label><input type="checkbox" id="showContact" checked> Righe di contatto</label>
+      </div>
+      <div class="row">
+        <label>Sfondo <select id="bgSel">
+          <option value="black">nero (come in gioco)</option><option value="dark">scacchiera scura</option>
+          <option value="mid">scacchiera grigia</option></select></label>
+      </div>
+      <ul id="checks" class="small"></ul>
+    </section>
+    <section id="secPv">
+      <h3>In gioco</h3>
+      <div class="pvwrap"><canvas id="pv"></canvas></div>
+      <div class="small" id="pvNote"></div>
+      <div class="pvwrap" id="pvFieldWrap" style="margin-top:6px"><canvas id="pvField" width="320" height="200"></canvas></div>
+      <div class="small">Il campo, aggiornato mentre si disegna (come nella vista Campo).</div>
+    </section>
+    <section>
+      <h3>Rigenera e controlla</h3>
+      <div class="row"><button data-cmd="regen" id="btnRegen">Rigenera e controlla</button><span class="small" id="regenState"></span></div>
+      <div class="small" id="regenHelp"></div>
+      <pre id="regenOut" hidden></pre>
+      <img id="regenGif" alt="" hidden title="Clic per vederla grande">
+    </section>
+  </aside>
+</main>
+
+<footer id="status"><span id="stPos"></span><span id="stDoc"></span><span class="msg" id="stMsg"></span></footer>
+
+<input type="file" id="fileInput" accept="image/png,.json,application/json" multiple hidden>
+
+<dialog id="dlgAsk"><form method="dialog">
+  <p id="askText"></p>
+  <menu><button value="cancel">Annulla</button><button value="alt" id="askAlt" hidden>Altro</button><button value="ok" id="askOk" class="primary">OK</button></menu>
+</form></dialog>
+
+<dialog id="dlgOpen"><form method="dialog">
+  <h2 id="openTitle">Apri un tema</h2>
+  <p class="small" id="openText"></p>
+  <div id="openList"></div>
+  <menu><button value="other" id="openOther" hidden>Un'altra cartella…</button><button value="cancel">Annulla</button></menu>
+</form></dialog>
+
+<dialog id="dlgColor"><form method="dialog">
+  <h2>Colore proprio della cella <span id="colorCell"></span></h2>
+  <p class="small" id="colorText"></p>
+  <div id="colorGrid"></div>
+  <menu><button value="cancel">Annulla</button></menu>
+</form></dialog>
+
+<dialog id="dlgGif"><form method="dialog">
+  <h2 id="gifTitle">Anteprima</h2>
+  <img id="gifBig" alt="">
+  <menu><button value="ok" class="primary">Chiudi</button></menu>
+</form></dialog>
+
+<dialog id="dlgHelp"><form method="dialog">
+  <h2>Comandi e scorciatoie</h2>
+  <table>
+    <tr><td>Maiusc+1 2 3 4</td><td>Viste: foglio, cella, oggetto, campo. Nel foglio un clic apre la cella; nel
+      campo un clic sceglie l'oggetto, un doppio clic lo apre</td></tr>
+    <tr><td>B E L R F A I</td><td>Matita, gomma, linea, rettangolo, riempimento, selezione, contagocce</td></tr>
+    <tr><td>0 1 2 3</td><td>Colori, con il loro valore nello sprite: 0 trasparente (%00), 1 grigio chiaro
+      (%01, $D025), 2 colore proprio (%10), 3 bianco (%11, $D026). Altri colori non ci sono</td></tr>
+    <tr><td>K</td><td>Colore proprio della cella (palette Pepto). Nel gioco il colore è quello dello sprite
+      hardware ("hwcol" della scena): cambiarlo in una cella lo propone per tutte le celle degli stessi sprite</td></tr>
+    <tr><td>clic sinistro / destro</td><td>Colore primario / secondario (Alt+clic: contagocce)</td></tr>
+    <tr><td>X, Maiusc</td><td>Scambia primario e secondario; Maiusc fa linee a 0°, 45° e 90° e rettangoli quadrati</td></tr>
+    <tr><td>Ctrl+X Ctrl+C Ctrl+V</td><td>Taglia, copia, incolla (il pezzo si sposta con il mouse o le frecce;
+      i pixel trasparenti non coprono il disegno sotto). Canc cancella la selezione, Ctrl+A seleziona tutto</td></tr>
+    <tr><td>Maiusc+V, Maiusc+H</td><td>Capovolge, specchia la selezione (o tutto)</td></tr>
+    <tr><td>Ctrl+frecce</td><td>Sposta il disegno di un pixel</td></tr>
+    <tr><td>PagSu PagGiù</td><td>Cella (o oggetto) precedente e seguente</td></tr>
+    <tr><td>, . Spazio</td><td>Posa precedente, seguente; riproduci in loop</td></tr>
+    <tr><td>Righe di contatto</td><td>Nelle coppie di fasce che si toccano (il pianeta del TITAN) le ultime
+      righe delle celle di sopra e di sotto devono essere uguali: sono segnate in arancio e, con
+      "Righe di contatto collegate", un pixel disegnato in una va in tutte le celle collegate</td></tr>
+    <tr><td>+ − Ctrl+0, Ctrl+rotella</td><td>Zoom; G griglia dei pixel</td></tr>
+    <tr><td>Ctrl+Z, Ctrl+Y</td><td>Annulla, ripeti</td></tr>
+    <tr><td>Ctrl+O</td><td>Apri un tema: foglio (assets/backdrops/c64/&lt;tema&gt;.png) e scena
+      (c64/gen/backdrops/&lt;tema&gt;.json) insieme. Senza server la prima volta si sceglie la cartella del
+      repository</td></tr>
+    <tr><td>Ctrl+S</td><td>Salva il foglio (con il server in assets/backdrops/c64/&lt;tema&gt;.png, solo se lo
+      strumento lo accetta)</td></tr>
+    <tr><td>F9</td><td>Rigenera e controlla: tools/gen_c64_backdrops.py &lt;tema&gt; --preview --check (serve il server)</td></tr>
+  </table>
+  <p class="small">Un foglio ritoccato a mano non viene più ridisegnato dallo strumento (se non con --redraw):
+    "Ripristina" rimette il disegno dello strumento in una cella o in tutto il foglio.</p>
+  <menu><button value="ok" class="primary">Chiudi</button></menu>
+</form></dialog>
+
+<script>
+'use strict';
+
+// ---------------------------------------------------------------- costanti
+
+// palette Pepto, come PEPTO in tools/gen_c64_backdrops.py (con il server si controlla che sia uguale)
+let PEPTO = [
+  0x000000, 0xFFFFFF, 0x68372B, 0x70A4B2, 0x6F3D86, 0x588D43, 0x352879, 0xB8C76F,
+  0x6F4F25, 0x433900, 0x9A6759, 0x444444, 0x6C6C6C, 0x9AD284, 0x6C5EB5, 0x959595,
+];
+let GAP_RGB = 0x2A1F3A;
+const C64_NAMES = ['nero', 'bianco', 'rosso', 'ciano', 'viola', 'verde', 'blu', 'giallo', 'arancione',
+  'marrone', 'rosso chiaro', 'grigio scuro', 'grigio', 'verde chiaro', 'blu chiaro', 'grigio chiaro'];
+const BLACK = 0, WHITE = 1, GREY = 12, LGREY = 15, GAP = 16, THEME_COL = 16, NOPE = 255;
+const CW = 12, CH = 21, NBLK = 32, SW = 1 + 25 * 8, SH = 1 + 22 * 4;
+const T = 0, G = 1, OWN = 2, W = 3;                       // valori dei pixel di dato (%00 %01 %10 %11)
+const VAL_NAME = ['trasparente (%00)', 'grigio chiaro (%01, $D025)', 'colore proprio (%10)', 'bianco (%11, $D026)'];
+const KIND_COL = [7, 8, 2, 4, 5, 3, 14, 4];               // KIND_COL dello strumento: la racchetta destra
+const DIGITS = {
+  0: ['111', '101', '101', '101', '111'], 3: ['111', '001', '111', '001', '111'],
+  5: ['111', '100', '111', '001', '111'],
+};
+const ZOOMS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48];
+const TOOL_HINT = {
+  pencil: 'Matita: sinistro colore primario, destro secondario',
+  eraser: 'Gomma: rende trasparente',
+  line: 'Linea: trascina (Maiusc: 0°, 45°, 90°)',
+  rect: 'Rettangolo: trascina (Maiusc: quadrato; "Forme piene" per riempirlo)',
+  fill: 'Riempimento: la zona dello stesso colore (nell\'oggetto anche attraverso le celle)',
+  select: 'Selezione: trascina; dentro la selezione per spostarla (Ctrl: una copia); frecce, Invio',
+  picker: 'Contagocce: sinistro primario, destro secondario',
+};
+const BG = { dark: ['#1b1d23', '#23262e'], mid: ['#6b6e76', '#7a7d85'], black: ['#000', '#000'] };
+const cellX0 = b => 1 + 25 * (b % 8), cellY0 = b => 1 + 22 * Math.floor(b / 8);
+const rgbOf = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+const hex6 = c => '#' + c.toString(16).padStart(6, '0');
+const css64 = c => hex6(PEPTO[c]);
+const luma = c => { const [r, g, b] = rgbOf(PEPTO[c]); return 0.299 * r + 0.587 * g + 0.114 * b; };
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const uniq = a => [...new Set(a)];
+
+// ---------------------------------------------------------------- stato
+
+let doc = null;          // foglio: { theme, name, path, base, cells, cols, bad, fp, used, dirty }
+let scene = null;        // la scena del tema (json), o null
+let info = null;         // dal server: nomi delle celle, righe di contatto, impronta dello strumento
+let M = null;            // la scena analizzata (chi usa le celle, gruppi di oggetti, celle collegate)
+let CONTACT_ROWS = [];   // righe di contatto: dallo strumento, o lette dal foglio senza server
+let contactSrc = '';
+let server = null, themes = [];
+let mode = 'sheet';
+let curCell = 0, curGroup = 0, pose = 0, fieldSel = -1;
+const hiddenObj = new Set();
+let tool = 'pencil', prim = OWN, sec = T;
+let undoStack = [], redoStack = [];
+let drag = null, hover = null, sel = null, floating = null, clip = null;
+const view = { z: 16, pad: 24 };
+let playTimer = null, fileHandle = null, lastFp = null, regenBusy = false;
+
+// ---------------------------------------------------------------- scena
+
+// tutte le immagini che un oggetto può mostrare (come imgs_of dello strumento)
+function imgsOf(o) {
+  const out = [o.img];
+  if (o.anim) out.push(...o.anim.imgs);
+  if (o.wrap) out.push(...(o.wrap.imgs || []));
+  for (const s of o.segs || []) out.push(s[2]);
+  for (const k of ['radial', 'lattice', 'snow'])
+    if (o[k]) for (const kk of ['imgs', 'imgs_r', 'levels', 'gimgs']) out.push(...(o[k][kk] || []));
+  return out.filter(b => b >= 0 && b < NBLK);
+}
+// le pose di un oggetto: l'animazione, se no le immagini che può mostrare
+function seqOf(o) {
+  if (o.anim) return o.anim.imgs;
+  return uniq(imgsOf(o));
+}
+// la cella sullo schermo (pixel fini: 24 x 21)
+const boxOf = o => {
+  const b = scene.bands[o.band];
+  return { x: o.x, y: b.y + (o.dy || 0), w: 24, h: 21 };
+};
+const isMoving = o => !!(o.vx || o.wrap || o.segs || o.radial || o.lattice || o.snow || o.follow || o.vdy || o.dylim);
+// lo sprite hardware della cella ("hw": sempre lo stesso)
+const spritesOf = o => [o.hw];
+// colore dello sprite hardware s ("hwcol"; 16 = colore del tema)
+function hwColor(s) {
+  if (!scene || !scene.hwcol) return null;
+  let c = scene.hwcol[String(s)];
+  if (c === undefined) return null;
+  if (typeof c === 'object') c = c.seq[0];
+  return c === THEME_COL ? scene.color : c;
+}
+// il colore con cui l'oggetto si vede in gioco (sul primo sprite che può prendere)
+function gameColOf(o) {
+  if (scene.hwcol) { const c = hwColor(spritesOf(o)[0]); if (c !== null) return c; }
+  return o.col === THEME_COL ? scene.color : o.col;
+}
+
+function analyze() {
+  M = { users: Array.from({ length: NBLK }, () => []), hw: Array.from({ length: NBLK }, () => new Set()),
+        link: Array(NBLK).fill(null), seqOfCell: Array(NBLK).fill(null), pairs: [], groups: [] };
+  if (!scene) return;
+  const objs = scene.objects, bands = scene.bands;
+  for (const o of objs) {
+    for (const b of uniq(imgsOf(o))) { M.users[b].push(o); spritesOf(o).forEach(s => M.hw[b].add(s)); }
+    const seq = seqOf(o);
+    if (seq.length > 1) for (const b of seq) if (!M.seqOfCell[b]) M.seqOfCell[b] = { seq, period: o.anim ? o.anim.period : 25, o };
+  }
+  // coppie a contatto (come check_contact_images): le celle collegate per le righe di contatto
+  const par = [...Array(NBLK).keys()];
+  const find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+  const inPair = new Set();
+  for (const o of objs) {
+    if (!bands[o.band].contact || !(o.pair >= 0 && o.pair < objs.length)) continue;
+    const q = objs[o.pair];
+    const norm = r => uniq([r.img, ...((r.anim && r.anim.imgs) || [])]);
+    const lo = norm(o), up = norm(q);
+    M.pairs.push({ lo, up, o: o.id, q: q.id });
+    for (const b of [...lo, ...up]) { inPair.add(b); par[find(b)] = find(lo[0]); }
+  }
+  for (const b of inPair) M.link[b] = [...inPair].filter(c => find(c) === find(b)).sort((a, b2) => a - b2);
+  // gruppi di oggetti: chi segue, le coppie a contatto, i pezzi fermi che si toccano nella stessa fascia
+  const gp = objs.map((_, i) => i);
+  const gf = i => { while (gp[i] !== i) i = gp[i] = gp[gp[i]]; return i; };
+  const un = (a, b) => { gp[gf(a)] = gf(b); };
+  for (const o of objs) {
+    if (o.follow) un(o.id, o.follow.obj);
+    if (o.pair >= 0 && o.pair < objs.length) un(o.id, o.pair);
+  }
+  for (const a of objs) for (const b of objs) {
+    if (a.id >= b.id || a.band !== b.band || isMoving(a) || isMoving(b)) continue;
+    const p = boxOf(a), q = boxOf(b);
+    if (p.x <= q.x + q.w && q.x <= p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) un(a.id, b.id);
+  }
+  const by = new Map();
+  for (const o of objs) { const r = gf(o.id); if (!by.has(r)) by.set(r, []); by.get(r).push(o.id); }
+  const seen = new Set();
+  for (const ids of by.values()) {
+    const os = ids.map(i => objs[i]), bx = os.map(boxOf);
+    const x0 = Math.min(...bx.map(b => b.x)), y0 = Math.min(...bx.map(b => b.y));
+    const sig = os.map((o, i) => `${bx[i].x - x0},${bx[i].y - y0},${seqOf(o).join('.')}`).sort().join('|');
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    const bandsOf = uniq(os.map(o => o.band)).sort((a, b) => a - b);
+    const nm = cellName(os[0].img);
+    const poses = Math.max(...os.map(o => seqOf(o).length));
+    M.groups.push({ ids, bands: bandsOf, x: x0, y: y0, poses,
+      label: `fascia ${bandsOf.join('-')} · ${ids.length > 1 ? ids.length + ' oggetti' : 'oggetto ' + ids[0]}` +
+             (nm ? ` · ${nm}` : '') + (poses > 1 ? ` · ${poses} pose` : '') });
+  }
+  // prima gli oggetti fatti di più pezzi, poi per fascia e posizione
+  M.groups.sort((a, b) => (b.ids.length > 1) - (a.ids.length > 1) || a.bands[0] - b.bands[0] || a.x - b.x);
+}
+const cellName = b => (info && info.names && info.names[b]) || '';
+const usedCell = b => !!doc && b < doc.used && (!M || !scene || M.users[b].length > 0);
+
+// colore che la cella ha in gioco: quello degli sprite hardware che può prendere (null se non si sa)
+function gameColOfCell(b) {
+  if (!scene || !M || !M.users[b].length) return null;
+  const cs = uniq(M.users[b].map(gameColOf));
+  return cs.length === 1 ? cs[0] : null;
+}
+function gameColsOfCell(b) {
+  if (!scene || !M) return [];
+  return uniq(M.users[b].map(gameColOf));
+}
+
+// righe di contatto senza server: le ultime righe uguali in tutte le celle collegate del foglio
+function contactFromSheet() {
+  if (!M || !M.pairs.length) return [];
+  let r = CH - 1;
+  const same = y => M.pairs.every(p => p.lo.every(a => p.up.every(b =>
+    doc.cells[a].subarray(y * CW, y * CW + CW).every((v, i) => v === doc.cells[b][y * CW + i]))));
+  while (r >= 0 && same(r)) r--;
+  const out = [];
+  for (let y = r + 1; y < CH; y++) out.push(y);
+  return out;
+}
+
+// ---------------------------------------------------------------- PNG
+
+const SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(b) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+async function streamThrough(bytes, ts) {
+  const s = new Blob([bytes]).stream().pipeThrough(ts);
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+const zlib = b => streamThrough(b, new CompressionStream('deflate'));
+const inflate = b => streamThrough(b, new DecompressionStream('deflate'));
+const latin1 = s => Uint8Array.from(s, ch => ch.charCodeAt(0) & 255);
+const fromLatin1 = b => String.fromCharCode(...b);
+function pngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+// PNG letto byte per byte (gli indici della palette servono esatti): palette, grigi e RGB(A), 1-16 bit
+async function decodePng(buf) {
+  for (let i = 0; i < 8; i++) if (buf[i] !== SIG[i]) throw new Error('non è un PNG');
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let o = 8, w = 0, h = 0, depth = 8, ct = 3, il = 0, plte = new Uint8Array(0);
+  const idat = [], text = {};
+  while (o + 8 <= buf.length) {
+    const len = dv.getUint32(o), type = fromLatin1(buf.subarray(o + 4, o + 8)), d = buf.subarray(o + 8, o + 8 + len);
+    if (type === 'IHDR') { w = dv.getUint32(o + 8); h = dv.getUint32(o + 12); depth = d[8]; ct = d[9]; il = d[12]; }
+    else if (type === 'PLTE') plte = d.slice();
+    else if (type === 'IDAT') idat.push(d);
+    else if (type === 'tEXt') { const z = d.indexOf(0); if (z > 0) text[fromLatin1(d.subarray(0, z))] = fromLatin1(d.subarray(z + 1)); }
+    else if (type === 'IEND') break;
+    o += 12 + len;
+  }
+  if (il) throw new Error('PNG interlacciato: va salvato senza interlacciamento');
+  const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct];
+  if (!ch) throw new Error(`tipo di colore PNG ${ct} sconosciuto`);
+  const bits = ch * depth, bpp = Math.max(1, bits >> 3), rowLen = Math.ceil(w * bits / 8);
+  const all = new Uint8Array(idat.reduce((n, d) => n + d.length, 0));
+  idat.reduce((n, d) => { all.set(d, n); return n + d.length; }, 0);
+  const z = await inflate(all);
+  if (z.length < h * (rowLen + 1)) throw new Error('dati del PNG troncati');
+  const px = new Uint8Array(h * rowLen);
+  let prev = new Uint8Array(rowLen);
+  for (let y = 0; y < h; y++) {
+    const f = z[y * (rowLen + 1)], src = z.subarray(y * (rowLen + 1) + 1, (y + 1) * (rowLen + 1));
+    const row = px.subarray(y * rowLen, (y + 1) * rowLen);
+    for (let i = 0; i < rowLen; i++) {
+      const a = i >= bpp ? row[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+      let v = src[i];
+      if (f === 1) v += a;
+      else if (f === 2) v += b;
+      else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) {
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      } else if (f !== 0) throw new Error('filtro PNG sconosciuto');
+      row[i] = v & 255;
+    }
+    prev = row;
+  }
+  const sample = (y, x, k) => {
+    const n = x * ch + k;
+    if (depth === 8) return px[y * rowLen + n];
+    if (depth === 16) return px[y * rowLen + 2 * n];
+    const bit = n * depth;
+    return (px[y * rowLen + (bit >> 3)] >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
+  };
+  const raw = ct === 3 ? new Uint8Array(w * h) : null, rgb = new Int32Array(w * h);
+  const grey = v => depth >= 8 ? v : Math.round(v * 255 / ((1 << depth) - 1));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (ct === 3) { const k = sample(y, x, 0); raw[i] = k; rgb[i] = 3 * k + 2 < plte.length ? (plte[3 * k] << 16) | (plte[3 * k + 1] << 8) | plte[3 * k + 2] : -1; }
+      else if (ct === 2 || ct === 6) rgb[i] = (sample(y, x, 0) << 16) | (sample(y, x, 1) << 8) | sample(y, x, 2);
+      else { const v = grey(sample(y, x, 0)); rgb[i] = (v << 16) | (v << 8) | v; }
+    }
+  return { w, h, ct, raw, rgb, plte, text };
+}
+// colori del C64 dei pixel, come load_sheet: l'indice è il colore se la palette è quella dello
+// strumento, altrimenti si cerca il colore RGB nella Pepto (solo i primi 17 indici); NOPE = fuori
+function c64Pixels(img) {
+  const out = new Uint8Array(img.w * img.h);
+  if (img.ct === 3) {
+    const map = new Map();
+    for (let i = 0; i < 17 && 3 * i + 2 < img.plte.length; i++) {
+      const c = (img.plte[3 * i] << 16) | (img.plte[3 * i + 1] << 8) | img.plte[3 * i + 2];
+      if (i < 16 && c === PEPTO[i]) map.set(i, i);
+      else if (PEPTO.includes(c)) map.set(i, PEPTO.indexOf(c));
+      else if (c === GAP_RGB) map.set(i, GAP);
+    }
+    for (let i = 0; i < out.length; i++) out[i] = map.has(img.raw[i]) ? map.get(img.raw[i]) : NOPE;
+  } else {
+    for (let i = 0; i < out.length; i++) {
+      const k = PEPTO.indexOf(img.rgb[i]);
+      out[i] = k >= 0 ? k : img.rgb[i] === GAP_RGB ? GAP : NOPE;
+    }
+  }
+  return out;
+}
+// le celle dal foglio, con gli errori che load_sheet darebbe (la prima per cella)
+function cellsFrom(c64, used) {
+  const cells = [], cols = [], bad = [];
+  for (let b = 0; b < NBLK; b++) {
+    const px = new Uint8Array(CW * CH), x0 = cellX0(b), y0 = cellY0(b), cnt = new Map();
+    let err = null;
+    for (let y = 0; y < CH; y++)
+      for (let x = 0; x < CW; x++) {
+        let p = c64[(y0 + y) * SW + x0 + 2 * x];
+        const q = c64[(y0 + y) * SW + x0 + 2 * x + 1];
+        if (p === NOPE || q === NOPE || p === GAP || q === GAP) { err = err || 'colore fuori palette'; p = p === NOPE || p === GAP ? (q === NOPE || q === GAP ? BLACK : q) : p; }
+        else if (p !== q) err = err || `riga ${y}, colonne ${2 * x}-${2 * x + 1} di colore diverso`;
+        const v = p === BLACK ? T : p === LGREY ? G : p === WHITE ? W : OWN;
+        if (v === OWN) cnt.set(p, (cnt.get(p) || 0) + 1);
+        px[y * CW + x] = v;
+      }
+    if (cnt.size > 1) err = err || `più colori propri (${[...cnt.keys()].map(c => C64_NAMES[c]).join(', ')})`;
+    cells.push(px);
+    cols.push(cnt.size ? [...cnt.entries()].sort((a, b2) => b2[1] - a[1])[0][0] : -1);
+    bad.push(b < used ? err : null);
+  }
+  return { cells, cols, bad };
+}
+// gli indici del foglio da salvare: quello letto, con dentro le celle del tema come sono ora
+function sheetIndices() {
+  const a = doc.base.slice();
+  for (let b = 0; b < doc.used; b++) {
+    const x0 = cellX0(b), y0 = cellY0(b), lut = [BLACK, LGREY, doc.cols[b], WHITE], px = doc.cells[b];
+    for (let y = 0; y < CH; y++)
+      for (let x = 0; x < CW; x++) {
+        const c = lut[px[y * CW + x]];
+        a[(y0 + y) * SW + x0 + 2 * x] = c;
+        a[(y0 + y) * SW + x0 + 2 * x + 1] = c;
+      }
+  }
+  return a;
+}
+// PNG a palette come quello dello strumento: indici 0-15 i colori del C64, 16 il separatore, 8 bit,
+// il blocco tEXt "paddws-bg" con l'impronta letta (o quella dello strumento dopo un ripristino)
+async function encodeSheet() {
+  const idx = sheetIndices();
+  const ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, SW); dv.setUint32(4, SH); ihdr[8] = 8; ihdr[9] = 3;
+  const plte = new Uint8Array(17 * 3);
+  [...PEPTO, GAP_RGB].forEach((c, i) => plte.set(rgbOf(c), 3 * i));
+  const raw = new Uint8Array((SW + 1) * SH);
+  for (let y = 0; y < SH; y++) raw.set(idx.subarray(y * SW, (y + 1) * SW), y * (SW + 1) + 1);
+  const parts = [SIG, pngChunk('IHDR', ihdr), pngChunk('PLTE', plte)];
+  if (doc.fp) parts.push(pngChunk('tEXt', latin1('paddws-bg\0' + doc.fp)));
+  parts.push(pngChunk('IDAT', await zlib(raw)), pngChunk('IEND', new Uint8Array(0)));
+  return new Blob(parts, { type: 'image/png' });
+}
+// l'impronta dei pixel come pixel_hash dello strumento: sha1 degli indici, i primi 16 caratteri
+async function pixelHash(idx) {
+  if (!(window.crypto && crypto.subtle)) return null;
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-1', idx));
+  return [...d].map(v => v.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+
+async function docFrom(buf, meta) {
+  const img = await decodePng(buf);
+  if (img.w !== SW || img.h !== SH) throw new Error(`il foglio è ${img.w}×${img.h}, deve essere ${SW}×${SH}`);
+  const c64 = c64Pixels(img), used = meta.used;
+  const { cells, cols, bad } = cellsFrom(c64, used);
+  const base = c64.map(v => v === NOPE ? GAP : v);
+  return { ...meta, base, cells, cols, bad, fp: img.text['paddws-bg'] || null, rgbFile: img.ct !== 3, dirty: false };
+}
+// colore proprio delle celle senza pixel %10: quello del gioco, o il grigio come lo strumento
+function fillCols(d) {
+  d.cols = d.cols.map((c, b) => c >= 0 ? c : gameColOfCell(b) ?? GREY);
+}
+
+// ---------------------------------------------------------------- disegno
+
+const getPx = (b, x, y) => doc.cells[b][y * CW + x];
+function setPx(b, x, y, v) {
+  if (b >= doc.used) return;
+  doc.cells[b][y * CW + x] = v;
+  if ($('#optLink').checked && M.link[b] && CONTACT_ROWS.includes(y))
+    for (const c of M.link[b]) if (c < doc.used) doc.cells[c][y * CW + x] = v;
+}
+// i membri di un gruppo alla posa k: immagine, scatola sullo schermo, misura del pixel di dato
+function groupLayout(gi, k = pose) {
+  const gr = M.groups[gi], objs = scene.objects;
+  const boxes = gr.ids.map(i => boxOf(objs[i]));
+  const x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y));
+  const x1 = Math.max(...boxes.map(b => b.x + b.w)), y1 = Math.max(...boxes.map(b => b.y + b.h));
+  const members = gr.ids.filter(i => !hiddenObj.has(i)).map(i => {
+    const o = objs[i], seq = seqOf(o);
+    return { o, b: seq[k % seq.length], box: boxOf(o), pw: 2, ph: 1, pri: o.hw };
+  }).sort((a, b) => a.pri - b.pri || a.o.id - b.o.id);
+  const ux = 2, uy = 1;
+  return { members, x0, y0, ux, uy, w: Math.ceil((x1 - x0) / ux), h: Math.ceil((y1 - y0) / uy) };
+}
+// la superficie su cui lavorano gli strumenti: unità della tela e il pixel di dato di ogni unità
+function surface(k) {
+  if (!doc) return null;
+  if (mode === 'cell') {
+    const b = k === undefined ? curCell : k;
+    return { w: CW, h: CH, sx: 2, sy: 1, map: (x, y) => x >= 0 && y >= 0 && x < CW && y < CH ? { b, x, y } : null };
+  }
+  if (mode === 'object' && scene && M.groups.length) {
+    const L = groupLayout(curGroup, k === undefined ? pose : k);
+    return { w: L.w, h: L.h, sx: L.ux, sy: L.uy, L, map: (x, y) => {
+      if (x < 0 || y < 0 || x >= L.w || y >= L.h) return null;
+      // come il VIC-II: davanti lo sprite più basso, ma dove è trasparente si vede (e si
+      // disegna) quello dietro; nel vuoto di tutti si disegna sul primo che contiene il punto
+      const px = L.x0 + x * L.ux, py = L.y0 + y * L.uy;
+      let first = null;
+      for (const m of L.members) {
+        const lx = px - m.box.x, ly = py - m.box.y;
+        if (lx < 0 || ly < 0 || lx >= m.box.w || ly >= m.box.h) continue;
+        const r = { b: m.b, x: Math.floor(lx / m.pw), y: Math.floor(ly / m.ph), m };
+        if (getPx(r.b, r.x, r.y) !== T) return r;
+        if (!first) first = r;
+      }
+      return first;
+    } };
+  }
+  return null;
+}
+const getU = (S, x, y) => { const p = S.map(x, y); return p ? getPx(p.b, p.x, p.y) : -1; };
+const setU = (S, x, y, v) => { const p = S.map(x, y); if (p && v >= 0) setPx(p.b, p.x, p.y, v); };
+function line(x0, y0, x1, y1, fn) {
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (;;) {
+    fn(x0, y0);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * e;
+    if (e2 >= dy) { e += dy; x0 += sx; }
+    if (e2 <= dx) { e += dx; y0 += sy; }
+  }
+}
+function rect(S, x0, y0, x1, y1, v, filled) {
+  const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)], [c, d] = [Math.min(y0, y1), Math.max(y0, y1)];
+  for (let y = c; y <= d; y++)
+    for (let x = a; x <= b; x++)
+      if (filled || y === c || y === d || x === a || x === b) setU(S, x, y, v);
+}
+function fillAt(S, x, y, v) {
+  const target = getU(S, x, y);
+  if (target < 0 || target === v) return;
+  const seen = new Uint8Array(S.w * S.h), st = [[x, y]];
+  while (st.length) {
+    const [px, py] = st.pop();
+    if (px < 0 || py < 0 || px >= S.w || py >= S.h || seen[py * S.w + px]) continue;
+    seen[py * S.w + px] = 1;
+    if (getU(S, px, py) !== target) continue;
+    setU(S, px, py, v);
+    st.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
+  }
+}
+function snapshot() {
+  return { cells: doc.cells.map(c => c.slice()), cols: doc.cols.slice(), bad: doc.bad.slice(), fp: doc.fp, base: doc.base };
+}
+function restore(s) { Object.assign(doc, { cells: s.cells, cols: s.cols, bad: s.bad, fp: s.fp, base: s.base }); }
+function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 300) undoStack.shift(); redoStack = []; }
+function changed() { doc.dirty = true; updateTitle(); render(); }
+function undo() {
+  commitFloating();
+  if (!undoStack.length) return msg('Niente da annullare');
+  redoStack.push(snapshot()); restore(undoStack.pop()); changed();
+}
+function redo() {
+  if (!redoStack.length) return msg('Niente da ripetere');
+  undoStack.push(snapshot()); restore(redoStack.pop()); changed();
+}
+// tutta la superficie letta e riscritta: spostamenti e ribaltamenti
+function remap(fn, r = null) {
+  const S = surface();
+  if (!S) return;
+  const R = r || { x: 0, y: 0, w: S.w, h: S.h }, old = new Int16Array(R.w * R.h);
+  for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) old[y * R.w + x] = getU(S, R.x + x, R.y + y);
+  pushUndo();
+  for (let y = 0; y < R.h; y++)
+    for (let x = 0; x < R.w; x++) {
+      const [sx, sy] = fn(x, y, R.w, R.h);
+      const v = sx >= 0 && sy >= 0 && sx < R.w && sy < R.h ? old[sy * R.w + sx] : T;
+      setU(S, R.x + x, R.y + y, v < 0 ? T : v);
+    }
+  changed();
+}
+const shift = (dx, dy) => remap((x, y) => [x - dx, y - dy]);
+function flip(horiz) {
+  if (floating) {
+    const f = floating, d = f.data.slice();
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
+      f.data[y * f.w + x] = horiz ? d[y * f.w + f.w - 1 - x] : d[(f.h - 1 - y) * f.w + x];
+    render(); return;
+  }
+  remap((x, y, w, h) => horiz ? [w - 1 - x, y] : [x, h - 1 - y], sel);
+}
+
+// ---------------------------------------------------------------- selezione
+
+function rectOf(a, b) {
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { x, y, w: Math.abs(a.x - b.x) + 1, h: Math.abs(a.y - b.y) + 1 };
+}
+const inRect = (r, p) => r && p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
+function grab(S, r) {
+  const data = new Int16Array(r.w * r.h);
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) data[y * r.w + x] = getU(S, r.x + x, r.y + y);
+  return { ...r, data };
+}
+function lift(copy) {
+  const S = surface();
+  if (!sel || !S) return;
+  pushUndo();
+  floating = grab(S, sel);
+  if (!copy) rect(S, sel.x, sel.y, sel.x + sel.w - 1, sel.y + sel.h - 1, T, true);
+  sel = null;
+  changed();
+}
+function commitFloating() {
+  if (!floating) return;
+  const S = surface(), f = floating;
+  floating = null;
+  if (S) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const v = f.data[y * f.w + x];
+    if (v > T) setU(S, f.x + x, f.y + y, v);
+  }
+  sel = { x: f.x, y: f.y, w: f.w, h: f.h };
+  changed();
+}
+function copySel() {
+  const S = surface();
+  if (floating) clip = { ...floating, data: floating.data.slice() };
+  else if (sel && S) clip = grab(S, sel);
+  else return msg('Niente selezione da copiare');
+  msg(`Copiato ${clip.w}×${clip.h}`);
+}
+function cutSel() { if (!sel && !floating) return msg('Niente selezione'); copySel(); if (floating) { floating = null; sel = null; changed(); } else deleteSel(); }
+function pasteClip() {
+  if (!clip || !surface()) return msg('Gli appunti sono vuoti');
+  commitFloating();
+  pushUndo();
+  floating = { ...clip, data: clip.data.slice(), x: hover && hover.x >= 0 ? hover.x : 0, y: hover && hover.y >= 0 ? hover.y : 0 };
+  sel = null;
+  setTool('select');
+  render();
+}
+function deleteSel() {
+  const S = surface();
+  if (floating) { floating = null; render(); return; }
+  if (!sel || !S) return;
+  pushUndo(); rect(S, sel.x, sel.y, sel.x + sel.w - 1, sel.y + sel.h - 1, T, true); changed();
+}
+function deselect() { commitFloating(); sel = null; render(); }
+function selectAll() { const S = surface(); if (!S) return; commitFloating(); sel = { x: 0, y: 0, w: S.w, h: S.h }; setTool('select'); render(); }
+function nudgeSel(dx, dy) {
+  if (!floating) lift(false);
+  if (!floating) return;
+  floating.x += dx; floating.y += dy; render();
+}
+
+// ---------------------------------------------------------------- controlli
+
+function checks() {
+  const err = [], warn = [], note = [];
+  if (!doc) return { err, warn, note };
+  for (let b = 0; b < doc.used; b++) if (doc.bad[b]) err.push(`cella ${b}: ${doc.bad[b]} ("Correggi le celle non valide" o "Ripristina la cella")`);
+  for (let b = 0; b < doc.used; b++)
+    if ([BLACK, WHITE, LGREY].includes(doc.cols[b]) && doc.cells[b].includes(OWN))
+      err.push(`cella ${b}: il colore proprio non può essere ${C64_NAMES[doc.cols[b]]}`);
+  if (M) for (const p of M.pairs)
+    for (const a of p.lo) for (const b of p.up) {
+      if (a >= doc.used || b >= doc.used) continue;
+      const diff = CONTACT_ROWS.filter(y => !doc.cells[a].subarray(y * CW, y * CW + CW).every((v, i) => v === doc.cells[b][y * CW + i]));
+      if (diff.length) err.push(`oggetto ${p.o}: righe ${diff.join(', ')} della cella ${a} diverse da quelle della cella ${b} (pair ${p.q})`);
+    }
+  if (scene && M) {
+    for (let b = 0; b < doc.used; b++) {
+      if (!M.users[b].length || !doc.cells[b].includes(OWN)) continue;
+      const c = doc.cols[b], gs = gameColsOfCell(b);
+      if (gs.length === 1 && gs[0] !== c) warn.push(`cella ${b}: nel foglio ${C64_NAMES[c]}, in gioco ${C64_NAMES[gs[0]]} (hwcol)`);
+      if (gs.length > 1) note.push(`cella ${b}: in gioco su sprite di colori diversi (${gs.map(x => C64_NAMES[x]).join(', ')})`);
+    }
+  }
+  if (scene) {
+    // scene a 3 celle: le regole della scena (le controlla anche lo strumento con --check)
+    scene.bands.forEach((bd, i) => {
+      const os = scene.objects.filter(o => o.band === i), hws = os.map(o => o.hw);
+      if (os.length > 3) warn.push(`fascia ${i}: ${os.length} celle, al più 3`);
+      if (hws.some(h => ![5, 6, 7].includes(h))) warn.push(`fascia ${i}: sprite fuori da 5-7 (${hws.join(', ')})`);
+      else if (new Set(hws).size !== hws.length) warn.push(`fascia ${i}: due celle sullo stesso sprite (${hws.join(', ')})`);
+      const imp = h => (os.find(o => o.hw === h) || {}).imp;
+      const seq = [5, 6, 7].map(imp).filter(v => v !== undefined);
+      if (seq.some((v, k) => k && v < seq[k - 1])) warn.push(`fascia ${i}: importanza fuori ordine (sul 7 la più importante)`);
+      if (os.some(o => o.xexp || o.yexp)) warn.push(`fascia ${i}: celle espanse (le scene a 3 celle sono a pixel fini)`);
+    });
+    const cb = scene.contact_bands || [];
+    note.push(`Scena a 3 celle: in ogni fascia al più 3 celle, ognuna sempre sul suo sprite (5, 6, 7; con 3 sprite del gioco vicini cade prima il 5, poi il 6); coppia a contatto: ${cb.length ? 'fasce ' + cb.join(' e ') : 'nessuna'}`);
+  }
+  return { err, warn, note };
+}
+function showChecks() {
+  const ul = $('#checks'), { err, warn, note } = checks();
+  ul.textContent = '';
+  const add = (t, c) => { const li = document.createElement('li'); li.textContent = t; li.className = c; ul.appendChild(li); };
+  if (!doc) return;
+  if (!err.length) add('Lo strumento accetta il foglio: si può salvare', 'good');
+  err.forEach(t => add(t, 'bad'));
+  warn.forEach(t => add(t, 'warn'));
+  note.forEach(t => add(t, 'small'));
+  if (CONTACT_ROWS.length && M && M.pairs.length) add(`Righe di contatto ${CONTACT_ROWS.join(', ')} (${contactSrc})`, 'small');
+}
+
+// ---------------------------------------------------------------- disegno sulla tela
+
+const cv = $('#cv'), g = cv.getContext('2d');
+let raf = 0;
+function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
+function draw() {
+  if (!doc) return;
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === mode));
+  $('#sheetGrid').hidden = mode !== 'sheet';
+  cv.hidden = mode === 'sheet';
+  cv.classList.toggle('field', mode === 'field');
+  $('#tools').classList.toggle('off', mode === 'sheet' || mode === 'field');
+  if (mode === 'sheet') drawSheet();
+  else if (mode === 'field') drawField();
+  else drawSurface();
+  drawPreview();
+  updateSide();
+  showChecks();
+}
+function lutOf(b, gameCols) {
+  const own = gameCols ? gameColOfCell(b) ?? doc.cols[b] : doc.cols[b];
+  return [-1, LGREY, own, WHITE];
+}
+function sizeCanvas(w, h) {
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+}
+function drawSurface() {
+  const S = surface();
+  if (!S) {
+    sizeCanvas(420, 80);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#959cad'; g.font = '13px system-ui';
+    g.fillText(scene ? 'La scena non ha oggetti.' : 'Per la vista oggetto serve la scena del tema (c64/gen/backdrops/<tema>.json).', 12, 40);
+    return;
+  }
+  const z = view.z, p = view.pad, uw = S.sx * z, uh = S.sy * z;
+  sizeCanvas(S.w * uw + 2 * p, S.h * uh + 2 * p);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.translate(p, p);
+  const bg = BG[$('#bgSel').value] || BG.black;
+  for (let y = 0; y < S.h; y++)
+    for (let x = 0; x < S.w; x++) {
+      const m = S.map(x, y);
+      g.fillStyle = !m ? '#0b0c0f' : (m.x + m.y) & 1 ? bg[0] : bg[1];
+      g.fillRect(x * uw, y * uh, uw, uh);
+    }
+  // buccia di cipolla: la posa di prima, velata, dove ora è trasparente
+  const poses = posesNow();
+  if ($('#optOnion').checked && poses > 1) {
+    const P = surface(mode === 'cell' ? M.seqOfCell[curCell].seq[prevPose(poses)] : prevPose(poses));
+    g.globalAlpha = 0.35;
+    for (let y = 0; y < S.h; y++)
+      for (let x = 0; x < S.w; x++) {
+        const a = P.map(x, y);
+        if (!a || getU(S, x, y) !== T) continue;
+        const c = lutOf(a.b)[getPx(a.b, a.x, a.y)];
+        if (c < 0) continue;
+        g.fillStyle = css64(c); g.fillRect(x * uw, y * uh, uw, uh);
+      }
+    g.globalAlpha = 1;
+  }
+  for (let y = 0; y < S.h; y++)
+    for (let x = 0; x < S.w; x++) {
+      const m = S.map(x, y);
+      if (!m) continue;
+      const c = lutOf(m.b)[getPx(m.b, m.x, m.y)];
+      if (c < 0) continue;
+      g.fillStyle = css64(c); g.fillRect(x * uw, y * uh, uw, uh);
+    }
+  if (floating) {
+    const f = floating;
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const v = f.data[y * f.w + x], m = S.map(f.x + x, f.y + y);
+      if (v <= T) continue;
+      g.fillStyle = css64(lutOf(m ? m.b : curCell)[v]);
+      g.fillRect((f.x + x) * uw, (f.y + y) * uh, uw, uh);
+    }
+  }
+  // griglia: unità, e più marcata a ogni byte dello sprite (4 pixel di dato) nella cella
+  if ($('#showGrid').checked && Math.min(uw, uh) >= 4) {
+    g.lineWidth = 1;
+    for (let x = 0; x <= S.w; x++) {
+      g.strokeStyle = mode === 'cell' && x % 4 === 0 ? '#ffffff40' : '#ffffff14';
+      g.beginPath(); g.moveTo(x * uw + .5, 0); g.lineTo(x * uw + .5, S.h * uh); g.stroke();
+    }
+    for (let y = 0; y <= S.h; y++) {
+      g.strokeStyle = '#ffffff14';
+      g.beginPath(); g.moveTo(0, y * uh + .5); g.lineTo(S.w * uw, y * uh + .5); g.stroke();
+    }
+  }
+  // righe di contatto e bordi delle celle
+  const boxes = mode === 'cell' ? [{ b: curCell, x: 0, y: 0, w: S.w * uw, h: S.h * uh, rh: uh }]
+    : S.L.members.map(m => ({ b: m.b, x: (m.box.x - S.L.x0) / S.L.ux * uw, y: (m.box.y - S.L.y0) / S.L.uy * uh,
+                              w: m.box.w / S.L.ux * uw, h: m.box.h / S.L.uy * uh, rh: m.ph / S.L.uy * uh, id: m.o.id }));
+  for (const bx of boxes) {
+    if ($('#showContact').checked && M.link[bx.b] && CONTACT_ROWS.length) {
+      const r0 = Math.min(...CONTACT_ROWS), r1 = Math.max(...CONTACT_ROWS) + 1;
+      g.fillStyle = '#ffb34722';
+      g.fillRect(bx.x, bx.y + r0 * bx.rh, bx.w, (r1 - r0) * bx.rh);
+      g.strokeStyle = '#ffb347'; g.lineWidth = 2; g.setLineDash([]);
+      g.strokeRect(bx.x + 1, bx.y + r0 * bx.rh + 1, bx.w - 2, (r1 - r0) * bx.rh - 2);
+      g.fillStyle = '#ffb347';
+      g.fillRect(-10, bx.y + r0 * bx.rh, 6, (r1 - r0) * bx.rh);
+    }
+    if (mode === 'object' && $('#showBox').checked) {
+      g.strokeStyle = doc.bad[bx.b] ? '#ff5a5f' : '#7aa2ffaa'; g.lineWidth = 1; g.setLineDash([4, 3]);
+      g.strokeRect(bx.x + .5, bx.y + .5, bx.w - 1, bx.h - 1);
+      g.setLineDash([]);
+      if (bx.w >= 40) {
+        g.font = '11px ui-monospace, Consolas, monospace'; g.fillStyle = '#7aa2ff';
+        g.fillText(`${bx.b}`, bx.x + 3, bx.y - 4 < -p + 10 ? bx.y + 12 : bx.y - 4);
+      }
+    }
+  }
+  if (mode === 'cell' && doc.bad[curCell]) { g.strokeStyle = '#ff5a5f'; g.lineWidth = 2; g.strokeRect(-2, -2, S.w * uw + 4, S.h * uh + 4); }
+  const r = floating || sel;
+  if (r) {
+    g.lineWidth = 1; g.strokeStyle = '#fff'; g.setLineDash([4, 3]);
+    g.strokeRect(r.x * uw + .5, r.y * uh + .5, r.w * uw - 1, r.h * uh - 1);
+    g.setLineDash([]);
+  }
+  if (hover && S.map(hover.x, hover.y) && !drag) {
+    g.strokeStyle = '#ffffffaa'; g.lineWidth = 1;
+    g.strokeRect(hover.x * uw + .5, hover.y * uh + .5, uw - 1, uh - 1);
+  }
+}
+
+// fotogramma del campo: oggetti al loro posto (priorità del VIC-II: vince lo sprite più basso),
+// poi i caratteri del campo davanti, poi le racchette
+function composeField() {
+  const out = new Int16Array(320 * 200).fill(-1), num = new Uint8Array(320 * 200).fill(99), who = new Int16Array(320 * 200).fill(-1);
+  const sheetCols = $('#optSheetCol').checked, blink = $('#optBlink').checked;
+  for (const o of scene.objects) {
+    if (!o.on || (o.blink && !blink)) continue;
+    const seq = seqOf(o), b = seq[pose % seq.length], s = o.hw;
+    const col = sheetCols ? doc.cols[b] : gameColOf(o), bx = boxOf(o), pw = 2, ph = 1;
+    const lut = [-1, LGREY, col, WHITE];
+    for (let y = 0; y < bx.h; y++)
+      for (let x = 0; x < bx.w; x++) {
+        const fx = bx.x + x, fy = bx.y + y;
+        if (fx < 0 || fy < 0 || fx >= 320 || fy >= 200) continue;
+        const c = lut[getPx(b, Math.floor(x / pw), Math.floor(y / ph))];
+        const i = fy * 320 + fx;
+        if (c < 0 || num[i] <= s) continue;
+        out[i] = c; num[i] = s; who[i] = o.id;
+      }
+  }
+  if ($('#optChars').checked) {
+    const col = scene.theme === 'arcade' ? WHITE : scene.color;
+    const put = (x, y, c) => { if (x >= 0 && y >= 0 && x < 320 && y < 200) out[y * 320 + x] = c; };
+    for (let y = 0; y < 200; y++) if (y % 8 < 4) { put(159, y, col); put(160, y, col); }
+    const digit = (d, x0, y0) => DIGITS[d].forEach((row, r) => [...row].forEach((v, c) => {
+      if (v === '1') for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) put(x0 + c * 4 + xx, y0 + r * 4 + yy, col);
+    }));
+    digit(0, 89, 9); digit(3, 113, 9); digit(0, 185, 9); digit(5, 209, 9);
+    for (const side of [0, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const x0 = side === 0 ? 2 + 16 * k : 320 - 14 - 16 * k;
+        for (let t = 0; t < 12; t += 2) for (const [xx, yy] of [[x0 + t, 2], [x0 + t, 13], [x0, 2 + t], [x0 + 11, 2 + t]]) put(xx, yy, LGREY);
+      }
+      const x0 = side === 0 ? 48 : 320 - 80;
+      for (let x = x0; x < x0 + 32; x++) { put(x, 8, LGREY); put(x, 12, LGREY); }
+    }
+    const pr = KIND_COL[scene.kind] ?? WHITE;
+    for (let y = 80; y < 120; y++) for (let x = 0; x < 6; x++) { put(14 + x, y, 7); put(300 + x, y, pr); }
+  }
+  return { out, who };
+}
+let fieldCache = null;
+function drawField() {
+  if (!scene) { drawSurface(); return; }
+  const { out, who } = composeField();
+  fieldCache = who;
+  const z = view.z, p = view.pad;
+  sizeCanvas(320 * z + 2 * p, 200 * z + 2 * p);
+  const off = document.createElement('canvas'); off.width = 320; off.height = 200;
+  const oc = off.getContext('2d'), id = oc.createImageData(320, 200);
+  for (let i = 0; i < out.length; i++) {
+    const [r, gg, b] = rgbOf(PEPTO[out[i] < 0 ? 0 : out[i]]);
+    id.data.set([r, gg, b, 255], i * 4);
+  }
+  oc.putImageData(id, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(off, p, p, 320 * z, 200 * z);
+  // le fasce, a sinistra; il gruppo scelto
+  g.translate(p, p);
+  scene.bands.forEach((bd, i) => {
+    g.fillStyle = bd.contact ? '#ffb347' : '#3d5fb8';
+    g.fillRect(-10, bd.y * z, 5, (bd.span || bd.h) * z);
+    if (z >= 2) { g.fillStyle = '#959cad'; g.font = '10px system-ui'; g.fillText(String(i), -22, bd.y * z + 10); }
+  });
+  if (fieldSel >= 0 && M.groups[fieldSel]) {
+    g.strokeStyle = '#7aa2ff'; g.lineWidth = 2; g.setLineDash([5, 3]);
+    for (const i of M.groups[fieldSel].ids) { const b = boxOf(scene.objects[i]); g.strokeRect(b.x * z, b.y * z, b.w * z, b.h * z); }
+    g.setLineDash([]);
+  }
+}
+const groupOfObj = id => M.groups.findIndex(gr => gr.ids.includes(id));
+// un oggetto il cui gruppo è stato tolto dall'elenco perché uguale a un altro: quello uguale
+function groupForObj(id) {
+  const k = groupOfObj(id);
+  if (k >= 0) return k;
+  const o = scene.objects[id], s = seqOf(o).join('.');
+  return M.groups.findIndex(gr => gr.ids.some(i => seqOf(scene.objects[i]).join('.') === s));
+}
+
+// il foglio: 32 schede
+function drawSheet() {
+  const grid = $('#sheetGrid');
+  grid.textContent = '';
+  for (let b = 0; b < NBLK; b++) {
+    const card = document.createElement('div'), users = M ? M.users[b] : [];
+    const out = b >= doc.used, unused = out || (scene && !users.length);
+    card.className = 'card' + (b === curCell ? ' sel' : '') + (unused ? ' unused' : '') + (doc.bad[b] ? ' bad' : '');
+    const c = document.createElement('canvas');
+    c.width = 24; c.height = 21;
+    const cx = c.getContext('2d'), id = cx.createImageData(24, 21), lut = lutOf(b);
+    for (let y = 0; y < CH; y++) for (let x = 0; x < 24; x++) {
+      const v = lut[getPx(b, x >> 1, y)], [r, gg, bb] = v < 0 ? [0, 0, 0] : rgbOf(PEPTO[v]);
+      id.data.set([r, gg, bb, 255], (y * 24 + x) * 4);
+    }
+    cx.putImageData(id, 0, 0);
+    card.appendChild(c);
+    const top = document.createElement('div');
+    top.className = 'top';
+    const sw = document.createElement('span');
+    sw.className = 'sw'; sw.style.background = css64(doc.cols[b]); sw.title = `colore proprio: ${C64_NAMES[doc.cols[b]]}`;
+    top.append(sw, Object.assign(document.createElement('b'), { textContent: `${b}` }),
+               Object.assign(document.createElement('span'), { className: 'small', textContent: `blocco ${96 + b}` }));
+    card.appendChild(top);
+    const nm = document.createElement('div');
+    nm.className = 'nm'; nm.textContent = cellName(b) || ' ';
+    card.appendChild(nm);
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = out ? 'fuori dal tema (non letta)' : !scene ? '' : unused ? 'non usata dalla scena'
+      : 'usata da ' + users.map(o => o.id).join(', ');
+    who.title = !scene || !users.length ? who.textContent
+      : users.map(o => `oggetto ${o.id}, fascia ${o.band}, sprite ${spritesOf(o).join('/')}`).join('\n');
+    card.appendChild(who);
+    if (M && M.link[b]) {
+      const lk = document.createElement('div');
+      lk.className = 'lk'; lk.textContent = 'contatto con ' + M.link[b].filter(x => x !== b).join(', ');
+      card.appendChild(lk);
+    }
+    if (doc.bad[b]) { const e = document.createElement('div'); e.className = 'bad'; e.textContent = doc.bad[b]; card.appendChild(e); }
+    card.onclick = () => openCell(b);
+    grid.appendChild(card);
+  }
+}
+
+// anteprima "In gioco": la cella come la vede il gioco, o l'oggetto intero, su nero
+const pv = $('#pv'), pg = pv.getContext('2d');
+function drawPreview() {
+  $('#secPv').hidden = mode === 'sheet' || mode === 'field';
+  if (mode !== 'cell' && mode !== 'object') return;
+  const items = [];
+  if (mode === 'cell') {
+    const col = gameColOfCell(curCell) ?? doc.cols[curCell];
+    items.push({ w: 24, h: 21, px: [{ b: curCell, x: 0, y: 0, pw: 2, ph: 1, col }] });
+    $('#pvNote').textContent = '3× su nero, nel colore del gioco';
+  } else if (scene && M.groups.length) {
+    const L = groupLayout(curGroup);
+    items.push({ w: L.w * L.ux, h: L.h * L.uy, px: L.members.slice().reverse().map(m => ({ b: m.b, x: m.box.x - L.x0, y: m.box.y - L.y0, pw: m.pw, ph: m.ph, col: gameColOf(m.o) })) });
+    $('#pvNote').textContent = 'Nel colore del gioco (hwcol), alla posa scelta.';
+  }
+  const s = mode === 'cell' ? 3 : items.length && items[0].w > 150 ? 1 : 2, gap = 8;
+  const W = Math.max(1, ...items.map(it => it.w)) * s, H = items.reduce((n, it) => n + it.h * s + gap, 0);
+  pv.width = W; pv.height = Math.max(1, H);
+  pg.fillStyle = '#000'; pg.fillRect(0, 0, pv.width, pv.height);
+  let oy = 0;
+  for (const it of items) {
+    for (const q of it.px) {
+      const lut = [-1, LGREY, q.col, WHITE];
+      for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+        const c = lut[getPx(q.b, x, y)];
+        if (c < 0) continue;
+        pg.fillStyle = css64(c);
+        pg.fillRect((q.x + x * q.pw) * s, oy + (q.y + y * q.ph) * s, q.pw * s, q.ph * s);
+      }
+    }
+    oy += it.h * s + gap;
+  }
+  // il campo intero, piccolo, con l'oggetto o la cella in evidenza
+  $('#pvFieldWrap').hidden = !scene;
+  if (!scene) return;
+  const { out } = composeField(), fc = $('#pvField').getContext('2d'), id = fc.createImageData(320, 200);
+  for (let i = 0; i < out.length; i++) id.data.set([...rgbOf(PEPTO[out[i] < 0 ? 0 : out[i]]), 255], i * 4);
+  fc.putImageData(id, 0, 0);
+  const ids = mode === 'object' && M.groups[curGroup] ? M.groups[curGroup].ids : M.users[curCell].map(o => o.id);
+  fc.strokeStyle = '#7aa2ff'; fc.lineWidth = 1; fc.setLineDash([3, 2]);
+  for (const i of ids) { const b = boxOf(scene.objects[i]); fc.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1); }
+  fc.setLineDash([]);
+}
+
+// ---------------------------------------------------------------- pannello
+
+function swatchOf(v, b = curCell) {
+  const d = document.createElement('span');
+  d.className = 'sw' + (v === T ? ' t' : '');
+  if (v !== T) d.style.background = css64(lutOf(b)[v]);
+  return d;
+}
+function updateColors() {
+  const set = (el, v) => {
+    el.className = 'sw big' + (v === T ? ' t' : '');
+    el.style.background = v === T ? '' : css64(lutOf(curCell)[v]);
+  };
+  set($('#swPrim'), prim); set($('#swSec'), sec);
+  $('#curNames').textContent = `${VAL_NAME[prim]} / ${VAL_NAME[sec]}`;
+  const pal = $('#palette');
+  pal.textContent = '';
+  for (const v of [T, G, OWN, W]) {
+    const b = document.createElement('button');
+    b.className = (v === prim ? 'p' : '') + (v === sec ? ' s' : '');
+    b.append(swatchOf(v), document.createTextNode(VAL_NAME[v] + (v === OWN ? `: ${C64_NAMES[doc.cols[curCell]]}` : '')),
+             Object.assign(document.createElement('kbd'), { textContent: String(v) }));
+    b.onclick = () => { prim = v; updateColors(); };
+    b.oncontextmenu = e => { e.preventDefault(); sec = v; updateColors(); };
+    pal.appendChild(b);
+  }
+  const gc = gameColsOfCell(curCell);
+  $('#colorInfo').textContent = `Cella ${curCell}: colore proprio ${C64_NAMES[doc.cols[curCell]]}` +
+    (gc.length ? `; in gioco ${gc.map(c => C64_NAMES[c]).join(' o ')} (hwcol degli sprite ${[...M.hw[curCell]].join(', ')})` : '');
+}
+function updateSide() {
+  updateColors();
+  // cella
+  const b = curCell, users = M ? M.users[b] : [];
+  $('#cellInfo').textContent = `Cella ${b}, blocco ${96 + b}` + (cellName(b) ? ` · ${cellName(b)}` : '') +
+    (b >= doc.used ? ' · fuori dal tema: lo strumento non la legge' : '') +
+    (M && M.link[b] ? ` · righe ${CONTACT_ROWS.join(', ')} collegate alle celle ${M.link[b].filter(x => x !== b).join(', ')}` : '') +
+    (M && M.seqOfCell[b] ? ` · posa di ${M.seqOfCell[b].seq.join(', ')}` : '');
+  const cu = $('#cellUsers');
+  cu.textContent = '';
+  if (scene) {
+    if (!users.length) cu.textContent = 'Nessun oggetto la usa.';
+    for (const o of users) {
+      const a = document.createElement('a');
+      a.textContent = `oggetto ${o.id}`;
+      a.onclick = () => { curGroup = Math.max(0, groupForObj(o.id)); pose = 0; mode = 'cell'; setMode('object'); };
+      const role = o.img === b ? 'immagine' : o.anim && o.anim.imgs.includes(b) ? 'posa' : 'immagine variabile';
+      cu.append(a, document.createTextNode(` (fascia ${o.band}, ${role}, sprite ${o.hw}) `), document.createElement('br'));
+    }
+  }
+  // oggetto
+  $('#secObject').hidden = !(mode === 'object' || mode === 'field') || !scene;
+  if (scene && M.groups.length) {
+    const sel_ = $('#group');
+    if (sel_.options.length !== M.groups.length) {
+      sel_.textContent = '';
+      M.groups.forEach((gr, i) => sel_.add(new Option(gr.label, i)));
+    }
+    sel_.value = String(mode === 'field' && fieldSel >= 0 ? fieldSel : curGroup);
+    const gr = M.groups[curGroup];
+    $('#groupInfo').textContent = `${gr.ids.length} oggetti, celle ${uniq(gr.ids.flatMap(i => imgsOf(scene.objects[i]))).join(', ')}`;
+    const ul = $('#members');
+    ul.textContent = '';
+    for (const i of gr.ids) {
+      const o = scene.objects[i], li = document.createElement('li'), cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !hiddenObj.has(i); cb.title = 'Mostra (e disegna su) questo oggetto';
+      cb.onchange = () => { if (cb.checked) hiddenObj.delete(i); else hiddenObj.add(i); render(); };
+      const a = document.createElement('a'), seq = seqOf(o);
+      a.textContent = `cella ${seq[pose % seq.length]}`;
+      a.onclick = () => openCell(seq[pose % seq.length]);
+      li.append(cb, document.createTextNode(`oggetto ${i}, fascia ${o.band}, x ${o.x}${o.dy ? ', dy ' + o.dy : ''}, sprite ${spritesOf(o).join('/')}${o.blink ? ', intermittente' : ''} → `), a);
+      ul.appendChild(li);
+    }
+  }
+  // pose
+  const n = posesNow();
+  $('#secAnim').hidden = !(mode === 'cell' || mode === 'object' || mode === 'field') || n < 2;
+  const r = $('#poseRange');
+  r.max = String(Math.max(0, n - 1)); r.value = String(pose % Math.max(1, n));
+  const sq = mode === 'cell' ? M && M.seqOfCell[curCell] : null;
+  $('#poseInfo').textContent = n < 2 ? '' : `Posa ${pose % n + 1} di ${n}` + (sq ? `: celle ${sq.seq.join(', ')}, una ogni ${sq.period} frame` : '');
+  $('#btnPlay').textContent = playTimer ? 'Ferma' : 'Riproduci';
+  $('#secField').hidden = mode !== 'field';
+  $('#secCell').hidden = mode === 'field';
+  $('#stDoc').textContent = `${doc.name} · ${{ sheet: 'foglio', cell: 'cella ' + curCell, object: 'oggetto', field: 'campo' }[mode]}`;
+  // impronta
+  const tag = doc.fp ? (lastFp === null ? '' : lastFp === doc.fp ? 'come lo disegna lo strumento' : 'ritoccato a mano (lo strumento lo tiene)') : 'senza impronta: per lo strumento è ritoccato';
+  $('#themeInfo').textContent = `${doc.path}` + (scene ? ` · ${doc.used} celle, ${scene.bands.length} fasce, ${scene.objects.length} oggetti` : ' · senza scena') + (tag ? ` · ${tag}` : '');
+  hashLater();
+}
+let hashTimer = 0;
+function hashLater() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(async () => {
+    const h = await pixelHash(sheetIndices());
+    if (h !== lastFp) { lastFp = h; updateSide(); }
+  }, 150);
+}
+// pose della vista: dell'oggetto, o della sequenza di cui la cella fa parte
+function posesNow() {
+  if (!doc || !M) return 1;
+  if (mode === 'object' || mode === 'field') return mode === 'object' && M.groups[curGroup] ? M.groups[curGroup].poses
+    : Math.max(1, ...(scene ? scene.objects.map(o => seqOf(o).length) : [1]));
+  if (mode === 'cell') return M.seqOfCell[curCell] ? M.seqOfCell[curCell].seq.length : 1;
+  return 1;
+}
+const prevPose = n => (pose + n - 1) % n;
+function setPose(k) {
+  const n = posesNow();
+  if (n < 2) return;
+  commitFloating();
+  pose = ((k % n) + n) % n;
+  if (mode === 'cell') curCell = M.seqOfCell[curCell].seq[pose];
+  render();
+}
+function togglePlay() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; render(); return; }
+  if (posesNow() < 2) return msg('Qui non ci sono pose da riprodurre');
+  const per = mode === 'cell' ? M.seqOfCell[curCell].period
+    : (scene.objects.find(o => o.anim && (mode !== 'object' || M.groups[curGroup].ids.includes(o.id))) || { anim: { period: 25 } }).anim.period;
+  playTimer = setInterval(() => setPose(pose + 1), Math.max(40, per * 20 / +$('#speed').value));
+  render();
+}
+function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; } }
+
+// ---------------------------------------------------------------- viste e puntatore
+
+// nella vista oggetto i pezzi intermittenti (i lampi dei cannoni) partono nascosti: coprono la nave
+function hideBlink() {
+  hiddenObj.clear();
+  if (scene && M && M.groups[curGroup])
+    for (const i of M.groups[curGroup].ids) if (scene.objects[i].blink && M.groups[curGroup].ids.length > 1) hiddenObj.add(i);
+}
+function setMode(m) {
+  if (m === 'object' && mode !== 'object') hideBlink();
+  commitFloating();
+  sel = null; drag = null;
+  if (m !== mode) stopPlay();
+  mode = m;
+  if (mode === 'cell' && M && M.seqOfCell[curCell]) pose = Math.max(0, M.seqOfCell[curCell].seq.indexOf(curCell));
+  if (mode === 'object' && M && M.groups[curGroup]) pose = Math.min(pose, M.groups[curGroup].poses - 1);
+  fit();
+}
+function openCell(b) {
+  curCell = b;
+  setMode('cell');
+}
+function cellAt(e) {
+  const r = cv.getBoundingClientRect(), S = surface();
+  const sx = S ? S.sx : 1, sy = S ? S.sy : 1;
+  const fx = (e.clientX - r.left - view.pad) / (view.z * sx), fy = (e.clientY - r.top - view.pad) / (view.z * sy);
+  return { x: Math.floor(fx), y: Math.floor(fy) };
+}
+function fieldAt(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left - view.pad) / view.z), y = Math.floor((e.clientY - r.top - view.pad) / view.z);
+  return x >= 0 && y >= 0 && x < 320 && y < 200 && fieldCache ? fieldCache[y * 320 + x] : -1;
+}
+function pick(S, p, right) {
+  const v = getU(S, p.x, p.y);
+  if (v < 0) return;
+  if (right) sec = v; else prim = v;
+  updateColors();
+}
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.button !== 2) return;
+  if (mode === 'field') {
+    const id = fieldAt(e);
+    fieldSel = id >= 0 ? groupForObj(id) : -1;
+    if (fieldSel >= 0) { curGroup = fieldSel; msg(`Oggetto ${id}: ${M.groups[fieldSel].label} (doppio clic per aprirlo)`); }
+    render();
+    return;
+  }
+  const S = surface();
+  if (!S) return;
+  const p = cellAt(e), right = e.button === 2, c = right ? sec : prim, m = S.map(p.x, p.y);
+  if (m && mode === 'object') curCell = m.b;
+  if (tool === 'picker' || e.altKey) { pick(S, p, right); return; }
+  if (tool === 'select') {
+    cv.setPointerCapture(e.pointerId);
+    if (floating && inRect(floating, p)) drag = { mode: 'move', start: p, ox: floating.x, oy: floating.y };
+    else if (sel && inRect(sel, p)) { lift(e.ctrlKey || e.metaKey); drag = { mode: 'move', start: p, ox: floating.x, oy: floating.y }; }
+    else { commitFloating(); sel = rectOf(p, p); drag = { mode: 'sel', start: p }; }
+    render();
+    return;
+  }
+  commitFloating();
+  if (m && m.b >= doc.used) return msg(`La cella ${m.b} è fuori dal tema: lo strumento non la legge`, true);
+  cv.setPointerCapture(e.pointerId);
+  pushUndo();
+  const base = doc.cells.map(x => x.slice());
+  drag = { start: p, last: p, c: tool === 'eraser' ? T : c, base, dirty: doc.dirty };
+  if (tool === 'fill') { fillAt(S, p.x, p.y, c); drag = null; }
+  else setU(S, p.x, p.y, drag.c);
+  changed();
+});
+cv.addEventListener('dblclick', e => {
+  if (mode !== 'field') return;
+  const id = fieldAt(e);
+  if (id < 0) return;
+  curGroup = Math.max(0, groupForObj(id)); mode = 'field'; setMode('object');
+});
+cv.addEventListener('pointermove', e => {
+  if (mode === 'field') {
+    const id = fieldAt(e);
+    $('#stPos').textContent = id >= 0 ? `oggetto ${id}, fascia ${scene.objects[id].band}, cella ${scene.objects[id].img}` : '';
+    return;
+  }
+  const S = surface();
+  if (!S) return;
+  const p = cellAt(e), m = S.map(p.x, p.y);
+  hover = p;
+  $('#stPos').textContent = m ? `cella ${m.b}, x ${m.x}, y ${m.y}: ${VAL_NAME[getPx(m.b, m.x, m.y)]}` +
+    (M.link[m.b] && CONTACT_ROWS.includes(m.y) ? ' · riga di contatto' : '') + (m.m ? ` · oggetto ${m.m.o.id}` : '') : '';
+  if (drag && drag.mode) {
+    if (drag.mode === 'sel') sel = rectOf(drag.start, p);
+    else if (floating) { floating.x = drag.ox + p.x - drag.start.x; floating.y = drag.oy + p.y - drag.start.y; }
+    render();
+  } else if (drag) {
+    if (tool === 'pencil' || tool === 'eraser') line(drag.last.x, drag.last.y, p.x, p.y, (x, y) => setU(S, x, y, drag.c));
+    else if (tool === 'line' || tool === 'rect') {
+      drag.base.forEach((c, i) => doc.cells[i].set(c));
+      let { x, y } = p;
+      if (e.shiftKey) {
+        const dx = x - drag.start.x, dy = y - drag.start.y, mm = Math.max(Math.abs(dx), Math.abs(dy));
+        if (tool === 'rect') { x = drag.start.x + Math.sign(dx) * mm; y = drag.start.y + Math.sign(dy) * mm; }
+        else if (Math.abs(dx) > 2 * Math.abs(dy)) y = drag.start.y;
+        else if (Math.abs(dy) > 2 * Math.abs(dx)) x = drag.start.x;
+        else { x = drag.start.x + Math.sign(dx) * mm; y = drag.start.y + Math.sign(dy) * mm; }
+      }
+      if (tool === 'line') line(drag.start.x, drag.start.y, x, y, (a, b) => setU(S, a, b, drag.c));
+      else rect(S, drag.start.x, drag.start.y, x, y, drag.c, $('#optFill').checked);
+    }
+    drag.last = p;
+    changed();
+  } else render();
+});
+const endDrag = () => {
+  if (!drag) return;
+  if (drag.mode) {
+    if (drag.mode === 'sel' && sel && sel.w === 1 && sel.h === 1) sel = null;
+    drag = null; render(); return;
+  }
+  if (doc.cells.every((c, i) => c.every((v, j) => v === drag.base[i][j]))) { undoStack.pop(); doc.dirty = drag.dirty; updateTitle(); }
+  drag = null;
+};
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('pointerleave', () => { hover = null; $('#stPos').textContent = ''; render(); });
+$('#stage').addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+
+function zoom(dir) {
+  let i = ZOOMS.findIndex(z => z >= view.z);
+  if (i < 0) i = ZOOMS.length - 1;
+  view.z = ZOOMS[clamp(i + dir, 0, ZOOMS.length - 1)];
+  render();
+}
+function fit() {
+  const st = $('#stage'), aw = st.clientWidth - 2 * view.pad - 30, ah = st.clientHeight - 2 * view.pad - 10;
+  let w = 320, h = 200;
+  const S = surface();
+  if (S && mode !== 'field') { w = S.w * S.sx; h = S.h * S.sy; }
+  const z = Math.floor(Math.min(aw / w, ah / h));
+  view.z = ZOOMS.filter(v => v <= Math.max(1, z)).pop() || 1;
+  render();
+}
+
+// ---------------------------------------------------------------- colore proprio
+
+function openColor() {
+  if (!doc) return;
+  const b = curCell, grid = $('#colorGrid'), centre = scene ? scene.color : -1, gc = gameColsOfCell(b);
+  $('#colorCell').textContent = `${b}`;
+  $('#colorText').textContent = 'Il colore %10 della cella. Lo sfondo deve restare scuro, e il colore della mezzeria del tema ' +
+    (scene ? `(${C64_NAMES[centre]}) ` : '') + 'va evitato. Nero, bianco e grigio chiaro non si possono: sono gli altri tre colori dello sprite. ' +
+    (gc.length ? `Nel gioco questa cella si vede ${gc.map(c => C64_NAMES[c]).join(' o ')}: il colore viene da "hwcol" della scena (tools/gen_c64_backdrops.py).` : '');
+  grid.textContent = '';
+  for (let c = 0; c < 16; c++) {
+    const bt = document.createElement('button'), sw = document.createElement('span');
+    sw.className = 'sw'; sw.style.background = css64(c);
+    bt.append(sw, document.createTextNode(`${c} ${C64_NAMES[c]}`));
+    const no = [BLACK, WHITE, LGREY].includes(c);
+    const w = no ? 'non si può' : c === centre ? 'colore della mezzeria' : luma(c) > 125 ? 'chiaro' : luma(c) > 100 ? 'medio' : '';
+    if (w) bt.append(Object.assign(document.createElement('span'), { className: 'w', textContent: w }));
+    if (gc.includes(c)) bt.append(Object.assign(document.createElement('span'), { className: 'small', textContent: 'quello del gioco' }));
+    bt.disabled = no;
+    bt.classList.toggle('curc', c === doc.cols[b]);
+    bt.type = 'button';
+    bt.onclick = () => { $('#dlgColor').close(); applyColor(b, c); };
+    grid.appendChild(bt);
+  }
+  $('#dlgColor').showModal();
+}
+async function applyColor(b, c) {
+  if (b >= doc.used) return msg(`La cella ${b} è fuori dal tema`, true);
+  const hw = M ? [...M.hw[b]] : [];
+  const same = [];
+  for (let k = 0; k < doc.used; k++)
+    if (k !== b && M && M.users[k].length && [...M.hw[k]].some(s => M.hw[b].has(s)) && doc.cols[k] !== c) same.push(k);
+  let targets = [b];
+  if (same.length) {
+    const r = await ask(`Il colore proprio è dello sprite hardware (${hw.join(', ')}): in gioco tutte le celle che vanno su quegli sprite hanno lo stesso colore. ` +
+      `Cambio anche le celle ${same.join(', ')}?\n\nNel gioco il colore viene da "hwcol" della scena: perché cambi davvero va cambiato anche in tools/gen_c64_backdrops.py.`,
+      { ok: `Tutte (${same.length + 1})`, alt: 'Solo questa' });
+    if (!r) return;
+    if (r === 'ok') targets = [b, ...same];
+  }
+  pushUndo();
+  targets.forEach(k => { doc.cols[k] = c; });
+  changed();
+  const gc = gameColsOfCell(b);
+  msg(`Colore ${C64_NAMES[c]} nelle celle ${targets.join(', ')}` + (gc.length && !gc.includes(c) ? ` (in gioco resta ${gc.map(x => C64_NAMES[x]).join('/')} finché non cambia hwcol)` : ''),
+      c === (scene && scene.color) || luma(c) > 125);
+}
+
+// ---------------------------------------------------------------- file
+
+function msg(text, warn) {
+  const el = $('#stMsg');
+  el.textContent = text;
+  el.title = text;
+  el.classList.toggle('err', !!warn);
+}
+function updateTitle() {
+  if (!doc) return;
+  $('#docname').textContent = doc.path + (doc.dirty ? ' •' : '');
+  document.title = (doc.dirty ? '• ' : '') + doc.name + ' — Editor sfondi C64';
+}
+function ask(text, { ok = 'OK', alt = null } = {}) {
+  return new Promise(res => {
+    const d = $('#dlgAsk');
+    $('#askText').textContent = text;
+    $('#askOk').textContent = ok;
+    $('#askAlt').hidden = !alt;
+    if (alt) $('#askAlt').textContent = alt;
+    d.returnValue = '';
+    d.onclose = () => res(d.returnValue === 'ok' ? 'ok' : d.returnValue === 'alt' ? 'alt' : null);
+    d.showModal();
+    $('#askOk').focus();
+  });
+}
+const confirmDiscard = async () => !doc || !doc.dirty || !!(await ask('Ci sono modifiche non salvate. Continuare e perderle?', { ok: 'Continua' }));
+
+async function fetchBytes(path) {
+  const r = await fetch('/api/file?path=' + encodeURIComponent(path) + '&t=' + Date.now());
+  if (!r.ok) throw new Error((await r.json()).error);
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function api(path) {
+  const r = await fetch(path);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function serverInit() {
+  if (!location.protocol.startsWith('http')) return;
+  try {
+    const r = await fetch('/api/ping');
+    if (!r.ok) return;
+    server = await r.json();
+    themes = (await api('/api/backdrop/themes')).themes;
+    const s = $('#theme');
+    s.textContent = '';
+    themes.forEach(t => s.add(new Option(`${t.name} — ${t.note}`, t.name)));
+  } catch (e) { server = null; msg(`Server senza l'editor degli sfondi: ${e.message}`, true); }
+}
+// il tema dal server: scena, dati dello strumento, foglio
+async function openTheme(name) {
+  try {
+    const inf = await api('/api/backdrop/info?theme=' + encodeURIComponent(name));
+    if (inf.pepto.some((c, i) => c !== PEPTO[i])) msg('La palette dello strumento è diversa da quella della pagina: uso quella dello strumento', true);
+    PEPTO = inf.pepto; GAP_RGB = inf.gap_rgb;
+    info = inf; scene = inf.scene;
+    CONTACT_ROWS = inf.contact_rows; contactSrc = 'CONTACT_ROWS dello strumento';
+    if (!inf.sheet_exists) throw new Error(`${inf.sheet} non c'è: va generato con lo strumento`);
+    const used = scene ? scene.images : inf.used;
+    const d = await docFrom(await fetchBytes(inf.sheet), { theme: name, name: name + '.png', path: inf.sheet, used });
+    setDoc(d);
+    $('#theme').value = name;
+    const notes = [];
+    if (inf.scene3) notes.push(`Copia di prova della scena (test/c64-sfondi/scene3): non arriva nel gioco. Scena a 3 celle per fascia (formato 2), pixel fini, al più 3 celle per fascia sugli sprite 5, 6, 7.`);
+    else if (scene) notes.push(`Scena a 3 celle per fascia (formato 2), quella del gioco: pixel fini, al più 3 celle per fascia sugli sprite 5, 6, 7; su NTSC le fasce elencate in "tv" del json.`);
+    if (d.rgbFile) notes.push('Il PNG non era a palette: si salva a palette.');
+    $('#themeNote').textContent = notes.join(' ');
+    history.replaceState(null, '', '?theme=' + name);
+    msg(`Aperto ${inf.sheet}` + (inf.edited ? ' (ritoccato a mano)' : '') + (d.bad.some(x => x) ? ' — ci sono celle non valide' : ''), d.bad.some(x => x));
+  } catch (e) { await showError(`Non riesco ad aprire il tema ${name}: ${e.message}`); }
+}
+function setDoc(d) {
+  doc = d;
+  analyze();
+  fillCols(doc);
+  if (!server || !info) { CONTACT_ROWS = contactFromSheet(); contactSrc = 'lette dal foglio: senza server le ultime righe uguali nelle celle collegate'; }
+  undoStack = []; redoStack = []; sel = null; floating = null; drag = null; hiddenObj.clear();
+  curCell = 0; curGroup = 0; pose = 0; fieldSel = -1; lastFp = null;
+  $('#group').textContent = '';
+  stopPlay();
+  updateTitle(); fit();
+}
+// senza server: foglio e scena (sc, o null) da file; handle per salvare nello stesso file
+async function openLocal(file, handle, sc, path) {
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const name = file.name.replace(/\.png$/i, '');
+    if (sc && (!sc.objects || !sc.bands)) throw new Error('il json non è la scena di uno sfondo');
+    if (sc && sc.theme && sc.theme !== name) throw new Error(`la scena è di ${sc.theme}, il foglio di ${name}`);
+    info = null;
+    scene = sc || null;
+    const d = await docFrom(buf, { theme: name, name: file.name, path: path || file.name, used: scene ? scene.images : NBLK });
+    fileHandle = handle || null;
+    setDoc(d);
+    $('#themeNote').textContent = (scene ? '' : `Manca la scena (c64/gen/backdrops/${name}.json): niente oggetti, campo né controlli dei contatti. `) +
+      'Senza server: niente rigenerazione e niente ripristino dal disegno dello strumento.';
+    msg(`Aperto ${path || file.name}` + (scene ? '' : ' senza la scena') + (d.bad.some(x => x) ? ' — ci sono celle non valide' : ''), !scene || d.bad.some(x => x));
+  } catch (e) { await showError(`Non riesco ad aprire ${file.name}: ${e.message}`); }
+}
+// un errore si vede: nella barra di stato e in un dialogo
+async function showError(text) {
+  msg(text, true);
+  await ask(text, { ok: 'Chiudi' });
+}
+// senza server (Edge, Chrome): la cartella del repository, scelta una volta; da lì foglio e scena
+// del tema si leggono insieme e il foglio si salva al suo posto (il permesso di scrivere si chiede
+// al primo salvataggio: alla scelta il browser chiede solo di vedere i file). Va anche la cartella
+// sopra il repository; da assets, assets/backdrops o dalla cartella dei fogli si aprono solo i
+// fogli (l'API non risale l'albero, le scene stanno in c64/gen/backdrops)
+let repo = null;             // { name, root: è il repository, sheets: cartella dei fogli, scenes: delle scene o null }
+const SHEET_DIR = ['assets', 'backdrops', 'c64'], SCENE_DIR = ['c64', 'gen', 'backdrops'];
+const REPO_HINT = 'la cartella del repository, quella che contiene assets, c64 e tools (per esempio C:\\DEV\\PongWS)';
+async function subdir(root, parts) {
+  let d = root;
+  for (const p of parts) d = await d.getDirectoryHandle(p);
+  return d;
+}
+async function trySub(root, parts) {
+  try { return await subdir(root, parts); } catch { return null; }
+}
+// la cartella dei fogli ha sempre quello di ARCADE (il tema di riserva del motore)
+async function isSheetDir(d) {
+  try { await d.getFileHandle('arcade.png'); return true; } catch { return false; }
+}
+async function locate(d) {
+  const asRoot = async r => {
+    const sh = await trySub(r, SHEET_DIR);
+    return sh && (await isSheetDir(sh)) ? { name: r.name, root: true, sheets: sh, scenes: await trySub(r, SCENE_DIR) } : null;
+  };
+  let f = await asRoot(d);
+  if (f) return f;
+  for await (const [, h] of d.entries())
+    if (h.kind === 'directory' && (f = await asRoot(h))) return f;
+  for (const parts of [SHEET_DIR.slice(1), SHEET_DIR.slice(2), []]) {
+    const sh = await trySub(d, parts);
+    if (sh && (await isSheetDir(sh))) return { name: d.name, root: false, sheets: sh, scenes: null };
+  }
+  return null;
+}
+// true se c'è una cartella da usare; false se si è rinunciato
+async function pickRepo() {
+  for (;;) {
+    let d;
+    try { d = await showDirectoryPicker({ id: 'paddws-repo', mode: 'read' }); } catch (e) {
+      if (e.name === 'AbortError') { msg('Nessuna cartella scelta'); return false; }
+      throw e;
+    }
+    const f = await locate(d);
+    if (f && f.root) { repo = f; return true; }
+    const r = f
+      ? await ask(`Hai scelto «${d.name}»: lì ci sono i fogli, ma non le scene (c64/gen/backdrops), quindi niente oggetti, campo né controlli dei contatti.\n\nPer avere tutto scegli ${REPO_HINT}.`,
+                  { ok: 'Scegli di nuovo…', alt: 'Usa solo i fogli' })
+      : await ask(`Hai scelto «${d.name}», che non è la cartella del repository e non contiene i fogli degli sfondi (assets/backdrops/c64).\n\nScegli ${REPO_HINT}.`,
+                  { ok: 'Scegli di nuovo…' });
+    if (r === 'alt') { repo = f; return true; }
+    if (r !== 'ok') return false;
+  }
+}
+const repoPath = name => (repo.root ? SHEET_DIR.join('/') : repo.name) + `/${name}.png`;
+async function repoThemes() {
+  const out = [];
+  for await (const [n, h] of repo.sheets.entries())
+    if (h.kind === 'file' && /\.png$/i.test(n)) out.push(n.replace(/\.png$/i, ''));
+  return out.sort().map(name => ({ name, sheet: repoPath(name) }));
+}
+async function openRepoTheme(name) {
+  try {
+    const h = await repo.sheets.getFileHandle(name + '.png');
+    let sc = null;
+    if (repo.scenes) {
+      try { sc = JSON.parse(await (await (await repo.scenes.getFileHandle(name + '.json')).getFile()).text()); } catch { sc = null; }
+    }
+    await openLocal(await h.getFile(), h, sc, repoPath(name));
+  } catch (e) { await showError(`Non riesco ad aprire il tema ${name}: ${e.message}`); }
+}
+// l'elenco dei temi con il percorso del foglio: il nome scelto, 'other' o null
+function chooseTheme(list, text, other) {
+  return new Promise(res => {
+    const d = $('#dlgOpen'), box = $('#openList');
+    $('#openText').textContent = text;
+    $('#openOther').hidden = !other;
+    box.textContent = '';
+    for (const t of list) {
+      const b = document.createElement('button');
+      b.value = 'theme:' + t.name;
+      b.classList.toggle('on', !!doc && doc.theme === t.name);
+      const n = document.createElement('b'), p = document.createElement('span');
+      n.textContent = t.name; p.className = 'p'; p.textContent = t.sheet;
+      b.append(n, p);
+      box.append(b);
+    }
+    d.returnValue = '';
+    d.onclose = () => { const v = d.returnValue; res(v.startsWith('theme:') ? v.slice(6) : v === 'other' ? 'other' : null); };
+    d.showModal();
+    (box.querySelector('.on') || box.querySelector('button') || $('#openOther')).focus();
+  });
+}
+async function pickOpen() {
+  try {
+    if (server && themes.length) {
+      const name = await chooseTheme(themes, 'Si aprono insieme il foglio e la scena del tema (c64/gen/backdrops/<tema>.json, uscita dello strumento).');
+      if (name && await confirmDiscard()) await openTheme(name);
+      return;
+    }
+    if (!window.showDirectoryPicker) {
+      // (browser senza accesso alle cartelle: il PNG e il suo json scelti insieme)
+      if (await confirmDiscard()) $('#fileInput').click();
+      return;
+    }
+    if (!repo) {
+      if (!(await ask(`Senza server l'editor apre i temi da una cartella del disco: scegli ${REPO_HINT}.\n\n` +
+                      'Da lì prende insieme il foglio (assets/backdrops/c64/<tema>.png) e la scena (c64/gen/backdrops/<tema>.json) ' +
+                      'e salva il foglio al suo posto. Si sceglie una volta; il browser chiede di poter vedere i file, ' +
+                      'e al primo salvataggio di poterli modificare.', { ok: 'Scegli la cartella…' }))) return;
+      if (!(await pickRepo())) return;
+    }
+    for (;;) {
+      const name = await chooseTheme(await repoThemes(), repo.root
+        ? `Cartella del repository: ${repo.name}. Si aprono insieme il foglio e la scena del tema.`
+        : `Cartella ${repo.name}: solo i fogli, senza le scene. Per avere anche le scene scegli ${REPO_HINT}.`, true);
+      if (name === 'other') { if (!(await pickRepo())) return; continue; }
+      if (name && await confirmDiscard()) await openRepoTheme(name);
+      return;
+    }
+  } catch (e) { await showError(`Non riesco ad aprire: ${e.message}`); }
+}
+function saveErrors() {
+  const { err } = checks();
+  return err;
+}
+async function save(copy) {
+  commitFloating();
+  const err = saveErrors();
+  if (err.length) {
+    await ask('Il foglio non si salva: lo strumento lo rifiuterebbe.\n\n' + err.slice(0, 12).join('\n') + (err.length > 12 ? `\n… e altri ${err.length - 12}` : ''), { ok: 'Chiudi' });
+    msg(`Non salvato: ${err[0]}`, true);
+    return false;
+  }
+  const blob = await encodeSheet();
+  if (!copy && server && info && themes.some(t => t.name === doc.theme)) {
+    try {
+      const r = await fetch('/api/backdrop/sheet?theme=' + encodeURIComponent(doc.theme),
+                            { method: 'PUT', headers: { 'X-C64Edit': '1', 'Content-Type': 'image/png' }, body: blob });
+      const j = await r.json();
+      if (!r.ok) throw new Error((j.errors || [j.error]).join('; '));
+      doc.dirty = false; updateTitle(); render();
+      msg(`Salvato ${j.path}: ` + (j.edited ? 'ritoccato a mano, lo strumento lo tiene' : 'uguale al disegno dello strumento'));
+      return true;
+    } catch (e) { msg(`Salvataggio non riuscito: ${e.message}`, true); return false; }
+  }
+  try {
+    if (!copy && fileHandle && fileHandle.createWritable) {
+      // (aperto da una cartella in sola lettura: il permesso di scrivere si chiede qui)
+      if (fileHandle.requestPermission && (await fileHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') {
+        await showError(`Non salvato: il browser non dà il permesso di modificare ${fileHandle.name}`);
+        return false;
+      }
+      const w = await fileHandle.createWritable(); await w.write(blob); await w.close();
+      doc.dirty = false; updateTitle(); msg(`Salvato ${fileHandle.name}`); return true;
+    }
+    if (window.showSaveFilePicker) {
+      const h = await showSaveFilePicker({ suggestedName: doc.name, types: [{ description: 'Foglio PNG', accept: { 'image/png': ['.png'] } }] });
+      const w = await h.createWritable(); await w.write(blob); await w.close();
+      if (!copy) { fileHandle = h; doc.dirty = false; updateTitle(); }
+      msg(`Salvato ${h.name}`); return true;
+    }
+  } catch (e) { if (e.name === 'AbortError') return false; msg(e.message, true); }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = doc.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  if (!copy) { doc.dirty = false; updateTitle(); }
+  msg(`Scaricato ${a.download}: va messo in assets/backdrops/c64/`);
+  return true;
+}
+// il disegno dello strumento (serve il server)
+async function toolSheet() {
+  if (!server || !info) throw new Error('serve il server di tools/c64_editor.py');
+  const r = await fetch('/api/backdrop/tool?theme=' + encodeURIComponent(doc.theme));
+  if (!r.ok) throw new Error((await r.json()).error);
+  const d = await docFrom(new Uint8Array(await r.arrayBuffer()), { used: doc.used });
+  fillCols(d);
+  return d;
+}
+async function restoreCell() {
+  const b = curCell;
+  if (b >= doc.used) return msg(`La cella ${b} è fuori dal tema`, true);
+  const linked = M.link[b] && $('#optLink').checked ? M.link[b].filter(x => x !== b) : [];
+  if (!(await ask(`Rimetto nella cella ${b} il disegno dello strumento? Si perde il ritocco di questa cella (si può annullare).` +
+    (linked.length ? `\nLe righe di contatto ${CONTACT_ROWS.join(', ')} vanno anche nelle celle ${linked.join(', ')}.` : ''), { ok: 'Ripristina' }))) return;
+  try {
+    const t = await toolSheet();
+    pushUndo();
+    doc.cells[b] = t.cells[b].slice(); doc.cols[b] = t.cols[b]; doc.bad[b] = null;
+    for (const c of linked) for (const y of CONTACT_ROWS) for (let x = 0; x < CW; x++) doc.cells[c][y * CW + x] = doc.cells[b][y * CW + x];
+    changed();
+    msg(`Cella ${b} come la disegna lo strumento`);
+  } catch (e) { msg(`Ripristino non riuscito: ${e.message}`, true); }
+}
+async function restoreAll() {
+  if (!(await ask('Rimetto in tutto il foglio il disegno dello strumento (come --redraw)? Si perdono tutti i ritocchi (si può annullare finché non si salva).', { ok: 'Ripristina tutto' }))) return;
+  try {
+    const t = await toolSheet();
+    pushUndo();
+    Object.assign(doc, { cells: t.cells, cols: t.cols, bad: t.bad, base: t.base, fp: t.fp });
+    changed();
+    msg('Tutto il foglio come lo disegna lo strumento: salvato, non conta più come ritoccato');
+  } catch (e) { msg(`Ripristino non riuscito: ${e.message}`, true); }
+}
+function fixBad() {
+  const bad = doc.bad.map((x, b) => x ? b : -1).filter(b => b >= 0);
+  if (!bad.length) return msg('Nessuna cella non valida');
+  pushUndo();
+  doc.bad = doc.bad.map(() => null);
+  changed();
+  msg(`Celle ${bad.join(', ')} corrette: di ogni coppia di colonne il pixel di sinistra, il colore proprio più usato`);
+}
+async function regen() {
+  if (!server || !info) return msg('Rigenera e controlla serve il server di tools/c64_editor.py (--backdrop)', true);
+  if (regenBusy) return msg('Lo strumento sta già girando');
+  if (doc.dirty) {
+    if (!(await ask('Prima di rigenerare salvo il foglio?', { ok: 'Salva e rigenera' }))) return;
+    if (!(await save(false))) return;
+  }
+  regenBusy = true;
+  const t0 = Date.now();
+  $('#btnRegen').disabled = true;
+  $('#regenState').textContent = 'in corso… (il controllo simula 60 secondi di gioco)';
+  $('#regenOut').hidden = true;
+  msg(`Rigenero e controllo ${doc.theme}…`);
+  try {
+    const r = await fetch('/api/backdrop/regen?theme=' + encodeURIComponent(doc.theme), { method: 'POST', headers: { 'X-C64Edit': '1' } });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    const s = ((Date.now() - t0) / 1000).toFixed(0);
+    $('#regenState').innerHTML = j.ok ? `<span class="good">riuscito</span> in ${s} s` : `<span class="bad">non riuscito</span> (uscita ${j.rc}) in ${s} s`;
+    $('#regenOut').textContent = `$ ${j.cmd}\n${j.output}`;
+    $('#regenOut').hidden = false;
+    if (j.gif) {
+      const blob = new Blob([await fetchBytes(j.gif)], { type: 'image/gif' });
+      const img = $('#regenGif');
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(blob);
+      img.hidden = false;
+      img.dataset.path = j.gif;
+    }
+    msg(j.ok ? `${doc.theme}: rigenerato, controllo superato` + (j.edited ? ' (foglio ritoccato a mano)' : '') : `${doc.theme}: il controllo ha trovato errori, vedi i messaggi`, !j.ok);
+  } catch (e) {
+    $('#regenState').textContent = 'non riuscito';
+    msg(`Rigenera e controlla: ${e.message}`, true);
+  } finally {
+    regenBusy = false;
+    $('#btnRegen').disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- comandi e tasti
+
+const CMDS = {
+  open: pickOpen,
+  save: () => save(false), saveAs: () => save(true), regen,
+  undo, redo,
+  cut: cutSel, copy: copySel, paste: pasteClip, del: deleteSel, selectAll, deselect,
+  swap: () => { [prim, sec] = [sec, prim]; updateColors(); },
+  clear: () => { const S = surface(); if (!S) return; pushUndo(); rect(S, 0, 0, S.w - 1, S.h - 1, T, true); changed(); },
+  flipV: () => flip(false), flipH: () => flip(true),
+  shiftU: () => shift(0, -1), shiftD: () => shift(0, 1), shiftL: () => shift(-1, 0), shiftR: () => shift(1, 0),
+  color: openColor, fixBad, restoreCell, restoreAll,
+  vSheet: () => setMode('sheet'), vCell: () => setMode('cell'), vObject: () => setMode('object'), vField: () => setMode('field'),
+  prev: () => step(-1), next: () => step(1),
+  posePrev: () => setPose(pose - 1), poseNext: () => setPose(pose + 1), play: togglePlay,
+  zoomIn: () => zoom(1), zoomOut: () => zoom(-1), fit,
+  toggleGrid: () => { $('#showGrid').checked = !$('#showGrid').checked; render(); },
+  help: () => $('#dlgHelp').showModal(),
+};
+function step(d) {
+  commitFloating(); stopPlay();
+  if (mode === 'object' && M.groups.length) { curGroup = (curGroup + d + M.groups.length) % M.groups.length; pose = 0; fit(); }
+  else { curCell = (curCell + d + NBLK) % NBLK; if (mode !== 'sheet') setMode('cell'); else render(); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cmd]');
+  document.querySelectorAll('.menu.open').forEach(m => { if (!m.contains(e.target) || b) m.classList.remove('open'); });
+  if (b) { if (doc || ['open', 'help'].includes(b.dataset.cmd)) CMDS[b.dataset.cmd](); return; }
+  const v = e.target.closest('[data-view]');
+  if (v && doc) { setMode(v.dataset.view); return; }
+  const mb = e.target.closest('.mbtn');
+  if (mb) mb.parentElement.classList.toggle('open');
+});
+function setTool(t) {
+  if (t !== 'select') commitFloating();
+  tool = t;
+  document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  $('#hint').textContent = TOOL_HINT[t];
+}
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.target.matches('input[type=number], input:not([type]), select')) return;
+  if (!doc) return;
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+  const arrows = { ArrowUp: 'shiftU', ArrowDown: 'shiftD', ArrowLeft: 'shiftL', ArrowRight: 'shiftR' };
+  let cmd = null;
+  if (ctrl) {
+    cmd = { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', s: e.shiftKey ? 'saveAs' : 'save', o: 'open', 0: 'fit',
+            x: 'cut', c: 'copy', v: 'paste', a: 'selectAll', d: 'deselect' }[k.toLowerCase()] || arrows[k];
+  } else if (e.shiftKey && /^Digit[1-4]$/.test(e.code)) cmd = ['vSheet', 'vCell', 'vObject', 'vField'][+e.code[5] - 1];
+  else if ((sel || floating) && arrows[k]) {
+    const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
+    e.preventDefault(); nudgeSel(d[0], d[1]); return;
+  } else if (k === 'Delete' || k === 'Backspace') cmd = 'del';
+  else if (k === 'Escape' || k === 'Enter') cmd = 'deselect';
+  else if (e.shiftKey && k.toLowerCase() === 'v') cmd = 'flipV';
+  else if (e.shiftKey && k.toLowerCase() === 'h') cmd = 'flipH';
+  else if (k === 'F1') cmd = 'help';
+  else if (k === 'F9') cmd = 'regen';
+  else if (k === 'PageUp') cmd = 'prev';
+  else if (k === 'PageDown') cmd = 'next';
+  else if (k === ',') cmd = 'posePrev';
+  else if (k === '.') cmd = 'poseNext';
+  else if (k === ' ') cmd = 'play';
+  else if (k === '+' || k === '=') cmd = 'zoomIn';
+  else if (k === '-') cmd = 'zoomOut';
+  else if (!e.altKey) {
+    const t = { b: 'pencil', e: 'eraser', l: 'line', r: 'rect', f: 'fill', a: 'select', i: 'picker' }[k.toLowerCase()];
+    if (t) { setTool(t); e.preventDefault(); return; }
+    if (k.toLowerCase() === 'x') cmd = 'swap';
+    else if (k.toLowerCase() === 'g') cmd = 'toggleGrid';
+    else if (k.toLowerCase() === 'k') cmd = 'color';
+    else if (/^[0-3]$/.test(k)) { prim = +k; updateColors(); return; }
+  }
+  if (cmd) { e.preventDefault(); CMDS[cmd](); }
+});
+
+// ---------------------------------------------------------------- avvio
+
+for (const id of ['#showGrid', '#showBox', '#showContact', '#bgSel', '#optOnion', '#optChars', '#optBlink', '#optSheetCol'])
+  $(id).addEventListener('input', render);
+$('#poseRange').addEventListener('input', e => setPose(+e.target.value));
+$('#speed').addEventListener('input', () => { if (playTimer) { togglePlay(); togglePlay(); } });
+$('#group').addEventListener('input', e => { e.target.blur(); commitFloating(); stopPlay(); curGroup = +e.target.value; fieldSel = curGroup; pose = 0; hideBlink(); if (mode === 'object') fit(); else render(); });
+$('#theme').addEventListener('input', async e => {
+  const want = e.target.value;
+  e.target.blur();
+  if (!(await confirmDiscard())) { e.target.value = doc.theme; return; }
+  await openTheme(want);
+});
+$('#fileInput').onchange = async e => {
+  const fs = [...e.target.files];
+  e.target.value = '';
+  const png = fs.find(f => /\.png$/i.test(f.name)), js = fs.find(f => /\.json$/i.test(f.name));
+  if (!png) { if (fs.length) msg('Serve il foglio PNG, scelto insieme al suo json', true); return; }
+  let sc = null;
+  if (js) { try { sc = JSON.parse(await js.text()); } catch (err) { msg(`Non riesco a leggere ${js.name}: ${err.message}`, true); return; } }
+  await openLocal(png, null, sc);
+};
+$('#regenGif').onclick = () => { $('#gifBig').src = $('#regenGif').src; $('#gifTitle').textContent = $('#regenGif').dataset.path || 'Anteprima'; $('#dlgGif').showModal(); };
+window.addEventListener('beforeunload', e => { if (doc && doc.dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', render);
+
+(async () => {
+  setTool('pencil');
+  await serverInit();
+  $('#rowTheme').hidden = !server;
+  document.querySelectorAll('.openLabel').forEach(el => { el.textContent = server ? 'Apri un tema…' : 'Apri un foglio (PNG)…'; });
+  $('#regenHelp').textContent = server ? 'Salva il foglio (se serve), poi lancia tools/gen_c64_backdrops.py <tema> --preview --check: dati del motore, anteprime e la verifica di 60 secondi.'
+    : 'Serve il server: .venv\\Scripts\\python tools\\c64_editor.py --backdrop';
+  $('#btnRegen').disabled = !server;
+  const q = new URLSearchParams(location.search);
+  if (server && themes.length) {
+    const want = q.get('theme');
+    await openTheme(themes.some(t => t.name === want) ? want : themes[0].name);
+    const v = q.get('view');
+    if (['sheet', 'cell', 'object', 'field'].includes(v)) setMode(v);
+  } else {
+    // senza server: un foglio vuoto finché non se ne apre uno
+    const base = new Uint8Array(SW * SH).fill(GAP);
+    for (let b = 0; b < NBLK; b++) for (let y = 0; y < CH; y++) base.fill(BLACK, (cellY0(b) + y) * SW + cellX0(b), (cellY0(b) + y) * SW + cellX0(b) + 24);
+    setDoc({ theme: '', name: 'nuovo.png', path: 'nessun foglio aperto (File, Apri)', base,
+             cells: Array.from({ length: NBLK }, () => new Uint8Array(CW * CH)), cols: Array(NBLK).fill(GREY),
+             bad: Array(NBLK).fill(null), fp: null, used: NBLK, dirty: false });
+    $('#themeNote').textContent = window.showDirectoryPicker
+      ? 'Senza server: File, Apri un foglio (Ctrl+O). La prima volta si sceglie la cartella del repository; poi foglio e scena del tema si aprono insieme.'
+      : 'Senza server, in questo browser: File, Apri un foglio, scegliendo insieme il PNG (assets/backdrops/c64/<tema>.png) e il suo json (c64/gen/backdrops/<tema>.json).';
+    msg('Senza server: si apre e si salva con il browser, senza rigenerare');
+  }
+})();
+</script>
+</body>
+</html>

@@ -16,11 +16,11 @@
 ; li prende nel vblank, apply_shadows), shb_* quelli della metà in basso, che l'interrupt della
 ; mezzeria (riga SPLIT_LINE) scrive nel VIC con i valori fissati in apply_shadows (negli operandi
 ; del codice dell'interrupt stesso). Uno sprite della metà in alto deve finire prima della riga
-; 100 dello schermo, uno di quella in basso cominciare dopo: racchette, icone e bande ci stanno
-; sempre; le capsule hanno 6 e 7, che non cambiano, e lo sprite 1 di una metà se è libero e la
-; capsula ci sta tutta.
+; 100 dello schermo, uno di quella in basso cominciare dopo: racchette e bande ci stanno sempre;
+; le capsule hanno 6 e 7, che non cambiano, e lo sprite 1 di una metà se è libero e la capsula ci
+; sta tutta.
 
-SPN_ICON_R = 1                  ; icona del bonus armato o banda EVO (per metà)
+SPN_ICON_R = 1                  ; banda EVO, in NEXT la terza e la quarta capsula (per metà)
 SPN_HI     = 2                  ; 2 e 3: bianco hires delle astronavi (per metà)
 SPN_MC     = 4                  ; 4 e 5: multicolore
 SPN_CAP_R  = 6                  ; 6 e 7: capsule
@@ -28,7 +28,6 @@ SPLIT_LINE = SPR_Y0 + 100       ; interrupt della mezzeria: la riga 100 dello sc
 ROT_PAGES  = $E100              ; pose delle astronavi: lato 0 da $E100, lato 1 da $E500 (4 pagine)
 ROT_PTR0   = (ROT_PAGES - $C000) / 64
 ROT_W       = P_WIDTH >> 16      ; 200: righe del campo
-ICON_GAP   = 3                  ; pixel tra la faccia (più la sporgenza) e l'icona
 .assert ROT_W = 200 .and (P_HEIGHT >> 16) = 240, error, "campo girato: 200 x 240"
 .assert sh_y = sh_x + 8 .and sh_ptr = sh_x + 16 .and sh_col = sh_x + 24, error, "registri ombra di seguito"
 
@@ -413,8 +412,7 @@ pads:
 :   lda m_next
     beq :+
     jsr next_sprites
-    jsr warp_place              ; (dopo le icone: la maschera del salto del TELEPORT)
-    rts
+    jmp warp_place              ; (dopo le capsule: la maschera del salto del TELEPORT)
 :   rts
 .endproc
 
@@ -915,78 +913,12 @@ kind_color:
     rts
 .endproc
 
-; NEXT: icone dei bonus armati davanti alla faccia della racchetta (sprite 1 della sua metà) e
-; capsule in volo (6 e 7; la terza e la quarta nello sprite 1 di una metà libera, se ci stanno).
+; NEXT: capsule in volo (6 e 7; la terza e la quarta nello sprite 1 di una metà, se ci stanno). Il
+; bonus armato e la mossa speciale armata non hanno sprite: lampeggiano il posto delle riserve e la
+; barra. (Il salto del TELEPORT qui è a caratteri: warp_place.)
 .proc next_sprites
-    lda #0
+    lda #0                      ; sprite 1 delle metà già presi (bit 0 in basso, 1 in alto)
     sta ns_icons
-    ldy #0                      ; lato
-armed:
-    sty pi_side
-    lda hb_of,y
-    sta rot_hb
-    tya
-    asl a
-    asl a
-    tax
-    stx m_lo
-    lda #COL_GRAY
-    sta m_t
-    lda nx_steer
-    beq :+
-    lda nx_steer_s
-    cmp m_lo
-    bne :+
-    lda #COL_YELLOW
-    sta m_t
-    lda #B_STEER
-    bne show                    ; (sempre)
-:   jsr sm_icon
-    bcs show
-    lda nx_armed,x
-    cmp #B_NONE
-    beq next_side
-show:
-    clc
-    adc #SP_ICON0
-    ldy rot_hb
-    sta sh_ptr + SPN_ICON_R,y
-    lda m_t
-    sta sh_col + SPN_ICON_R,y
-    ; y: davanti alla faccia (in basso sopra, in alto sotto), oltre la sporgenza dei cannoni
-    ldx pi_side
-    lda pd_draw_lo,x
-    cpx #0
-    bne :+
-    sec
-    sbc #ICON_GAP + 8
-    jmp :++
-:   clc
-    adc #ICON_GAP + 1
-:   clc
-    adc #SPR_Y0
-    sta sh_y + SPN_ICON_R,y
-    ; x: colonna del centro della racchetta - 4
-    ldx m_lo
-    lda pad_y+2,x
-    clc
-    adc #SPR_X0 - 4
-    sta sh_x + SPN_ICON_R,y
-    lda #1 << SPN_ICON_R
-    sta v_n
-    bcs :+
-    lda #0
-:   jsr or_half
-    ldy pi_side
-    lda bit_of,y
-    ora ns_icons
-    sta ns_icons
-next_side:
-    ldy pi_side
-    iny
-    cpy #2
-    jne armed
-    ; capsule
     ldy #0
 cap:
     lda cap_on,y
@@ -1008,7 +940,7 @@ cap:
     lda #0
     rol a
     sta rot_msb                 ; nono bit
-    ; sprite: 6 e 7 le prime due, poi lo sprite 1 di una metà dove sta tutta e non c'è l'icona
+    ; sprite: 6 e 7 le prime due, poi lo sprite 1 di una metà dove sta tutta e non è già preso
     cpy #2
     bcs extra
     tya
@@ -2231,8 +2163,7 @@ fill:
 fill_now:
     lda wm_nk
     sta wm_ck
-    jsr mask_on
-    rts
+    jmp mask_on
 .endproc
 WM_LATE = (TV_BUDGET - 4000) / TV_LCYC   ; togliere e rimettere le celle: fino a circa 2.500 cicli
 
@@ -2334,9 +2265,12 @@ wm_bit: .byte 1, 2
     jsr wm_start
 rows:
     jsr wm_row
+    ldy wm_w
+    dey
 cell:
     lda (t0),y
     bmi nx
+    tax
     lda (ptr),y
     cmp #WM_CH
     bcc nx
@@ -2344,11 +2278,10 @@ cell:
     bcs nx
     lda #CH_BLANK
     sta (ptr),y
-    lda (t0),y
+    txa
     sta (ptr2),y
-nx: iny
-    cpy wm_w
-    bcc cell
+nx: dey
+    bpl cell
     jsr wm_next
     bcc rows
     lda #$ff
@@ -2405,7 +2338,6 @@ done:
     clc
     adc #>($d800 - SCREEN)
     sta ptr2+1
-    ldy #0
     rts
 .endproc
 

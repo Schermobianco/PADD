@@ -12,6 +12,7 @@ PICK_HINT    = 24               ; riga dei comandi e di READY! (una vuota dopo l
 PICK_SEED_BONUS = $9E3779B9     ; seme xor delle scelte della CPU (next_ui.rs, paddle_ui.rs)
 PICK_SEED_KIND  = $7A11E5ED
 KINDS = 7
+PICK_HYST = 48                  ; isteresi sul confine tra due righe del paddle (su 256, ~19% di riga)
 
 ; fasi della scena: il lavoro di un cambio di schermo non sta in un frame
 PH_NONE  = 0
@@ -67,9 +68,13 @@ pk_dirty:  .res 1               ; colonne da ridisegnare
 pk_phase:  .res 1               ; lavori lunghi, un frame ciascuno: PH_*
 cap_idx:   .res 1
 .segment "BSS"                  ; (non NEXTBSS: in fondo alla RAM bassa serve il posto a FZCODE)
-hud_res:   .res 6               ; riserve disegnate in alto (B_NONE vuoto, $ff da disegnare)
+hud_res:   .res 6               ; riserve disegnate in alto (B_NONE vuoto, $ff da disegnare; il
+                                ; bonus armato + HUD_BLINK nella fase spenta)
 .segment "NEXTBSS"
 hud_sel:   .res 2
+.segment "BSS"
+hud_ph:    .res 1               ; fase del lampeggio all'ultimo giro dei posti (hud_same, supers.s);
+                                ; bit 0: giro rimandato una volta (hud_slots)
 
 .segment "CODE"
 
@@ -422,7 +427,7 @@ done:
     bcc :+
     jsr pick_letters            ; di nuovo le lettere 2x (un frame lungo, verso il menu)
     jsr math_invalidate         ; (la scelta della racchetta ha coperto le tabelle dei quadrati)
-    jmp enter_menu
+    jmp menu_later
 :   lda pk_phase
     beq ready
     cmp #PH_CHARS
@@ -578,24 +583,43 @@ redraw:
     bne :+
     lda pk_count,x
     cmp #3
-    beq fire
+    jeq fire
     jmp move
 :   lda pk_ok,x
-    bne fire
+    jne fire
 move:
     lda ctl_paddle
     beq joystick
-    ; paddle: la rotazione sceglie la riga
-    ldy #PICKS
-    lda pk_kind
-    beq :+
-    ldy #KINDS
-:   lda pot_raw,x
-    jsr umul8                   ; m_t = pot * righe / 256
+    ; paddle: valore filtrato e tarato (pot, 0..255) senza umul8 (qui la bitmap di kpick.s copre
+    ; le tabelle dei quadrati a $F000-$F7FF: usarle corrompeva pk_cursor e i pannelli), con
+    ; isteresi PICK_HYST sul confine tra due righe adiacenti
+    jsr rows
+    sta m_t
+    lda pot,x
+    sta m_lo
+    jsr mul8_hi                 ; A = riga (0..righe-1), m_t = posizione nella riga (0..255)
     ldx pk_p
-    lda m_t
     cmp pk_cursor,x
     beq fire
+    bcs @higher
+    sta v_n
+    adc #1                      ; (C = 0) riga subito sotto: supera il confine di PICK_HYST
+    cmp pk_cursor,x
+    bne @accept
+    lda m_t
+    cmp #256 - PICK_HYST
+    bcs fire
+    bcc @accept                 ; (sempre)
+@higher:
+    sta v_n
+    sbc #1                      ; (C = 1) riga subito sopra: supera il confine di PICK_HYST
+    cmp pk_cursor,x
+    bne @accept
+    lda m_t
+    cmp #PICK_HYST
+    bcc fire
+@accept:
+    lda v_n
     sta pk_cursor,x
     jmp moved
 joystick:
@@ -1155,8 +1179,23 @@ color_span:
 ; ------------------------------------------------------------------------------------ partita
 
 ; Riserve in alto (come il MiSTer): tre posti per lato dal bordo, la capsula del selezionato in
-; negativo con una freccetta sotto, il SUPER in giallo, i posti vuoti a puntini. Si ridisegna solo
-; quello che cambia.
+; negativo con una freccetta sotto, il SUPER in giallo, i posti vuoti a puntini. Il bonus armato
+; resta nel posto da cui è partito (nx_aslot) e lampeggia: acceso del suo colore, spento grigio
+; scuro (solo i colori, ogni HUD_BLINK tick, come la barra della mossa armata in supers.s); la
+; riserva gli passa intorno (con un bonus armato i posti liberi sono due). La freccetta va dove è
+; finito il selezionato. Si ridisegna solo quello che cambia.
+HUD_BLINK = $10                 ; bit di tick della fase: 0 acceso, 1 spento
+; Copie dello stato all'ultimo giro dei posti, per giocatore (Y = giocatore * 4), nei byte liberi
+; di nx_sel e nx_armed: riserve, selezione, bonus armato (il posto armato cambia solo con lui).
+; $FF nella copia dell'armato (hud_reset, un bonus che si arma) o della selezione (un posto
+; rimandato): da rifare. Il confronto, hud_same, sta con le mosse speciali (supers.s: con lo
+; sfondo nella MAIN, senza in SMCODE).
+HC_RES = nx_sel + 1             ; (3)
+HC_SEL = nx_armed + 2
+HC_ARM = nx_armed + 3
+hd_y  = m_p + 8                 ; next_hud: giocatore * 4, posto armato (3 nessuno) e il suo codice
+hd_as = m_p + 9                 ; (né i posti né la cancellazione dei colpi, shots_off_hud, usano
+hd_ac = m_p + 10                ; m_p + 8-10; in pagina zero prima dell'uso: il bit di next_hud salta 2 byte)
 .proc next_hud
     lda m_next
     bne :+
@@ -1164,8 +1203,7 @@ color_span:
 :   lda sm_on
     beq :+
     jsr sm_hud                  ; mosse speciali: barre, colori, scritta e suoni
-:
-    bit $fffb                  ; con la voce di CHALLENGE (READY?, gli NMI costano circa 5.100
+:   bit $fffb                 ; con la voce di CHALLENGE (READY?, gli NMI costano circa 5.100
     bmi :+                      ; cicli per frame) le immagini aspettano che finisca
     ; (ognuna chiamata solo finché ha da fare: è codice di quasi tutti i frame della partita)
     lda fx_pages
@@ -1183,29 +1221,108 @@ fx_done:
     cmp #2
     bcc :+
 pp_done:
+.ifdef BACKDROPS
+    lda state                   ; (solo nel conto alla rovescia: in partita niente chiamata)
+    cmp #ST_COUNT
+    bne @nobg
+    jsr bg_prep                 ; GO e le immagini dello sfondo prima di READY (bg.s)
+    bcs :+
+@nobg:
+.endif
 .ifndef ROTATED                 ; (campo girato: niente rotazione del SUPER, lì le pose del lato in alto)
     lda sp_k
     cmp #16
     bcs :+
     jsr spin_prep               ; poi quelle della rotazione del SUPER
 .endif
-:   ; riserve e selezioni come a schermo (quasi tutti i frame): solo le barriere
+:   jsr hud_slots               ; i posti dopo le immagini: un posto da rifare aspetta un frame con
+    jmp draw_barrier            ; il tempo (il lampeggio no, solo i colori)
+.endproc
+
+; I posti delle riserve (da next_hud, a ogni frame): senza bonus armati riserve e selezioni come a
+; schermo (quasi tutti i frame), niente.
+.proc hud_slots
+    lda nx_armed
+    and nx_armed+4              ; (B_NONE = 8, gli altri bonus sotto 8: 8 solo senza armati)
+    cmp #B_NONE
+    bne anyarm
+    lda #$ff                    ; (le copie di hud_same da rifare quando un bonus si arma)
+    sta HC_ARM
     ldx #2
 :   lda nx_res,x
     cmp hud_res,x
-    bne changed
+    bne diff
     lda nx_res+4,x
     cmp hud_res+3,x
-    bne changed
+    bne diff
     dex
     bpl :-
     lda nx_sel
     cmp hud_sel
-    bne changed
+    bne diff
     lda nx_sel+4
     cmp hud_sel+1
-    bne changed
-    jmp draw_barrier
+    beq quiet
+    jsr frame_late_hud          ; da rifare: col frame già avanti al prossimo (il giro costa circa
+    bcc changed                 ; 550 cicli anche senza disegnare)
+quiet:
+    rts
+.ifdef BACKDROPS
+diff:
+    lda bg_on                   ; con lo sfondo acceso anche riserve/selezione aspettano un frame libero
+    beq changed
+    jsr frame_late_hud
+    bcs quiet
+    bcc changed                 ; (sempre: C = 0)
+.else
+diff = changed                  ; (senza lo sfondo subito, come prima)
+.endif
+anyarm:
+    ; con un bonus armato: riserve, selezioni, armati e fase come all'ultimo giro (senza lo sfondo
+    ; hud_same sta in SMCODE: senza le mosse speciali, solo nei banchi di prova, sempre il giro).
+    ; Col frame già avanti il confronto aspetta il frame dopo, le copie intatte; il cambio di fase e
+    ; il bonus armato nuovo una volta sola (bit 0 di hud_ph, che hud_same rifà), poi subito
+.ifndef BACKDROPS
+    jsr frame_late_hud
+    bcc same0
+    lda hud_ph                  ; (senza lo sfondo la MAIN non ha posto per distinguere: tutto una
+    lsr a                       ; volta sola)
+    bcc defer
+same0:
+    lda sm_on
+    bne same
+    lda hud_ph                  ; senza le mosse speciali (solo nei banchi di prova) il giro, e il
+    and #HUD_BLINK              ; bit 0 da rifare qui
+    sta hud_ph
+    bpl changed                 ; (sempre)
+.else
+    lda tick                    ; hd_as non 0: cambio di fase o bonus armato diverso
+    and #HUD_BLINK
+    eor hud_ph
+    sta hd_as
+    lda nx_armed
+    eor HC_ARM
+    ora hd_as
+    sta hd_as
+    lda nx_armed+4
+    eor HC_ARM+4
+    ora hd_as
+    sta hd_as
+    jsr frame_late_hud
+    bcc same
+    lda hd_as
+    beq wait                    ; solo riserve o selezioni: al prossimo frame con il tempo
+    lda hud_ph
+    lsr a
+    bcs same                    ; già rimandato una volta: adesso
+.endif
+defer:
+    inc hud_ph                  ; (rimandato)
+wait:
+    rts
+same:
+    jsr hud_same
+    bcs quiet
 changed:
     ldx #0                      ; giocatore
 player:
@@ -1214,8 +1331,25 @@ player:
     asl a
     asl a
     tay                         ; Y = giocatore * 4
+    sta hd_y
+    ; il posto armato (3: nessuno) e quello che ci si vede: il bonus, + HUD_BLINK a fase spenta
+    lda #3
+    sta hd_as
+    lda nx_armed,y
+    cmp #B_NONE
+    beq :+
+    lda tick
+    and #HUD_BLINK
+    ora nx_armed,y
+    sta hd_ac
+    lda nx_aslot,y
+    sta hd_as
+:   ; la freccetta: dal posto armato in poi uno più in là (3: fuori dai posti, nessuna)
     lda nx_sel,y
-    cmp hud_sel,x
+    cmp hd_as
+    bcc :+
+    adc #0                      ; (C = 1)
+:   cmp hud_sel,x
     beq slots
     ; selezione cambiata: il posto lasciato e quello nuovo (all'inizio tutti e tre)
     pha
@@ -1231,50 +1365,83 @@ player:
     sta hud_res,y
     sta hud_res+1,y
     sta hud_res+2,y
-    jmp :++
+    bne :++
 :   clc
     adc m_lo
     tay
-    lda #$ff
-    sta hud_res,y
+    jsr hud_mark
 :   pla
     sta hud_sel,x
-    clc
-    adc m_lo
+    cmp #3
+    bcs slots                   ; (nessuna freccetta: niente altro da ridisegnare)
+    adc m_lo                    ; (C = 0)
     tay
-    lda #$ff
-    sta hud_res,y
+    jsr hud_mark
 slots:
     lda #0
     sta pk_i
 slot:
-    ; bonus del posto e disegnato
-    lda pk_p
-    asl a
-    asl a
-    clc
-    adc pk_i
+    ; il posto: l'armato nel suo, se no la riserva (dopo il posto armato quella di uno prima)
+    lda hd_y
+    ora pk_i
     tay
-    lda nx_res,y
+    lda pk_i
+    cmp hd_as
+    beq armed
+    bcc :+
+    dey
+:   lda nx_res,y
+    .byte $2c                   ; (bit assoluto: salta lda hd_ac)
+armed:
+    lda hd_ac
     sta m_t
-    lda pk_p
+    lda pk_p                    ; e quello disegnato
     asl a
     adc pk_p
-    clc
-    adc pk_i
+    adc pk_i                    ; (C = 0)
     tay
     lda m_t
     cmp hud_res,y
-    beq :+
+    beq next
     sty m_lo
-    jsr frame_late_hud          ; frame già avanti: il posto al prossimo (su NTSC soglia leggera)
-    bcs :+
+    lda m_t
+    eor hud_res,y
+    cmp #HUD_BLINK
+    bne whole
+    lda pk_p                    ; solo la fase del lampeggio: i colori, a ogni frame (circa 150
+    jsr shots_off_side          ; cicli; i fasci solo se sopra i posti del lato)
+    sec                         ; (C = 1: i colori, hud_slot_c)
+    bcs draw
+whole:
+    lda pk_i                    ; il posto armato non aspetta: accensione a ogni frame
+    cmp hd_as
+    beq now
+    lda hud_res,y               ; anche un posto lasciato spento dall'armato ($10..$17, o $9F da hud_mark)
+    cmp #$ff
+    beq :+
+    cmp #HUD_BLINK
+    bcs now
+:   jsr frame_late_hud          ; frame già avanti: il posto al prossimo (su NTSC soglia leggera)
+    bcc now
+    ldy hd_y                    ; (il giro del frame dopo rifà i conti; non come un armato nuovo)
+    lda #$ff
+    sta HC_SEL,y
+    bne next                    ; (sempre)
+now:
+.ifdef ROTATED
     jsr shots_off_hud           ; (un fascio sopra il posto lo rimetterebbe com'era)
+.else
+    lda pk_p                    ; solo i fasci sul lato del posto (risparmia ~1.200 cicli)
+    jsr shots_off_side
+.endif
+    clc
+draw:
     ldy m_lo
     lda m_t
     sta hud_res,y
-    jsr hud_slot
-:   inc pk_i
+    jsr hud_slot_c
+next:
+    inc pk_i
     lda pk_i
     cmp #3
     bne slot
@@ -1282,11 +1449,35 @@ slot:
     inx
     cpx #2
     jne player
-    jmp draw_barrier
+    rts
 .endproc
 
-; Posto pk_i della riserva di pk_p con il bonus m_t (B_NONE vuoto).
+; Segna hud_res,Y da ridisegnare per cambio selezione: $FF se normale, $9F se era spento dal
+; lampeggio dell'armato ($10..$17), così whole lo ridisegna subito (via il grigio scuro) senza
+; forzare gli $FF di inizio partita o selezione normale. In LOWCODE (0 byte di MAIN).
+.segment "LOWCODE"
+.proc hud_mark
+    lda hud_res,y
+    cmp #HUD_BLINK
+    bcc norm
+    bpl dim
+norm:
+    lda #$ff
+    .byte $2c                   ; (bit assoluto: salta lda #$9f)
+dim:
+    lda #$9f
+    sta hud_res,y
+    rts
+.endproc
+.segment "CODE"
+
+; Posto pk_i della riserva di pk_p con il bonus m_t (B_NONE vuoto; + HUD_BLINK il bonus armato a
+; fase spenta, grigio scuro). Da hud_slot_c con C = 1 solo i colori della capsula (il cambio di
+; fase).
 .proc hud_slot
+    clc
+withc:
+    php
     ; colonna: a sinistra 2 * posto, a destra 38 - 2 * posto
     lda pk_i
     asl a
@@ -1304,6 +1495,24 @@ slot:
     lda #0
 .endif
     sta v_row
+    ; colore: bianco, le capsule rare gialle, il posto vuoto grigio, l'armato spento grigio scuro
+    ldy m_t
+    lda #COL_GRAY
+    cpy #B_NONE
+    beq :+
+    lda #COL_DGRAY
+    cpy #HUD_BLINK
+    bcs :+
+    lda #COL_YELLOW
+    cpy #B_SUPER
+    beq :+
+    cpy #B_BULLET
+    beq :+
+    lda #COL_WHITE
+:   sta m_b
+    plp
+    php
+    bcs colors
     ; selezionato?
     lda #0
     sta m_lo
@@ -1317,18 +1526,17 @@ slot:
 :   lda m_t
     cmp #B_NONE
     bne cap
-    ; vuoto: bordo a puntini grigio
+    ; vuoto: bordo a puntini
     ldy #0
 :   lda cap_empty,y
     sta empty_tmp,y
     iny
     cpy #4
     bne :-
-    lda #COL_GRAY
-    sta m_b
     jsr put_empty
-    jmp arrow
+    jmp colors
 cap:
+    and #HUD_BLINK - 1          ; (senza la fase)
     asl a
     asl a
     asl a
@@ -1338,20 +1546,14 @@ cap:
 :   tay
     ldx v_col
     jsr put_cap
-    lda #COL_WHITE
-    ldy m_t
-    cpy #B_SUPER
-    beq :+
-    cpy #B_BULLET
-    bne :++
-:   lda #COL_YELLOW                ; le capsule rare
-:   sta m_b
-arrow:
+colors:
     ; colori della capsula
     ldx #0
     jsr hud_color
     ldx #1
     jsr hud_color
+    plp
+    bcs done
     ; freccetta sotto il selezionato
 .ifdef ROTATED
     lda v_row
@@ -1381,7 +1583,10 @@ arrow:
     sta m_b
     ldx #2
     jmp hud_color
+done:
+    rts
 .endproc
+hud_slot_c = hud_slot::withc
 
 empty_tmp = m_p                 ; quattro caratteri del posto vuoto (m_p non serve qui)
 
@@ -1438,6 +1643,8 @@ empty_tmp = m_p                 ; quattro caratteri del posto vuoto (m_p non ser
     bpl :-
     sta hud_sel
     sta hud_sel+1
+    sta HC_ARM                  ; (e il giro dei posti da rifare, next_hud)
+    sta HC_ARM+4
     jsr ch_hud_reset            ; CHALLENGE: punti da ridisegnare
     lda #0
     sta bar_shown               ; schermo vuoto: muri tutti da disegnare
@@ -2293,36 +2500,29 @@ out:
     glyph_at fz_s
     lda bd_g
     glyph_at fz_g
+    ldy fz_r
+    lda (fz_g),y                ; l'unico byte non nullo del tratto (uguale nelle due righe fz_r, fz_r+1)
+    sta fz_g                    ; riusa fz_g (ZP) come maschera del tratto
     txa
     asl a
     asl a
-    asl a
+    asl a                       ; A = 8 * X (0..248), C = 0
     bit fz_new
-    bmi full
+    bmi full_jmp
     ; la cella era già del fascio al frame prima: nel carattere fuso c'è già il glifo di sotto,
     ; con il tratto di prima nelle stesse due righe (la y di un colpo non cambia); solo quelle
     ora fz_r
     tax
-    ldy fz_r
     lda (fz_s),y
-    ora (fz_g),y
+    ora fz_g
     sta CHARSET + 8 * SHOT_P0,x
-    inx
     iny
     lda (fz_s),y
-    ora (fz_g),y
-    sta CHARSET + 8 * SHOT_P0,x
+    ora fz_g
+    sta CHARSET + 8 * SHOT_P0 + 1,x
     bcc done                    ; (sempre: C = 0 dall'ultimo asl)
-full:
-    ora #7
-    tax                         ; posto * 8 + 7: l'ultima riga del carattere fuso
-    ldy #7
-:   lda (fz_s),y
-    ora (fz_g),y
-    sta CHARSET + 8 * SHOT_P0,x
-    dex
-    dey
-    bpl :-
+full_jmp:
+    jmp bd_fuse_full
 done:
     lda fz_x                    ; (C = 0 dall'ultimo asl)
     adc #SHOT_P0
@@ -2331,6 +2531,31 @@ done:
     rts
 .endproc
 .assert <CHARSET = 0 .and (>CHARSET & 7) = 0, error, "glyph_at: il set a una pagina multipla di 8"
+.assert (CHARSET + 8 * SHOT_P0) & $FF = 0, error, "bd_fuse_full: caratteri fusi in una pagina"
+.segment "CODE"
+.proc bd_fuse_full
+    ; cella nuova: copia srotolata delle 8 righe del glifo di sotto, poi OR della maschera fz_g
+    ; sulle due righe fz_r e fz_r+1 (C = 0 in ingresso e in uscita)
+    tax                         ; X = 8 * fz_x (0..248; bit 0-2 a 0)
+    ldy #7
+    .repeat 8, k
+    lda (fz_s),y
+    sta CHARSET + 8 * SHOT_P0 + 7 - k,x
+      .if k < 7
+    dey
+      .endif
+    .endrepeat
+    txa
+    ora fz_r
+    tax
+    lda CHARSET + 8 * SHOT_P0,x
+    ora fz_g
+    sta CHARSET + 8 * SHOT_P0,x
+    lda CHARSET + 8 * SHOT_P0 + 1,x
+    ora fz_g
+    sta CHARSET + 8 * SHOT_P0 + 1,x
+    jmp bd_fuse::done
+.endproc
 .segment "BSS"
 fz_r:   .res 1                  ; riga del tratto nella cella (0, 2, 4, 6) del colpo in esame
 .segment "CODE"
@@ -2366,6 +2591,14 @@ stop:
     lda #1
     sta sv_n
     jsr shots_erase
+.if .defined(NTSC) .and .defined(BACKDROPS)
+    lda bg_on                   ; con lo sfondo acceso: rifare tutti i colpi ora sforerebbe il frame
+    beq :+                      ; (il frame dopo riparte da capo con sv_n = 0; tv_late per LaserCheck)
+    sec
+    ror tv_late
+    rts
+:
+.endif
     jmp next_shots::start
 .endproc
 
@@ -2390,10 +2623,15 @@ done:
 
 ; Come shots_erase, ma solo se un fascio a schermo è nelle righe 0-3 (riserve, barre, punteggi):
 ; chi ridisegna lì lo chiama prima. Basta il fascio alto (il basso è più giù), che al posto
-; dell'alto sopra lo schermo è il basso. X resta; usa A, Y, ptr, ptr2, n_t e v_col.
-.proc shots_off_hud
-    lda sv_n
+; dell'alto sopra lo schermo è il basso. shots_off_side solo dal lato A (0 sinistro, colonne 0-9;
+; 1-127 destro, 30-39): chi ridisegna i posti o la barra del lato (i colori del lampeggio a ogni
+; frame) non cancella i fasci lontani. X resta; usa A, Y, ptr, ptr2, n_t e v_col.
+shots_off_hud:
+    lda #$80                    ; (tutte le colonne)
+.proc shots_off_side
+    ldy sv_n
     beq done
+    sta n_t
     txa
     pha
     ldx #2 * MAX_SHOTS - 1
@@ -2407,11 +2645,24 @@ loop:
     lda sv_la,x
     cmp #<(SCREEN + 4 * 40)
     bcs next
-    jsr shots_erase
-    jmp out
+    bit n_t
+    bmi hit
+    lda sd_cw,x                 ; la prima colonna (la seconda cella è quella dopo)
+    and #$7F
+    ldy n_t
+    bne right
+    cmp #10
+    bcs next
+    bcc hit                     ; (sempre)
+right:
+    cmp #29
+    bcs hit
 next:
     dex
     bpl loop
+    bmi out                     ; (sempre)
+hit:
+    jsr shots_erase
 out:
     pla
     tax
@@ -2576,7 +2827,12 @@ done:
 ; con il bullet time, 0 senza, diverso da bl_on (next_fx_scene).
 .ifndef ROTATED                 ; (campo girato: rot_video.s)
 .proc bullet_look
+.ifdef BACKDROPS
+    lda #LATE_BIG               ; (con lo sfondo: lavoro solo cosmetico, frame_yield)
+    jsr frame_yield
+.else
     jsr frame_late
+.endif
     bcs done
     stx bl_on
     jsr look_col                ; (col campo al laser senza bullet time il colore dell'avversario)

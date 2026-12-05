@@ -76,6 +76,17 @@ start:
     cli
     jmp play_main
 
+; Sfondo (bgeng.s, bg.s): righe fra il 90% del frame e l'interrupt. I cancelli del
+; pianificatore contano da lì, così il piano finisce entro il 90% del frame (si può dare con
+; -Define, prove con il banco).
+.ifndef BG_GATE90
+  .ifdef NTSC
+BG_GATE90  = TV_LINES - TV_BUDGET / TV_LCYC
+  .else
+BG_GATE90  = TV_LINES - TV_BUDGET / TV_LCYC + 14   ; (PAL: il piano dura di più, al 90% dei frame
+  .endif                                        ; circa 4.400 cicli contro 3.000)
+.endif
+
 .include "math.s"
 .include "game.s"
 .include "next.s"
@@ -130,3 +141,12 @@ done:
 .include "supers.s"
 .include "ending.s"
 .include "story.s"
+; Sfondi animati (solo campo orizzontale), lavoro in corso: solo con -Define BACKDROPS
+; (build.ps1 genera allora i temi in bggen, tools/gen_c64_bgtheme.py). Senza il simbolo il
+; programma è quello di prima, byte per byte.
+.ifdef BACKDROPS
+.ifdef ROTATED
+.error "sfondi animati: solo campo orizzontale"
+.endif
+.include "bg.s"
+.endif

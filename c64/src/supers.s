@@ -15,8 +15,9 @@
 ; - sm_meter: la barra, 0-P_SUPER_METER_MAX; ogni colpo P_SUPER_GAIN_HIT, lo scatto che intercetta
 ;   la palla P_SUPER_GAIN_DASH, il punto subito P_SUPER_GAIN_CONCEDED (sm_gain);
 ; - sm_arm: la mossa armata per il prossimo colpo, 0 nessuna, 1-2 STRAIGHT SHOT di livello 1-2,
-;   3-4 RISING STRIKE di livello 1-2. Una mossa spende tutti i settori pieni (P_SUPER_COST
-;   ciascuno, al massimo 2): il livello è quanti ne ha spesi;
+;   3-4 RISING STRIKE di livello 1-2. Si arma con il livello dei settori pieni della barra
+;   (P_SUPER_COST ciascuno, al massimo 2) e la barra si paga quando il tiro parte (sm_hit); se
+;   viene annullata da un punto (sm_point) la barra resta;
 ; - sm_fl: il tiro in volo (Next::special_flight e special_level, per il disegno), 0 nessuno,
 ;   1 STRAIGHT SHOT, 2 RISING STRIKE, + 4 al livello 2;
 ; - sm_rise: RISING STRIKE da impennare (Next::rise_break), 0 nessuno, 1-2 dal giocatore sinistro
@@ -30,8 +31,8 @@
 ; non ci sta.
 ;
 ; A schermo (sm_hud): la barra di ciascun giocatore accanto alle riserve (riga BAR_ROW, caratteri
-; suoi, vuoti fuori da NEXT: gialla per settore pieno, cioè quando la mossa è pronta),
-; l'icona gialla della mossa armata accanto alla racchetta (sprite dell'icona del bonus, sm_icon),
+; suoi, vuoti fuori da NEXT: gialla per settore pieno, cioè quando la mossa è pronta; con la mossa
+; armata lampeggia, bianca STRAIGHT SHOT e gialla RISING STRIKE contro il grigio scuro),
 ; la racchetta gialla con la mossa di livello 2, la scritta della mossa nella metà di chi la fa
 ; (sm_labels: trattini da armata, la scritta al colpo), la palla gialla con la coda nel tiro della mossa e a lampi quando RISING STRIKE
 ; s'impenna. Suoni: gli effetti MOVE (attivazione) e SPECIAL (colpo) della ROM della musica, con
@@ -44,6 +45,9 @@ SM_SRC   = $80 + ((SM_IMG - $0800) .mod $4000) / 256
 SM_PAGES = >(__SMCODE_SIZE__ + 255)
 .import __SMCODE_LOAD__, __SMCODE_RUN__, __SMCODE_SIZE__
 .assert __SMCODE_LOAD__ = SM_IMG .and __SMCODE_RUN__ = SM_RUN, lderror, "mosse speciali fuori posto"
+.ifdef BACKDROPS
+.assert SM_RUN + __SMCODE_SIZE__ <= BG_KIRQ, lderror, "mosse speciali sopra BG_KIRQ (coda di SMCODE dello sfondo)"
+.endif
 .assert ((SM_IMG - $0800) .mod $4000) + $0400 <= $2000, error, "mosse speciali oltre la ROML del banco"
 .assert SM_RUN = SCREEN2, error, "le mosse speciali stanno nel secondo schermo"
 
@@ -63,12 +67,10 @@ BAR_COL_R  = 30
 SM_FLASH   = (12 * TV_HZ + 25) / 50 ; frame del lampo dell'impennata
 SFX_MOVE    = SID_EFFECTS + 1   ; sm_fxp: effetti 6 e 7 del player (sid.s, fx_start)
 SFX_SPECIAL = SID_EFFECTS + 2
-SM_ICON0   = SP_WARP + 1        ; icone: STRAIGHT SHOT sinistro e destro, RISING STRIKE (sm_icon)
-SM_ICON_ADDR = $C000 + SM_ICON0 * 64
 .assert P_SUPER_METER_MAX = MAX_LEVEL * P_SUPER_COST, error, "barra: due settori"
+.assert MAX_LEVEL = 2, error, "sm_tick: due livelli"
 .assert SM_CELL = 4 * (BAR_CHARS - 1), error, "barra: un carattere ogni 4 unità della cella"
 .assert P_SUPER_METER_MAX + P_SUPER_GAIN_CONCEDED < 256, error, "barra in un byte"
-.assert SM_ICON_ADDR + 4 * 64 <= VOICE_RES, error, "icone delle mosse sopra la voce di CHALLENGE"
 .assert IN_RISE = $40, error, "IN_RISE nel bit 6 (bit, bvc)"
 
 ; RISING STRIKE: s'impenna passati i 5/8 del campo (7/8 al livello 2) contati da chi colpisce
@@ -96,10 +98,10 @@ sm_fl:     .res 1
 sm_rise:   .res 1
 cpu_wrise: .res 8               ; CPU: al tick prima un RISING STRIKE doveva ancora impennarsi
 sm_age:    .res 8               ; joystick: frame da giù, giù-avanti, avanti tenuti (passo 4)
-sm_shown:  .res 8               ; barra a schermo + 1 (0 = da disegnare)
+sm_shown:  .res 8               ; barra a schermo + 1 (0 = da disegnare); in sm_shown + 1 il suo
+                                ; colore con la mossa armata (0 nessuno: quello dei settori)
 sm_fxp:    .res 1               ; effetto da suonare (SFX_*)
 sm_flash:  .res 1
-sm_icons:  .res 1               ; icone già preparate
 SM_VARS = * - sm_vars
 .assert SM_VARS <= 128, error, "stato delle mosse speciali: next_init lo azzera con un byte"
 
@@ -469,7 +471,8 @@ no: clc
     rts
 .endproc
 
-; Match::next_on_point: le mosse armate finiscono e chi ha subito il punto carica la barra.
+; Match::next_on_point: le mosse armate si annullano senza spendere la barra e chi ha subito il
+; punto carica la barra.
 .proc sm_point
     lda sm_on
     beq done
@@ -485,35 +488,13 @@ done:
     rts
 .endproc
 
-; Icona della mossa armata del giocatore X (Y = lato, 0 o 1) per next_sprites: C = 1, A = immagine
-; - SP_ICON0 e m_t = colore; C = 0 senza mossa. X e Y restano.
-.proc sm_icon
-    lda sm_arm,x
-    beq no
-    cmp #3                      ; C = 1: RISING STRIKE
-    lda #0
-    rol a
-    asl a
-    sty m_t
-    ora m_t
-    clc
-    adc #SM_ICON0 - SP_ICON0
-    pha
-    lda #COL_YELLOW
-    sta m_t
-    pla
-    sec
-    rts
-no: clc
-    rts
-.endproc
-
 ; ------------------------------------------------------------------------------------ cartuccia
 
 .segment "SMCODE"
 
 ; Match::next_special, alla fine del tick NEXT (next_tick), fuori dall'attesa della battuta: la
-; mossa comandata (IN_STRAIGHT o IN_RISE) si arma, se può partire, spendendo tutti i settori pieni.
+; mossa comandata (IN_STRAIGHT o IN_RISE) si arma, se può partire, con il livello dei settori pieni
+; della barra (la barra si paga quando il tiro parte, sm_hit).
 .proc sm_tick
     lda sm_on
     beq done
@@ -529,16 +510,10 @@ one:
     sta m_t
     jsr sm_ready
     bcc done
-    lda sm_meter,x              ; livello: settori pieni, al massimo MAX_LEVEL
-    ldy #0
-:   cmp #P_SUPER_COST
-    bcc :+
-    sbc #P_SUPER_COST
-    iny
-    cpy #MAX_LEVEL
-    bne :-
-:   sta sm_meter,x
-    tya
+    lda sm_meter,x              ; livello (1 o 2: sm_ready garantisce >= P_SUPER_COST)
+    cmp #MAX_LEVEL * P_SUPER_COST
+    lda #1
+    adc #0
     ldy #EV_STRAIGHT_HI
     bit m_t
     bvc :+                      ; RISING STRIKE: 3-4
@@ -555,20 +530,30 @@ done:
     rts
 .endproc
 
-; Fine di Match::next_on_hit (colpo di n_side, scatto nel bit 7 di sm_dash): la barra cresce, poi
-; il tiro della mossa armata, almeno alla velocità minima della mossa. STRAIGHT SHOT: orizzontale e
-; più veloce (boost += boost >> (shift + 2 - livello)); RISING STRIKE: orizzontale, poi s'impenna
-; alla soglia (sm_motion).
+; Fine di Match::next_on_hit (colpo di n_side, scatto nel bit 7 di sm_dash): se una mossa è armata
+; paga la barra (livello * P_SUPER_COST) prima del guadagno del colpo, poi parte il tiro della
+; mossa, almeno alla velocità minima della mossa. STRAIGHT SHOT: orizzontale e più veloce
+; (boost += boost >> (shift + 2 - livello)); RISING STRIKE: orizzontale, poi s'impenna alla soglia
+; (sm_motion).
 .proc sm_hit
     lda sm_on
     beq done
     ldx n_side
+    ldy sm_arm,x
+    beq gain
+    lda sm_meter,x              ; paga la mossa (1-2 STRAIGHT, 3-4 RISE) prima del guadagno
+    sec
+    sbc cost_of-1,y
+    bcs :+
+    lda #0
+:   sta sm_meter,x
+gain:
     lda #P_SUPER_GAIN_HIT
     bit sm_dash
     bpl :+
     lda #P_SUPER_GAIN_DASH
-:   jsr sm_gain
-    ldy sm_arm,x
+:   jsr sm_gain                 ; (conserva X e Y)
+    tya
     beq done
     lda #0
     sta sm_arm,x
@@ -590,7 +575,11 @@ done:
     sbc #2
 :   sta sm_rise
 boost:
-    mov32 n_t, ball_boost
+    ldx #3
+:   lda ball_boost,x
+    sta n_t,x
+    dex
+    bpl :-
     ldx boost_shift-1,y
     beq add
 :   lsr n_t+3                   ; il boost è positivo (STRAIGHT: x1,5 / x2; RISE: x1,25 / x1,5)
@@ -600,12 +589,20 @@ boost:
     dex
     bne :-
 add:
-    add32 ball_boost, ball_boost, n_t
+    ldx #$fc
+    clc
+:   lda ball_boost + 4,x
+    adc n_t + 4,x
+    sta ball_boost + 4,x
+    inx
+    bne :-
 done:
     rts
+cost_of:     .byte P_SUPER_COST, 2 * P_SUPER_COST, P_SUPER_COST, 2 * P_SUPER_COST
 boost_shift: .byte P_SUPER_STRAIGHT_SHIFT + 1, P_SUPER_STRAIGHT_SHIFT, 2, 1
-flight_of: .byte 1, 1 + 4, 2, 2 + 4
+flight_of:   .byte 1, 1 + 4, 2, 2 + 4
 .endproc
+.assert ball_boost < $100 - 4 .and n_t < $100 - 4, error, "sm_hit: ball_boost e n_t devono stare in pagina zero"
 
 ; Next::ball_motion, RISING STRIKE (sm_rise non zero, n_u = |vx|): passata la soglia la palla
 ; s'impenna a 45 gradi verso il bordo lontano dalla racchetta verso cui va. La previsione delle
@@ -878,13 +875,13 @@ pads:
     sta sh_col + SPN_PAD + 1
 .endif
 :
-    ; il resto solo con il frame indietro: suono, barre e icone guardano il tempo solo se hanno
-    ; da fare (un frame avanti lo resta fino alla fine)
+    ; suono e barre guardano il tempo solo se hanno da fare (un frame avanti lo resta fino alla
+    ; fine); il suono rimandato non ferma le barre, che hanno la loro soglia
 sound:
     lda sm_fxp                  ; MOVE dopo BOOST e punto, SPECIAL solo dopo il punto (pong_sid.v)
     beq bars
-    jsr frame_late_small        ; frame già avanti: il resto al prossimo
-    bcs done
+    jsr frame_late_small        ; frame già avanti: il suono al prossimo
+    bcs bars
     lda sm_fxp
     cmp #SFX_MOVE
     bne :+
@@ -904,31 +901,109 @@ bars:
     ldx #0
     jsr bar
     ldx #4
-    jsr bar
-    lda sm_icons
-    cmp #4
-    bcs done
-    jsr frame_late_small
-    bcs done
-    jmp icon
-done:
-    rts
+    jmp bar
 .endproc
 
-; Barra del giocatore X, se è cambiata e il frame ha tempo: quattro celle dalla colonna del suo
-; lato, ognuna di SM_CELL unità (un carattere ogni 4), gialle quando il loro settore è pieno.
-.proc bar
-    lda sm_meter,x
+; Da next_hud (pick.s), con un bonus armato: riserve, selezioni e bonus armati come all'ultimo giro
+; dei posti (le copie HC_*, che si rifanno qui) e la stessa fase del lampeggio: C = 1, niente da
+; ridisegnare (circa 150 cicli); C = 0 il giro dei posti. Con lo sfondo nella MAIN: la coda di
+; SMCODE da BG_KIRQ è dello sfondo.
+.ifdef BACKDROPS
+.segment "CODE"
+.endif
+.proc hud_same
+    lda tick
+    and #HUD_BLINK
+    cmp hud_ph
+    sta hud_ph
+    bne diff
+    ldx #4
+look:
+    lda nx_res,x
+    cmp HC_RES,x
+    bne diff
+    lda nx_res+1,x
+    cmp HC_RES+1,x
+    bne diff
+    lda nx_res+2,x
+    cmp HC_RES+2,x
+    bne diff
+    lda nx_sel,x
+    cmp HC_SEL,x
+    bne diff
+    lda nx_armed,x
+    cmp HC_ARM,x
+    bne diff
+    dex
+    dex
+    dex
+    dex
+    bpl look
+    rts                         ; (C = 1 da cmp)
+diff:
+    ldx #4
+copy:
+    lda nx_res,x
+    sta HC_RES,x
+    lda nx_res+1,x
+    sta HC_RES+1,x
+    lda nx_res+2,x
+    sta HC_RES+2,x
+    lda nx_sel,x
+    sta HC_SEL,x
+    lda nx_armed,x
+    sta HC_ARM,x
+    dex
+    dex
+    dex
+    dex
+    bpl copy
     clc
+    rts
+.endproc
+.ifdef BACKDROPS
+.segment "SMCODE"
+.endif
+
+; Barra del giocatore X, se è cambiata (il livello solo se il frame ha tempo, il colore sempre):
+; quattro celle dalla colonna del suo lato, ognuna di SM_CELL unità (un carattere ogni 4), gialle
+; quando il loro settore è pieno. Con la mossa armata tutte di un colore che lampeggia con la fase
+; dei posti armati delle riserve (HUD_BLINK di tick, pick.s): bianche STRAIGHT SHOT, gialle RISING
+; STRIKE, grigio scuro spente.
+.proc bar
+    lda sm_arm,x
+    beq key                     ; (A = 0: i colori dei settori)
+    lda tick
+    and #HUD_BLINK
+    beq lit
+    lda #COL_DGRAY
+    bne key                     ; (sempre)
+lit:
+    lda sm_arm,x                ; (3-4 RISING STRIKE)
+    cmp #3
+    lda #COL_WHITE
+    bcc key
+    lda #COL_YELLOW
+key:
+    sta m_lo
+    cmp sm_shown+1,x
+    bne draw                    ; colore cambiato (lampeggio, mossa armata o sparata): subito, a
+    lda sm_meter,x              ; ogni frame (circa 200 cicli); la barra che cresce o cala ha la
+    clc                         ; soglia dei posti delle riserve
     adc #1
     cmp sm_shown,x
     beq done
-    pha
-    jsr frame_late_small
-    pla
+    jsr frame_late_hud
     bcs done
+draw:
+    lda m_lo
+    sta sm_shown+1,x
+    lda sm_meter,x
+    clc
+    adc #1
     sta sm_shown,x
-    jsr shots_off_hud           ; (un fascio sopra la barra la rimetterebbe com'era; X resta)
+    txa                         ; (un fascio sopra la barra la rimetterebbe com'era: solo quelli
+    jsr shots_off_side          ; del lato; X resta)
     lda sm_meter,x
     sta m_t                     ; da distribuire
     sta v_n
@@ -953,11 +1028,14 @@ cell:
     clc
     adc #BAR_C0
     sta SCREEN + 40 * BAR_ROW,y
+    lda m_lo                    ; (il colore della mossa armata)
+    bne :++
     lda v_n
     cmp sector,x
     lda #COL_GRAY
     bcc :+
     lda #COL_YELLOW
+:
 :   sta $d800 + 40 * BAR_ROW,y
     iny
     inx
@@ -967,47 +1045,5 @@ done:
     rts
 sector: .byte P_SUPER_COST, P_SUPER_COST, 2 * P_SUPER_COST, 2 * P_SUPER_COST
 .endproc
-
-; Un'icona delle mosse (sm_icons) nel suo sprite: righe 0-7 della prima colonna, il resto vuoto.
-.proc icon
-    lda sm_icons
-    asl a
-    asl a
-    asl a
-    sta m_lo                    ; prima riga in super_icons
-    lda sm_icons
-    lsr a
-    ror a
-    ror a                       ; icona * 64
-    tax
-    ldy #63
-    lda #0
-:   sta SM_ICON_ADDR,x
-    inx
-    dey
-    bpl :-
-    txa
-    sec
-    sbc #64
-    tax
-    ldy m_lo
-:   lda super_icons,y
-    sta SM_ICON_ADDR,x
-    inx
-    inx
-    inx
-    iny
-    tya
-    and #7
-    bne :-
-    inc sm_icons
-    rts
-.endproc
-
-.ifdef ROTATED
-super_icons: .byte ROT_SUPER_ICONS     ; (campo girato: le frecce verso l'avversario, in verticale)
-.else
-super_icons: .byte SUPER_ICONS
-.endif
 
 .segment "CODE"

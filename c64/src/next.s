@@ -84,6 +84,8 @@ nx_res:    .res 8               ; riserva: 3 posti, compatta nei primi
 nx_dash = nx_res + 3            ; nel quarto byte: scatto in questo tick (move_capsules lo azzera)
 nx_sel:    .res 8
 nx_armed:  .res 8
+nx_aslot = nx_armed + 1         ; nel secondo byte: il posto della riserva da cui è partito il bonus
+                                ; armato (0-2; 0 senza), per le riserve a schermo (next_hud)
 nx_anim:   .res 8
 nx_cool:   .res 8               ; pausa prima di un altro bonus (16 bit)
 nx_kind:   .res 8
@@ -176,6 +178,7 @@ pl:
     sta nx_res+2,x
     sta nx_armed,x
     lda #0
+    sta nx_aslot,x
     sta nx_sel,x
     sta nx_anim,x
     sta nx_cool,x
@@ -341,6 +344,18 @@ done:
     rts
 .endproc
 
+; C = 0 se la riserva del giocatore X è piena (il bonus armato tiene il suo posto), C = 1 se c'è
+; posto libero. X e Y restano. (La riserva è compatta e B_NONE = 8, tutti i bonus < 8.)
+.proc res_full
+    lda nx_armed,x
+    cmp #B_NONE                 ; C = 1 senza armato, C = 0 con un bonus armato
+    lda nx_res+2,x              ; senza armato: piena se occupato il terzo posto (C intatto)
+    bcs :+
+    lda nx_res+1,x              ; con armato: piena se occupato il secondo posto
+:   cmp #B_NONE                 ; C = 0 se piena (< B_NONE), C = 1 se c'è posto (= B_NONE)
+    rts
+.endproc
+
 ; Mette il bonus A nel primo posto libero della riserva X (se c'è).
 .proc res_push
     ldy nx_res,x
@@ -501,6 +516,7 @@ has_bonus:
     bcc :+
     lda n_t+1                   ; min(selezionato, n - 1)
 :   sta n_i
+    sta n_t                     ; (il posto, per nx_aslot: n non serve più)
     txa
     clc
     adc n_i
@@ -558,6 +574,8 @@ pause:
     lda n_j
 arm:
     sta nx_armed,x
+    lda n_t
+    sta nx_aslot,x
 done:
     rts
 slow:
@@ -1281,10 +1299,9 @@ SW_REACH = (P_CAP_HALF + P_PAD_HALF_W) >> 16
     add32 n_u, {pad_half,x}, {#P_CAP_HALF}
     cmp32 n_u, n_t
     bmi done
-    ; con la riserva piena passa oltre
-    jsr res_count
-    cmp #3
-    beq done
+    ; con la riserva piena passa oltre (il bonus armato conta come un posto)
+    jsr res_full
+    bcc done
     ldy n_i
     lda cap_bonus,y
     jsr res_push
@@ -1889,10 +1906,9 @@ exact:
     lda cap_bonus,x
     pha
     ldx n_side
-    jsr res_count
-    cmp #3
+    jsr res_full
     pla
-    bcs :+                      ; (riserva piena: C = 1 dal confronto)
+    bcc :+                      ; (riserva piena: C = 0 da res_full; pla non tocca C)
     jsr res_push
 :   event EV_COLLECT
     jmp stop
@@ -2434,6 +2450,8 @@ armed:
     pha
     lda #B_NONE
     sta nx_armed,x
+    lda #0
+    sta nx_aslot,x
     pla
     cmp #B_SMASH
     beq smash

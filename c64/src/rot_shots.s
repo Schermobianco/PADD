@@ -741,6 +741,7 @@ done:
 .proc shots_off_hud
     rts
 .endproc
+shots_off_side = shots_off_hud
 
 ; Nel conto alla rovescia di NEXT: i glifi delle posizioni 0-2 nei caratteri presi in prestito
 ; (da SHOT_B0, 7 per posizione), dal tratto dei caratteri del set (posizione 3, pixel 6-7)

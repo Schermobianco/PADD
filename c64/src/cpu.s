@@ -53,7 +53,6 @@ c_d:     .res 4
 c_a:     .res 4
 c_k:     .res 1                 ; capsula in esame (0-3) e il suo indice * 4
 c_k4:    .res 1
-c_full:  .res 1                 ; riserva piena
 
 .segment "CPUBSS"
 ; stato di ciascuna CPU (indice X = lato * 4)
@@ -527,7 +526,9 @@ forward:
     ; avanzata con la palla che si allontana: resta lì P_CPU_RETURN tick, poi torna a casa
     lda c_coming
     bne home_reset
-    beq32 {pad_x,x}, {pad_home,x}, home_reset
+    lda pad_x+2,x               ; pad_x è sempre pad_home o pad_fwd (basta il byte 2)
+    cmp pad_home+2,x
+    beq home_reset
     lda cpu_away,x
     cmp #$ff
     beq :+
@@ -797,16 +798,9 @@ no:
 .endproc
 
 ; Cpu::wants: C = 1 se la CPU c_side vuole la capsula c_k (che c'è): quelle verso di sé finché la
-; riserva non è piena; il BLASTER, che le raccoglie sparando, anche quelle dell'avversario (con la
-; riserva piena solo quelle, per distruggerle).
+; riserva non è piena (il bonus armato conta); il BLASTER, che le raccoglie sparando, anche quelle
+; dell'avversario (con la riserva piena solo quelle, per distruggerle).
 .proc cpu_wants
-    ldx c_side
-    jsr res_count
-    ldy #0
-    cmp #3
-    bne :+
-    iny
-:   sty c_full
     ; verso chi va: vx < 0 a sinistra (0), altrimenti a destra (4)
     ldy c_k4
     lda #0
@@ -823,11 +817,8 @@ no:
     sec
     rts
 mine:
-    ; verso di sé: se la riserva non è piena
-    lda c_full
-    bne no
-    sec
-    rts
+    ; verso di sé: se la riserva non è piena (C = 1 se c'è posto; X resta c_side)
+    jmp res_full
 no:
     clc
     rts
@@ -958,7 +949,9 @@ aligned:
 ; C = 1 se la CPU X scatta adesso: a casa, palla in arrivo nell'area dello scatto e all'altezza
 ; della racchetta, e il generatore lo concede (una probabilità su N).
 .proc cpu_strike
-    beq32 {pad_x,x}, {pad_home,x}, home
+    lda pad_x+2,x               ; pad_x è sempre pad_home o pad_fwd (basta il byte 2)
+    cmp pad_home+2,x
+    beq home
     clc
     rts
 home:
