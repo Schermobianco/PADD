@@ -42,7 +42,10 @@ gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una
   avversari CPU, e un secondo giocatore può entrare quando vuole a sfidare chi sta giocando (vedi
   [sotto](#next-la-scalata)). Le partite sono Classic con lo scatto in avanti e i bonus: prima
   ognuno sceglie la sua racchetta e 3 bonus su 6; le capsule partono dalla mezzeria e si raccolgono
-  toccandole con la racchetta, poi si scelgono e si attivano dalla riserva in alto.
+  toccandole con la racchetta, poi si scelgono e si attivano dalla riserva in alto. Un bonus
+  attivato che aspetta il suo momento (per esempio SMASH fino al prossimo tiro) resta al suo posto
+  nella riserva e lampeggia finché non si usa: occupa il posto, e con la riserva piena le capsule
+  passano oltre.
 - **VS CPU**: da soli contro il computer in CLASSIC ed EVO (menu **PLAYERS: VS CPU**); la bravura
   della CPU segue la difficoltà.
 
@@ -108,7 +111,10 @@ La barra accanto alla riserva si riempie giocando: un po' a ogni colpo, il doppi
 che intercetta la palla, di più quando si subisce un punto; non si svuota tra un punto e l'altro.
 La barra ha due settori e una mossa ne spende quanti ne sono pieni: con mezza barra parte la mossa
 normale, con la barra piena la **MAX**, più forte. Si può usare subito o aspettare la MAX,
-rischiando che la palla giusta non torni. Quando una mossa è pronta la barra diventa gialla. Una
+rischiando che la palla giusta non torni. Quando una mossa è pronta la barra diventa gialla.
+Armata la mossa, la barra resta com'è e lampeggia, bianca per STRAIGHT SHOT e gialla per RISING
+STRIKE; si paga quando il tiro parte, e se prima arriva un punto la mossa si perde ma la barra
+resta. Una
 mossa alla volta, non durante la battuta e non con un bonus armato (e mentre una mossa è armata
 non si attivano bonus).
 
@@ -138,7 +144,7 @@ persona.
 
 Sul C64 il fuoco che chiude la mezzaluna usa la mossa se può partire, altrimenti il bonus
 selezionato (lo scatto è il joystick verso l'avversario); con i paddle non ci sono gesti e non c'è
-la schermata HOW TO PLAY. Barra, icona della mossa armata e suoni ci sono; la scritta della mossa
+la schermata HOW TO PLAY. Barra (anche il lampeggio della mossa armata) e suoni ci sono; la scritta della mossa
 compare solo quando parte (il suo nome, giallo, nella metà di chi la tira), le voci urlate no (vedi [c64/README.md](../../c64/README.md)).
 
 ## NEXT: la scalata

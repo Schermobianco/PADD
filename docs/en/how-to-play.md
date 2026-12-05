@@ -44,7 +44,9 @@ game starts in NEXT (on the C64 at every power-on). If you go back to the menu d
   [below](#next-the-ladder)). Matches are Classic with the forward dash and power-ups: first each
   player picks a paddle and 3 power-ups out of 6; capsules start from the centre line and are
   collected by touching them with the paddle, then the power-ups are selected and activated from
-  the reserve at the top.
+  the reserve at the top. An activated power-up that waits for its moment (for example SMASH until
+  the next shot) stays in its place in the reserve and flashes until it is used: it takes up the
+  place, and with a full reserve capsules pass by.
 - **VS CPU**: alone against the computer in CLASSIC and EVO (menu **PLAYERS: VS CPU**); the CPU's
   skill follows the difficulty.
 
@@ -110,7 +112,10 @@ The meter next to the reserve fills up as you play: a little with each hit, twic
 dash that intercepts the ball, more when you concede a point; it isn't emptied between points. The
 meter has two sections and a move spends as many as are full: with half a meter you get the normal
 move, with a full meter the stronger **MAX**. You can use it straight away or wait for the MAX,
-risking that the right ball doesn't come back. When a move is ready the meter turns yellow. One move
+risking that the right ball doesn't come back. When a move is ready the meter turns yellow. Once
+the move is armed the meter stays as it is and flashes, white for STRAIGHT SHOT and yellow for
+RISING STRIKE; it is paid when the shot starts, and if a point comes first the move is lost but the
+meter stays. One move
 at a time, not during the serve and not with a power-up armed (and while a move is armed no
 power-ups can be activated).
 
@@ -139,8 +144,8 @@ MAX; when a RISING STRIKE rises, the CPU needs its reaction time to notice, just
 
 On the C64 the fire that ends the quarter-circle uses the move if it can start, otherwise the
 selected power-up (the dash is the joystick towards the opponent); with paddles there are no
-gestures and there is no HOW TO PLAY screen. The meter, the icon of
-the armed move and the sounds are there; the move's caption only shows when it starts (its name, in
+gestures and there is no HOW TO PLAY screen. The meter (flashing too while a move is
+armed) and the sounds are there; the move's caption only shows when it starts (its name, in
 yellow, in the shooter's half), the shouted voices are not (see [c64/README.en.md](../../c64/README.en.md)).
 
 ## NEXT: the ladder

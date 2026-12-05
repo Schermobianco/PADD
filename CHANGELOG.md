@@ -103,8 +103,33 @@ crea il commit e il tag `vX.Y.Z`.
 - C64, **boato del pubblico** in tutte le partite NEXT: a ogni punto, finito l'effetto del punto, la
   voce 3 del SID fa il rumore della folla, con la frequenza che sale e scende piano e gli applausi; un colpo o un
   muro lo chiude. Senza fischi, e su un SID solo.
+- C64, **sfondi animati degli avversari** nelle cartucce col campo orizzontale: nelle partite NEXT
+  della scalata e nell'allenamento, dietro al campo, lo sfondo dell'avversario fatto di sprite che si muovono (le navi della flotta del
+  BLASTER, profilo basso con lo scafo grigio scuro e la scia verde del motore, e un tema per ogni
+  altro avversario e per OMEGA), in fasce sotto il punteggio. Si spegne con **BACKGROUND** nella
+  pagina GRAPHICS del menu. Le cartucce col campo girato non li hanno. Per disegnarli c'è un editor
+  (`tools/backdrop_editor.html`, servito da `tools/c64_editor.py --backdrop`).
 
 ### Cambiato
+- Tutte le versioni (PC, web, MiSTer, C64): **il bonus armato resta al suo posto nella riserva** e
+  lampeggia lì finché non si usa, invece dell'icona accanto alla racchetta. Il posto resta occupato:
+  con un bonus armato e due in riserva la capsula successiva passa oltre. Con STEER la racchetta
+  resta grigia e ferma, senza il volante.
+- Tutte le versioni (PC, web, MiSTer, C64): **la barra delle mosse speciali si paga quando il tiro
+  parte**, non quando la mossa si arma: mentre la mossa è armata la barra resta com'è e lampeggia,
+  bianca per STRAIGHT SHOT e gialla per RISING STRIKE, contro il grigio scuro. Se un punto arriva
+  prima del tiro la mossa si perde senza costare niente. Niente più icona accanto alla racchetta né
+  scritta con la mossa armata: il nome della mossa compare al colpo.
+- PC e web: la **barra delle mosse** sta sotto la riserva, come sul MiSTer (a 4:3 copriva il
+  punteggio).
+- MiSTer: con i punteggi girati la scritta della mossa al colpo è più in basso, sotto le cifre.
+- PC, web e MiSTer: il **riflesso degli oggetti nel vetro** (STANDS & GLASS) è più tenue e schiarisce
+  lo sfondo invece di coprirlo: prima i suoi pixel scuri facevano dei buchi sullo sfondo
+  dell'avversario.
+- C64, **paddle**: ogni paddle si tara da solo sulla corsa che legge (minimo e massimo, da capo
+  all'accensione e quando si rimette PADDLE nel menu), così la racchetta copre tutto il campo anche
+  con i paddle a corsa corta, come quelli veri sull'Ultimate 64. Un filtro (mediana degli ultimi tre
+  valori e una piccola zona morta) tiene ferma la racchetta con i potenziometri rumorosi.
 - Tutte le versioni (PC, web, MiSTer, C64): **NEXT più difficile da NORMAL in su**: nella seconda
   metà della scalata (TITAN, BLASTER, RUSH e GUARDIAN, e i livelli del GUARDIAN a HARD ed EXPERT) la
   CPU sbaglia meno la mira, manca meno palle, reagisce prima e usa più spesso bonus e scatto. Con il
@@ -196,8 +221,7 @@ crea il commit e il tag `vX.Y.Z`.
   ridisegnato.
 - C64, **scritte delle mosse speciali** più semplici: il nome della mossa compare in giallo nella
   metà di chi la tira quando parte, per un secondo, senza i trattini della mossa armata e senza le
-  fasi del colpo. Che la mossa è armata lo dicono, come prima, l'icona accanto alle riserve e la
-  racchetta gialla. Libera spazio per la storia e alleggerisce i frame (il più pesante con le mosse,
+  fasi del colpo. Libera spazio per la storia e alleggerisce i frame (il più pesante con le mosse,
   sul PAL, da 19.195 a 15.707 cicli).
 - C64: l'allarme di OMEGA dura 5,5 secondi come sul PC, con le righe della storia.
 - PC, web e MiSTer: il logo di **OMEGA** ha le righe, il sigillo e l'ombra nel suo viola invece che
@@ -210,6 +234,10 @@ crea il commit e il tag `vX.Y.Z`.
   salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
+- C64: nella **scelta del personaggio** girando il paddle le immagini si rovinavano: la riga si
+  calcolava con tabelle che in quella schermata sono coperte dal disegno, e il cursore usciva dalle
+  righe valide. Ora per cambiare riga bisogna anche passare il confine di un margine, così il paddle
+  fermo non fa saltare il cursore.
 - PC e web: in NEXT, con YOU WIN e CPU WINS, sotto la scritta restava la palla ferma al centro del
   campo dopo l'ultimo punto.
 - Tutte le versioni (PC, web, MiSTer, C64): uno scatto mentre il TELEPORT teneva la racchetta sul
