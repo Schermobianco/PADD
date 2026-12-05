@@ -62,7 +62,9 @@ Altre schermate in [Come si gioca](docs/it/come-si-gioca.md#schermate).
 - chi la finisce a HARD o EXPERT senza continue trova OMEGA, il boss segreto che diventa tutti
   gli altri, e battendolo sblocca il jukebox con i temi del gioco;
 - c'è una storia: il torneo su una lastra di vetro nello spazio diretto da OMEGA, la scheda di
-  ogni avversario e il finale del proprio personaggio ([La storia](docs/it/storia.md)).
+  ogni avversario e il finale del proprio personaggio ([La storia](docs/it/storia.md));
+- nel browser si gioca anche online, in due da posti diversi
+  ([Partita online](docs/it/come-si-gioca.md#partita-online)).
 
 Ci sono anche **CLASSIC**, il Pong di sempre (in due, contro la CPU o da soli contro un muro), ed
 **EVO**, in due o contro la CPU, dove la palla colpita al centro della racchetta si potenzia e lo

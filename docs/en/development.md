@@ -82,6 +82,15 @@ game's JavaScript plugins (SID music, gamepad, `localStorage`, full screen on to
 JavaScript of miniquad and quad-snd comes from their copies in `rust/vendor`. You can try it from a
 phone on the same network with `-Serve` (the Windows firewall must let port 8080 through).
 
+The online match needs a server that lets the two players meet (the signaling server of
+[matchbox](https://github.com/johanhelsing/matchbox)) and a STUN server. Their addresses go into
+the wasm at build time, from the environment variables `PADDWS_NET_SERVER` (e.g.
+`wss://play.example.org`) and `PADDWS_NET_ICE` (JSON, e.g.
+`[{"urls":"stun:play.example.org:3478"}]`). The public rooms list is an HTTP service at the same
+name, under `/rooms` (`PADDWS_NET_LOBBY` to put it elsewhere). Without `PADDWS_NET_SERVER` the
+ONLINE item does not appear. The link is in [`rust/web/net.js`](../../rust/web/net.js), prediction
+and correction of the inputs in the [`rust/net`](../../rust/net/) crate.
+
 It is online on GitHub Pages, <https://schermobianco.github.io/PaddWS/>, from the `gh-pages`
 branch: after the release, `build_onforge.bat -Publish` puts the contents of the web zip there
 ([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), which can also be run on its own).

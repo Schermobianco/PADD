@@ -258,6 +258,27 @@ degli avversari: a HARD ognuno gioca come quello dopo di lui, a EXPERT come quel
 gettone a NORMAL trova la sfida vera a HARD ed EXPERT; con spinner o paddle conviene comunque
 salire.
 
+## Partita online
+
+Nella versione web la voce **ONLINE** del menu fa giocare due persone da due posti diversi, ognuna
+nel suo browser. La partita è una sfida di NEXT ai 5 punti: ognuno sceglie racchetta e bonus sul
+suo schermo e vede le scelte dell'altro.
+
+- **QUICK MATCH** cerca un giocatore che sta aspettando; se non c'è nessuno, aspetta il prossimo.
+- **PUBLIC ROOMS** mostra le stanze pubbliche in attesa, con il nome della stanza e il nome e la
+  bandiera di chi l'ha aperta. **CREATE A ROOM** ne apre una nuova e le dà un nome.
+- **CREATE PRIVATE ROOM** apre una stanza con un codice di quattro lettere. L'altro giocatore entra
+  con **JOIN WITH CODE**, oppure aprendo il link della pagina, che contiene il codice.
+- **NAME** e **COUNTRY** sono il nome (fino a 8 lettere e cifre) e la nazione con cui gli altri ti
+  vedono. Con COUNTRY su AUTO la nazione è quella da cui ti colleghi, dedotta dall'indirizzo di
+  rete; si può sceglierne un'altra, o non mostrare nessuna bandiera. I nomi con parole offensive
+  non sono accettati.
+
+Il campo è quello dello schermo più stretto dei due: chi ha lo schermo più largo vede due bande ai
+lati. Non c'è pausa, e Esc lascia la partita. Dopo il GAME OVER si torna alla scelta della racchetta
+per la rivincita. I due browser si collegano direttamente tra loro: se una delle due reti non lo
+permette, il gioco lo dice e la partita non comincia.
+
 ## Suono
 
 Suoni e musiche passano per un **SID** (il chip del Commodore 64): sul MiSTer è quello del core C64
@@ -414,6 +435,7 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | secondo SID (voci di partita e boato) | ✓ | ✓ | — (un SID solo) | — |
 | filtro CRT | ✓ | uscita a 15 kHz | — | ✓ |
 | ZOOM (pallina e racchette più spesse) | ✓ | — | — | — |
+| partita online | solo web | — | — | — |
 | sfondi degli avversari | ✓ | ✓ | — | — |
 | campo al laser | ✓ | ✓ | ✓ (senza penna) | — |
 | tribune e vetro | ✓ | ✓ | — | — |

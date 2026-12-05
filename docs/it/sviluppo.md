@@ -77,6 +77,15 @@ JavaScript del gioco (musica del SID, gamepad, `localStorage`, schermo intero su
 JavaScript di miniquad e quad-snd viene dalle loro copie in `rust/vendor`. Dal telefono sulla
 stessa rete si prova con `-Serve` (il firewall di Windows deve lasciar passare la porta 8080).
 
+La partita online ha bisogno di un server che faccia incontrare i due giocatori (il signaling di
+[matchbox](https://github.com/johanhelsing/matchbox)) e di un server STUN. I loro indirizzi entrano
+nel wasm alla compilazione, dalle variabili d'ambiente `PADDWS_NET_SERVER` (es.
+`wss://play.example.org`) e `PADDWS_NET_ICE` (JSON, es. `[{"urls":"stun:play.example.org:3478"}]`).
+L'elenco delle stanze pubbliche è un servizio HTTP allo stesso nome, in `/rooms`
+(`PADDWS_NET_LOBBY` per metterlo altrove). Senza `PADDWS_NET_SERVER` la voce ONLINE non compare.
+Il collegamento è in [`rust/web/net.js`](../../rust/web/net.js), previsione e correzione dei comandi
+nel crate [`rust/net`](../../rust/net/).
+
 Online è su GitHub Pages, <https://schermobianco.github.io/PaddWS/>, dal ramo `gh-pages`:
 `build_onforge.bat -Publish` ci mette, dopo la release, il contenuto dello zip web
 ([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), lanciabile anche da solo).

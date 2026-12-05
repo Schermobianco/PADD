@@ -15,6 +15,20 @@ crea il commit e il tag `vX.Y.Z`.
 ## [Non rilasciato]
 
 ### Aggiunto
+- Web, **partita online** tra due giocatori (voce **ONLINE** del menu, solo nel browser): una sfida
+  di NEXT ai 5 punti, in cui ognuno sceglie racchetta e bonus sul suo schermo. **QUICK MATCH** fa
+  incontrare due giocatori che cercano una partita; **PUBLIC ROOMS** elenca le stanze pubbliche in
+  attesa, con il nome che ha dato loro chi le ha aperte; una stanza privata ha un codice di quattro
+  lettere, da dare all'altro giocatore insieme al link della pagina (`?room=`). Ogni giocatore
+  sceglie un nome (fino a 8 lettere e cifre), mostrato con la bandiera della nazione nelle scelte,
+  nel VS e nel conto alla rovescia. La nazione è quella da cui ci si collega (dall'indirizzo di
+  rete), ma si può sceglierne un'altra o nessuna; i nomi con parole offensive non sono accettati.
+  Sul touch nome, codice e nome della stanza si scrivono con una tastiera a schermo. Le due pagine
+  si parlano direttamente (WebRTC) e si scambiano solo i comandi: ognuna prevede quelli dell'altro
+  e si corregge quando arrivano (crate `paddws-net`). Il campo è quello dello schermo più stretto
+  dei due. Non c'è pausa, Esc lascia la partita. Serve un server che faccia incontrare i giocatori:
+  il suo indirizzo si dà alla compilazione (`PADDWS_NET_SERVER`), e senza la voce ONLINE non
+  compare.
 - PC e web, **sfondi degli avversari** nella scalata di NEXT contro la CPU, ognuno nel colore del
   suo avversario, scuri e lenti: stelle in tre strati (ARCADE), galassia a spirale (TWIST),
   asteroidi illuminati di rosso (HAMMER), pianeta gigante con la luna (TITAN), flotta di

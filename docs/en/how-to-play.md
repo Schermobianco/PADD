@@ -262,6 +262,27 @@ two places up (the GUARDIAN gets two extra levels of its own), on EASY like the 
 finish it on one coin at NORMAL, HARD and EXPERT are the real challenge; with a spinner or paddles
 it is worth going up anyway.
 
+## Online match
+
+In the web version the **ONLINE** menu item lets two people play from two different places, each in
+their own browser. The match is a NEXT challenge to 5 points: each player picks paddle and
+power-ups on their own screen and sees the other's choices.
+
+- **QUICK MATCH** looks for a player who is waiting; if there is none, it waits for the next one.
+- **PUBLIC ROOMS** shows the public rooms that are waiting, with the room name and the name and
+  flag of whoever opened it. **CREATE A ROOM** opens a new one and gives it a name.
+- **CREATE PRIVATE ROOM** opens a room with a four-letter code. The other player joins with **JOIN
+  WITH CODE**, or by opening the page link, which contains the code.
+- **NAME** and **COUNTRY** are the name (up to 8 letters and digits) and the country the others see
+  you with. With COUNTRY on AUTO the country is the one you connect from, worked out from the
+  network address; you can pick another one, or show no flag. Names with offensive words are not
+  accepted.
+
+The playfield is that of the narrower of the two screens: whoever has the wider screen sees two
+bands at the sides. There is no pause, and Esc leaves the match. After GAME OVER you go back to the
+paddle pick for a rematch. The two browsers connect directly to each other: if one of the two
+networks does not allow it, the game says so and the match does not start.
+
 ## Sound
 
 Sounds and music go through a **SID** (the Commodore 64 sound chip): on the MiSTer it is the one of
@@ -423,6 +444,7 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | second SID (match voices and roar) | ✓ | ✓ | — (one SID only) | — |
 | CRT filter | ✓ | 15 kHz output | — | ✓ |
 | ZOOM (thicker ball and paddles) | ✓ | — | — | — |
+| online match | web only | — | — | — |
 | opponent backgrounds | ✓ | ✓ | — | — |
 | laser field | ✓ | ✓ | ✓ (no pen) | — |
 | stands and glass | ✓ | ✓ | — | — |

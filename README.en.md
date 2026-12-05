@@ -62,7 +62,9 @@ More screenshots in [How to play](docs/en/how-to-play.md#screenshots).
 - finish it on HARD or EXPERT without continues and you meet OMEGA, the secret boss that becomes
   all the others; beating it unlocks the jukebox with the game's themes;
 - there is a story: the tournament on a glass plate in space run by OMEGA, a card for each opponent
-  and the ending of your own character ([The story](docs/en/story.md)).
+  and the ending of your own character ([The story](docs/en/story.md));
+- in the browser you can also play online, two players in two different places
+  ([Online match](docs/en/how-to-play.md#online-match)).
 
 There are also **CLASSIC**, good old Pong (two players, against the CPU or alone against a wall),
 and **EVO**, for two players or against the CPU, where a ball hit with the centre of the paddle
