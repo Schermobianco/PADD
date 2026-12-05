@@ -26,11 +26,11 @@ bg_blaster_obj_imp:
     .byte 20, 10
 ; x iniziale come registro del VIC (x + 24), 9 bit
 bg_blaster_obj_xreg_lo:
-    .byte 118, 40, 214, 114, 138, 162, 229, 253, 229, 68, 92, 68, 197, 78, 51, 53
-    .byte 1, 189
+    .byte 118, 40, 214, 114, 138, 162, 229, 253, 229, 68, 92, 68, 197, 78, 51, 120
+    .byte 236, 51
 bg_blaster_obj_xreg_hi:
     .byte 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0
-    .byte 1, 0
+    .byte 0, 0
 bg_blaster_obj_vx_lo:
     .byte 0, 0, 0, 226, 0, 0, 241, 0, 0, 244, 0, 0, 0, 0, 0, 0
     .byte 0, 0
@@ -38,10 +38,10 @@ bg_blaster_obj_vx_hi:
     .byte 0, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0, 0, 0
     .byte 0, 0
 bg_blaster_obj_img:
-    .byte 25, 31, 28, 0, 1, 2, 10, 11, 22, 14, 15, 22, 29, 31, 26, 24
-    .byte 24, 31
+    .byte 16, 31, 23, 0, 1, 2, 6, 7, 11, 6, 7, 11, 25, 31, 19, 13
+    .byte 19, 20
 bg_blaster_obj_col:
-    .byte 12, 12, 12, 5, 5, 5, 5, 5, 10, 5, 5, 10, 12, 12, 12, 12
+    .byte 12, 12, 12, 11, 11, 5, 11, 11, 10, 11, 11, 10, 12, 12, 12, 12
     .byte 12, 12
 bg_blaster_obj_wait:
     .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
@@ -52,8 +52,8 @@ bg_blaster_band_span:
     .byte 29, 29, 29, 29, 29, 29
 ; dy iniziale (righe) e vdy (1/256 di riga per frame, 8.8 con segno)
 bg_blaster_obj_dy:
-    .byte 7, 3, 4, 5, 5, 5, 7, 7, 7, 3, 3, 3, 4, 7, 6, 0
-    .byte 7, 3
+    .byte 7, 3, 4, 8, 8, 8, 4, 4, 4, 7, 7, 7, 4, 7, 6, 7
+    .byte 4, 2
 bg_blaster_obj_vdy_lo:
     .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
     .byte 0, 0

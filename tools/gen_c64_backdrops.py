@@ -1240,120 +1240,216 @@ def line_px(a, b) -> list[tuple[int, int]]:
                    for t in range(n + 1)})
 
 
-SHIP_TIP_ROW = 14        # riga della punta in tutte le navi: una sola immagine per la luce rossa
-
-# navi: lunghezza dello scafo L (pixel), altezza del fianco h (righe), profondità dx (pixel verso
-# destra) e dz (righe verso l'alto), parte di prua (bow, frazione di L), sprite di larghezza,
-# taglio della poppa (cut: pixel di cui il fondo della poppa rientra), finestre (numero, file,
-# a gruppi di tre). Il ponte è liscio: niente torri né sovrastrutture.
-SHIP_DESIGNS = {
-    "vicina A": dict(L=54, h=10, dx=8, dz=7, bow=0.86, cols=3, cut=0, wins=10, win_rows=1, group=False),
-    "vicina B": dict(L=50, h=13, dx=9, dz=7, bow=0.70, cols=3, cut=5, wins=9, win_rows=2, group=True),
-    "lontana A": dict(L=32, h=7, dx=6, dz=5, bow=0.88, cols=2, cut=0, wins=4, win_rows=1, group=False),
-    "lontana B": dict(L=29, h=6, dx=6, dz=5, bow=0.8, cols=2, cut=2, wins=3, win_rows=1, group=False),
-    "lontana C": dict(L=26, h=6, dx=5, dz=4, bow=0.9, cols=2, cut=0, wins=3, win_rows=1, group=False),
-}
+SHIP_TIP_ROWS = (10, 11)  # righe della luce rossa sulla punta della nave lontana (u = 0)
 
 
-def ship_canvas(dsg: dict, pulse: int, wins: list[float]) -> np.ndarray:
-    """Incrociatore a cuneo visto di tre quarti dall'alto, punta a sinistra, come draw_ship del PC:
-    fianco (punta, a, b, c, e), ponte sopra (punta, a, b e gli stessi spostati di (dx, -dz)),
-    poppa (b, c e gli stessi spostati) con il motore. Disegnato a pixel di dato (2x1) facce per
-    facce: ponte verde pieno, fianco a retino al 50%, spigolo di prua e finestre in grigio chiaro
-    (la variante A, scelta dall'utente). pulse 0-2: motore e scia."""
-    L, h, dx, dz = dsg["L"], dsg["h"], dsg["dx"], dsg["dz"]
-    W = 12 * dsg["cols"]
-    bl = round(L * dsg["bow"])
-    y0 = SHIP_TIP_ROW - round(h * 0.55)
-    tip = (0.0, float(SHIP_TIP_ROW))
-    a, b, c, e = (bl, y0), (L, y0), (L - dsg["cut"], y0 + h), (bl, y0 + h)
-
-    def sh_(p, k=1.0):
-        return (p[0] + dx * k, p[1] - dz * k)
-    side = [tip, a, b, c, e]
-    top = [tip, a, b, sh_(b), sh_(a), sh_(tip)]
-    stern = [b, sh_(b), sh_(c), c]
-    can = np.zeros((CH, W), dtype=np.uint8)
-    near = dsg["cols"] == 3
-
-    def put(u: int, v: int, val: int) -> None:
-        if 0 <= u < W and 0 <= v < CH:
-            can[v, u] = val
-
-    def line(p, q, val) -> None:
-        for (x, y) in line_px(p, q):
-            put(x // 2, y, val)
-    # facce
-    for v in range(CH):
-        for u in range(W):
-            px, py = 2 * u + 1.0, v + 0.5
-            if in_poly(px, py, stern):
-                can[v, u] = G_
-            elif in_poly(px, py, top):
-                can[v, u] = OWN
-            elif in_poly(px, py, side):
-                # retino a scacchi
-                if (u + v) % 2 == 0:
-                    can[v, u] = OWN
-    # contorno
-    line(tip, e, OWN)
-    line(e, c, OWN)
-    # spigolo vicino della prua acceso, il resto verde
-    line(tip, a, G_ if near else OWN)
-    line(a, b, OWN)
-    # finestre: file dritte sul fianco, pulite dal retino, in fila regolare o a gruppi di tre
-    nwin = dsg["wins"]
-    v1 = y0 + round(h * (0.45 if dsg["win_rows"] == 1 else 0.3))
-    vrows = [v1] if dsg["win_rows"] == 1 else [v1, v1 + 3]
-    if dsg["group"]:
-        xs = [8 + 13 * g_ + 4 * j for g_ in range(8) for j in range(3)]
-        xs = [x for x in xs if x < L - 6][:nwin]
+def blaster_stern_engine(can: np.ndarray, u_stern: int, y_top_stern: int, y_sep_stern: int,
+                         dx_u: int, pulse: int, deck_val: int, bezel_val: int, wake_val: int,
+                         far: bool) -> None:
+    """Triangolino 3/4 del ponte poppiero, motore bianco a poppa (sempre acceso) e scia pulsante su
+    4 livelli (0 = nessun pixel di coda, 1-3 = scia crescente): disegno V2."""
+    w = can.shape[1]
+    if not far:
+        for k in range(dx_u):
+            u = u_stern + k
+            y_diag_bot = (y_sep_stern - 1) - k
+            for y in range(y_top_stern, y_diag_bot + 1):
+                can[y, u] = deck_val
+        span_map = {
+            6:  (u_stern + 2, u_stern + 2),
+            7:  (u_stern + 1, u_stern + 2),
+            8:  (u_stern + 0, u_stern + 2),
+            9:  (u_stern + 0, u_stern + 2),
+            10: (u_stern + 0, u_stern + 2),
+            11: (u_stern + 0, u_stern + 2),
+            12: (u_stern + 0, u_stern + 2),
+            13: (u_stern + 0, u_stern + 1),
+            14: (u_stern + 0, u_stern + 1),
+            15: (u_stern + 0, u_stern + 0),
+        }
+        nozzle_spans = []
+        for y, (ul, ur) in span_map.items():
+            nozzle_spans.append((y, ul, ur))
+            for u in range(ul, ur + 1):
+                can[y, u] = bezel_val
+        core_levels = (
+            ((10, 1), (11, 1), (12, 0), (11, 0)),
+            ((9, 1), (10, 1), (11, 1), (12, 1), (10, 0), (11, 0), (12, 0)),
+            ((8, 1), (9, 1), (10, 1), (11, 1), (12, 1),
+             (9, 0), (10, 0), (11, 0), (12, 0), (13, 0),
+             (9, 2), (10, 2), (11, 2)),
+            ((8, 1), (9, 1), (10, 1), (11, 1), (12, 1), (13, 1),
+             (8, 0), (9, 0), (10, 0), (11, 0), (12, 0), (13, 0), (14, 0),
+             (8, 2), (9, 2), (10, 2), (11, 2), (12, 2)),
+        )
+        for y, du in core_levels[pulse]:
+            can[y, u_stern + du] = W_
+        wake_len = (0, 2, 5, 8)[pulse]
+        if wake_len > 0:
+            for y, _ul, ur in nozzle_spans:
+                is_edge = y in (6, 7, 14, 15)
+                row_len = max(1, wake_len - (2 if is_edge else 0)) if not (is_edge and pulse == 1) else 0
+                for d in range(1, row_len + 1):
+                    u = ur + d
+                    if u >= w:
+                        break
+                    frac = d / float(wake_len)
+                    if frac <= 0.35:
+                        can[y, u] = wake_val
+                    elif frac <= 0.68:
+                        if (y + u) % 2 == 0:
+                            can[y, u] = wake_val
+                    elif (y % 2 == 0) and ((u + y // 2) % 2 == 0):
+                        can[y, u] = wake_val
     else:
-        xs = [6 + (L - 4 - 6) * (k + 0.5) / nwin + (wins[k % len(wins)] - 0.5) * 2 for k in range(nwin)]
-    for vi, v in enumerate(vrows):
-        for k, fx_ in enumerate(xs):
-            u = int((fx_ + 2 * vi) // 2)
-            if not (in_poly(2 * u + 1.0, v - 0.5, side) and in_poly(2 * u + 1.0, v + 1.5, side)):
-                continue
-            put(u, v, G_ if (near and wins[k % len(wins)] > 0.45) else OWN)
-            for vv in (v - 1, v + 1):
-                if in_poly(2 * u + 1.0, vv + 0.5, side):
-                    can[vv, u] = T
-    # motore: poppa grigia con il bordo verde e il nucleo bianco
-    line(b, c, OWN)
-    line(sh_(b), sh_(c), OWN)
-    line(b, sh_(b), OWN)
-    line(c, sh_(c), OWN)
-    core_lo = (0.32, 0.22, 0.12)[pulse]
-    ex, ey = c[0] - b[0], c[1] - b[1]            # spigolo vicino della poppa (b -> c)
-    det = dx * ey - (-dz) * ex
-    for v in range(CH):
-        for u in range(W):
-            px, py = 2 * u + 1.0, v + 0.5
-            if can[v, u] != G_ or not in_poly(px, py, stern):
-                continue
-            # p - b = sd * (dx, -dz) + r * (c - b): sd 0 alla poppa vicina, 1 alla lontana; r 0 in alto
-            qx, qy = px - b[0], py - b[1]
-            sd = (qx * ey - qy * ex) / det
-            r = (dx * qy + dz * qx) / det
-            # il nucleo che pulsa sta tutto nel pezzo della poppa (gli altri pezzi non cambiano)
-            if abs(sd - 0.5) * dx <= 1.2 and core_lo < r < 1 - core_lo and u >= 12 * (dsg["cols"] - 1):
-                can[v, u] = W_
-    # scia: dietro la poppa, con la sua forma, sempre più rada
-    tl = (8 if near else 6) + 2 * pulse
-    for v in range(CH):
-        py = v + 0.5
-        inside = [x / 2.0 for x in range(0, 4 * W) if in_poly(x / 2.0, py, stern)]
-        if not inside:
-            continue
-        xr = max(inside)
-        for u in range(W):
-            j = 2 * u + 1.0 - xr
-            if can[v, u] == T and 0 < j <= tl and u >= 12 * (dsg["cols"] - 1):
-                dens = (1.0 - j / (tl + 1.0)) * (0.9 if near else 0.75)
-                if dither(dens, u + pulse, v):
-                    can[v, u] = OWN
-    return can
+        can[y_top_stern, u_stern] = deck_val
+        can[y_top_stern + 1, u_stern] = deck_val
+        can[y_top_stern, u_stern + 1] = deck_val
+        span_map = {
+            7:  (u_stern + 1, u_stern + 1),
+            8:  (u_stern + 0, u_stern + 1),
+            9:  (u_stern + 0, u_stern + 1),
+            10: (u_stern + 0, u_stern + 1),
+            11: (u_stern + 0, u_stern + 1),
+            12: (u_stern + 0, u_stern + 0),
+            13: (u_stern + 0, u_stern + 0),
+        }
+        nozzle_spans = []
+        for y, (ul, ur) in span_map.items():
+            nozzle_spans.append((y, ul, ur))
+            for u in range(ul, ur + 1):
+                can[y, u] = bezel_val
+        core_levels = (
+            ((9, 0), (10, 0)),
+            ((9, 0), (10, 0), (11, 0), (9, 1)),
+            ((8, 0), (9, 0), (10, 0), (11, 0), (9, 1), (10, 1)),
+            ((8, 0), (9, 0), (10, 0), (11, 0), (8, 1), (9, 1), (10, 1), (11, 1)),
+        )
+        for y, du in core_levels[pulse]:
+            can[y, u_stern + du] = W_
+        wake_len = (0, 2, 3, 5)[pulse]
+        if wake_len > 0:
+            for y, _ul, ur in nozzle_spans:
+                is_edge = y in (7, 13)
+                if is_edge and pulse < 2:
+                    continue
+                row_len = max(1, wake_len - (2 if is_edge else 0))
+                for d in range(1, row_len + 1):
+                    u = ur + d
+                    if u >= w:
+                        break
+                    frac = d / float(wake_len)
+                    if frac <= 0.40:
+                        can[y, u] = (bezel_val if (pulse >= 2 and d == 1 and not is_edge and bezel_val != wake_val)
+                                     else wake_val)
+                    elif frac <= 0.75:
+                        if (y + u) % 2 == 0:
+                            can[y, u] = wake_val
+                    elif y % 2 == 0:
+                        can[y, u] = wake_val
+
+
+def blaster_near_ship() -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Nave vicina V2 (3 sprite = 72x21, righe 4-15): prua e corpo grigio scuro 11 senza retino,
+    ponte grigio chiaro 15 con riga d'ombra nera continua di 1 pixel, poppa/motore verde 5 su 4
+    livelli della scia (0 = nessuna coda)."""
+    l_u, dx_u = 24, 3
+
+    def y_sep(du: int) -> int:
+        return 11 - min(3, du // 5)
+
+    def y_top(du: int) -> int:
+        if du == 0:
+            return 10
+        if du == 1:
+            return 9
+        if du == 2:
+            return 8
+        if du < 8:
+            return 7
+        if du < 13:
+            return 6
+        if du < 18:
+            return 5
+        return 4
+
+    def y_bot(du: int) -> int:
+        return 12 + min(3, du // 5)
+
+    base = np.zeros((CH, 3 * CW), dtype=np.uint8)
+    for du in range(l_u):
+        ys, yt, yb = y_sep(du), y_top(du), y_bot(du)
+        for y in range(yt, ys):
+            base[y, du] = G_
+        if ys - yt >= 3 and du >= 4:
+            base[yt, du] = OWN
+        base[ys, du] = T
+        for y in range(ys + 1, yb + 1):
+            base[y, du] = OWN
+    for du, wy in ((12, 7), (18, 6), (21, 5)):
+        base[wy, du] = OWN
+    for du, wy in ((7, 12), (11, 12), (14, 13), (17, 11), (19, 13), (21, 11)):
+        base[wy, du] = G_
+
+    front = [base[:, 0:CW].copy(), base[:, CW:2 * CW].copy()]
+    stern = []
+    for pulse in range(4):
+        can = base.copy()
+        blaster_stern_engine(
+            can, u_stern=l_u, y_top_stern=y_top(l_u - 1), y_sep_stern=y_sep(l_u - 1),
+            dx_u=dx_u, pulse=pulse, deck_val=G_, bezel_val=OWN, wake_val=OWN, far=False,
+        )
+        stern.append(can[:, 2 * CW:3 * CW].copy())
+    return front, stern
+
+
+def blaster_far_ship() -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Nave lontana V2 (2 sprite = 48x21, righe 6-13): scafo grigio scuro 11 senza retino, ponte
+    grigio chiaro 15 con riga nera di 1 pixel, poppa/motore su 4 livelli (0 = nessuna coda); la
+    colonna u = 0 resta libera per lo sprite della luce rossa sulla punta."""
+    u0, l_u, dx_u = 1, 16, 2
+
+    def y_sep(du: int) -> int:
+        return 11 if du < 4 else (10 if du < 8 else 9)
+
+    def y_top(du: int) -> int:
+        if du == 0:
+            return 10
+        if du == 1:
+            return 9
+        if du < 6:
+            return 8
+        if du < 10:
+            return 7
+        return 6
+
+    def y_bot(du: int) -> int:
+        return 12 if du < 8 else 13
+
+    base = np.zeros((CH, 2 * CW), dtype=np.uint8)
+    for du in range(l_u):
+        u = u0 + du
+        ys, yt, yb = y_sep(du), y_top(du), y_bot(du)
+        for y in range(yt, ys):
+            base[y, u] = G_
+        if ys - yt >= 3 and du >= 6:
+            base[yt, u] = OWN
+        base[ys, u] = T
+        for y in range(ys + 1, yb + 1):
+            base[y, u] = OWN
+    for du, wy in ((6, 11), (10, 11), (14, 11)):
+        base[wy, u0 + du] = G_
+
+    front = [base[:, 0:CW].copy()]
+    stern = []
+    for pulse in range(4):
+        can = base.copy()
+        blaster_stern_engine(
+            can, u_stern=u0 + l_u, y_top_stern=y_top(l_u - 1), y_sep_stern=y_sep(l_u - 1),
+            dx_u=dx_u, pulse=pulse, deck_val=G_, bezel_val=G_, wake_val=OWN, far=True,
+        )
+        stern.append(can[:, CW:2 * CW].copy())
+    return front, stern
 
 
 # --------------------------------------------------------------------------------- RUSH
@@ -2038,33 +2134,33 @@ def theme3_twist() -> Theme:
 def theme3_blaster() -> Theme:
     rng = PyRng(7501)
     sh = Sheet()
-    ships = {}
-    for dname, dsg in SHIP_DESIGNS.items():
-        wins = [rng.f() for _ in range(dsg["wins"])]
-        cans = [ship_canvas(dsg, p, wins) for p in range(3)]
-        n = dsg["cols"]
-        front = []
-        for k in range(n - 1):
-            c = cell()
-            c[:, :] = cans[0][:, 12 * k:12 * k + 12]
-            front.append(sh.add(c, GREEN, f"nave {dname} pezzo {k}"))
-        stern = []
-        for p in range(3):
-            c = cell()
-            c[:, :] = cans[p][:, 12 * (n - 1):12 * n]
-            stern.append(sh.add(c, GREEN, f"nave {dname} poppa {p}"))
-        ships[dname] = (front, stern)
+    # Disegno V2: scafo grigio scuro 11 senza retino, ponte grigio chiaro 15 con riga nera netta di
+    # 1 pixel, poppa/motore verde 5 sulla vicina e grigio scuro 11 sulle lontane (4 livelli 0-3,
+    # zero coda al livello 0), luce rossa chiaro 10 sulla punta delle lontane.
+    near_f, near_s = blaster_near_ship()
+    near_front = [sh.add(c, DGREY, f"nave vicina pezzo {k}") for k, c in enumerate(near_f)]
+    near_stern = [sh.add(c, GREEN, f"nave vicina poppa {p}") for p, c in enumerate(near_s)]
+    far_f, far_s = blaster_far_ship()
+    far_front = [sh.add(far_f[0], DGREY, "nave lontana prua")]
+    far_stern = [sh.add(c, DGREY, f"nave lontana poppa {p}") for p, c in enumerate(far_s)]
     light = cell()
-    light[SHIP_TIP_ROW - 1, 0] = OWN
+    for row in SHIP_TIP_ROWS:
+        light[row, 0] = OWN
     light_img = sh.add(light, LRED, "luce rossa")
+    ships = {
+        "vicina A": (near_front, near_stern),
+        "vicina B": (near_front, near_stern),
+        "lontana A": (far_front, far_stern),
+        "lontana B": (far_front, far_stern),
+        "lontana C": (far_front, far_stern),
+    }
     stars = star_tiles(rng, sh, NBLK - len(sh.cells), GREY, counts=(1, 2), grey=0.88, white=0.12)
     sp = 29
     bands = stack([sp] * 6)
     assert bands[-1]["y"] + sp <= FIELD_H
-    # la flotta (variante A) ridotta a tre navi (scelta dell'utente sulla scena a 3 celle): la
-    # vicina in alto a sinistra (fascia 1) e le due lontane delle fasce 2 e 3. Le navi tolte (la
-    # lontana piccola della fascia 0 e la vicina della fascia 4) lasciano il posto alle stelle; i loro
-    # numeri a caso si estraggono lo stesso, così le navi rimaste restano come prima.
+    # la flotta ridotta a tre navi (scelta dell'utente sulla scena a 3 celle): la vicina in alto a
+    # sinistra (fascia 1) e le due lontane delle fasce 2 e 3. Le navi tolte (fascia 0 e fascia 4)
+    # lasciano il posto alle stelle; i loro numeri a caso si estraggono lo stesso.
     fleet = ["lontana C", "vicina A", "lontana A", "lontana B", "vicina B", None]
     removed = {0, 4}
     speeds = {"vicina A": -30, "vicina B": -36, "lontana A": -15, "lontana B": -12, "lontana C": -18}
@@ -2080,7 +2176,13 @@ def theme3_blaster() -> Theme:
         n = len(front) + 1
         x, dy = starts[band], rng.i(0, dyr)
         wrap = {"lo": -24 - 24 * (n - 1), "hi": 320, "delay": [100, 900], "dy": [0, dyr]}
-        anim = {"imgs": [stern[0], stern[1], stern[2], stern[1]], "period": 30, "t": rng.i(0, 119)}
+        # sequenza morbida di V2_motori.gif: sosta doppia a livello 0 (zero coda) e al picco 3,
+        # 15 frame per passo (ciclo 120 frame = 2,4 s su PAL e 144 frame = 2,4 s su NTSC)
+        anim = {
+            "imgs": [stern[0], stern[0], stern[1], stern[2], stern[3], stern[3], stern[2], stern[1]],
+            "period": 15,
+            "t": rng.i(0, 119),
+        }
         if band in removed:
             if n == 2:
                 rng.i(0, 79)             # la luce rossa della nave tolta
@@ -2088,31 +2190,33 @@ def theme3_blaster() -> Theme:
             continue
         lead = len(objs)
         if n == 2:
-            # lontana: prua sul 6, poppa con la scia sul 7, luce rossa sulla punta sul 5
-            objs.append(obj3(band, 6, 20, x, front[0], GREEN, speeds[dname], dy=dy, wrap=wrap))
-            objs.append(obj3(band, 7, 30, x + 24, stern[0], GREEN, dy=dy, anim=anim,
+            # lontana: prua sul 6 (grigio scuro 11), poppa con scia sul 7 (grigio scuro 11),
+            # luce rossa chiaro 10 sulla punta sul 5
+            objs.append(obj3(band, 6, 20, x, front[0], DGREY, speeds[dname], dy=dy, wrap=wrap))
+            objs.append(obj3(band, 7, 30, x + 24, stern[0], DGREY, dy=dy, anim=anim,
                              follow={"obj": lead, "dx": 24, "ddy": 0}))
             objs.append(obj3(band, 5, 10, x, light_img, LRED, dy=dy, follow={"obj": lead, "dx": 0, "ddy": 0},
                              blink={"period": 80, "on": 7, "t": rng.i(0, 79)}))
         else:
-            # vicina: la prua sul 5 (cade per prima: la nave resta più corta), il mezzo sul 6, la
-            # poppa sul 7
-            objs.append(obj3(band, 5, 10, x, front[0], GREEN, speeds[dname], dy=dy, wrap=wrap))
-            objs.append(obj3(band, 6, 20, x + 24, front[1], GREEN, dy=dy, follow={"obj": lead, "dx": 24, "ddy": 0}))
+            # vicina: prua sul 5 e corpo sul 6 (grigio scuro 11), poppa/motore sul 7 (verde 5)
+            objs.append(obj3(band, 5, 10, x, front[0], DGREY, speeds[dname], dy=dy, wrap=wrap))
+            objs.append(obj3(band, 6, 20, x + 24, front[1], DGREY, dy=dy, follow={"obj": lead, "dx": 24, "ddy": 0}))
             objs.append(obj3(band, 7, 30, x + 48, stern[0], GREEN, dy=dy, anim=anim,
                              follow={"obj": lead, "dx": 48, "ddy": 0}))
     th = Theme("blaster", 4, GREEN, sh, bands, number(objs))
     th.events = {"still": 200}
     th.notes = (
-        "Tre navi della flotta approvata (variante A) a pixel fini, verdi, di tre quarti dall'alto, punta "
-        "a sinistra, scia del motore che pulsa: la vicina da 72 pixel in alto a sinistra (fascia 1) e "
-        "due lontane da 48 con la luce rossa che lampeggia sulla punta (fasce 2 e 3); a ogni rientro "
-        "una nave cambia altezza nella fascia. Nelle fasce 0, 4 e 5 stelle grigie e bianche.",
-        "Tolte su richiesta dell'utente la nave lontana piccola in alto e la vicina in basso: restano "
-        "tre navi invece di cinque. Nelle fasce delle navi niente stelle (le tre celle sono la nave e "
-        "la luce). Colori per oggetto: il 5 è rosso nelle fasce delle navi lontane, verde in quella "
-        "della vicina. La nave vicina non è sulla coppia a contatto: si muove, e i pezzi di una "
-        "coppia devono stare fermi.")
+        "Tre navi con il disegno V2 a pixel fini, profilo basso di tre quarti dall'alto, punta a "
+        "sinistra: scafo grigio scuro (11) pieno senza retino, ponte grigio chiaro (15) separato da "
+        "una riga nera continua di 1 pixel, scia del motore pulsante su 4 livelli (0 = nessuna coda, "
+        "sequenza 0,0,1,2,3,3,2,1 in 2,4 s): la vicina da 72 pixel in fascia 1 con poppa/motore "
+        "verde (5) e due lontane da 48 pixel (fasce 2 e 3) con luce rosso chiaro (10) lampeggiante "
+        "sulla punta; a ogni rientro una nave cambia altezza nella fascia. Nelle fasce 0, 4 e 5 "
+        "stelle grigie e bianche.",
+        "Tre navi (vicina in fascia 1, lontane in 2 e 3) con 12 celle per le navi e la luce (6 vicina, "
+        "5 lontana, 1 luce) e 20 celle di stelle (32/32). Colori per oggetto: grigio scuro (11) per "
+        "gli scafi, verde (5) per la poppa della vicina, rosso chiaro (10) per la luce sul 5 delle "
+        "lontane, grigio (12) per le stelle. La nave vicina non è sulla coppia a contatto: si muove.")
     th.moves = ("le stelle delle fasce 0, 4 e 5", "le navi, le scie dei motori, le luci rosse")
     th.drop = ("5, 0, 4 (solo stelle), poi 3, 2; la fascia 1 (la nave vicina) resta per ultima. Con 3 "
                "fasce restano le tre navi")

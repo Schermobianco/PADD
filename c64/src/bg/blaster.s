@@ -1,6 +1,7 @@
-; Sfondo BLASTER (tipo 4) (scena a 3 celle): una flotta di navi verdi viste di tre quarti
-; dall'alto che va piano a sinistra, una per fascia (la vicina di 3 pezzi, le lontane di 2 con la
-; luce rossa sulla punta che lampeggia), con il motore sempre acceso che pulsa piano; stelle ferme.
+; Sfondo BLASTER (tipo 4) (scena a 3 celle): una flotta di navi con scafo grigio scuro e ponte
+; grigio chiaro viste di tre quarti dall'alto che va piano a sinistra, una per fascia (la vicina di
+; 3 pezzi con poppa/motore verde, le lontane di 2 con la luce rosso chiaro sulla punta che
+; lampeggia), con il motore sempre acceso che pulsa piano; stelle ferme.
 ; Codice del tema per il motore (src/bgeng.s), nella ROM del banco BG_BANK0 + 4; i dati vengono dal
 ; json attraverso tools/gen_c64_bgtheme.py (blaster2: costanti BGB_*, la macro bgb_data, per TV).
 ;

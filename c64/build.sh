@@ -18,8 +18,8 @@
 set -e
 c64=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$c64")
-# sfondi animati nelle cartucce orizzontali: si accende quando il banco con lo sfondo è verde
-BACKDROPS_DEFAULT=0
+# sfondi animati in tutte le cartucce orizzontali (dalla 4.9.0)
+BACKDROPS_DEFAULT=1
 sub=""
 tv=""
 pads=""

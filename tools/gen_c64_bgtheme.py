@@ -1306,8 +1306,8 @@ def hammer2(sc: dict, g: dict, vals: dict) -> list[str]:
 
 def blaster2(sc: dict, g: dict, vals: dict) -> list[str]:
     """BLASTER in formato 2 (scena a 3 celle, tre navi): per fascia una nave di 2 o 3 pezzi ("wrap"
-    sulla prua, gli altri pezzi la seguono a +24 e +48; la poppa con la scia che pulsa, "anim" di 4
-    immagini), nelle lontane la luce rossa sulla punta ("follow" dx 0, "blink"); stelle ferme nelle
+    sulla prua, gli altri pezzi la seguono a +24 e +48; la poppa con la scia che pulsa, "anim" sulla
+    poppa), nelle lontane la luce rossa sulla punta ("follow" dx 0, "blink"); stelle ferme nelle
     altre fasce. Stato per nave: q a 9 bit (registro X della poppa), da QT in su fuori dallo schermo a
     destra (l'attesa del json diventa cammino). Un contatore C1 su BGB_L frame (multiplo del giro della
     pulsazione) con la lista degli eventi di quel frame: cambi d'immagine della poppa e passi delle
@@ -1336,6 +1336,7 @@ def blaster2(sc: dict, g: dict, vals: dict) -> list[str]:
         fail("blaster: una nave per fascia")
     out = [f"BGB_NS = {len(ships)}"]
     ap = None
+    an_len = None
     blink = None
     info = []
     for s, (k, j) in enumerate(ships):
@@ -1361,12 +1362,13 @@ def blaster2(sc: dict, g: dict, vals: dict) -> list[str]:
                 fail(f"blaster: oggetto {o['id']}: solo la poppa cambia immagine")
         st = pieces[-1][1]
         an = st.get("anim")
-        if not an or len(an["imgs"]) != 4:
-            fail(f"blaster: fascia {k}: la pulsazione (anim di 4 immagini) sulla poppa")
+        if not an or len(an["imgs"]) < 2:
+            fail(f"blaster: fascia {k}: la pulsazione (anim) sulla poppa")
         if ap is None:
             ap = an["period"]
-        if an["period"] != ap:
-            fail("blaster: periodi della pulsazione diversi")
+            an_len = len(an["imgs"])
+        if an["period"] != ap or len(an["imgs"]) != an_len:
+            fail("blaster: periodi o lunghezze della pulsazione diversi")
         if len(lights) > 1:
             fail(f"blaster: fascia {k}: al più una luce")
         lt = None
@@ -1386,7 +1388,9 @@ def blaster2(sc: dict, g: dict, vals: dict) -> list[str]:
         info.append({"k": k, "pieces": [jj for jj, _ in pieces], "light": lt, "lead": lead, "anim": an,
                      "stern": pieces[-1][0], "dyr": wdy})
     ap_t = round(ap * f12)
-    p1 = 4 * ap_t
+    p1 = an_len * ap_t
+    if p1 > 255:
+        fail(f"blaster ({sc['tv']}): giro della pulsazione oltre 255 frame ({p1})")
     L = p1 * (255 // p1)                         # giro di C1: multiplo del giro della pulsazione
     if blink:
         p2, on = round(blink[0] * f12), round(blink[1] * f12)
@@ -1399,10 +1403,13 @@ def blaster2(sc: dict, g: dict, vals: dict) -> list[str]:
     bev: list[list] = [[] for _ in range(p2)] if c2 else []
     for s, d in enumerate(info):
         ta = round(d["anim"].get("t", 0) * f12)
+        imgs = d["anim"]["imgs"]
         for c in range(L):
             if (c + ta) % ap_t == 0:
-                img = d["anim"]["imgs"][(c + ta) % p1 // ap_t]
-                evs[c].append(("a", s, d["k"] + MAXB * d["stern"], 96 + img))
+                idx = (c + ta) % p1 // ap_t
+                img = imgs[idx]
+                if img != imgs[(idx - 1) % an_len]:
+                    evs[c].append(("a", s, d["k"] + MAXB * d["stern"], 96 + img))
         if d["light"]:
             tb = round(d["light"][1] * f12)
             tgt = bev if c2 else evs

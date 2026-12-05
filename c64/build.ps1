@@ -27,8 +27,8 @@
 
 param([string]$Name = "paddws", [switch]$Ntsc, [switch]$Rotated, [string[]]$Define = @(), [switch]$NoBackdrops)
 
-# sfondi animati nelle cartucce orizzontali: si accende quando il banco con lo sfondo è verde
-$BackdropsDefault = $false
+# sfondi animati in tutte le cartucce orizzontali (dalla 4.9.0)
+$BackdropsDefault = $true
 $hasBackdrops = @($Define | Where-Object { $_ -match '^BACKDROPS(=|$)' }).Count -gt 0
 if ($BackdropsDefault -and -not $Rotated -and -not $NoBackdrops -and -not $hasBackdrops) {
     $Define += "BACKDROPS"
