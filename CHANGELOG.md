@@ -182,6 +182,9 @@ crea il commit e il tag `vX.Y.Z`.
     numerati `1`/`2`/`3`, vassoi `PICKS` a tre slot in basso, riquadro di descrizione breve in
     inglese del bonus puntato (o dell'equipaggiamento fissato della CPU/campione) e nastro dorato
     `READY!` lampeggiante con scintille a scelta completata.
+- PC e web (prova, non sul MiSTer): nella **scelta del personaggio** la cella del personaggio sotto il cursore si
+  ingrandisce al posto del bordo giallo; le etichette 1P/2P non hanno più lo sfondo nero ma il
+  contorno nero di un pixel intorno alle lettere.
 - PC, web e MiSTer: nella scalata di NEXT contro la CPU, quando l'avversario vince un livello
   (tutti e sette gli avversari e OMEGA), al posto di **CPU WINS** compare al centro **il nome
   grafico dell'avversario** (con i suoi colori e due brevi lampi bianchi d'entrata) seguito da
@@ -322,6 +325,8 @@ crea il commit e il tag `vX.Y.Z`.
   salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
+- MiSTer: dietro **NOME WINS** non resta più il riquadro nero (come già su PC e web): la mezzeria
+  e lo sfondo restano visibili.
 - PC, web e MiSTer: nella **schermata VS** (scalata, sfida tra due giocatori e OMEGA) e nella
   **scelta del personaggio** i ritratti grandi guardano sempre verso il centro dello schermo e verso
   l'avversario: i personaggi rivolti a sinistra nell'immagine originale (HAMMER, TWIST e ARCADE) si
