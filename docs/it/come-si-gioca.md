@@ -470,21 +470,25 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | ![NEXT: scelta dei bonus](../screenshots/next-pick.png) | ![NEXT: riserve, capsule e SUPER armato](../screenshots/next-game.png) |
 | NEXT: ognuno sceglie 3 bonus su 6 | NEXT: riserve in alto, capsule in volo, racchetta che ruota con il SUPER |
 | ![NEXT: presentazione delle mosse speciali](../screenshots/next-howto.png) | ![NEXT: STRAIGHT SHOT in volo](../screenshots/next-supers.png) |
-| NEXT: HOW TO PLAY, le mosse speciali prima della partita | NEXT: barre delle mosse accanto alle riserve, STRAIGHT SHOT in volo |
+| NEXT: HOW TO PLAY, le mosse speciali prima della partita | NEXT: barre delle mosse sotto le riserve, STRAIGHT SHOT in volo |
 | ![NEXT: scelta della racchetta con i personaggi](../screenshots/next-paddles.png) | ![NEXT: BLASTER contro GUARDIAN nella scalata](../screenshots/next-kinds.png) |
-| NEXT: scelta della racchetta, con i personaggi | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni, il campo blu e le tribune |
+| NEXT: scelta della racchetta, con la cella ingrandita e le mosse dei personaggi | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni, il campo blu e le tribune |
 | ![NEXT: lo schermo VS della scalata](../screenshots/challenge-intro.png) | ![NEXT: nuovo sfidante](../screenshots/challenge-challenger.png) |
-| NEXT: lo schermo VS prima dell'ultimo avversario, GUARDIAN | NEXT: entra un secondo giocatore |
+| NEXT: lo schermo VS della scalata (BLASTER contro HAMMER), con i ritratti affrontati e le mosse delle racchette | NEXT: entra un secondo giocatore |
 | ![La scalata: lo sfondo dell'avversario, il campo al laser e le tribune](../screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](../screenshots/laser-field.png) |
 | La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER), il campo nel suo colore e le navi tribuna col pubblico sotto il vetro | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| ![La scalata: schermata LEVEL CLEAR](../screenshots/challenge-clear.png) | ![La scalata: vittoria dell'avversario (HAMMER WINS)](../screenshots/challenge-wins.png) |
+| La scalata: LEVEL CLEAR, riepilogo dei punti del livello | La scalata: quando vince l'avversario compare il suo nome (HAMMER WINS) |
 | ![La storia: l'introduzione nell'attract](../screenshots/story-intro.png) | ![La storia: la scheda dell'avversario prima del VS](../screenshots/story-card.png) |
 | La storia: l'introduzione nell'attract, il campo di vetro nello spazio ([La storia](storia.md)) | La storia: la scheda dell'avversario prima dello schermo VS (BLASTER) |
-| ![Finale: la sfilata degli avversari battuti](../screenshots/ending-parade.png) | ![Finale: l'astronave del campione salta nell'iperspazio](../screenshots/ending-warp.png) |
-| Finale della scalata: gli avversari battuti, timbrati DEFEATED | Finale: tra i fuochi l'astronave del campione salta nell'iperspazio |
-| ![Finale: THE END con l'astronave del campione](../screenshots/ending-the-end.png) | ![Core MiSTer: titolo](../screenshots/mister-title.png) |
-| Finale: THE END con l'illustrazione dell'astronave | Core MiSTer a 320×240: titolo dopo il gettone |
+| ![Finale: la sfilata degli avversari battuti](../screenshots/ending-parade.png) | ![Finale: FINAL SCORE](../screenshots/ending-score.png) |
+| Finale della scalata: gli avversari battuti, timbrati DEFEATED | Finale della scalata: FINAL SCORE, il riepilogo finale dei punti |
+| ![Finale: l'astronave del campione salta nell'iperspazio](../screenshots/ending-warp.png) | ![Finale: THE END con l'astronave del campione](../screenshots/ending-the-end.png) |
+| Finale: tra i fuochi l'astronave del campione salta nell'iperspazio | Finale: THE END con l'illustrazione dell'astronave |
+| ![Classifica arcade HIGH SCORES](../screenshots/challenge-scores.png) | ![Core MiSTer: titolo](../screenshots/mister-title.png) |
+| Classifica della scalata (HIGH SCORES), con il livello raggiunto per ogni riga | Core MiSTer a 320×240: titolo dopo il gettone |
 | ![Core MiSTer: scelta della racchetta](../screenshots/mister-pick.png) | ![Core MiSTer: la scalata con lo sfondo e il campo al laser](../screenshots/mister-game.png) |
-| Core MiSTer: scelta della racchetta, con i personaggi | Core MiSTer: la scalata con lo sfondo dell'avversario, il campo al laser e le tribune (ARCADE) |
+| Core MiSTer: scelta della racchetta, con i personaggi e le mosse delle racchette | Core MiSTer: la scalata con lo sfondo dell'avversario, il campo al laser, il passaggio di luce sul vetro e le tribune (GUARDIAN) |
 | ![Commodore 64: titolo](../screenshots/c64-title.png) | ![Commodore 64: scelta dei bonus](../screenshots/c64-pick.png) |
 | Commodore 64: titolo in Free Play (uguale nelle due cartucce) | Commodore 64: scelta dei bonus (la CPU ha già scelto; uguale nelle due cartucce) |
 | ![Commodore 64, cartuccia verticale: scelta della racchetta](../screenshots/c64-vertical-paddles.png) | ![Commodore 64, cartuccia orizzontale: scelta della racchetta](../screenshots/c64-paddles.png) |
@@ -492,7 +496,7 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | ![Commodore 64, cartuccia verticale: lo schermo VS](../screenshots/c64-vertical-challenge.png) | ![Commodore 64, cartuccia orizzontale: lo schermo VS](../screenshots/c64-challenge.png) |
 | Commodore 64, cartuccia verticale (campo girato): lo schermo VS della scalata | Commodore 64, cartuccia orizzontale: lo schermo VS della scalata |
 | ![Commodore 64, cartuccia verticale: partita NEXT](../screenshots/c64-vertical-next.png) | ![Commodore 64, cartuccia orizzontale: partita NEXT](../screenshots/c64-next.png) |
-| Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser |
+| Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser e lo sfondo animato |
 
 Le schermate PC vengono da `paddws --screenshot-tour DIR` (versione Rust), quelle MiSTer dalla
 simulazione del core con Verilator (`mister/sim/frames`), quelle C64 da VICE (`c64/shot.ps1`).

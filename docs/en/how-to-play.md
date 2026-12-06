@@ -478,21 +478,25 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | ![NEXT: power-up pick](../screenshots/next-pick.png) | ![NEXT: reserves, capsules and an armed SUPER](../screenshots/next-game.png) |
 | NEXT: each player picks 3 power-ups out of 6 | NEXT: reserves at the top, capsules in flight, paddle spinning with the SUPER |
 | ![NEXT: special moves introduction](../screenshots/next-howto.png) | ![NEXT: STRAIGHT SHOT in flight](../screenshots/next-supers.png) |
-| NEXT: HOW TO PLAY, the special moves before the match | NEXT: move meters next to the reserves, STRAIGHT SHOT in flight |
+| NEXT: HOW TO PLAY, the special moves before the match | NEXT: move meters below the reserves, STRAIGHT SHOT in flight |
 | ![NEXT: paddle pick with the characters](../screenshots/next-paddles.png) | ![NEXT: BLASTER against GUARDIAN in the ladder](../screenshots/next-kinds.png) |
-| NEXT: paddle pick, with the characters | The ladder: BLASTER against GUARDIAN, with the hexagon shield, the blue field and the stands |
+| NEXT: paddle pick, with the enlarged cell and each character's move | The ladder: BLASTER against GUARDIAN, with the hexagon shield, the blue field and the stands |
 | ![NEXT: the ladder's VS screen](../screenshots/challenge-intro.png) | ![NEXT: new challenger](../screenshots/challenge-challenger.png) |
-| NEXT: the VS screen before the last opponent, GUARDIAN | NEXT: a second player joins in |
+| NEXT: the ladder's VS screen (BLASTER against HAMMER), with the portraits facing each other and the paddle moves | NEXT: a second player joins in |
 | ![The ladder: the opponent's background, the laser field and the stands](../screenshots/challenge-backdrop.png) | ![The laser field being composed during the countdown](../screenshots/laser-field.png) |
 | The ladder: the opponent's background (HAMMER's asteroids), the field in its colour and the stand ships with the crowd under the glass | The laser field: during the countdown the pen draws the centre line (BLASTER's fleet) |
+| ![The ladder: LEVEL CLEAR screen](../screenshots/challenge-clear.png) | ![The ladder: opponent win (HAMMER WINS)](../screenshots/challenge-wins.png) |
+| The ladder: LEVEL CLEAR, the level's score breakdown | The ladder: when the opponent wins, its name appears (HAMMER WINS) |
 | ![The story: the introduction in the attract mode](../screenshots/story-intro.png) | ![The story: the opponent card before the VS screen](../screenshots/story-card.png) |
 | The story: the introduction in the attract mode, the glass field in space ([The story](story.md)) | The story: the opponent card before the VS screen (BLASTER) |
-| ![Ending: the parade of the beaten opponents](../screenshots/ending-parade.png) | ![Ending: the champion's spaceship jumps into hyperspace](../screenshots/ending-warp.png) |
-| Ladder ending: the beaten opponents, stamped DEFEATED | Ending: among the fireworks the champion's spaceship jumps into hyperspace |
-| ![Ending: THE END with the champion's spaceship](../screenshots/ending-the-end.png) | ![MiSTer core: title](../screenshots/mister-title.png) |
-| Ending: THE END with the spaceship's illustration | MiSTer core at 320×240: title after the coin |
+| ![Ending: the parade of the beaten opponents](../screenshots/ending-parade.png) | ![Ending: FINAL SCORE](../screenshots/ending-score.png) |
+| Ladder ending: the beaten opponents, stamped DEFEATED | Ladder ending: FINAL SCORE, the final score summary |
+| ![Ending: the champion's spaceship jumps into hyperspace](../screenshots/ending-warp.png) | ![Ending: THE END with the champion's spaceship](../screenshots/ending-the-end.png) |
+| Ending: among the fireworks the champion's spaceship jumps into hyperspace | Ending: THE END with the spaceship's illustration |
+| ![Arcade HIGH SCORES leaderboard](../screenshots/challenge-scores.png) | ![MiSTer core: title](../screenshots/mister-title.png) |
+| Ladder leaderboard (HIGH SCORES), with the level reached on each row | MiSTer core at 320×240: title after the coin |
 | ![MiSTer core: paddle pick](../screenshots/mister-pick.png) | ![MiSTer core: the ladder with the background and the laser field](../screenshots/mister-game.png) |
-| MiSTer core: paddle pick, with the characters | MiSTer core: the ladder with the opponent's background, the laser field and the stands (ARCADE) |
+| MiSTer core: paddle pick, with the characters and the paddle moves | MiSTer core: the ladder with the opponent's background, the laser field, the light sheen on the glass and the stands (GUARDIAN) |
 | ![Commodore 64: title](../screenshots/c64-title.png) | ![Commodore 64: power-up pick](../screenshots/c64-pick.png) |
 | Commodore 64: title in Free Play (the same on both cartridges) | Commodore 64: power-up pick (the CPU has already picked; the same on both cartridges) |
 | ![Commodore 64, vertical cartridge: paddle pick](../screenshots/c64-vertical-paddles.png) | ![Commodore 64, horizontal cartridge: paddle pick](../screenshots/c64-paddles.png) |
@@ -500,7 +504,7 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | ![Commodore 64, vertical cartridge: the VS screen](../screenshots/c64-vertical-challenge.png) | ![Commodore 64, horizontal cartridge: the VS screen](../screenshots/c64-challenge.png) |
 | Commodore 64, vertical cartridge (rotated field): the ladder's VS screen | Commodore 64, horizontal cartridge: the ladder's VS screen |
 | ![Commodore 64, vertical cartridge: NEXT match](../screenshots/c64-vertical-next.png) | ![Commodore 64, horizontal cartridge: NEXT match](../screenshots/c64-next.png) |
-| Commodore 64, vertical: NEXT against TITAN, with the laser field and the HUD on the right | Commodore 64, horizontal: NEXT against HAMMER, with the laser field |
+| Commodore 64, vertical: NEXT against TITAN, with the laser field and the HUD on the right | Commodore 64, horizontal: NEXT against HAMMER, with the laser field and the animated background |
 
 The PC screenshots come from `paddws --screenshot-tour DIR` (Rust version), the MiSTer ones from the
 simulation of the core with Verilator (`mister/sim/frames`), the C64 ones from VICE

@@ -32,19 +32,21 @@ rete: **<https://schermobianco.github.io/PaddWS/install.html>**.
 | | |
 |---|---|
 | ![Titolo dell'attract con NEXT, con il filtro CRT](docs/screenshots/attract-crt.jpg) | ![NEXT: scelta della racchetta con i personaggi](docs/screenshots/next-paddles.png) |
-| Titolo dell'attract con NEXT, con il filtro CRT | NEXT: scelta della racchetta, con i personaggi |
+| Titolo dell'attract con NEXT, con il filtro CRT | NEXT: scelta della racchetta, con la cella ingrandita e le mosse dei personaggi |
 | ![NEXT: lo schermo VS della scalata](docs/screenshots/challenge-intro.png) | ![NEXT: BLASTER contro GUARDIAN nella scalata](docs/screenshots/next-kinds.png) |
-| La scalata: lo schermo VS prima di ogni avversario | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni, il campo blu e le tribune |
+| La scalata: lo schermo VS prima di ogni avversario, con i ritratti affrontati e le mosse | La scalata: BLASTER contro GUARDIAN, con lo scudo di esagoni, il campo blu e le tribune |
 | ![La scalata: lo sfondo dell'avversario, il campo al laser e le tribune](docs/screenshots/challenge-backdrop.png) | ![Il campo al laser che si compone nel conto alla rovescia](docs/screenshots/laser-field.png) |
 | La scalata: lo sfondo dell'avversario (gli asteroidi di HAMMER), il campo nel suo colore e le navi tribuna col pubblico sotto il vetro | Il campo al laser: nel conto alla rovescia la penna disegna la mezzeria (la flotta del BLASTER) |
+| ![La scalata: schermata LEVEL CLEAR](docs/screenshots/challenge-clear.png) | ![Classifica arcade HIGH SCORES](docs/screenshots/challenge-scores.png) |
+| La scalata: schermata LEVEL CLEAR con il riepilogo dei punti del livello | La classifica arcade (HIGH SCORES), con il livello raggiunto per ogni riga |
 | ![La storia: l'introduzione nell'attract](docs/screenshots/story-intro.png) | ![La storia: la scheda dell'avversario prima del VS](docs/screenshots/story-card.png) |
 | La storia: l'introduzione nell'attract, il campo di vetro nello spazio | La storia: la scheda dell'avversario prima dello schermo VS (BLASTER) |
 | ![Core MiSTer: titolo](docs/screenshots/mister-title.png) | ![Core MiSTer: la scalata con lo sfondo e il campo al laser](docs/screenshots/mister-game.png) |
-| Core MiSTer a 320×240: titolo dopo il gettone | Core MiSTer: la scalata con lo sfondo dell'avversario, il campo al laser e le tribune (ARCADE) |
+| Core MiSTer a 320×240: titolo dopo il gettone | Core MiSTer: la scalata con lo sfondo dell'avversario, il campo al laser, il passaggio di luce sul vetro e le tribune (GUARDIAN) |
 | ![Commodore 64, cartuccia verticale: lo schermo VS](docs/screenshots/c64-vertical-challenge.png) | ![Commodore 64, cartuccia orizzontale: lo schermo VS](docs/screenshots/c64-challenge.png) |
 | Commodore 64, cartuccia verticale (campo girato): lo schermo VS della scalata | Commodore 64, cartuccia orizzontale: lo schermo VS della scalata |
 | ![Commodore 64, cartuccia verticale: partita NEXT](docs/screenshots/c64-vertical-next.png) | ![Commodore 64, cartuccia orizzontale: partita NEXT](docs/screenshots/c64-next.png) |
-| Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser |
+| Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser e lo sfondo animato |
 
 Altre schermate in [Come si gioca](docs/it/come-si-gioca.md#schermate).
 
