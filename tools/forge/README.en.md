@@ -128,7 +128,7 @@ done is not redone. Without the cache the release only skips the Deck image.
 3. synthesizes the MiSTer core with Quartus (`mister/synth.sh`, image pinned by digest in
    `mister/quartus-image.txt`) and makes the SD card zip;
 4. if the Deck cache is there, builds the Deck SD card image from the armv7 package,
-   `paddws-X.Y.Z-deck-pi2.img.xz` ([deploy/raspberry/deck](../../deploy/raspberry/deck/README.en.md),
+   `padd-X.Y.Z-deck-pi2.img.xz` ([deploy/raspberry/deck](../../deploy/raspberry/deck/README.en.md),
    about 10 minutes, with `sudo`).
 
 The packages stay in `~/forge/out` with `BUILD.txt` (version, commit, result). The crates and the

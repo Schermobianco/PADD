@@ -1,11 +1,9 @@
 //! Sequenza attract: auto-test e titolo (come `attract.rs` del gioco per PC).
 //!
 //! Nel titolo il nero di strisce, logo e scritte è il nero "solido" ([`pal::SOLID`]): pong_top ci
-//! fa rimbalzare la pallina, che invece è nera e basta. Nel riquadro di WS (giallo dentro la striscia)
-//! la pallina si vede nera solo sui pixel della scritta: la scritta disegnata una seconda volta,
-//! ritagliata sulla pallina.
+//! fa rimbalzare la pallina, che invece è nera e basta.
 
-use crate::assets::{IMG_LOGO, IMG_NEXT, IMG_WS, at};
+use crate::assets::{IMG_LOGO, IMG_NEXT, at};
 use crate::dl::{Dl, text_w};
 use crate::pal::{BLACK, PHOSPHOR, SOLID, WHITE, YELLOW};
 use crate::regs::{M_BOOT, Regs};
@@ -105,11 +103,6 @@ pub fn draw(r: &Regs, d: &mut Dl) {
             // pallina (nera, non solida) sotto a tutto il nero solido
             d.rect(r.ball_x, r.ball_y, 4, 4, BLACK);
             stripes(d, SOLID);
-            d.img(at::WS_X, at::WS_Y, &IMG_WS, YELLOW);
-            let ball = d
-                .img_obj(at::WS_X, at::WS_Y, &IMG_WS, BLACK)
-                .clip(r.ball_x, r.ball_x + 4, r.ball_y, r.ball_y + 4);
-            d.push(&ball);
             d.img(at::LOGO_X, at::LOGO_Y, &IMG_LOGO, SOLID);
             if r.next {
                 next(f, d);

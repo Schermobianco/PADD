@@ -3,7 +3,7 @@
 // le parole di stato con trace_state.hex e i comandi effettivi (CPU comprese) con trace_input.hex.
 // Misura i cicli di clk (20 MHz) di ogni tick (da `step` a `busy` basso) e di 4 tick di fila (un
 // frame); il processore gira a `--ratio` volte clk (3 = 60 MHz, il core; 2 = 40 MHz, il ripiego).
-// Il codice del firmware è nella DDR3 (../ddr3_model.h, con rtl/gen/paddws_fw.rom già caricato):
+// Il codice del firmware è nella DDR3 (../ddr3_model.h, con rtl/gen/padd_fw.rom già caricato):
 // i tempi comprendono le righe che la cache L2 della ROM (rom_cache.v) deve leggere da lì. Qui gira
 // solo la logica, senza le schermate che nel core le tolgono righe dalle cache tra un frame e l'altro.
 //
@@ -74,7 +74,7 @@ static bool g_count_miss = false;
 // cicli di clk_cpu per ciclo di clk (60 MHz / 20 MHz; 2 per il ripiego a 40 MHz)
 static int g_ratio = 3;
 
-// ROM del firmware (rtl/gen/paddws_fw.rom, dalla cartella di tb_rv.exe)
+// ROM del firmware (rtl/gen/padd_fw.rom, dalla cartella di tb_rv.exe)
 static std::vector<uint8_t> g_rom;
 
 struct Sim {
@@ -117,9 +117,9 @@ int main(int argc, char** argv) {
         else if (a == "--ratio" && i + 1 < argc) g_ratio = std::atoi(argv[++i]);
         else if (a[0] != '+') dirs.push_back(a);
     }
-    g_rom = read_file("../../rtl/gen/paddws_fw.rom");
+    g_rom = read_file("../../rtl/gen/padd_fw.rom");
     if (g_rom.empty()) {
-        std::printf("manca rtl/gen/paddws_fw.rom\n");
+        std::printf("manca rtl/gen/padd_fw.rom\n");
         return 1;
     }
     int failed = 0;

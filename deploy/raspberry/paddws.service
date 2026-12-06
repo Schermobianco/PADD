@@ -1,9 +1,9 @@
-# Servizio systemd per avviare PADD WS all'accensione del cabinato.
+# Servizio systemd per avviare PADD all'accensione del cabinato.
 # Copiare in /etc/systemd/system/paddws.service e adattare User e percorsi.
 # pyglet richiede una sessione grafica X11: il Pi deve fare il login automatico nel desktop.
 
 [Unit]
-Description=PADD WS
+Description=PADD
 After=graphical.target pigpiod.service
 Wants=pigpiod.service
 

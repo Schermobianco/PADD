@@ -1,4 +1,4 @@
-//! Firmware del core MiSTer di PADD WS: il processore RISC-V soft (VexRiscv, RV32IM) di
+//! Firmware del core MiSTer di PADD: il processore RISC-V soft (VexRiscv, RV32IM) di
 //! `mister/rtl/pong_logic_rv.v` esegue il core Rust (`paddws-core`) al posto della logica di
 //! gioco e delle CPU avversarie scritte in Verilog.
 //!

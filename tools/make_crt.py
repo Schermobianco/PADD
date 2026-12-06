@@ -4,7 +4,7 @@ Uso:
     python tools/make_crt.py [--pads FILE] [--name NOME] OUT.crt BOOT.bin PROGRAMMA.prg PICK.bin FINALE.bin OMEGA.bin VOCE0.prg [... VOCE7.prg]
     (--pads: le pose delle racchette del campo girato, c64/gen/rotated/paddles.bin, nel banco
     PAD_BANK; senza, le astronavi a righe dello schermo di c64/gen/padpairs.bin dal banco PAD2_BANK;
-    --name: il nome nell'intestazione del .crt, al posto di "PADD WS": lo mostrano VICE e il
+    --name: il nome nell'intestazione del .crt, al posto di "PADD": lo mostrano VICE e il
     C64 Ultimate, e distingue le quattro cartucce)
     Se c'è PROGRAMMA.prg.bg non vuoto (sfondi animati, build con -Define BACKDROPS), i temi vanno
     nella ROMH dei banchi da BG_BANK0, il titolo dell'attract in quella di BG_TBANK (c64/src/bg.inc).
@@ -228,7 +228,7 @@ def main() -> None:
     # --pads FILE: le immagini delle racchette di un'altra versione (il campo girato:
     # c64/gen/rotated/paddles.bin, 16 KB nella ROML e nella ROMH del banco PAD_BANK)
     # --name NOME: il nome nell'intestazione del .crt (al più 31 caratteri ASCII)
-    name = b"PADD WS"
+    name = b"PADD"
     while len(sys.argv) > 2 and sys.argv[1] in ("--pads", "--name"):
         if sys.argv[1] == "--pads":
             PADS = Path(sys.argv[2])

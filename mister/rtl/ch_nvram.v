@@ -1,8 +1,8 @@
 // Classifica di NEXT (la scalata, CHALLENGE fino alla 4.1) e sblocco dell'allenamento sulla SD: la
 // NVRAM dei core arcade del MiSTer.
 //
-// Il file PaddWS.mra ha <nvram index="4" size="192"/>: all'avvio il MiSTer manda al core il file
-// /media/fat/config/nvram/PaddWS.nvm, se c'è, come un download di hps_io con indice 4; per salvarlo
+// Il file PADD.mra ha <nvram index="4" size="192"/>: all'avvio il MiSTer manda al core il file
+// /media/fat/config/nvram/PADD.nvm, se c'è, come un download di hps_io con indice 4; per salvarlo
 // legge l'immagine dal core con un upload sullo stesso indice. Il salvataggio parte dalla voce
 // "Save settings" dell'OSD o, con l'opzione Autosave scores, all'apertura dell'OSD dopo una
 // modifica della classifica (`upload_req`, come i core arcade con hiscore.v).

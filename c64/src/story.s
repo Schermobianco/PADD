@@ -1,4 +1,4 @@
-; La storia di PADD WS (docs/it/storia.md, rust/game/src/story.rs): le schermate in bitmap della
+; La storia di PADD (docs/it/storia.md, rust/game/src/story.rs): le schermate in bitmap della
 ; storia, uguali in tutte e quattro le cartucce (anche nelle verticali sono orizzontali, come la
 ; scelta della racchetta e lo schermo VS).
 ;
@@ -1101,7 +1101,7 @@ name_hi: .byte >ST_CARD_NAME0, >ST_CARD_NAME1, >ST_CARD_NAME2, >ST_CARD_NAME3
 
 ; ------------------------------------------------------------------------------------ nel finale
 
-; Il finale del personaggio (dopo YOU ARE THE PADD WS CHAMPION) e la fine di OMEGA (la spina, poi
+; Il finale del personaggio (dopo YOU ARE THE PADD CHAMPION) e la fine di OMEGA (la spina, poi
 ; il rack che si spegne: prima delle congratulazioni, solo con OMEGA battuto), parti EP_STORY ed
 ; EP_UNPLUG di ending.s (story_pf). Il finale ha quasi tutta la RAM da $E000 (codice, la canzone a
 ; $EC00 e $FB00), quindi come la sfilata (parade.s): la bitmap a $C000-$DF3F (sopra gli schermi, il

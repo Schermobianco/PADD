@@ -1,4 +1,4 @@
-//! La storia di PADD WS (`assets/story/story.json`, docs/it/storia.md), uguale su PC, web e MiSTer
+//! La storia di PADD (`assets/story/story.json`, docs/it/storia.md), uguale su PC, web e MiSTer
 //! (tools/gen_mister_ui.py legge lo stesso file): l'introduzione nell'attract (`Intro`), la scheda
 //! dell'avversario prima dello schermo VS (`draw_card`), il finale del personaggio del giocatore
 //! (`draw_ending`, una parte di `ending_ui`) e le righe dell'allarme e della fine di OMEGA.

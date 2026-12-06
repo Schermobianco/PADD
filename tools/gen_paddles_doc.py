@@ -1,6 +1,6 @@
 """Compone docs/icons/paddles.png, i sette tipi di racchetta della guida, dalle immagini del gioco.
 
-Le immagini le salva il gioco Rust con `paddws --windowed --paddle-gallery CARTELLA` (con una copia
+Le immagini le salva il gioco Rust con `padd --windowed --paddle-gallery CARTELLA` (con una copia
 della configurazione e il filtro CRT spento): ogni racchetta a 6 pixel per pixel arcade, con i
 segni in azione. Qui si ritagliano, si riportano a 3 pixel per pixel arcade (in proporzione tra
 loro) e si mettono in fila con il nome in Press Start 2P e la sigla nel colore del personaggio.

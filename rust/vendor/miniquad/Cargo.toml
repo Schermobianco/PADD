@@ -1,5 +1,5 @@
 # miniquad 0.4.11 (https://github.com/not-fl3/miniquad, Fedor Logachev, MIT o Apache-2.0), usato da
-# macroquad per finestra e OpenGL. Copia con una modifica di PADD WS (rust/Cargo.toml, [patch.crates-io]):
+# macroquad per finestra e OpenGL. Copia con una modifica di PADD (rust/Cargo.toml, [patch.crates-io]):
 # - src/native/linux_wayland.rs: all'avvio wl_display_roundtrip al posto di due wl_display_dispatch,
 #   che restano bloccati se il compositor non ha altri eventi da mandare (cage senza dispositivi
 #   di input, sul Deck);

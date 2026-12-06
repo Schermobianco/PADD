@@ -1,6 +1,6 @@
 # Changelog
 
-Tutte le modifiche rilevanti di PADD WS. Il formato segue
+Tutte le modifiche rilevanti di PADD. Il formato segue
 [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e la numerazione
 [Semantic Versioning](https://semver.org/lang/it/):
 
@@ -158,6 +158,10 @@ crea il commit e il tag `vX.Y.Z`.
     di forma (`HAMMER` -> `TITAN` -> `BLASTER` -> `ARCADE`) con lampi viola e bianchi.
 
 ### Cambiato
+- Tutte le versioni (PC, web, MiSTer, C64): **il gioco si chiama PADD** (via "WS" da loghi, titolo,
+  auto-test, finali, storia, pagina web, eseguibile `padd`, pacchetti `padd-*`, cartucce C64
+  `padd-*.crt` e core MiSTer `PADD`). Le iniziali predefinite della classifica passano da `PWS` a
+  `PAD` (i record già salvati restano validi).
 - PC, web e MiSTer: **nuove schermate arcade** in stile Neo Geo (320x240, colori pieni, fasce
   orizzontali e ombre a un pixel, stessa grafica su PC/web e sul firmware del MiSTer senza modifiche
   all'RTL):
@@ -182,9 +186,13 @@ crea il commit e il tag `vX.Y.Z`.
     numerati `1`/`2`/`3`, vassoi `PICKS` a tre slot in basso, riquadro di descrizione breve in
     inglese del bonus puntato (o dell'equipaggiamento fissato della CPU/campione) e nastro dorato
     `READY!` lampeggiante con scintille a scelta completata.
-- PC e web (prova, non sul MiSTer): nella **scelta del personaggio** la cella del personaggio sotto il cursore si
-  ingrandisce al posto del bordo giallo; le etichette 1P/2P non hanno più lo sfondo nero ma il
-  contorno nero di un pixel intorno alle lettere.
+- PC, web e MiSTer: nella **scelta del personaggio** (`PICK YOUR PADDLE`) la cella sotto il
+  cursore si ingrandisce da 32x32 a 40x40 (+4 px per lato in 4 frame a 60 Hz, senza bordo giallo)
+  con un contorno di 1 pixel arcade nel colore del giocatore (giallo/oro per P1, ciano per P2/CPU,
+  diviso in due L uguali — alto+sinistra P1 e basso+destra P2 — quando i due cursori stanno sulla
+  stessa cella) più 1 pixel nero esterno per staccarlo dalle celle vicine; le etichette 1P/2P/CPU
+  non hanno più lo sfondo nero ma il contorno nero di un pixel intorno alle lettere (sul MiSTer
+  senza modifiche all'RTL).
 - PC, web e MiSTer: nella scalata di NEXT contro la CPU, quando l'avversario vince un livello
   (tutti e sette gli avversari e OMEGA), al posto di **CPU WINS** compare al centro **il nome
   grafico dell'avversario** (con i suoi colori e due brevi lampi bianchi d'entrata) seguito da

@@ -1,10 +1,10 @@
 //! Banco di prova del firmware del core MiSTer: esegue il firmware (il file della ROM
-//! `mister/rtl/gen/paddws_fw.rom`, lo stesso che il `.mra` carica nella DDR3) su un emulatore RV32IM
+//! `mister/rtl/gen/padd_fw.rom`, lo stesso che il `.mra` carica nella DDR3) su un emulatore RV32IM
 //! con un modello dei registri di `pong_logic_rv.v`, e lo confronta con le tracce di paddws-trace (le
 //! cartelle di `mister/sim`): parole di stato a ogni tick e comandi delle CPU.
 //!
 //! Uso: paddws-fw-sim [--fw CARTELLA] [--native] TRACCIA...
-//!   --fw      cartella del file paddws_fw.rom (default ../mister/rtl/gen, da rust/)
+//!   --fw      cartella del file padd_fw.rom (default ../mister/rtl/gen, da rust/)
 //!   --native  esegue `Engine` sul PC invece che nell'emulatore (più veloce, stessa verifica)
 //!   --ticks N solo i primi N tick di ogni traccia
 //!   --profile SIMBOLI  istruzioni per funzione, con i simboli di `llvm-nm -C -S` sul firmware
@@ -594,9 +594,9 @@ fn run_trace(t: &Trace, emu: Option<&[u8]>, max_ticks: usize, prof: &mut Option<
 
 // ------------------------------------------------------------------ immagine della ROM
 
-/// Immagine della ROM: il file `paddws_fw.rom`, lungo esattamente `ROM_SIZE` byte.
+/// Immagine della ROM: il file `padd_fw.rom`, lungo esattamente `ROM_SIZE` byte.
 fn load_image(dir: &Path) -> Result<Vec<u8>, String> {
-    let p = dir.join("paddws_fw.rom");
+    let p = dir.join("padd_fw.rom");
     let bytes = fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
     if bytes.len() != ROM_SIZE as usize {
         return Err(format!("{}: {} byte invece di {ROM_SIZE}", p.display(), bytes.len()));

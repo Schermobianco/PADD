@@ -1,10 +1,10 @@
 // Caricamento della DDR3 e grafica dei personaggi. Nella DDR3 della DE10-Nano stanno la ROM del
-// firmware (tools/gen_mister_fw.py, file paddws_fw.rom: codice e costanti del processore, letti da
+// firmware (tools/gen_mister_fw.py, file padd_fw.rom: codice e costanti del processore, letti da
 // rom_cache.v) e, subito dopo, i ritratti grandi e medi e le astronavi (tools/gen_mister_ui.py, file
-// paddws_gfx.rom), che non stanno nelle M10K.
+// padd_gfx.rom), che non stanno nelle M10K.
 //
 // Caricamento: il .mra fa caricare i due file all'avvio del core, uno dopo l'altro come un file solo
-// (ioctl, indice 0; paddws_fw.rom è lungo sempre FW_ROM_BYTES, quindi la grafica comincia sempre lì):
+// (ioctl, indice 0; padd_fw.rom è lungo sempre FW_ROM_BYTES, quindi la grafica comincia sempre lì):
 // i byte arrivano nel dominio di clk_sys, uno per impulso di ioctl_wr; ogni 8 byte (una parola a 64
 // bit) si scrive nella DDR3, e intanto ioctl_wait ferma il prossimo byte. Finito il caricamento
 // `gfx_ok` resta alto: il processore parte solo da lì (pong_logic_rv, `rom_ok`). `loading` è alto

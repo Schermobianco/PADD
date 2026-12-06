@@ -1,5 +1,5 @@
 #![doc = include_str!("../README.md")]
-// PADD WS: codice di terzi copiato in rust/vendor, i suoi avvisi non riguardano il gioco
+// PADD: codice di terzi copiato in rust/vendor, i suoi avvisi non riguardano il gioco
 #![allow(warnings)]
 #![allow(
     clippy::collapsible_if,
@@ -70,7 +70,7 @@ impl<T> IndexMut<usize> for ResourceManager<T> {
 }
 
 pub mod date {
-    /// PADD WS: secondi dall'epoca Unix come prima, ma con un orologio monotono. L'ora di sistema
+    /// PADD: secondi dall'epoca Unix come prima, ma con un orologio monotono. L'ora di sistema
     /// fa solo da origine, letta alla prima chiamata; poi conta il tempo trascorso, che non salta
     /// mai. Con l'ora di sistema, quando il Raspberry del Deck la sincronizzava dalla rete (un
     /// mese avanti in un colpo, non ha l'orologio a batteria) il gioco si fermava per qualche

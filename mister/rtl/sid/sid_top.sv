@@ -16,7 +16,7 @@ module sid_top
 	input   [7:0] data_in,
 	output  [7:0] data_out,
 
-	// PaddWS: il secondo chip ha un bus di scrittura suo (cs[1] è ignorato), così i due player
+	// PADD: il secondo chip ha un bus di scrittura suo (cs[1] è ignorato), così i due player
 	// scrivono insieme
 	input         we_r,
 	input   [4:0] addr_r,
@@ -33,13 +33,13 @@ module sid_top
 	input   [7:0] pot_y_r,     // not used if DUAL is 0
 	input  [17:0] ext_in_r,    // not used if DUAL is 0
 	output [17:0] audio_r,
-	output [47:0] scope,       // PaddWS: oscilloscopi delle tre voci del primo chip (sid_filter), {3, 2, 1}
+	output [47:0] scope,       // PADD: oscilloscopi delle tre voci del primo chip (sid_filter), {3, 2, 1}
 
 	input [N-1:0] filter_en,
 	input [N-1:0] mode,
 	input [(N*2)-1:0] cfg,
 
-	// PaddWS: volume di ogni voce, 64 = 1 (sid_voice); _r per il secondo chip
+	// PADD: volume di ogni voce, 64 = 1 (sid_voice); _r per il secondo chip
 	input   [6:0] gain_1,
 	input   [6:0] gain_2,
 	input   [6:0] gain_3,
@@ -174,7 +174,7 @@ generate
 		
 		always @(posedge clk) Fc_offset[i] <= i ? fc_offset_r : fc_offset_l;
 
-		// Register Decoding (PaddWS: il secondo chip, i = 1, dal bus del suo player)
+		// Register Decoding (PADD: il secondo chip, i = 1, dal bus del suo player)
 		wire       wr_i   = i ? we_r : (cs[i] & we);
 		wire [4:0] addr_i = i ? addr_r : addr;
 		wire [7:0] din_i  = i ? data_in_r : data_in;
@@ -304,7 +304,7 @@ end
 
 wire [17:0] faudio;
 wire signed [15:0] scope_v1, scope_v2, scope_v3;
-// PaddWS: con DUAL il filtro serve a turno i due chip e scrive le uscite degli oscilloscopi anche nel
+// PADD: con DUAL il filtro serve a turno i due chip e scrive le uscite degli oscilloscopi anche nel
 // passaggio del secondo (state 8-15), che le teneva per più di metà del microsecondo: chi le
 // campionava a fase fissa (sid_scope) poteva vedere solo il secondo chip, muto nel JUKEBOX. Si
 // prendono a state 8, subito dopo il passaggio del primo chip (scritte alla fine di state 7).

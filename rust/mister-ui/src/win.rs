@@ -1,5 +1,5 @@
 //! Finestra della DDR3 (`mister/rtl/gfx_ddr.v` e `ui_render.v`): i ritratti grandi e medi e le
-//! astronavi non stanno nella ROM grafica ma nel file `paddws_gfx.rom`, che il `.mra` carica nella
+//! astronavi non stanno nella ROM grafica ma nel file `padd_gfx.rom`, che il `.mra` carica nella
 //! DDR3 all'avvio del core. Per disegnarne uno si copia nella finestra (immagini da
 //! [`WIN_BASE`]) con il DMA di gfx_ddr e si disegna da lì.
 //!

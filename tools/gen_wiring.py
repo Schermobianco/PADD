@@ -44,7 +44,7 @@ def draw(optical):
         'font-family="Helvetica, Arial, sans-serif" font-size="13">')
     add(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
     title = "encoder ottici 360 / 600 P/R" if optical else "cabinato Raspberry Pi 4 / 5"
-    add(f'<text x="{W / 2}" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD WS - {title}</text>')
+    add(f'<text x="{W / 2}" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD - {title}</text>')
     add(f'<text x="{W / 2}" y="56" text-anchor="middle" fill="#555">connettore GPIO a 40 pin visto dall\'alto, pin 1 in alto a sinistra (numeri GPIO = BCM)</text>')
 
     def wire(points, color, pin):

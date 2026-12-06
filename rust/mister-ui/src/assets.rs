@@ -38,88 +38,87 @@ pub const FONT_COLS: [u8; 256] = [
 ];
 
 pub const IMG_LOGO: Img = Img { base: 0, w: 152, h: 51, bpp_sh: 0, stride_sh: 3 };
-pub const IMG_WS: Img = Img { base: 408, w: 22, h: 8, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_NEXT: Img = Img { base: 416, w: 62, h: 10, bpp_sh: 0, stride_sh: 1 };
-pub const IMG_SCORE_0: Img = Img { base: 436, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_1: Img = Img { base: 458, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_2: Img = Img { base: 480, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_3: Img = Img { base: 502, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_4: Img = Img { base: 524, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_5: Img = Img { base: 546, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_6: Img = Img { base: 568, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_7: Img = Img { base: 590, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_8: Img = Img { base: 612, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_SCORE_9: Img = Img { base: 634, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_0: Img = Img { base: 656, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_1: Img = Img { base: 665, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_2: Img = Img { base: 674, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_3: Img = Img { base: 683, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_4: Img = Img { base: 692, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_5: Img = Img { base: 701, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_6: Img = Img { base: 710, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_ICON_7: Img = Img { base: 719, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_CHALLENGER: Img = Img { base: 728, w: 192, h: 38, bpp_sh: 2, stride_sh: 5 };
-pub const IMG_PERFECT: Img = Img { base: 1944, w: 114, h: 25, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_NAME_ARCADE: Img = Img { base: 2344, w: 58, h: 15, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_NAME_TITAN: Img = Img { base: 2464, w: 44, h: 26, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_NAME_HAMMER: Img = Img { base: 2672, w: 80, h: 16, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_NAME_TWIST: Img = Img { base: 2928, w: 46, h: 20, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_NAME_BLASTER: Img = Img { base: 3088, w: 86, h: 14, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_NAME_RUSH: Img = Img { base: 3312, w: 50, h: 14, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_NAME_GUARDIAN: Img = Img { base: 3424, w: 77, h: 14, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_WARNING: Img = Img { base: 3648, w: 192, h: 38, bpp_sh: 2, stride_sh: 5 };
-pub const IMG_NAME_OMEGA: Img = Img { base: 4864, w: 80, h: 33, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_PAD_PREVIEW_0: Img = Img { base: 5392, w: 15, h: 33, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_PREVIEW_1: Img = Img { base: 5524, w: 22, h: 49, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PAD_PREVIEW_2: Img = Img { base: 5916, w: 19, h: 41, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PAD_PREVIEW_3: Img = Img { base: 6244, w: 22, h: 41, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PAD_PREVIEW_4: Img = Img { base: 6572, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PAD_PREVIEW_5: Img = Img { base: 6932, w: 34, h: 35, bpp_sh: 3, stride_sh: 4 };
-pub const IMG_PAD_PREVIEW_6: Img = Img { base: 7492, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PAD_PLAIN_3: Img = Img { base: 7756, w: 15, h: 41, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_PLAIN_5: Img = Img { base: 7920, w: 17, h: 35, bpp_sh: 3, stride_sh: 3 };
-pub const IMG_PAD_BOOST3_0: Img = Img { base: 8200, w: 4, h: 19, bpp_sh: 3, stride_sh: 0 };
-pub const IMG_PAD_BOOST3_1: Img = Img { base: 8219, w: 10, h: 33, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_BOOST3_2: Img = Img { base: 8351, w: 4, h: 9, bpp_sh: 3, stride_sh: 0 };
-pub const IMG_PAD_BOOST3_3: Img = Img { base: 8360, w: 7, h: 7, bpp_sh: 3, stride_sh: 1 };
-pub const IMG_PAD_BOOST3_4: Img = Img { base: 8374, w: 10, h: 15, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_BOOST3_5: Img = Img { base: 8434, w: 10, h: 7, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_BOOST3_6: Img = Img { base: 8462, w: 11, h: 15, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_BOOST2_0: Img = Img { base: 8522, w: 2, h: 15, bpp_sh: 3, stride_sh: 0 };
-pub const IMG_PAD_BOOST2_1: Img = Img { base: 8537, w: 9, h: 31, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_BOOST2_2: Img = Img { base: 8661, w: 1, h: 1, bpp_sh: 3, stride_sh: 0 };
-pub const IMG_PAD_BOOST2_3: Img = Img { base: 8662, w: 7, h: 3, bpp_sh: 3, stride_sh: 1 };
-pub const IMG_PAD_BOOST2_4: Img = Img { base: 8668, w: 9, h: 13, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PAD_BOOST2_5: Img = Img { base: 8720, w: 7, h: 5, bpp_sh: 3, stride_sh: 1 };
-pub const IMG_PAD_BOOST2_6: Img = Img { base: 8730, w: 10, h: 11, bpp_sh: 3, stride_sh: 2 };
-pub const IMG_PICK_NET: Img = Img { base: 8774, w: 2, h: 160, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_CAP_FRAME: Img = Img { base: 8934, w: 12, h: 12, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_VS1: Img = Img { base: 8946, w: 32, h: 23, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_VS2: Img = Img { base: 9038, w: 64, h: 46, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_VS3: Img = Img { base: 9406, w: 96, h: 69, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_STREAK_32: Img = Img { base: 10510, w: 63, h: 41, bpp_sh: 2, stride_sh: 3 };
-pub const IMG_STREAK_18: Img = Img { base: 10838, w: 71, h: 26, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_STREAK_28: Img = Img { base: 11254, w: 66, h: 37, bpp_sh: 2, stride_sh: 4 };
-pub const IMG_HT_SPRITE_0: Img = Img { base: 13706, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_1: Img = Img { base: 13834, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_2: Img = Img { base: 13962, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_3: Img = Img { base: 14090, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_4: Img = Img { base: 14218, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_5: Img = Img { base: 14346, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_6: Img = Img { base: 14474, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_7: Img = Img { base: 14602, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_8: Img = Img { base: 14730, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_SPRITE_9: Img = Img { base: 14858, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_HT_ARROW: Img = Img { base: 14986, w: 5, h: 7, bpp_sh: 0, stride_sh: 0 };
-pub const IMG_PT_SMALL_ARCADE: Img = Img { base: 17983, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_TITAN: Img = Img { base: 18111, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_HAMMER: Img = Img { base: 18239, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_TWIST: Img = Img { base: 18367, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_BLASTER: Img = Img { base: 18495, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_RUSH: Img = Img { base: 18623, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_GUARDIAN: Img = Img { base: 18751, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-pub const IMG_PT_SMALL_OMEGA: Img = Img { base: 18879, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
-// immagini nella DDR3: `base` è la parola nel file paddws_gfx.rom; si disegnano dopo averle
+pub const IMG_NEXT: Img = Img { base: 408, w: 62, h: 10, bpp_sh: 0, stride_sh: 1 };
+pub const IMG_SCORE_0: Img = Img { base: 428, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_1: Img = Img { base: 450, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_2: Img = Img { base: 472, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_3: Img = Img { base: 494, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_4: Img = Img { base: 516, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_5: Img = Img { base: 538, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_6: Img = Img { base: 560, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_7: Img = Img { base: 582, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_8: Img = Img { base: 604, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_SCORE_9: Img = Img { base: 626, w: 22, h: 22, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_0: Img = Img { base: 648, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_1: Img = Img { base: 657, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_2: Img = Img { base: 666, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_3: Img = Img { base: 675, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_4: Img = Img { base: 684, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_5: Img = Img { base: 693, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_6: Img = Img { base: 702, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_ICON_7: Img = Img { base: 711, w: 9, h: 9, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_CHALLENGER: Img = Img { base: 720, w: 192, h: 38, bpp_sh: 2, stride_sh: 5 };
+pub const IMG_PERFECT: Img = Img { base: 1936, w: 114, h: 25, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_NAME_ARCADE: Img = Img { base: 2336, w: 58, h: 15, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_NAME_TITAN: Img = Img { base: 2456, w: 44, h: 26, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_NAME_HAMMER: Img = Img { base: 2664, w: 80, h: 16, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_NAME_TWIST: Img = Img { base: 2920, w: 46, h: 20, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_NAME_BLASTER: Img = Img { base: 3080, w: 86, h: 14, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_NAME_RUSH: Img = Img { base: 3304, w: 50, h: 14, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_NAME_GUARDIAN: Img = Img { base: 3416, w: 77, h: 14, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_WARNING: Img = Img { base: 3640, w: 192, h: 38, bpp_sh: 2, stride_sh: 5 };
+pub const IMG_NAME_OMEGA: Img = Img { base: 4856, w: 80, h: 33, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_PAD_PREVIEW_0: Img = Img { base: 5384, w: 15, h: 33, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_PREVIEW_1: Img = Img { base: 5516, w: 22, h: 49, bpp_sh: 3, stride_sh: 3 };
+pub const IMG_PAD_PREVIEW_2: Img = Img { base: 5908, w: 19, h: 41, bpp_sh: 3, stride_sh: 3 };
+pub const IMG_PAD_PREVIEW_3: Img = Img { base: 6236, w: 22, h: 41, bpp_sh: 3, stride_sh: 3 };
+pub const IMG_PAD_PREVIEW_4: Img = Img { base: 6564, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 };
+pub const IMG_PAD_PREVIEW_5: Img = Img { base: 6924, w: 34, h: 35, bpp_sh: 3, stride_sh: 4 };
+pub const IMG_PAD_PREVIEW_6: Img = Img { base: 7484, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 };
+pub const IMG_PAD_PLAIN_3: Img = Img { base: 7748, w: 15, h: 41, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_PLAIN_5: Img = Img { base: 7912, w: 17, h: 35, bpp_sh: 3, stride_sh: 3 };
+pub const IMG_PAD_BOOST3_0: Img = Img { base: 8192, w: 4, h: 19, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST3_1: Img = Img { base: 8211, w: 10, h: 33, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_2: Img = Img { base: 8343, w: 4, h: 9, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST3_3: Img = Img { base: 8352, w: 7, h: 7, bpp_sh: 3, stride_sh: 1 };
+pub const IMG_PAD_BOOST3_4: Img = Img { base: 8366, w: 10, h: 15, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_5: Img = Img { base: 8426, w: 10, h: 7, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST3_6: Img = Img { base: 8454, w: 11, h: 15, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST2_0: Img = Img { base: 8514, w: 2, h: 15, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST2_1: Img = Img { base: 8529, w: 9, h: 31, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST2_2: Img = Img { base: 8653, w: 1, h: 1, bpp_sh: 3, stride_sh: 0 };
+pub const IMG_PAD_BOOST2_3: Img = Img { base: 8654, w: 7, h: 3, bpp_sh: 3, stride_sh: 1 };
+pub const IMG_PAD_BOOST2_4: Img = Img { base: 8660, w: 9, h: 13, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PAD_BOOST2_5: Img = Img { base: 8712, w: 7, h: 5, bpp_sh: 3, stride_sh: 1 };
+pub const IMG_PAD_BOOST2_6: Img = Img { base: 8722, w: 10, h: 11, bpp_sh: 3, stride_sh: 2 };
+pub const IMG_PICK_NET: Img = Img { base: 8766, w: 2, h: 160, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_CAP_FRAME: Img = Img { base: 8926, w: 12, h: 12, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_VS1: Img = Img { base: 8938, w: 32, h: 23, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_VS2: Img = Img { base: 9030, w: 64, h: 46, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_VS3: Img = Img { base: 9398, w: 96, h: 69, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_STREAK_32: Img = Img { base: 10502, w: 63, h: 41, bpp_sh: 2, stride_sh: 3 };
+pub const IMG_STREAK_18: Img = Img { base: 10830, w: 71, h: 26, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_STREAK_28: Img = Img { base: 11246, w: 66, h: 37, bpp_sh: 2, stride_sh: 4 };
+pub const IMG_HT_SPRITE_0: Img = Img { base: 13698, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_1: Img = Img { base: 13826, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_2: Img = Img { base: 13954, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_3: Img = Img { base: 14082, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_4: Img = Img { base: 14210, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_5: Img = Img { base: 14338, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_6: Img = Img { base: 14466, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_7: Img = Img { base: 14594, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_8: Img = Img { base: 14722, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_SPRITE_9: Img = Img { base: 14850, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_HT_ARROW: Img = Img { base: 14978, w: 5, h: 7, bpp_sh: 0, stride_sh: 0 };
+pub const IMG_PT_SMALL_ARCADE: Img = Img { base: 17965, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_TITAN: Img = Img { base: 18093, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_HAMMER: Img = Img { base: 18221, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_TWIST: Img = Img { base: 18349, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_BLASTER: Img = Img { base: 18477, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_RUSH: Img = Img { base: 18605, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_GUARDIAN: Img = Img { base: 18733, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+pub const IMG_PT_SMALL_OMEGA: Img = Img { base: 18861, w: 32, h: 32, bpp_sh: 2, stride_sh: 2 };
+// immagini nella DDR3: `base` è la parola nel file padd_gfx.rom; si disegnano dopo averle
 // copiate nella finestra (`Win`)
 pub const IMG_PT_BIG_ARCADE: Img = Img { base: 0, w: 88, h: 104, bpp_sh: 2, stride_sh: 0 };
 pub const IMG_PT_BIG_TITAN: Img = Img { base: 1144, w: 88, h: 104, bpp_sh: 2, stride_sh: 0 };
@@ -156,7 +155,7 @@ pub const IMG_SHIP_GUARDIAN: Img = Img { base: 29744, w: 160, h: 90, bpp_sh: 2, 
 /// Finestra della DDR3 nello spazio delle immagini: base e parole (ui_render.v).
 pub const WIN_BASE: u16 = 32768;
 pub const WIN_WORDS: u16 = 5184;
-/// Parole del file paddws_gfx.rom.
+/// Parole del file padd_gfx.rom.
 pub const DDR_WORDS: u32 = 31544;
 
 /// Attract (assets/attract/attract.json, come pong_attract.vh).
@@ -173,8 +172,6 @@ pub mod at {
     pub const LOGO_Y: i32 = 94;
     pub const WIPE_FRAMES: i32 = 84;
     pub const FLASH_FRAMES: i32 = 3;
-    pub const WS_X: i32 = 241;
-    pub const WS_Y: i32 = 136;
     pub const LABEL_Y: i32 = 172;
     pub const CREDIT_Y: i32 = 204;
     pub const COPYRIGHT_Y: i32 = 222;
@@ -199,7 +196,7 @@ pub mod at {
     pub const NEXT_PRESENT: [u16; 12] = [30, 50, 70, 89, 109, 128, 148, 168, 187, 207, 227, 246];
     pub const NEXT_NOISE: [u8; 256] = [165, 77, 202, 24, 37, 48, 187, 29, 109, 19, 44, 222, 214, 35, 123, 46, 217, 30, 63, 114, 31, 203, 25, 113, 23, 68, 148, 214, 73, 60, 157, 92, 52, 96, 190, 49, 32, 30, 105, 254, 218, 160, 238, 232, 185, 153, 127, 92, 124, 41, 153, 253, 175, 229, 147, 37, 60, 214, 84, 175, 77, 250, 215, 20, 39, 160, 174, 179, 254, 233, 35, 47, 138, 242, 33, 31, 158, 228, 145, 197, 177, 11, 236, 181, 86, 59, 252, 30, 111, 147, 66, 126, 203, 200, 254, 41, 85, 229, 205, 142, 70, 220, 142, 212, 183, 194, 118, 77, 42, 90, 77, 118, 119, 6, 248, 93, 134, 144, 2, 74, 214, 189, 163, 64, 27, 233, 200, 203, 204, 201, 53, 246, 205, 31, 97, 34, 106, 225, 83, 56, 174, 26, 52, 0, 77, 51, 186, 13, 36, 106, 192, 76, 129, 177, 186, 242, 62, 59, 249, 238, 245, 247, 159, 43, 73, 52, 175, 135, 245, 82, 11, 105, 185, 75, 13, 152, 46, 133, 187, 85, 182, 114, 168, 114, 99, 122, 205, 116, 102, 252, 182, 14, 14, 143, 241, 132, 99, 176, 228, 178, 186, 41, 112, 52, 116, 240, 100, 172, 104, 247, 0, 245, 176, 43, 61, 198, 102, 244, 91, 222, 170, 44, 202, 237, 205, 43, 81, 87, 65, 14, 77, 238, 74, 242, 179, 79, 67, 10, 7, 52, 71, 222, 99, 108, 14, 128, 108, 149, 123, 166, 132, 214, 67, 31, 181, 234];
     pub const NEXT_LINE_HALF: [u8; 22] = [10, 19, 27, 34, 41, 47, 52, 56, 60, 64, 66, 69, 71, 72, 74, 74, 75, 76, 76, 76, 76, 76];
-    pub const BOOT_LINES: [&[u8]; 6] = [b"PADD WS  V4.9", b"", b"RAM ........ OK", b"ROM ........ OK", b"VIDEO 240P .. OK", b"AUDIO ...... OK"];
+    pub const BOOT_LINES: [&[u8]; 6] = [b"PADD  V4.9", b"", b"RAM ........ OK", b"ROM ........ OK", b"VIDEO 240P .. OK", b"AUDIO ...... OK"];
     pub const STRIPE_LEFT_END: [i32; 43] = [0, 8, 15, 22, 29, 35, 40, 45, 50, 55, 58, 62, 65, 68, 71, 73, 75, 76, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 77, 77, 76, 76, 76, 75, 75, 75];
     pub const STRIPE_RIGHT_START: [i32; 43] = [320, 312, 304, 296, 290, 283, 277, 272, 267, 263, 258, 255, 251, 248, 246, 243, 241, 239, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 239, 240, 240, 240, 241, 241, 241];
 }
@@ -9015,7 +9012,7 @@ pub mod story {
     pub const PLUG: &[Line] = &[(0, b"THE ULTIMATE MACHINE HAS FALLEN!"), (1, b"TIME FOR A REBOOT! UNPLUG IT!")];
     pub const RACK: &[Line] = &[(3, b"OMEGA ALSO RAN THE AIRLOCKS!"), (0, b"NOBODY READ THE MANUAL.")];
     /// finali dei personaggi (PaddleKind)
-    pub const ENDING: [&[Line]; 7] = [&[(2, b"ARCADE TYPED THE WINNING INITIALS"), (0, b"AT THE TOP OF THE TABLE, FOREVER!"), (0, b"...A A A. THE STICK WAS STUCK.")], &[(2, b"TITAN IS TOWING THE GLASS CUP HOME!"), (0, b"EXPECTED ARRIVAL: IN NINE YEARS.")], &[(2, b"HAMMER CELEBRATED WITH ONE SWING!"), (0, b"THE GLASS CUP WAS IN THE WAY.")], &[(2, b"TWIST HAD ONE LAST PARCEL:"), (0, b"TO: THE PADD WS CHAMPION."), (0, b"IT WAS THE CUP. SIGNED FOR!")], &[(2, b"THE GREEN FLEET'S FIRST VICTORY!"), (0, b"IT WAS A TABLE GAME. IT COUNTS.")], &[(2, b"RUSH WON IN RECORD TIME!"), (0, b"THE ONLY PHOTO IS A BLUE BLUR.")], &[(2, b"GUARDIAN WON THE GLASS CUP"), (0, b"AND NOW GUARDS IT DAY AND NIGHT."), (0, b"NOBODY HAS SEEN IT SINCE.")]];
+    pub const ENDING: [&[Line]; 7] = [&[(2, b"ARCADE TYPED THE WINNING INITIALS"), (0, b"AT THE TOP OF THE TABLE, FOREVER!"), (0, b"...A A A. THE STICK WAS STUCK.")], &[(2, b"TITAN IS TOWING THE GLASS CUP HOME!"), (0, b"EXPECTED ARRIVAL: IN NINE YEARS.")], &[(2, b"HAMMER CELEBRATED WITH ONE SWING!"), (0, b"THE GLASS CUP WAS IN THE WAY.")], &[(2, b"TWIST HAD ONE LAST PARCEL:"), (0, b"TO: THE PADD CHAMPION."), (0, b"IT WAS THE CUP. SIGNED FOR!")], &[(2, b"THE GREEN FLEET'S FIRST VICTORY!"), (0, b"IT WAS A TABLE GAME. IT COUNTS.")], &[(2, b"RUSH WON IN RECORD TIME!"), (0, b"THE ONLY PHOTO IS A BLUE BLUR.")], &[(2, b"GUARDIAN WON THE GLASS CUP"), (0, b"AND NOW GUARDS IT DAY AND NIGHT."), (0, b"NOBODY HAS SEEN IT SINCE.")]];
 }
 /// Cifre dei punteggi (22x22), dalla 0 alla 9.
 pub const IMG_SCORE: [Img; 10] = [IMG_SCORE_0, IMG_SCORE_1, IMG_SCORE_2, IMG_SCORE_3, IMG_SCORE_4, IMG_SCORE_5, IMG_SCORE_6, IMG_SCORE_7, IMG_SCORE_8, IMG_SCORE_9];
@@ -9071,7 +9068,7 @@ pub mod howto {
     pub const LEG_X1: i32 = 88;
     pub const LEG_X2: i32 = 170;
     /// prima parola delle righe delle scritte (20 parole per riga; la riga 92 è vuota)
-    pub const TEXT_BASE: u32 = 11846;
+    pub const TEXT_BASE: u32 = 11838;
     /// riga delle scritte di ogni riga dello schermo, per controllo (joystick, paddle, spinner)
     pub const ROWS: [[u8; 240]; 3] = [
         [92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 0, 1, 2, 3, 4, 5, 6, 92, 92, 92, 92, 92, 92, 92, 7, 8, 9, 10, 11, 12, 13, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 14, 15, 16, 17, 18, 19, 20, 92, 92, 92, 92, 92, 92, 92, 21, 22, 23, 24, 25, 26, 27, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 28, 29, 30, 31, 32, 33, 34, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 35, 36, 37, 38, 39, 40, 41, 92, 92, 92, 92, 92, 92, 92, 42, 43, 44, 45, 46, 47, 48, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 28, 29, 30, 31, 32, 33, 34, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 49, 50, 51, 52, 53, 54, 55, 56, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 57, 58, 59, 60, 61, 62, 63, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 64, 65, 66, 67, 68, 69, 70, 92, 92, 92, 92, 92],
@@ -9084,42 +9081,42 @@ pub mod howto {
 pub mod pads {
     use crate::Img;
     pub const PREVIEW: [(Img, i32, i32); 7] = [
-        (Img { base: 5392, w: 15, h: 33, bpp_sh: 3, stride_sh: 2 }, -11, 0),
-        (Img { base: 5524, w: 22, h: 49, bpp_sh: 3, stride_sh: 3 }, -18, 0),
-        (Img { base: 5916, w: 19, h: 41, bpp_sh: 3, stride_sh: 3 }, -15, 0),
-        (Img { base: 6244, w: 22, h: 41, bpp_sh: 3, stride_sh: 3 }, -12, 0),
-        (Img { base: 6572, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 }, -21, 0),
-        (Img { base: 6932, w: 34, h: 35, bpp_sh: 3, stride_sh: 4 }, -30, 0),
-        (Img { base: 7492, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 }, -13, 0),
+        (Img { base: 5384, w: 15, h: 33, bpp_sh: 3, stride_sh: 2 }, -11, 0),
+        (Img { base: 5516, w: 22, h: 49, bpp_sh: 3, stride_sh: 3 }, -18, 0),
+        (Img { base: 5908, w: 19, h: 41, bpp_sh: 3, stride_sh: 3 }, -15, 0),
+        (Img { base: 6236, w: 22, h: 41, bpp_sh: 3, stride_sh: 3 }, -12, 0),
+        (Img { base: 6564, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 }, -21, 0),
+        (Img { base: 6924, w: 34, h: 35, bpp_sh: 3, stride_sh: 4 }, -30, 0),
+        (Img { base: 7484, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 }, -13, 0),
     ];
     pub const PLAIN: [(Img, i32, i32); 7] = [
-        (Img { base: 5392, w: 15, h: 33, bpp_sh: 3, stride_sh: 2 }, -11, 0),
-        (Img { base: 5524, w: 22, h: 49, bpp_sh: 3, stride_sh: 3 }, -18, 0),
-        (Img { base: 5916, w: 19, h: 41, bpp_sh: 3, stride_sh: 3 }, -15, 0),
-        (Img { base: 7756, w: 15, h: 41, bpp_sh: 3, stride_sh: 2 }, -11, 0),
-        (Img { base: 6572, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 }, -21, 0),
-        (Img { base: 7920, w: 17, h: 35, bpp_sh: 3, stride_sh: 3 }, -13, 0),
-        (Img { base: 7492, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 }, -13, 0),
+        (Img { base: 5384, w: 15, h: 33, bpp_sh: 3, stride_sh: 2 }, -11, 0),
+        (Img { base: 5516, w: 22, h: 49, bpp_sh: 3, stride_sh: 3 }, -18, 0),
+        (Img { base: 5908, w: 19, h: 41, bpp_sh: 3, stride_sh: 3 }, -15, 0),
+        (Img { base: 7748, w: 15, h: 41, bpp_sh: 3, stride_sh: 2 }, -11, 0),
+        (Img { base: 6564, w: 27, h: 45, bpp_sh: 3, stride_sh: 3 }, -21, 0),
+        (Img { base: 7912, w: 17, h: 35, bpp_sh: 3, stride_sh: 3 }, -13, 0),
+        (Img { base: 7484, w: 17, h: 33, bpp_sh: 3, stride_sh: 3 }, -13, 0),
     ];
     /// Booster accesi sopra PREVIEW: [0] accensione con il lampo agli ugelli, [1] fiamme lunghe.
     pub const BOOST: [[(Img, i32, i32); 7]; 2] = [
         [
-            (Img { base: 8200, w: 4, h: 19, bpp_sh: 3, stride_sh: 0 }, -12, 7),
-            (Img { base: 8219, w: 10, h: 33, bpp_sh: 3, stride_sh: 2 }, -21, 8),
-            (Img { base: 8351, w: 4, h: 9, bpp_sh: 3, stride_sh: 0 }, -13, 16),
-            (Img { base: 8360, w: 7, h: 7, bpp_sh: 3, stride_sh: 1 }, -14, 17),
-            (Img { base: 8374, w: 10, h: 15, bpp_sh: 3, stride_sh: 2 }, -24, 15),
-            (Img { base: 8434, w: 10, h: 7, bpp_sh: 3, stride_sh: 2 }, -16, 14),
-            (Img { base: 8462, w: 11, h: 15, bpp_sh: 3, stride_sh: 2 }, -17, 9),
+            (Img { base: 8192, w: 4, h: 19, bpp_sh: 3, stride_sh: 0 }, -12, 7),
+            (Img { base: 8211, w: 10, h: 33, bpp_sh: 3, stride_sh: 2 }, -21, 8),
+            (Img { base: 8343, w: 4, h: 9, bpp_sh: 3, stride_sh: 0 }, -13, 16),
+            (Img { base: 8352, w: 7, h: 7, bpp_sh: 3, stride_sh: 1 }, -14, 17),
+            (Img { base: 8366, w: 10, h: 15, bpp_sh: 3, stride_sh: 2 }, -24, 15),
+            (Img { base: 8426, w: 10, h: 7, bpp_sh: 3, stride_sh: 2 }, -16, 14),
+            (Img { base: 8454, w: 11, h: 15, bpp_sh: 3, stride_sh: 2 }, -17, 9),
         ],
         [
-            (Img { base: 8522, w: 2, h: 15, bpp_sh: 3, stride_sh: 0 }, -12, 9),
-            (Img { base: 8537, w: 9, h: 31, bpp_sh: 3, stride_sh: 2 }, -21, 9),
-            (Img { base: 8661, w: 1, h: 1, bpp_sh: 3, stride_sh: 0 }, 3, 0),
-            (Img { base: 8662, w: 7, h: 3, bpp_sh: 3, stride_sh: 1 }, -14, 19),
-            (Img { base: 8668, w: 9, h: 13, bpp_sh: 3, stride_sh: 2 }, -24, 16),
-            (Img { base: 8720, w: 7, h: 5, bpp_sh: 3, stride_sh: 1 }, -16, 15),
-            (Img { base: 8730, w: 10, h: 11, bpp_sh: 3, stride_sh: 2 }, -17, 11),
+            (Img { base: 8514, w: 2, h: 15, bpp_sh: 3, stride_sh: 0 }, -12, 9),
+            (Img { base: 8529, w: 9, h: 31, bpp_sh: 3, stride_sh: 2 }, -21, 9),
+            (Img { base: 8653, w: 1, h: 1, bpp_sh: 3, stride_sh: 0 }, 3, 0),
+            (Img { base: 8654, w: 7, h: 3, bpp_sh: 3, stride_sh: 1 }, -14, 19),
+            (Img { base: 8660, w: 9, h: 13, bpp_sh: 3, stride_sh: 2 }, -24, 16),
+            (Img { base: 8712, w: 7, h: 5, bpp_sh: 3, stride_sh: 1 }, -16, 15),
+            (Img { base: 8722, w: 10, h: 11, bpp_sh: 3, stride_sh: 2 }, -17, 11),
         ],
     ];
     /// Colori dei valori 1..=33 dei pixel (a partire da pal::PADS + 1).
@@ -9154,8 +9151,8 @@ pub mod ending {
     pub const TOTAL_AT: i32 = 270;
     pub const FLASH0: i32 = 30;
     pub const FLASH5: i32 = 40;
-    pub const TEXT_ROWS: i32 = 299;
-    pub const TEXT_BYTES: i32 = 11960;
+    pub const TEXT_ROWS: i32 = 298;
+    pub const TEXT_BYTES: i32 = 11920;
     pub const MAP_SIZE: i32 = 833;
     pub const FW_SIZE: i32 = 11812;
     pub const GLYPH_H: i32 = 8;
@@ -9196,7 +9193,7 @@ pub mod ending {
     pub const FWS: i32 = 15;
     pub const FW_STRIDE: i32 = 80;
     /// prima parola delle righe di bitmap (10 parole per riga)
-    pub const TEXT_BASE: u32 = 14993;
+    pub const TEXT_BASE: u32 = 14985;
     /// mappa delle righe: [8:0] riga, [12:9] riga del glifo, [21:13] x, [23:22] scala, [25:24] colore,
     /// [27:26] gruppo, [29:28] riga del punteggio
     pub const MAP: [u32; 833] = [
@@ -9219,92 +9216,92 @@ pub mod ending {
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x3849404D, 0x3849424E, 0x3849444F,
         0x3849464F, 0x38494850, 0x38494A4F, 0x38494C51, 0x38494E45, 0x004E8052, 0x004E8253, 0x004E8454,
         0x004E8655, 0x004E8856, 0x004E8A57, 0x004E8C58, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x014C0059, 0x014C025A, 0x014C045B,
-        0x014C065C, 0x014C085D, 0x014C0A5E, 0x014C0C5F, 0x03508060, 0x03508261, 0x03508462, 0x03508663,
-        0x03508864, 0x03508A65, 0x03508C66, 0x01508067, 0x01508268, 0x01508469, 0x0150866A, 0x0150886B,
-        0x01508A6C, 0x01508C6D, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x014D8059, 0x014D825A, 0x014D845B,
+        0x014D865C, 0x014D885D, 0x014D8A5E, 0x014D8C5F, 0x03508060, 0x03508261, 0x03508462, 0x03508663,
+        0x03508864, 0x03508A65, 0x03508C66, 0x01520067, 0x01520268, 0x01520469, 0x01520669, 0x0152086A,
+        0x01520A6B, 0x01520C6C, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x0146806E, 0x0146826F,
-        0x01468470, 0x01468671, 0x01468872, 0x01468A73, 0x01468C74, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x0146806D, 0x0146826E,
+        0x0146846F, 0x01468670, 0x01468871, 0x01468A72, 0x01468C73, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x004D8075, 0x004D8276, 0x004D8477, 0x004D8678, 0x004D8879, 0x004D8A7A, 0x004D8C7B,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x014F807C, 0x014F827D, 0x014F847E, 0x014F867F,
-        0x014F8880, 0x014F8A81, 0x014F8C82, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00498083,
-        0x00498284, 0x00498485, 0x00498686, 0x00498887, 0x00498A88, 0x00498C89, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x004E808A, 0x004E828B, 0x004E848C, 0x004E868D, 0x004E888E, 0x004E8A8F,
-        0x004E8C90, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004E0091, 0x004E0292, 0x004E0493,
-        0x004E0694, 0x004E0895, 0x004E0A96, 0x004E0C97, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x004D8074, 0x004D8275, 0x004D8476, 0x004D8677, 0x004D8878, 0x004D8A79, 0x004D8C7A,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x014C8098, 0x014C8299, 0x014C849A, 0x014C869B, 0x014C889C, 0x014C8A9D, 0x014C8C9E, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x014F807B, 0x014F827C, 0x014F847D, 0x014F867E,
+        0x014F887F, 0x014F8A80, 0x014F8C81, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00498082,
+        0x00498283, 0x00498484, 0x00498685, 0x00498886, 0x00498A87, 0x00498C88, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x004B009F, 0x004B02A0, 0x004B04A1, 0x004B06A2, 0x004B08A3,
-        0x004B0AA4, 0x004B0CA5, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004B80A6, 0x004B82A7,
-        0x004B84A8, 0x004B86A9, 0x004B88AA, 0x004B8AAB, 0x004B8CAC, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x004C00AD, 0x004C02AE, 0x004C04AF, 0x004C06B0, 0x004C08B1, 0x004C0AB2, 0x004C0CB3,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x014C80B4, 0x014C82B5, 0x014C84B6, 0x014C86B7,
-        0x014C88B8, 0x014C8AB9, 0x014C8CBA, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004880BB,
-        0x004882BC, 0x004884BD, 0x004886BE, 0x004888BF, 0x00488AC0, 0x00488CC1, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x004900C2, 0x004902C3, 0x004904C4, 0x004906C5, 0x004908C6, 0x00490AC7,
-        0x00490CC8, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004E00C9, 0x004E02CA, 0x004E04CB,
-        0x004E06CC, 0x004E08CD, 0x004E0ACE, 0x004E0CCF, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x004E8089, 0x004E828A, 0x004E848B, 0x004E868C, 0x004E888D, 0x004E8A8E,
+        0x004E8C8F, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004E0090, 0x004E0291, 0x004E0492,
+        0x004E0693, 0x004E0894, 0x004E0A95, 0x004E0C96, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x014B80D0, 0x014B82D1, 0x014B84D2, 0x014B86D3, 0x014B88D4, 0x014B8AD5, 0x014B8CD6, 0x00000000,
+        0x014C8097, 0x014C8298, 0x014C8499, 0x014C869A, 0x014C889B, 0x014C8A9C, 0x014C8C9D, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x004500D7, 0x004502D8, 0x004504D9, 0x004506DA, 0x004508DB,
-        0x00450ADC, 0x00450CDD, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004700DE, 0x004702DF,
-        0x004704E0, 0x004706E1, 0x004708E2, 0x00470AE3, 0x00470CE4, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x004B009E, 0x004B029F, 0x004B04A0, 0x004B06A1, 0x004B08A2,
+        0x004B0AA3, 0x004B0CA4, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004B80A5, 0x004B82A6,
+        0x004B84A7, 0x004B86A8, 0x004B88A9, 0x004B8AAA, 0x004B8CAB, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x004700E5, 0x004702E6, 0x004704E7, 0x004706E8, 0x004708E9, 0x00470AEA, 0x00470CEB,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004280EC, 0x004282ED, 0x004284EE, 0x004286EF,
-        0x004288F0, 0x00428AF1, 0x00428CF2, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004A80F3,
-        0x004A82F4, 0x004A84F5, 0x004A86F6, 0x004A88F7, 0x004A8AF8, 0x004A8CF9, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x004780FA, 0x004782FB, 0x004784FC, 0x004786FD, 0x004788FE, 0x00478AFF,
-        0x00478D00, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00468101, 0x00468302, 0x00468503,
-        0x00468704, 0x00468905, 0x00468B06, 0x00468D07, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00498108, 0x00498309, 0x0049850A, 0x0049870B, 0x0049890C, 0x00498B0D, 0x00498D0E, 0x00000000,
+        0x00000000, 0x004C00AC, 0x004C02AD, 0x004C04AE, 0x004C06AF, 0x004C08B0, 0x004C0AB1, 0x004C0CB2,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x014D010F, 0x014D0310, 0x014D0511, 0x014D0712, 0x014D0913,
-        0x014D0B14, 0x014D0D15, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00478116, 0x00478317,
-        0x00478518, 0x00478719, 0x0047891A, 0x00478B1B, 0x00478D1C, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x014C80B3, 0x014C82B4, 0x014C84B5, 0x014C86B6,
+        0x014C88B7, 0x014C8AB8, 0x014C8CB9, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004880BA,
+        0x004882BB, 0x004884BC, 0x004886BD, 0x004888BE, 0x00488ABF, 0x00488CC0, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x0049011D, 0x0049031E, 0x0049051F, 0x00490720, 0x00490921, 0x00490B22, 0x00490D23,
+        0x00000000, 0x00000000, 0x004900C1, 0x004902C2, 0x004904C3, 0x004906C4, 0x004908C5, 0x00490AC6,
+        0x00490CC7, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004E00C8, 0x004E02C9, 0x004E04CA,
+        0x004E06CB, 0x004E08CC, 0x004E0ACD, 0x004E0CCE, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x014B80CF, 0x014B82D0, 0x014B84D1, 0x014B86D2, 0x014B88D3, 0x014B8AD4, 0x014B8CD5, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x004500D6, 0x004502D7, 0x004504D8, 0x004506D9, 0x004508DA,
+        0x00450ADB, 0x00450CDC, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004700DD, 0x004702DE,
+        0x004704DF, 0x004706E0, 0x004708E1, 0x00470AE2, 0x00470CE3, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x004700E4, 0x004702E5, 0x004704E6, 0x004706E7, 0x004708E8, 0x00470AE9, 0x00470CEA,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004280EB, 0x004282EC, 0x004284ED, 0x004286EE,
+        0x004288EF, 0x00428AF0, 0x00428CF1, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x004A80F2,
+        0x004A82F3, 0x004A84F4, 0x004A86F5, 0x004A88F6, 0x004A8AF7, 0x004A8CF8, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x004780F9, 0x004782FA, 0x004784FB, 0x004786FC, 0x004788FD, 0x00478AFE,
+        0x00478CFF, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00468100, 0x00468301, 0x00468502,
+        0x00468703, 0x00468904, 0x00468B05, 0x00468D06, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00498107, 0x00498308, 0x00498509, 0x0049870A, 0x0049890B, 0x00498B0C, 0x00498D0D, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x014D010E, 0x014D030F, 0x014D0510, 0x014D0711, 0x014D0912,
+        0x014D0B13, 0x014D0D14, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00478115, 0x00478316,
+        0x00478517, 0x00478718, 0x00478919, 0x00478B1A, 0x00478D1B, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x0049011C, 0x0049031D, 0x0049051E, 0x0049071F, 0x00490920, 0x00490B21, 0x00490D22,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
         0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-        0x00000000, 0x00000000, 0x01498124, 0x01498325, 0x01498526, 0x01498727, 0x01498928, 0x01498B29,
-        0x01498D2A,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x00000000, 0x00000000, 0x01498123, 0x01498324, 0x01498525, 0x01498726, 0x01498927, 0x01498B28,
+        0x01498D29,
     ];
 }
 
@@ -9329,6 +9326,22 @@ pub mod portraits {
     pub const ART_BASE: i32 = 95;
     /// colori RGB dei ruoli 1-7 di ogni personaggio
     pub const PAL: [[u32; 7]; 8] = [[0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0xFFD21E, 0x8C7411], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0xE67828, 0x7F4216], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0xE62828, 0x7F1616], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0x9646C8, 0x53276E], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0x46BE46, 0x276927], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0x3CC8DC, 0x216E79], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0x5A96FF, 0x32538C], [0x000000, 0xFFFFFF, 0xC3C3C3, 0x828282, 0x464646, 0xE040FF, 0x7B238C]];
+    /// pixel 32x32 (4 bpp, 4 parole per riga) dei 7 ritratti selezionabili, per lo zoom in GRAM
+    pub const SMALL_PX: [[u32; 128]; 7] = [
+        [0x11111111, 0x11545543, 0x51115555, 0x45111111, 0x75111111, 0x54554543, 0x11111115, 0x54511111, 0x66557515, 0x34422411, 0x11111111, 0x55541111, 0x66511113, 0x44224111, 0x11111111, 0x15554111, 0x76111155, 0x42241111, 0x11111111, 0x11154511, 0x77111545, 0x43511111, 0x11111111, 0x11555451, 0x65111455, 0x11143333, 0x33333333, 0x33334541, 0x71115554, 0x14222222, 0x22222222, 0x22343545, 0x11115541, 0x52222222, 0x22222222, 0x23444555, 0x15514551, 0x52222222, 0x22222222, 0x23444554, 0x51153551, 0x52222222, 0x22234322, 0x23444553, 0x11154511, 0x52234422, 0x22343422, 0x23444554, 0x11114511, 0x52232222, 0x22222222, 0x23444554, 0x11114511, 0x52225522, 0x22245322, 0x23444554, 0x57115511, 0x52231132, 0x22211422, 0x23444555, 0x11115551, 0x52223422, 0x22244222, 0x23444555, 0x11115551, 0x52222222, 0x22222222, 0x23434555, 0x11111451, 0x52222222, 0x22222222, 0x23434551, 0x11111545, 0x53222234, 0x44442222, 0x23334451, 0x15111155, 0x53332231, 0x11112223, 0x32345511, 0x11111115, 0x43333323, 0x57733333, 0x23445111, 0x11111111, 0x44333333, 0x33333332, 0x23457511, 0x11111111, 0x75543233, 0x33333223, 0x45577111, 0x11111111, 0x77555443, 0x33333455, 0x57751111, 0x11111111, 0x15764511, 0x15115577, 0x77515677, 0x11111157, 0x55776644, 0x76677667, 0x75557265, 0x11111143, 0x55557632, 0x66677755, 0x55557654, 0x11111177, 0x53234455, 0x55555443, 0x23517753, 0x11111177, 0x43222234, 0x53333234, 0x43417753, 0x11111551, 0x43222237, 0x77433341, 0x53355753, 0x11111331, 0x43222336, 0x67673334, 0x43455555, 0x11115235, 0x43224677, 0x77767332, 0x23415555],
+        [0x11111155, 0x44322222, 0x22222233, 0x45511111, 0x11111543, 0x23322222, 0x22222233, 0x23451111, 0x11115332, 0x23222222, 0x22222232, 0x22335111, 0x11153232, 0x23322222, 0x22222232, 0x22333511, 0x11143332, 0x22333333, 0x33333332, 0x22333411, 0x11533332, 0x23445555, 0x55555432, 0x22333351, 0x11533344, 0x45555555, 0x55555554, 0x43333341, 0x11434555, 0x55555544, 0x44555555, 0x51553341, 0x15345555, 0x55545555, 0x55555555, 0x55555335, 0x15355554, 0x23434444, 0x44444444, 0x45555435, 0x15355542, 0x33333333, 0x33333333, 0x45455435, 0x44455533, 0x44444433, 0x33344444, 0x45455535, 0x24455444, 0x44444543, 0x33455544, 0x45445544, 0x24455445, 0x43444443, 0x33444443, 0x45445544, 0x34555455, 0x44511543, 0x33451154, 0x45445545, 0x45555455, 0x43351433, 0x33341533, 0x45454545, 0x45555455, 0x43334333, 0x33334333, 0x45454545, 0x45455455, 0x43333333, 0x33333333, 0x45444545, 0x44455455, 0x43333333, 0x33333333, 0x45445545, 0x55355555, 0x43333444, 0x44443333, 0x35345441, 0x45455545, 0x43333455, 0x55543333, 0x44455445, 0x45445555, 0x43333333, 0x43333333, 0x34555445, 0x45445555, 0x54444444, 0x44444444, 0x55554441, 0x51543555, 0x55555554, 0x44455555, 0x54544555, 0x57543244, 0x45555544, 0x44455555, 0x44323577, 0x17775443, 0x22333333, 0x33333332, 0x23445777, 0x77777777, 0x44333333, 0x33233334, 0x57777777, 0x77777777, 0x77777777, 0x77777777, 0x77777771, 0x57717577, 0x77777777, 0x77777777, 0x77757776, 0x31677117, 0x77777766, 0x77776777, 0x77117761, 0x25766615, 0x55577777, 0x77717155, 0x55166671, 0x25176675, 0x54455555, 0x55555544, 0x55766715],
+        [0x11111111, 0x11111111, 0x11155111, 0x11111111, 0x11111111, 0x11155766, 0x66433345, 0x11111111, 0x11111111, 0x15336666, 0x62222333, 0x45111111, 0x11111111, 0x42366666, 0x22222233, 0x33511111, 0x11111114, 0x22666663, 0x22222233, 0x33311111, 0x11111152, 0x23666742, 0x22222223, 0x33331111, 0x11111132, 0x26666632, 0x22223223, 0x33335111, 0x11111422, 0x36666622, 0x22232223, 0x33333111, 0x11115322, 0x37666622, 0x22232223, 0x33333511, 0x11115322, 0x36667423, 0x33344343, 0x33433411, 0x11115433, 0x47777433, 0x44455554, 0x33433411, 0x11115554, 0x47777445, 0x55515115, 0x43554311, 0x11151555, 0x15555555, 0x51144551, 0x55345351, 0x11151354, 0x11544445, 0x51544555, 0x14345451, 0x11155314, 0x45154455, 0x15444555, 0x14345451, 0x11155314, 0x45154444, 0x51444555, 0x54445451, 0x11151414, 0x41154444, 0x11444555, 0x55445451, 0x71111114, 0x45544444, 0x44444555, 0x55555411, 0x71115115, 0x44444444, 0x44444455, 0x55554411, 0x71115115, 0x44444444, 0x44444455, 0x54434511, 0x71115515, 0x44444555, 0x54444515, 0x44435155, 0x71111555, 0x44445454, 0x44444554, 0x34351533, 0x71111545, 0x54444444, 0x44555533, 0x44511544, 0x11111144, 0x55555555, 0x55543334, 0x51111155, 0x11111115, 0x44444444, 0x33334551, 0x15444555, 0x11111111, 0x75544444, 0x45571771, 0x42232245, 0x11111535, 0x17777777, 0x77777715, 0x22323335, 0x11111324, 0x45777777, 0x71555443, 0x22335534, 0x11115234, 0x22455555, 0x54222452, 0x23245544, 0x41115234, 0x22233433, 0x33343354, 0x55335544, 0x44111455, 0x22222322, 0x35555422, 0x34543445, 0x24113345, 0x22233322, 0x35555322, 0x22354445],
+        [0x11111111, 0x11763666, 0x66666667, 0x11111111, 0x11111111, 0x17633666, 0x66666666, 0x67111111, 0x11111111, 0x76666666, 0x66663666, 0x66711111, 0x11111117, 0x66777777, 0x77776666, 0x66671111, 0x11111116, 0x77776776, 0x77757766, 0x66671111, 0x11111177, 0x76666666, 0x66777176, 0x66677111, 0x11111117, 0x63236666, 0x66677711, 0x66667511, 0x11111166, 0x32226666, 0x66667771, 0x16667711, 0x11111766, 0x22236666, 0x66667777, 0x11767711, 0x11111666, 0x22366666, 0x66667777, 0x71777771, 0x11117666, 0x36666666, 0x66667777, 0x71577771, 0x11116663, 0x66666666, 0x66667777, 0x75677711, 0x11116663, 0x66666666, 0x66677777, 0x77616671, 0x11116676, 0x66666666, 0x66677777, 0x77776665, 0x11116676, 0x66666666, 0x66777557, 0x77576665, 0x11116677, 0x66666666, 0x77777156, 0x77776665, 0x11117677, 0x77767777, 0x77775766, 0x75776765, 0x11115677, 0x77777777, 0x77711737, 0x71756771, 0x11111661, 0x77777775, 0x11157367, 0x51677711, 0x11571567, 0x15511111, 0x11763611, 0x17671771, 0x77511176, 0x77111111, 0x57667117, 0x66777755, 0x11111175, 0x77775117, 0x77711766, 0x67577154, 0x11111156, 0x75171111, 0x11576667, 0x77771154, 0x11111177, 0x66644444, 0x66666777, 0x77717675, 0x11111176, 0x77766666, 0x67777667, 0x75176755, 0x11111117, 0x66777777, 0x77666675, 0x54567522, 0x11111161, 0x57666666, 0x66677554, 0x43567423, 0x11115475, 0x45557777, 0x75554433, 0x43567444, 0x11152474, 0x33444454, 0x44433334, 0x43577544, 0x15324574, 0x32233343, 0x33332333, 0x43457544, 0x42333515, 0x23333342, 0x33333333, 0x44357715, 0x74434415, 0x33333343, 0x33333334, 0x33445555],
+        [0x11111111, 0x11111111, 0x11111111, 0x11111111, 0x11111155, 0x54444444, 0x44444444, 0x51111111, 0x11115334, 0x32222233, 0x33333322, 0x35111111, 0x11153445, 0x33332233, 0x33333322, 0x25111111, 0x11154434, 0x33322233, 0x33333332, 0x25111111, 0x11144444, 0x32333555, 0x55555554, 0x35111111, 0x11144445, 0x54554433, 0x22222223, 0x35111111, 0x15144551, 0x44322245, 0x55555555, 0x34111111, 0x15155544, 0x44444443, 0x44333333, 0x45511111, 0x15155555, 0x15443332, 0x22222222, 0x22335111, 0x11555111, 0x55433322, 0x23455555, 0x55554451, 0x15543455, 0x55554444, 0x45555555, 0x51555541, 0x55554455, 0x45677777, 0x77544555, 0x45555551, 0x55535456, 0x47666666, 0x77544554, 0x45111111, 0x15545356, 0x46666776, 0x67433454, 0x35111111, 0x11555455, 0x56666776, 0x67422414, 0x25111111, 0x15555411, 0x57666666, 0x77422343, 0x25111111, 0x51144555, 0x55766666, 0x67422222, 0x25111111, 0x55154555, 0x44577777, 0x74222222, 0x25111111, 0x15111154, 0x43444433, 0x32222222, 0x25111111, 0x11115544, 0x43222222, 0x44444222, 0x25111111, 0x44454444, 0x43332223, 0x33333222, 0x25111111, 0x33455555, 0x43333222, 0x22322222, 0x25111111, 0x45171777, 0x74333322, 0x22222223, 0x45451115, 0x51777777, 0x67433332, 0x22222224, 0x13456653, 0x17666671, 0x76743333, 0x33333344, 0x15555515, 0x76667767, 0x17671115, 0x55555114, 0x17777555, 0x76666766, 0x17711775, 0x55557144, 0x57777544, 0x77677777, 0x11767776, 0x66666745, 0x55555544, 0x77714341, 0x11777777, 0x77777715, 0x54555554, 0x77143223, 0x11766666, 0x76666551, 0x15515555, 0x51533222, 0x37776666, 0x77777444, 0x55345111],
+        [0x11111111, 0x11154436, 0x67777451, 0x11111111, 0x11111111, 0x11543222, 0x23666634, 0x11111111, 0x11111111, 0x54433322, 0x22266662, 0x35111111, 0x11111115, 0x44332332, 0x22226666, 0x23511111, 0x11111154, 0x43322223, 0x22223666, 0x32351111, 0x11111144, 0x33322222, 0x32222666, 0x62241111, 0x57745534, 0x43222222, 0x23222366, 0x63224111, 0x55665444, 0x33322222, 0x23222266, 0x66223111, 0x11115443, 0x33332222, 0x22322266, 0x66223411, 0x44445554, 0x33354322, 0x22322266, 0x66322411, 0x66345435, 0x33471743, 0x22334236, 0x66333311, 0x11114433, 0x44775677, 0x44334336, 0x66343411, 0x76554443, 0x44757677, 0x77444436, 0x66644711, 0x32244443, 0x47756757, 0x66666644, 0x44433611, 0x22244444, 0x47756777, 0x67766666, 0x66623611, 0x55775445, 0x37757777, 0x67666777, 0x77623611, 0x11115554, 0x34757777, 0x67666666, 0x66623611, 0x64345444, 0x43575777, 0x67666666, 0x66326611, 0x22224444, 0x55377777, 0x77666666, 0x66226711, 0x22224544, 0x45337777, 0x67766666, 0x66236511, 0x66331154, 0x43333577, 0x77766667, 0x63267111, 0x11111115, 0x44333245, 0x57766667, 0x62265111, 0x51157111, 0x54433432, 0x45777776, 0x33744111, 0x11176611, 0x15433432, 0x22344744, 0x44435111, 0x43516271, 0x11143332, 0x22232343, 0x33241111, 0x66717661, 0x11115432, 0x22332457, 0x43411111, 0x22311665, 0x55115154, 0x33332444, 0x34111111, 0x32251665, 0x44517751, 0x15443444, 0x57111111, 0x33351755, 0x44345577, 0x67777777, 0x67711111, 0x34511514, 0x44334555, 0x77666666, 0x55671111, 0x55111154, 0x43323344, 0x51115555, 0x45671111, 0x11111544, 0x22332233, 0x41554433, 0x45755111],
+        [0x11111111, 0x55555555, 0x55555555, 0x55111111, 0x11111554, 0x43333333, 0x33333333, 0x33351111, 0x11114444, 0x43333333, 0x33333333, 0x33341111, 0x11154444, 0x43333333, 0x33333333, 0x33341111, 0x11154444, 0x43333333, 0x33333333, 0x33341111, 0x11114444, 0x43333333, 0x33333333, 0x33341111, 0x11155544, 0x34555555, 0x44444555, 0x55341111, 0x11575774, 0x45455757, 0x44444757, 0x75441111, 0x11144511, 0x53477666, 0x77477667, 0x66445111, 0x11553575, 0x44767766, 0x67776677, 0x66774111, 0x11554545, 0x57666777, 0x66667776, 0x66674111, 0x11554545, 0x57666776, 0x76667776, 0x66675111, 0x11575111, 0x57666776, 0x66776776, 0x66655111, 0x11155511, 0x14666666, 0x65117666, 0x66755111, 0x11155554, 0x55477777, 0x55445777, 0x77551111, 0x11115544, 0x34555555, 0x43334555, 0x55431111, 0x11154444, 0x33333334, 0x55555433, 0x33341111, 0x11154444, 0x43333344, 0x34444433, 0x33341111, 0x11154444, 0x43333333, 0x34443333, 0x33341111, 0x71755444, 0x33333333, 0x33333333, 0x33341717, 0x66666666, 0x66666666, 0x66666666, 0x66666666, 0x66446663, 0x44333333, 0x33333333, 0x33666347, 0x33677677, 0x67777777, 0x77777777, 0x77666773, 0x33337777, 0x66666666, 0x66666666, 0x66666733, 0x33336767, 0x77766666, 0x66666666, 0x66677733, 0x33663776, 0x64777766, 0x66667777, 0x77776663, 0x33333476, 0x33376777, 0x77777777, 0x77466763, 0x77333657, 0x33333666, 0x66666666, 0x63333677, 0x67733677, 0x32226633, 0x33334633, 0x33422676, 0x66733677, 0x62236475, 0x74757775, 0x47442376, 0x67423777, 0x63266674, 0x47755577, 0x77773377, 0x77337777, 0x63366777, 0x67755577, 0x77773377],
+    ];
+    /// contorno nero a 8 direzioni (1 bpp, 9 righe, bit 31 = x 0) per 1P, 2P e CPU
+    pub const TAG_HALO: [[u32; 9]; 3] = [
+        [0x1EFF0000, 0x3EFF8000, 0x3EFF8000, 0x3EF78000, 0x1EFF8000, 0x1EFF8000, 0x7FFF0000, 0x7FF00000, 0x7FF00000],
+        [0x7FFF0000, 0xFFFF8000, 0xFFFF8000, 0xFFF78000, 0x7FFF8000, 0xFFFF8000, 0xFFFF0000, 0xFFF00000, 0xFFF00000],
+        [0x3FFFF780, 0x7FFFF780, 0xFFFFF780, 0xFFF7F780, 0xF0FFF780, 0xFFFFF780, 0xFFFFFF80, 0x7FF0FF80, 0x3FF07F00],
+    ];
 }
 
 /// Illustrazioni isometriche delle astronavi (assets/ships/*.png, 160x90 a 4 bpp) per THE END,

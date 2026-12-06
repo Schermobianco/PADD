@@ -1,4 +1,4 @@
-// PADD WS per MiSTer: attract, partite a gettoni, logica di gioco, video 320x240p, audio.
+// PADD per MiSTer: attract, partite a gettoni, logica di gioco, video 320x240p, audio.
 //
 // Modi: auto-test (solo all'accensione) -> strisce -> logo -> titolo -> demo -> strisce...
 // Con una moneta (o in Free Play) Start avvia una partita (in NEXT prima la scelta dei bonus
@@ -27,7 +27,7 @@
 // scelte di NEXT), 5 rapido (B), 6 seleziona bonus (X), 7 usa bonus (Y), 8 start, 9 moneta. Tastiera: 5 = moneta,
 // 1 = start, come nei core arcade.
 // Come nel gioco originale un doppio tocco veloce su o giù dà l'accelerazione rapida.
-// Mosse speciali (NEXT e CHALLENGE, sempre accese da PaddWS.sv): prima della partita la schermata HOW TO
+// Mosse speciali (NEXT e CHALLENGE, sempre accese da PADD.sv): prima della partita la schermata HOW TO
 // PLAY (con i comandi del controllo scelto nell'OSD), in partita i gesti dei giocatori (modulo
 // move_gesture in fondo) diventano il codice della mossa per un tick; barra, nomi delle mosse ed
 // effetti li disegna next_render.
@@ -94,7 +94,7 @@ module pong_top #(
     output wire [7:0]  ioctl_din,
     output wire        ioctl_upload_req,
     input  wire        nv_autosave,
-    // DDR3 (DDRAM_CLK = clk_cpu): i file paddws_fw.rom e paddws_gfx.rom (indice 0 del .mra, gfx_ddr.v),
+    // DDR3 (DDRAM_CLK = clk_cpu): i file padd_fw.rom e padd_gfx.rom (indice 0 del .mra, gfx_ddr.v),
     // letti dalla cache L2 della ROM del firmware (rom_cache.v) e copiati nella finestra dello schermo
     // a oggetti; ddr_arb.v divide la porta fra i due
     output wire        ioctl_wait,
@@ -195,7 +195,7 @@ wire [3:0] train_pick = train_ok ? train_level : train_last;
 wire want_train = want_challenge && train_unlock_r && train_pick != 4'd0;
 wire [2:0] start_level = want_train ? train_pick[2:0] - 3'd1 : 3'd0;
 // JUKEBOX: con la voce dell'OSD accesa (e sbloccato) il core mostra solo il jukebox; attract e
-// partite si fermano (l'OSD che cambia la voce riporta all'attract con il reset di PaddWS.sv)
+// partite si fermano (l'OSD che cambia la voce riporta all'attract con il reset di PADD.sv)
 wire jb_on = jukebox && juke_unlock_r;
 
 // eventi sonori (bit come quelli della logica): 0 ping, 1 pong, 2 boost, 3 punto, 4 gettone
@@ -615,7 +615,7 @@ wire [1:0]  end_beat;
 integer    ti, tj;
 initial begin
     for (ti = 0; ti < 10; ti = ti + 1) begin
-        tb_name[ti] = {6'd28, 6'd32, 6'd25};      // "PWS" (codici: P 25, W 32, S 28; prima lettera nei bit bassi)
+        tb_name[ti] = {6'd13, 6'd10, 6'd25};      // "PAD" (codici: P 25, A 10, D 13; prima lettera nei bit bassi)
         tb_score[ti] = ch_default_score(ti[3:0]);
         tb_bcd[ti] = ch_default_bcd(ti[3:0]);
         tb_level[ti] = ch_default_level(ti[3:0]);

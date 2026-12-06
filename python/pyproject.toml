@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "paddws"
 dynamic = ["version"]
-description = "PADD WS - two player table Pong for desktop and Raspberry Pi cabinets"
+description = "PADD - two player table Pong for desktop and Raspberry Pi cabinets"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
 dependencies = ["arcade>=3.3,<4"]

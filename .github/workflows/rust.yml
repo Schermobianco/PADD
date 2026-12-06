@@ -19,9 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows-x86_64, exe: paddws.exe }
-          - { os: ubuntu-22.04, name: linux-x86_64, exe: paddws }
-          - { os: ubuntu-22.04-arm, name: linux-aarch64, exe: paddws }
+          - { os: windows-latest, name: windows-x86_64, exe: padd.exe }
+          - { os: ubuntu-22.04, name: linux-x86_64, exe: padd }
+          - { os: ubuntu-22.04-arm, name: linux-aarch64, exe: padd }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           # la più recente richiesta dall'eseguibile: al massimo quella di Raspberry Pi OS Bookworm
-          need=$(objdump -T target/release/paddws | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          need=$(objdump -T target/release/padd | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
           echo "glibc richiesta: $need"
           [ "$(printf '%s\n' "$need" GLIBC_2.36 | sort -V | tail -1)" = GLIBC_2.36 ]
 
@@ -59,7 +59,7 @@ jobs:
         id: package
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          dir="paddws-$version-${{ matrix.name }}"
+          dir="padd-$version-${{ matrix.name }}"
           mkdir -p "$dir"
           cp "target/release/${{ matrix.exe }}" "$dir/"
           cp ../padd_config.json ../LICENSE ../THIRD_PARTY.md ../assets/fonts/OFL-PressStart2P.txt "$dir/"
@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: paddws-${{ matrix.name }}
+          name: padd-${{ matrix.name }}
           path: ${{ steps.package.outputs.archive }}
 
       - name: Release
@@ -126,7 +126,7 @@ jobs:
 
       - name: Versione di glibc
         run: |
-          need=$(arm-linux-gnueabihf-objdump -T target/armv7-unknown-linux-gnueabihf/release/paddws | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          need=$(arm-linux-gnueabihf-objdump -T target/armv7-unknown-linux-gnueabihf/release/padd | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
           echo "glibc richiesta: $need"
           [ "$(printf '%s\n' "$need" GLIBC_2.36 | sort -V | tail -1)" = GLIBC_2.36 ]
 
@@ -134,9 +134,9 @@ jobs:
         id: package
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          dir="paddws-$version-linux-armv7"
+          dir="padd-$version-linux-armv7"
           mkdir -p "$dir"
-          cp target/armv7-unknown-linux-gnueabihf/release/paddws "$dir/"
+          cp target/armv7-unknown-linux-gnueabihf/release/padd "$dir/"
           cp ../padd_config.json ../LICENSE ../THIRD_PARTY.md ../assets/fonts/OFL-PressStart2P.txt "$dir/"
           tar czf "$dir.tar.gz" "$dir"
           echo "archive=rust/$dir.tar.gz" >> "$GITHUB_OUTPUT"
@@ -144,7 +144,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: paddws-linux-armv7
+          name: padd-linux-armv7
           path: ${{ steps.package.outputs.archive }}
 
       - name: Release
@@ -176,7 +176,7 @@ jobs:
         id: package
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
-          dir="paddws-$version-web"
+          dir="padd-$version-web"
           cp -r rust/target/web "$dir"
           cp LICENSE THIRD_PARTY.md assets/fonts/OFL-PressStart2P.txt "$dir/"
           zip -qr "$dir.zip" "$dir"
@@ -185,7 +185,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: paddws-web
+          name: padd-web
           path: ${{ steps.package.outputs.archive }}
 
       - name: Release

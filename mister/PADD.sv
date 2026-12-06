@@ -1,6 +1,6 @@
 //============================================================================
 //
-//  PADD WS per MiSTer - collegamento tra il core (rtl/pong_top.v) e il framework (sys/).
+//  PADD per MiSTer - collegamento tra il core (rtl/pong_top.v) e il framework (sys/).
 //  Derivato da Template_MiSTer.
 //
 //  This program is free software; you can redistribute it and/or modify it
@@ -53,7 +53,7 @@ assign VIDEO_ARY = (!ar) ? 12'd3 : 12'd0;
 
 `include "build_id.v"
 localparam CONF_STR = {
-	"PaddWS;;",
+	"PADD;;",
 	"-;",
 	"O[37:36],Game type,NEXT,EVO,Classic;",
 	"H1O[41:38],Opponent,Ladder,Arcade,Twist,Hammer,Titan,Blaster,Rush,Guardian,Secret;",
@@ -99,7 +99,7 @@ wire [7:0]  paddle0, paddle1;
 wire [8:0]  spinner0, spinner1;
 wire [10:0] ps2_key;
 wire [21:0] gamma_bus;
-// file della NVRAM (classifica di NEXT e sblocco dell'allenamento, indice 4 nel PaddWS.mra)
+// file della NVRAM (classifica di NEXT e sblocco dell'allenamento, indice 4 nel PADD.mra)
 wire        ioctl_download, ioctl_upload, ioctl_wr, ioctl_upload_req, ioctl_wait;
 wire [15:0] ioctl_index;
 wire [26:0] ioctl_addr;
@@ -259,7 +259,7 @@ pong_top pong
 	.ioctl_din(ioctl_din),
 	.ioctl_upload_req(ioctl_upload_req),
 	.nv_autosave(!status[27]),
-	// grafica nella DDR3 (rtl/gfx_ddr.v): file paddws_gfx.rom dal .mra, copie nella finestra
+	// grafica nella DDR3 (rtl/gfx_ddr.v): file padd_gfx.rom dal .mra, copie nella finestra
 	.ioctl_wait(ioctl_wait),
 	.DDRAM_BUSY(DDRAM_BUSY), .DDRAM_BURSTCNT(DDRAM_BURSTCNT), .DDRAM_ADDR(DDRAM_ADDR),
 	.DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD),

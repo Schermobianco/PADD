@@ -1,11 +1,11 @@
-# PADD WS sul Deck: cage (compositor Wayland per una sola applicazione, a tutto schermo e senza
+# PADD sul Deck: cage (compositor Wayland per una sola applicazione, a tutto schermo e senza
 # cursore) con il gioco dentro, nativo Wayland (Xwayland solo se Wayland non partisse).
 # La prima volta cage parte già prima di systemd (early, da paddws-init): questo servizio la
 # adotta e, se il gioco si chiude, fa ripartire tutto (run). Come root, con il seatd incorporato
 # in libseat; /data la monta paddws-init.
 
 [Unit]
-Description=PADD WS
+Description=PADD
 DefaultDependencies=no
 After=systemd-journald.socket
 Conflicts=shutdown.target

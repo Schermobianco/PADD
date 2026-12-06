@@ -1,5 +1,5 @@
 "use strict";
-// Musica del SID di PADD WS nel browser: il SID Rust (rust/sid) suona in tempo reale dentro il
+// Musica del SID di PADD nel browser: il SID Rust (rust/sid) suona in tempo reale dentro il
 // wasm, uno ScriptProcessor chiede i campioni a paddws_music_fill (rust/game/src/music.rs).
 // Usa lo stesso AudioContext degli effetti (audio.js di quad-snd), che parte al primo gesto
 // dell'utente; qui si riprova a farlo partire a ogni gesto finché non suona. Lo ScriptProcessor

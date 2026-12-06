@@ -1,5 +1,5 @@
 # quad-snd 0.2.8 (https://github.com/not-fl3/quad-snd, Fedor Logachev, MIT o Apache-2.0), usato da
-# macroquad per l'audio. Copia con due modifiche di PADD WS (rust/Cargo.toml, [patch.crates-io]):
+# macroquad per l'audio. Copia con due modifiche di PADD (rust/Cargo.toml, [patch.crates-io]):
 # - src/mixer.rs: `set_stream`, una sorgente continua che il mixer nativo somma ai suoni (la musica
 #   del SID sintetizzata in tempo reale dal gioco);
 # - audrey solo con i WAV: il gioco non carica più OGG.

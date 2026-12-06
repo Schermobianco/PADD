@@ -1,6 +1,6 @@
 [package]
 name = "paddws-mister-fw"
-description = "Firmware RISC-V (VexRiscv, RV32IM) del core MiSTer di PADD WS: esegue il core Rust al posto della logica in Verilog"
+description = "Firmware RISC-V (VexRiscv, RV32IM) del core MiSTer di PADD: esegue il core Rust al posto della logica in Verilog"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -3039,7 +3039,7 @@ def write_ntsc_page(base: Path) -> None:
 <p class="min"><b>Minima consigliata:</b> {note.get('ntsc_min', '')}.</p>
 <div class="row">{''.join(figs)}</div></section>""")
     html = f"""<!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8"><title>PADD WS - sfondi del C64, disposizioni NTSC</title>
+<html lang="it"><head><meta charset="utf-8"><title>PADD - sfondi del C64, disposizioni NTSC</title>
 <style>
 body {{ background:#15121c; color:#ddd; font:15px/1.45 sans-serif; margin:24px; }}
 h1 {{ font-size:22px; }} h2 {{ font-size:17px; margin:6px 0; color:#f0e6a0; }}
@@ -3183,7 +3183,7 @@ coppia a contatto: {f"fasce {pair[0]} e {pair[1]}" if pair else "nessuna"}.{pop_
 <p class="drop"><b>Fasce da togliere nell'ordine:</b> {note['drop']}.</p>
 <p class="drop"><b>NTSC</b> (<a href="ntsc.html#{name}">disposizioni</a>), minima consigliata: {note.get('ntsc_min', '')}.</p></section>""")
     html = f"""<!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8"><title>PADD WS - sfondi del C64 a 3 celle</title>
+<html lang="it"><head><meta charset="utf-8"><title>PADD - sfondi del C64 a 3 celle</title>
 <style>
 body {{ background:#15121c; color:#ddd; font:15px/1.45 sans-serif; margin:24px; }}
 h1 {{ font-size:22px; }} h2 {{ font-size:17px; margin:6px 0; color:#f0e6a0; }}

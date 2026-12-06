@@ -1,4 +1,4 @@
-//! Schermate e scritte del core MiSTer di PADD WS, disegnate dallo schermo a oggetti
+//! Schermate e scritte del core MiSTer di PADD, disegnate dallo schermo a oggetti
 //! (`mister/rtl/ui_render.v`).
 //!
 //! A ogni frame pong_top fotografa lo stato delle schermate (registri `UI_*`, [`regs`]); il firmware
@@ -78,7 +78,7 @@ pub mod map {
     pub const STATUS: u32 = 0x000;
     pub const DMA_BUSY: u32 = 4;
     pub const GFX_OK: u32 = 8;
-    /// copia dalla DDR3 nella finestra (gfx_ddr.v): sorgente (parola nel file paddws_gfx.rom),
+    /// copia dalla DDR3 nella finestra (gfx_ddr.v): sorgente (parola nel file padd_gfx.rom),
     /// destinazione (parola nella finestra), parole (la scrittura fa partire la copia)
     pub const DMA: u32 = 0xE00;
     /// lettura: registri dello stato delle schermate (pong_top, `uis`)

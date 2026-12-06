@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/paddws-logo-dark.png">
-    <img src="docs/paddws-logo-light.png" alt="PADD WS" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/padd-logo-dark.png">
+    <img src="docs/padd-logo-light.png" alt="PADD" width="800">
   </picture>
 </p>
 
@@ -78,11 +78,11 @@ Rules, power-ups, paddles, moves and controls: **[How to play](docs/en/how-to-pl
 
 | version | runs on | download |
 |---|---|---|
-| **Web** (Rust in WebAssembly) | browser on computers, Android, iPhone and iPad | play [online](https://schermobianco.github.io/PaddWS/), or `paddws-X.Y.Z-web.zip` |
-| **Rust** (macroquad), a single executable | Windows, Linux x86_64, Raspberry Pi (Linux ARM64 and 32-bit ARM) | `paddws-X.Y.Z-windows-x86_64.zip`, `-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-linux-armv7.tar.gz`: runs straight away |
-| **MiSTer core** FPGA, 320×240 at 15 kHz | DE10-Nano with MiSTer | `PaddWS_MiSTer_YYYYMMDD.zip`: unzip it into the root of the SD card (`/media/fat`), it shows up among the arcade titles; or with update_all ([how](mister/README.en.md#installation)) |
-| **Commodore 64** (PAL and NTSC), 6502 assembly | C64, C64 Ultimate, VICE | `paddws-X.Y.Z-c64.zip`: the EasyFlash cartridges `paddws-horizontal-pal.crt` and `paddws-horizontal-ntsc.crt`, and the rotated-field ones, `paddws-vertical-pal.crt` and `paddws-vertical-ntsc.crt` |
-| **Python** (Arcade 3.3), the first version | Windows, Linux, macOS, Raspberry Pi | `paddws-X.Y.Z-python.zip`: `pip install -r python/requirements.txt`, then `python python/main.py` |
+| **Web** (Rust in WebAssembly) | browser on computers, Android, iPhone and iPad | play [online](https://schermobianco.github.io/PaddWS/), or `padd-X.Y.Z-web.zip` |
+| **Rust** (macroquad), a single executable | Windows, Linux x86_64, Raspberry Pi (Linux ARM64 and 32-bit ARM) | `padd-X.Y.Z-windows-x86_64.zip`, `-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-linux-armv7.tar.gz`: runs straight away |
+| **MiSTer core** FPGA, 320×240 at 15 kHz | DE10-Nano with MiSTer | `PADD_MiSTer_YYYYMMDD.zip`: unzip it into the root of the SD card (`/media/fat`), it shows up among the arcade titles; or with update_all ([how](mister/README.en.md#installation)) |
+| **Commodore 64** (PAL and NTSC), 6502 assembly | C64, C64 Ultimate, VICE | `padd-X.Y.Z-c64.zip`: the EasyFlash cartridges `padd-horizontal-pal.crt` and `padd-horizontal-ntsc.crt`, and the rotated-field ones, `padd-vertical-pal.crt` and `padd-vertical-ntsc.crt` |
+| **Python** (Arcade 3.3), the first version | Windows, Linux, macOS, Raspberry Pi | `padd-X.Y.Z-python.zip`: `pip install -r python/requirements.txt`, then `python python/main.py` |
 
 Everything is in the [releases](https://github.com/Schermobianco/PaddWS/releases). The Python
 version is frozen: it has CLASSIC and EVO, without the CPU or NEXT. What each version
@@ -115,7 +115,7 @@ the official 7" display, a knob on an optical encoder at each end and the DASH, 
 buttons. It comes with the SolidCraft model and a STEP file, the Bambu Studio project with the
 parts already split into plates (no supports, one colour per plate) and the assembly instructions.
 For the Pi 2 there is a ready-made [SD card image](deploy/raspberry/deck/README.en.md)
-(`paddws-X.Y.Z-deck-pi2.img.xz` in the releases): it boots into the game in about 8 seconds and is
+(`padd-X.Y.Z-deck-pi2.img.xz` in the releases): it boots into the game in about 8 seconds and is
 switched off by pulling the plug.
 
 | | |
@@ -149,7 +149,7 @@ done and which checks are needed is explained in [CONTRIBUTING.en.md](CONTRIBUTI
 
 ## Supporting the project
 
-PADD WS is free and will stay free. If you'd like to buy me a coffee, you can do it on Ko-fi:
+PADD is free and will stay free. If you'd like to buy me a coffee, you can do it on Ko-fi:
 
 <a href="https://ko-fi.com/P5P1D4YFE"><img src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Buy me a coffee on Ko-fi" height="36"></a>
 
@@ -157,7 +157,7 @@ PADD WS is free and will stay free. If you'd like to buy me a coffee, you can do
 
 Copyright © 2020-2026 Schermobianco.
 
-The PADD WS code (Rust, C64, Python, tools) is free software: you can redistribute and modify it
+The PADD code (Rust, C64, Python, tools) is free software: you can redistribute and modify it
 under the terms of the [GNU General Public License v3](LICENSE) or, at your option, any later
 version. Whoever distributes it, even for a fee and even modified, must provide the source code
 under the same license. The MiSTer core is GPL v2 or later, because it is built on the MiSTer

@@ -1122,7 +1122,7 @@ where
             ..NativeDisplayData::new(conf.window_width, conf.window_height, tx, clipboard)
         });
 
-        // PADD WS: roundtrip al posto di due dispatch, che si bloccano se il compositor non manda
+        // PADD: roundtrip al posto di due dispatch, che si bloccano se il compositor non manda
         // altri eventi (cage senza dispositivi di input)
         (display.client.wl_display_roundtrip)(display.display);
         (display.client.wl_display_roundtrip)(display.display);
@@ -1216,7 +1216,7 @@ where
         }
 
         wl_request!(display.client, display.surface, WL_SURFACE_COMMIT);
-        // PADD WS: come sopra
+        // PADD: come sopra
         (display.client.wl_display_roundtrip)(display.display);
         (display.client.wl_display_roundtrip)(display.display);
 

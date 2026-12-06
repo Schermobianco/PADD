@@ -113,24 +113,24 @@ last_build() {
 # L'ultima sintesi in mister/output_files: data, durata, slack peggiore, risorse
 last_synth() {
     o="$mister/output_files"
-    if [ ! -f "$o/PaddWS.sta.summary" ]; then
+    if [ ! -f "$o/PADD.sta.summary" ]; then
         printf '   %-10s %s\n' "Sintesi" "${D}nessuna ancora${N}"
         return
     fi
     # lo slack peggiore fra tutti i controlli dei tempi (setup, hold, ... di ogni clock e modello)
     sl=$(awk -F: '/^Slack/ { gsub(/ /, "", $2); if (n == 0 || $2 + 0 < m) m = $2 + 0; n++ }
-                  END { if (n) printf "%.3f", m }' "$o/PaddWS.sta.summary")
-    when=$(date -d "@$(stat -c %Y "$o/PaddWS.sta.summary")" '+%d/%m %H:%M')
-    if [ ! -f "$o/PaddWS.rbf" ]; then r="${R}fallita: nessun .rbf${N}"
+                  END { if (n) printf "%.3f", m }' "$o/PADD.sta.summary")
+    when=$(date -d "@$(stat -c %Y "$o/PADD.sta.summary")" '+%d/%m %H:%M')
+    if [ ! -f "$o/PADD.rbf" ]; then r="${R}fallita: nessun .rbf${N}"
     elif awk -v s="${sl:-0}" 'BEGIN { exit !(s < 0) }'; then r="${R}tempi NON rispettati, slack $sl ns${N}"
     else r="${G}tempi ok${N} ${D}(slack $sl ns)${N}"; fi
     # durata dalla riga "; Total ; 00:16:08 ;" della tabella Flow Elapsed Time
-    tot=$(sed -n 's/^; Total *; \([0-9:]*\) .*/\1/p' "$o/PaddWS.flow.rpt" 2>/dev/null | head -1)
+    tot=$(sed -n 's/^; Total *; \([0-9:]*\) .*/\1/p' "$o/PADD.flow.rpt" 2>/dev/null | head -1)
     [ -n "$tot" ] && tot=" ${D}in $(dur $(echo "$tot" | awk -F: '{ print $1 * 3600 + $2 * 60 + $3 }'))${N}"
     printf '   %-10s %s %s\n' "Sintesi" "$W$when$N$tot" "$r"
     # "Logic utilization (in ALMs) : 3,456 / 41,910 ( 8 % )" e i bit di memoria del fit.summary
-    lu=$(sed -n 's/^Logic utilization[^:]*: *\(.*\)$/\1/p' "$o/PaddWS.fit.summary" 2>/dev/null | tr -s ' ')
-    mb=$(sed -n 's/^Total block memory bits *: *\(.*\)$/\1/p' "$o/PaddWS.fit.summary" 2>/dev/null | tr -s ' ')
+    lu=$(sed -n 's/^Logic utilization[^:]*: *\(.*\)$/\1/p' "$o/PADD.fit.summary" 2>/dev/null | tr -s ' ')
+    mb=$(sed -n 's/^Total block memory bits *: *\(.*\)$/\1/p' "$o/PADD.fit.summary" 2>/dev/null | tr -s ' ')
     printf '   %-10s %s\n' "FPGA" "ALM ${lu:-?}  ${D}memoria${N} ${mb:-?}"
 }
 

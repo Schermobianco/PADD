@@ -1,4 +1,4 @@
-//! SID di PADD WS, scritto da noi (licenza GPL v3 o successiva): il port in Rust del player della musica del
+//! SID di PADD, scritto da noi (licenza GPL v3 o successiva): il port in Rust del player della musica del
 //! MiSTer e un SID semplificato che ha solo quello che usano le nostre musiche. Il gioco Rust (PC,
 //! Raspberry e web) suona così le musiche in tempo reale, con il tempo che cambia al match point e
 //! nel bullet time.

@@ -105,7 +105,7 @@ impl Default for Game {
             title_bar: true,
             fps: 60,
             vsync: true,
-            game_name: "PADD WS".into(),
+            game_name: "PADD".into(),
             fullscreen: false,
             keep_aspect: true,
             serve_delay: 0.5,

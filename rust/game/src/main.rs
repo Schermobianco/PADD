@@ -1,4 +1,4 @@
-//! PADD WS - versione nativa Rust (Windows, Linux, Raspberry Pi).
+//! PADD - versione nativa Rust (Windows, Linux, Raspberry Pi).
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -64,7 +64,7 @@ pub static NvOptimusEnablement: u32 = 1;
 pub static AmdPowerXpressRequestHighPerformance: u32 = 1;
 
 const USAGE: &str = "\
-Uso: paddws [opzioni]
+Uso: padd [opzioni]
   --config FILE           file di configurazione (default: padd_config.json)
   --fullscreen | --windowed
   --crt | --no-crt        filtro CRT
@@ -137,7 +137,7 @@ fn parse_args() -> Args {
             }
             "--jukebox" => args.jukebox = true,
             "--version" => {
-                println!("paddws {}", env!("CARGO_PKG_VERSION"));
+                println!("padd {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
             "-h" | "--help" => {
@@ -178,7 +178,7 @@ fn main() {
         cfg.resolution.width = config::auto_width(cfg.resolution.height, sw, sh);
     }
     println!(
-        "PADD WS {} - campo {}x{}",
+        "PADD {} - campo {}x{}",
         env!("CARGO_PKG_VERSION"),
         cfg.resolution.width,
         cfg.resolution.height
@@ -1125,7 +1125,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         // scelta del personaggio con HAMMER su ciascun lato (verifica orientamento ritratti)
         ("6_pick_hammer_left", |app| pick_kinds(app, [K::Hammer, K::Blaster])),
         ("6_pick_hammer_right", |app| pick_kinds(app, [K::Twist, K::Hammer])),
-        // prova cella ingrandita senza bordo giallo (solo PC nativo): centro, angoli, stessa cella, confermato, adiacenti
+        // cella ingrandita 40x40 con contorno nel colore del giocatore: centro, angoli, stessa cella, confermato, adiacenti
         ("6_pick_zoom_center", |app| pick_state(app, [K::Hammer, K::Rush], [false, false], false)),
         ("6_pick_zoom_corners", |app| pick_state(app, [K::Arcade, K::Twist], [false, false], false)),
         ("6_pick_zoom_bottom", |app| pick_state(app, [K::Blaster, K::Guardian], [false, false], false)),
@@ -1629,7 +1629,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         return;
     }
 
-    // sequenza di crescita/rientro della cella ingrandita nella scelta (4.9.0-beta.4, solo PC)
+    // sequenza di crescita/rientro e schermate di verifica della cella ingrandita 40x40 (PC/web/MiSTer)
     #[cfg(not(target_arch = "wasm32"))]
     if std::env::var_os("PADDWS_PICK_ZOOM_FRAMES").is_some() {
         use paddws_core::PaddleKind as K;
@@ -1641,6 +1641,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.players = 2;
         app.cpu = false;
         app.next = true;
+        // 1) Sequenza crescita/rientro (32 -> 34 -> 36 -> 38 -> 40)
         let mut pick = paddle_ui::PaddlePick::new(app);
         pick.set_demo_state([K::Arcade, K::Guardian], [false, true], false);
         let mut scene = Scene::Paddles(pick);
@@ -1660,6 +1661,35 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             next_frame().await;
             let _ = scene.update(app, 1.0 / 60.0);
         }
+        // 2) Casi di confronto con il MiSTer: celle diverse, stessa cella (2P e CPU), riga bassa con TWIST/TITAN/RUSH
+        let cases = [
+            ("pc_diff", [K::Hammer, K::Rush], [false, false], false, 0usize),
+            ("pc_same", [K::Hammer, K::Hammer], [false, false], false, 0),
+            ("pc_same_cpu", [K::Hammer, K::Hammer], [false, true], true, 0),
+            // TWIST al picco verso l'alto della mossa (frame 50 = 30 delay + 20 salita) + RUSH in riga bassa
+            ("pc_bottom_twist_rush", [K::Twist, K::Rush], [false, false], false, 50),
+            // BLASTER in riga bassa + TITAN (48 px) a destra, e TITAN/RUSH sovrapposti in colonna
+            ("pc_bottom_blaster_titan", [K::Blaster, K::Titan], [false, false], false, 0),
+            ("pc_adjacent", [K::Titan, K::Rush], [false, false], false, 0),
+        ];
+        for (name, kinds, chosen, cpu, advance) in cases {
+            app.cpu = cpu;
+            let mut p = paddle_ui::PaddlePick::new(app);
+            p.set_demo_state(kinds, chosen, cpu);
+            let mut s = Scene::Paddles(p);
+            for _ in 0..advance {
+                let _ = s.update(app, 1.0 / 60.0);
+            }
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            s.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("{name}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+        }
+        app.cpu = false;
         return;
     }
 

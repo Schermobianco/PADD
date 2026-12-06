@@ -1,6 +1,6 @@
 //! Finale della CHALLENGE, quando si batte l'ultimo avversario: CONGRATULATIONS e la voce "YOU
 //! WIN!", la sfilata dei sette avversari battuti con il timbro DEFEATED, il punteggio finale che
-//! sale, "YOU ARE THE PADD WS CHAMPION" con i fuochi d'artificio, i titoli di coda e THE END; poi
+//! sale, "YOU ARE THE PADD CHAMPION" con i fuochi d'artificio, i titoli di coda e THE END; poi
 //! le iniziali della classifica. Dopo il campione, prima dei titoli, il finale del personaggio del
 //! giocatore (`Part::Story`, `story::draw_ending`). Start salta tutto e va dritto alle iniziali.
 //!
@@ -77,7 +77,7 @@ enum Line {
 }
 
 const CREDITS: &[Line] = &[
-    Line::Head("PADD WS"),
+    Line::Head("PADD"),
     Line::Head("GAME DESIGN AND PROGRAMMING"),
     Line::Text("SCHERMOBIANCO"),
     Line::Head("PLATFORMS"),
@@ -595,7 +595,7 @@ impl Ending {
                 // 3. salto warp dell'astronave vincitrice
                 draw_champion_warp(app, at, self.winner, white);
                 text(app, "YOU ARE THE", T1, 380.0, white);
-                text(app, "PADD WS CHAMPION", T1, 408.0, yellow);
+                text(app, "PADD CHAMPION", T1, 408.0, yellow);
             }
             Part::Story => crate::story::draw_ending(app, &self.canvas, self.winner, (at * 60.0) as i32),
             Part::Credits => self.draw_credits(app, at, white, yellow),

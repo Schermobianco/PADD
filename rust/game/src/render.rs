@@ -1009,7 +1009,6 @@ impl Renderer {
     /// contorno di 1 pixel arcade attorno ai glifi nelle 8 direzioni (`outline`), senza riquadro di
     /// sfondo. `align`: `-1` sinistra su `x`, `0` centrato su `x`, `+1` destra su `x`; `top_y` è il
     /// bordo alto della cella 8x8 in coordinate di disegno.
-    #[cfg(not(target_arch = "wasm32"))]
     #[allow(clippy::too_many_arguments)]
     pub fn text_pixel_outlined(
         &self,

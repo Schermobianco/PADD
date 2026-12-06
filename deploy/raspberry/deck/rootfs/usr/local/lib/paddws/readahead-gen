@@ -10,7 +10,7 @@ import re
 
 GAP = 32 * 1024
 OUT = "/data/readahead.list"
-PROCS = ("cage", "Xwayland", "paddws")
+PROCS = ("cage", "Xwayland", "padd")
 
 libc = ctypes.CDLL(None, use_errno=True)
 libc.mmap.restype = ctypes.c_void_p

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Versione web di PADD WS: pagina che carica paddws.wasm con il JavaScript di macroquad.
+<!-- Versione web di PADD: pagina che carica padd.wasm con il JavaScript di macroquad.
      Per telefoni e tablet (Android e iOS): niente zoom né scorrimento, il gioco resta dentro
      le aree sicure dello schermo (notch), schermo intero da "Aggiungi a Home" (manifest).
      L'audio parte al primo tocco: lo sblocca audio.js di macroquad, come chiede Safari; senza
@@ -12,13 +12,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PADD WS</title>
+<title>PADD</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="PADD WS">
+<meta name="apple-mobile-web-app-title" content="PADD">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-64.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -104,7 +104,7 @@
 <script src="fullscreen.js"></script>
 <script src="net.js"></script>
 <script>
-    load("paddws.wasm");
+    load("padd.wasm");
     document.getElementById("glcanvas").focus();
     // niente menu del tasto destro né pressione lunga sulla tela
     document.addEventListener("contextmenu", (e) => e.preventDefault());

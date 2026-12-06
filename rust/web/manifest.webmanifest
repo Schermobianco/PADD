@@ -1,7 +1,7 @@
 {
     "id": "./",
-    "name": "PADD WS",
-    "short_name": "PADD WS",
+    "name": "PADD",
+    "short_name": "PADD",
     "description": "Arcade Pong: Classic, EVO and NEXT with bonuses",
     "lang": "en",
     "categories": ["games"],

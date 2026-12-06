@@ -1,4 +1,4 @@
-"""Note di una release di PADD WS su GitHub, prese dal CHANGELOG.
+"""Note di una release di PADD su GitHub, prese dal CHANGELOG.
 
 Uso:
     python tools/release_notes.py X.Y.Z[-beta.N] [--since TAG] [--output FILE]

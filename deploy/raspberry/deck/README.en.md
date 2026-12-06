@@ -103,7 +103,7 @@ xz -d 2026-10-06-raspios-trixie-armhf-lite.img.xz
 sudo bash mesa/build-mesa.sh 2026-10-06-raspios-trixie-armhf-lite.img mesa.tar   # once
 bash kernel/build-kernel.sh 2026-10-06-raspios-trixie-armhf-lite.img kernel.tar     # once
 sudo bash build-image.sh 2026-10-06-raspios-trixie-armhf-lite.img \
-    paddws-X.Y.Z-linux-armv7.tar.gz deck.img mesa.tar kernel.tar
+    padd-X.Y.Z-linux-armv7.tar.gz deck.img mesa.tar kernel.tar
 ```
 
 `build-mesa.sh` builds Mesa without LLVM, with the vc4 driver only (more than an hour: it compiles

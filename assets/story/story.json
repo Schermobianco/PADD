@@ -1,5 +1,5 @@
 {
-  "comment": "Storia di PADD WS (docs/it/storia.md): testi delle scene e illustrazioni a 16 colori, comuni a PC, web e MiSTer (tools/gen_mister_ui.py). Colori delle righe: white, yellow (l'accento del gioco), accent (il colore del personaggio della scena), omega. Righe al massimo di 36 caratteri. Tempi in frame a 60 Hz, fissi per ogni scena (pong_top.v li conta allo stesso modo): le lettere escono una ogni char_frames frame da type_at. unplug_frames e rack_at: la fine di OMEGA (la presa fino a rack_at, poi il rack); warning_frames: l'allarme prima di OMEGA. Le illustrazioni sono ferme: entrano dal nero in fade_in frame ed escono in fade_out alla fine della scena (non fra due pagine con la stessa illustrazione).",
+  "comment": "Storia di PADD (docs/it/storia.md): testi delle scene e illustrazioni a 16 colori, comuni a PC, web e MiSTer (tools/gen_mister_ui.py). Colori delle righe: white, yellow (l'accento del gioco), accent (il colore del personaggio della scena), omega. Righe al massimo di 36 caratteri. Tempi in frame a 60 Hz, fissi per ogni scena (pong_top.v li conta allo stesso modo): le lettere escono una ogni char_frames frame da type_at. unplug_frames e rack_at: la fine di OMEGA (la presa fino a rack_at, poi il rack); warning_frames: l'allarme prima di OMEGA. Le illustrazioni sono ferme: entrano dal nero in fade_in frame ed escono in fade_out alla fine della scena (non fra due pagine con la stessa illustrazione).",
   "char_frames": 2,
   "type_at": 30,
   "card_type_at": 12,
@@ -191,7 +191,7 @@
       ],
       [
         "white",
-        "TO: THE PADD WS CHAMPION."
+        "TO: THE PADD CHAMPION."
       ],
       [
         "white",

@@ -107,7 +107,7 @@ document.exitPointerLock = document.exitPointerLock ||
     // pointer lock in any form is not supported on iOS safari
     (function () { });
 
-// PADD WS: macroquad chiede la cattura del cursore a ogni frame (Event::update). Nel browser una
+// PADD: macroquad chiede la cattura del cursore a ogni frame (Event::update). Nel browser una
 // richiesta fuori da un gesto dell'utente viene rifiutata: dopo Esc ne partivano 60 al secondo, tutte
 // rifiutate (promise non gestite), finché il browser le bloccava del tutto ("Too many pointer lock
 // requests"). Qui si chiede una volta all'avvio, poi solo con un clic sulla tela (onmousedown), e si
@@ -1205,7 +1205,7 @@ var importObject = {
                 }
             };
             canvas.onmousedown = function (event) {
-                // PADD WS: il clic è il gesto che il browser vuole per catturare il cursore
+                // PADD: il clic è il gesto che il browser vuole per catturare il cursore
                 if (pointer_lock_wanted && document.pointerLockElement !== canvas) {
                     request_pointer_lock();
                 }

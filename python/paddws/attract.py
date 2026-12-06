@@ -164,7 +164,7 @@ class Attract:
         st = s["stripes"]
         for row in st["rows"]:
             if row <= y < row + st["height"] and (x < st["left_end"] or x >= st["right_start"]):
-                return not art.lit("ws", x - s["ws"]["x"], y - s["ws"]["y"])     # "WS" è giallo
+                return True
         if art.lit("logo", x - s["logo"]["x"], y - s["logo"]["y"]):
             return True
         t = s["title"]
@@ -239,7 +239,6 @@ class Attract:
         elif self.phase is Phase.LOGO:
             view.rect(*full, yellow)
             _draw_stripes(art, view, [1] * 6, black)
-            view.bitmap(art, "ws", s["ws"]["x"], s["ws"]["y"], 1, yellow)
             lg = s["logo"]
             w, h = art.size("logo")
             view.bitmap(art, "logo", lg["x"], lg["y"], 1, black)
@@ -253,8 +252,6 @@ class Attract:
             t = s["title"]
             view.rect(*full, yellow)
             _draw_stripes(art, view, [1] * 6, black)
-            if not any(a <= f < b for a, b in s["ws"]["off"]):
-                view.bitmap(art, "ws", s["ws"]["x"], s["ws"]["y"], 1, yellow)
             view.bitmap(art, "logo", s["logo"]["x"], s["logo"]["y"], 1, black)
             if self._label_visible():
                 _draw_centered(art, view, hud.label, t["label_scale"], t["label_y"], black)

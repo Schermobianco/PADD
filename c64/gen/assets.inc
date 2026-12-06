@@ -95,10 +95,6 @@ AT_LOGO_X = 82
 AT_LOGO_W = 152
 AT_LOGO_C0 = 10
 AT_LOGO_C1 = 29
-AT_WS_Y = 116
-AT_WS_H = 8
-AT_WS_C0 = 30
-AT_WS_C1 = 32
 AT_BLINK_PERIOD = 50
 AT_BLINK_ON = 31
 AT_LABEL_FROM = 45
@@ -133,10 +129,10 @@ NX_ROWS = 10
 TITLE_A_ROW = 9    ; righe di caratteri del blocco A in title.bin, poi il B
 TITLE_A_END = 16
 TITLE_A_C0 = 10    ; colonne del blocco A (il B è largo tutto lo schermo)
-TITLE_A_W = 23
+TITLE_A_W = 20
 TITLE_B_ROW = 24
 TITLE_B_END = 25
-TITLE_SIZE = 1608    ; byte di title.bin
+TITLE_SIZE = 1440    ; byte di title.bin
 .define AT_COPYRIGHT_TEXT "2026 SCHERMOBIANCO"
 ; BLASTER: caratteri dei fasci per altezza del tratto (righe 2h e 2h + 1) e fase: primo e
 ; secondo carattere (0: nessuno); quelli dell'altezza SHOT_H0 nel set, gli altri SHOT_BN da

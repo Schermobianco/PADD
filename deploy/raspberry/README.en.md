@@ -98,13 +98,13 @@ the knob turned away from the (stopped) paddle steers the ball.
 ## Rust version
 
 ```sh
-# from the latest release: paddws-X.Y.Z-linux-aarch64.tar.gz (64-bit Raspberry Pi OS)
-# or paddws-X.Y.Z-linux-armv7.tar.gz (32-bit Raspberry Pi OS, Pi 2 v1.1)
-mkdir -p /home/pi/paddws-rust
-tar xzf paddws-*-linux-aarch64.tar.gz --strip-components=1 -C /home/pi/paddws-rust
+# from the latest release: padd-X.Y.Z-linux-aarch64.tar.gz (64-bit Raspberry Pi OS)
+# or padd-X.Y.Z-linux-armv7.tar.gz (32-bit Raspberry Pi OS, Pi 2 v1.1)
+mkdir -p /home/pi/padd
+tar xzf padd-*-linux-aarch64.tar.gz --strip-components=1 -C /home/pi/padd
 ```
 
-In `/home/pi/paddws-rust/padd_config.json` set `"encoder": {"enabled": true, ...}`. Then:
+In `/home/pi/padd/padd_config.json` set `"encoder": {"enabled": true, ...}`. Then:
 
 ```sh
 sudo cp deploy/raspberry/paddws-rust.service /etc/systemd/system/

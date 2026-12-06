@@ -67,7 +67,7 @@ Opzioni: `--config FILE`, `--fullscreen` / `--windowed`, `--crt` / `--no-crt`, `
 ## Versione web
 
 ```powershell
-.\tools\build-web.ps1          # paddws.wasm, pagina e JavaScript in rust\target\web
+.\tools\build-web.ps1          # padd.wasm, pagina e JavaScript in rust\target\web
 .\tools\build-web.ps1 -Serve   # e un server su http://localhost:8080 (dal telefono: http://<PC>:8080)
 ```
 

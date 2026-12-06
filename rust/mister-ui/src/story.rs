@@ -1,4 +1,4 @@
-//! La storia di PADD WS (`assets/story/story.json`, come `rust/game/src/story.rs`): l'introduzione
+//! La storia di PADD (`assets/story/story.json`, come `rust/game/src/story.rs`): l'introduzione
 //! nell'attract (modo M_STORY), la scheda dell'avversario prima dello schermo VS (la prima parte di
 //! M_INTRO, `ch_card` di pong_top), le righe dell'allarme di OMEGA, il finale del personaggio del giocatore
 //! (nella parte del campione del finale, da `ending::STORY_AT`) e le righe della fine di OMEGA.

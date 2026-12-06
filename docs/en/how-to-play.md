@@ -14,12 +14,12 @@
 
 ## Attract mode and matches
 
-At power-on the attract mode starts: self-test and the title (PADD, stripes and WS still from the first instant, with NEXT being written
+At power-on the attract mode starts: self-test and the title (PADD and stripes still from the first instant, with NEXT being written
 under it in the NEXT game type) with the ball bouncing off everything that is black, the high-score table and a demo match, CPU against CPU, in the chosen
 mode (in the menu on PC, in the OSD on the MiSTer; not on the C64), with the mode name in the
 middle. In NEXT you see the opponent of a random level of the ladder. On PC, in the browser and on
 the MiSTer, every other cycle, the title is followed by the story intro (see
-[The story of PADD WS](story.md)).
+[The story of PADD](story.md)).
 
 With a coin, or in Free Play, Start opens the menu (on the MiSTer it starts the match right away
 with the OSD options); each match costs one credit, even with two players. The match begins after a
@@ -165,7 +165,7 @@ BLASTER lights up its name by shooting it, the GUARDIAN builds its wall...; on t
 entrances in characters, simpler). Matches are NEXT, to 5 points. On PC, in the browser and on
 the MiSTer the VS screen is preceded by the opponent card: their sky, portrait, job and home and
 their line, typed one letter at a time (Start skips it). The characters' story is in
-[The story of PADD WS](story.md).
+[The story of PADD](story.md).
 
 On PC, in the browser and on the MiSTer every opponent has its own background, in its colour and always dark and
 slow so that ball and paddles stay readable: scrolling stars (ARCADE), a spiral galaxy (TWIST),
@@ -205,7 +205,7 @@ every point, on the single SID.
   yellow-orange banner with chequered ends, sparkles and a diagonal glint (on the C64 it gets paddles
   at its sides and a yellow glint). On PC it is saved
   in `padd_scores.json` next to the configuration, in the browser in `localStorage`, on the C64 in
-  the cartridge flash; on the MiSTer on the SD card (`PaddWS.nvm`, automatically with the OSD
+  the cartridge flash; on the MiSTer on the SD card (`PADD.nvm`, automatically with the OSD
   option *Autosave scores* or with *Save settings*), if the core is started from the `.mra`.
 - **New challenger**: during the introduction of a level, the match against
   the CPU or the level cleared screen, a second player with a credit (or in Free Play) presses their
@@ -226,7 +226,7 @@ every point, on the single SID.
 - **Ending**: after beating the last opponent come CONGRATULATIONS and the voice "YOU WIN!", the
   parade of the seven opponents with the DEFEATED stamp (on the MiSTer the beaten paddle goes
   dark), the final score with the champion's prize
-  (the win of the last level, plus the perfect match), "YOU ARE THE PADD WS CHAMPION" with
+  (the win of the last level, plus the perfect match), "YOU ARE THE PADD CHAMPION" with
   fireworks, through which the champion's spaceship flies, slows down, charges and jumps into
   hyperspace, the ending of the chosen character (an illustration and two or three lines, on PC,
   in the browser and on the MiSTer), the credits and THE END with the illustration of its
@@ -431,7 +431,7 @@ in [mister/README.en.md](../../mister/README.en.md).
 
 A version in 6502 assembly that plays the same match as the Rust core, bit for bit: one tick per
 frame (50 Hz, 60 on NTSC), a 320×200 pixel playfield, music and effects on the real SID. The EasyFlash
-cartridge `paddws-horizontal-pal.crt`, or `paddws-horizontal-ntsc.crt` for NTSC machines (C64 Ultimate, a real EasyFlash written with EasyProg, VICE): everything in
+cartridge `padd-horizontal-pal.crt`, or `padd-horizontal-ntsc.crt` for NTSC machines (C64 Ultimate, a real EasyFlash written with EasyProg, VICE): everything in
 one file, instant start and the ladder introduction voices without loading; the high-score table is saved in
 the cartridge flash and survives power-off (in VICE with `-easyflashcrtwrite`).
 
@@ -506,6 +506,6 @@ used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETU
 | ![Commodore 64, vertical cartridge: NEXT match](../screenshots/c64-vertical-next.png) | ![Commodore 64, horizontal cartridge: NEXT match](../screenshots/c64-next.png) |
 | Commodore 64, vertical: NEXT against TITAN, with the laser field and the HUD on the right | Commodore 64, horizontal: NEXT against HAMMER, with the laser field and the animated background |
 
-The PC screenshots come from `paddws --screenshot-tour DIR` (Rust version), the MiSTer ones from the
+The PC screenshots come from `padd --screenshot-tour DIR` (Rust version), the MiSTer ones from the
 simulation of the core with Verilator (`mister/sim/frames`), the C64 ones from VICE
 (`c64/shot.ps1`).

@@ -1,4 +1,4 @@
-//! Partita online di PADD WS.
+//! Partita online di PADD.
 //!
 //! I due giocatori fanno girare lo stesso core deterministico e si scambiano solo i comandi
 //! ([`PlayerInput`]), un pacchetto a frame su un canale che può perdere, ritardare e mescolare i

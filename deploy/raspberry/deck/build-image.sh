@@ -1,9 +1,9 @@
 #!/bin/bash
 # Costruisce l'immagine della SD del Deck (Raspberry Pi 2 a 32 bit, display da 7") partendo da
-# Raspberry Pi OS Lite Trixie armhf e dal pacchetto linux-armv7 di PADD WS.
+# Raspberry Pi OS Lite Trixie armhf e dal pacchetto linux-armv7 di PADD.
 #
 # Uso, su Debian/Ubuntu x86 come root, con qemu-user-static, rsync, parted, dosfstools e xz:
-#   build-image.sh LITE.img PADDWS-linux-armv7.tar.gz USCITA.img [MESA.tar [KERNEL.tar]]
+#   build-image.sh LITE.img PADD-linux-armv7.tar.gz USCITA.img [MESA.tar [KERNEL.tar]]
 # MESA.tar (facoltativo, da mesa/build-mesa.sh) è Mesa senza LLVM: si mette sopra quello dei
 # pacchetti e LLVM si toglie (avvio più veloce, immagine più piccola). KERNEL.tar (facoltativo,
 # da kernel/build-kernel.sh) è il kernel del Deck: diventa quello di avvio (kernel= in
@@ -17,7 +17,7 @@
 # Il resto della SD resta libero.
 set -euo pipefail
 
-[ $# -ge 3 ] && [ $# -le 5 ] || { echo "uso: $0 LITE.img PADDWS-linux-armv7.tar.gz USCITA.img [MESA.tar [KERNEL.tar]]" >&2; exit 2; }
+[ $# -ge 3 ] && [ $# -le 5 ] || { echo "uso: $0 LITE.img PADD-linux-armv7.tar.gz USCITA.img [MESA.tar [KERNEL.tar]]" >&2; exit 2; }
 [ "$(id -u)" = 0 ] || { echo "va eseguito come root" >&2; exit 1; }
 LITE=$(readlink -f "$1"); GAME=$(readlink -f "$2"); OUT=$(readlink -f "$3")
 MESA=; [ -n "${4:-}" ] && [ "$4" != - ] && MESA=$(readlink -f "$4")

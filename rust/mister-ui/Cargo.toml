@@ -1,6 +1,6 @@
 [package]
 name = "paddws-mister-ui"
-description = "Schermate e scritte del core MiSTer di PADD WS: il firmware RISC-V le scrive come oggetti per lo schermo a oggetti (ui_render.v)"
+description = "Schermate e scritte del core MiSTer di PADD: il firmware RISC-V le scrive come oggetti per lo schermo a oggetti (ui_render.v)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

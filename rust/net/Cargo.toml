@@ -1,6 +1,6 @@
 [package]
 name = "paddws-net"
-description = "Partita online di PADD WS: i due giocatori si scambiano solo i comandi, con previsione e correzione sul core deterministico"
+description = "Partita online di PADD: i due giocatori si scambiano solo i comandi, con previsione e correzione sul core deterministico"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

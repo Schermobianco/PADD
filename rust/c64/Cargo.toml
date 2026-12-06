@@ -1,6 +1,6 @@
 [package]
 name = "paddws-c64"
-description = "Banco di prova della versione C64 di PADD WS: esegue la logica 6502 e la confronta con il core Rust"
+description = "Banco di prova della versione C64 di PADD: esegue la logica 6502 e la confronta con il core Rust"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

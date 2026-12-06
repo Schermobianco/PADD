@@ -1,4 +1,4 @@
-# The story of PADD WS
+# The story of PADD
 
 The story is on PC, in the browser, on the MiSTer and on the Commodore 64. On the C64 the
 illustrations are multicolor bitmaps, still, coming in and out by cells; the opponent card is on a
@@ -42,7 +42,7 @@ by OMEGA: "OMEGA MADE A COPY OF YOU! / IT EVEN COPIED YOUR BAD HABITS."
   and HOME, and their line, typed one letter at a time. Start skips it.
 - **OMEGA's warning**: under WARNING! the lines "A NEW CHALLENGER? NO... / THE MACHINE ITSELF WANTS
   TO PLAY!", then OMEGA's card.
-- **Character ending**, after YOU ARE THE PADD WS CHAMPION and before the credits: an illustration
+- **Character ending**, after YOU ARE THE PADD CHAMPION and before the credits: an illustration
   and two or three lines for the character the player picked.
 - **OMEGA's end**: to reboot it after its defeat, someone pulls the plug ("THE ULTIMATE MACHINE HAS
   FALLEN! / TIME FOR A REBOOT! UNPLUG IT!"). Nobody knew OMEGA also ran the airlocks: its rack ends
@@ -58,7 +58,7 @@ by OMEGA: "OMEGA MADE A COPY OF YOU! / IT EVEN COPIED YOUR BAD HABITS."
 | | |
 |---|---|
 | ARCADE | ARCADE TYPED THE WINNING INITIALS / AT THE TOP OF THE TABLE, FOREVER! / ...A A A. THE STICK WAS STUCK. |
-| TWIST | TWIST HAD ONE LAST PARCEL: / TO: THE PADD WS CHAMPION. / IT WAS THE CUP. SIGNED FOR! |
+| TWIST | TWIST HAD ONE LAST PARCEL: / TO: THE PADD CHAMPION. / IT WAS THE CUP. SIGNED FOR! |
 | HAMMER | HAMMER CELEBRATED WITH ONE SWING! / THE GLASS CUP WAS IN THE WAY. |
 | TITAN | TITAN IS TOWING THE GLASS CUP HOME! / EXPECTED ARRIVAL: IN NINE YEARS. |
 | BLASTER | THE GREEN FLEET'S FIRST VICTORY! / IT WAS A TABLE GAME. IT COUNTS. |

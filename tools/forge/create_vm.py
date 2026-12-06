@@ -211,7 +211,7 @@ def iso9660(path, label, files):
            + both32(total) + bytes(32) + both16(1) + both16(1) + both16(S) + both32(10)
            + struct.pack("<I", 18) + bytes(4) + struct.pack(">I", 19) + bytes(4)
            + record(b"\0", root_lba, S, True) + pad("", 128) + pad("", 128) + pad("", 128)
-           + pad("PADD WS forge", 128) + pad("", 37) + pad("", 37) + pad("", 37)
+           + pad("PADD forge", 128) + pad("", 37) + pad("", 37) + pad("", 37)
            + vol_date + vol_date + b"0" * 16 + b"\0" + vol_date + bytes([1, 0]))
     term = bytes([255]) + b"CD001" + bytes([1])
     ptl = bytes([1, 0]) + struct.pack("<I", root_lba) + struct.pack("<H", 1) + b"\0\0"
@@ -256,7 +256,7 @@ def write_vmx(vmx, name, cpus, memory, mac):
         ".encoding": "UTF-8",
         "config.version": "8",
         "virtualHW.version": "19",
-        "displayName": f"PADD WS {name}",
+        "displayName": f"PADD {name}",
         "guestOS": "debian12-64",
         "firmware": "efi",
         "numvcpus": str(cpus),

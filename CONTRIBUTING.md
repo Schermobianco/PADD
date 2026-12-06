@@ -1,8 +1,8 @@
 [<img src="docs/flags/it.svg" alt="" height="14"> **Italiano**](CONTRIBUTING.md) · [<img src="docs/flags/gb.svg" alt="" height="14"> English](CONTRIBUTING.en.md)
 
-# Contribuire a PADD WS
+# Contribuire a PADD
 
-PADD WS è un progetto personale, aperto a chi vuole dare una mano: segnalare un errore, provare il
+PADD è un progetto personale, aperto a chi vuole dare una mano: segnalare un errore, provare il
 gioco su hardware vero, correggere il codice, portarlo su un'altra macchina. Alcune regole sono più
 rigide del solito, perché la stessa partita gira identica in cinque versioni: qui sotto c'è come si
 lavora.

@@ -14,12 +14,12 @@
 
 ## L'attract e la partita
 
-All'accensione parte l'attract: auto-test e titolo (PADD, strisce e WS fermi fin dal primo istante, con NEXT che si scrive sotto nel tipo
+All'accensione parte l'attract: auto-test e titolo (PADD e strisce fermi fin dal primo istante, con NEXT che si scrive sotto nel tipo
 di partita NEXT) con la pallina che rimbalza su tutto ciò che è nero, la classifica e una partita dimostrativa, CPU contro CPU, nella modalità
 scelta (nel menu sul PC, nell'OSD sul MiSTer; sul C64 non c'è), con il nome della modalità al
 centro. In NEXT si vede l'avversario di un livello a caso della scalata. Sul PC, nel browser e sul
 MiSTer, un giro sì e uno no, dopo il titolo c'è l'introduzione della storia (vedi
-[La storia di PADD WS](storia.md)).
+[La storia di PADD](storia.md)).
 
 Con un gettone, o in Free Play, Start apre il menu (sul MiSTer avvia subito la partita con le
 opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comincia dopo un conto
@@ -163,7 +163,7 @@ livello al GUARDIAN del boss finale. Ogni avversario entra a modo suo, mostrando
 suo nome a colpi, il GUARDIAN si costruisce il muro...; sul C64 le stesse entrate a caratteri, più
 semplici). Le partite sono NEXT a 5 punti. Sul PC, nel browser e sul MiSTer prima dello schermo VS
 c'è la scheda dell'avversario: il suo cielo, il ritratto, mestiere e casa e la sua frase, scritta
-lettera per lettera (Start la salta). La storia dei personaggi è in [La storia di PADD WS](storia.md).
+lettera per lettera (Start la salta). La storia dei personaggi è in [La storia di PADD](storia.md).
 
 Sul PC, nel browser e sul MiSTer ogni avversario ha il suo sfondo, nel suo colore e sempre scuro e lento perché
 palla e racchette si leggano: stelle che scorrono (ARCADE), una galassia a spirale (TWIST),
@@ -203,7 +203,7 @@ con gli applausi, sull'unico SID.
   giallo-arancio a scacchiera con stelline e riflesso (sul C64 ha le racchette ai lati e il riflesso
   giallo). Sul PC si salva in
   `padd_scores.json` accanto alla configurazione, nel browser nel `localStorage`, sul C64 nella
-  flash della cartuccia; sul MiSTer nella SD (`PaddWS.nvm`, da solo con l'OSD *Autosave scores*
+  flash della cartuccia; sul MiSTer nella SD (`PADD.nvm`, da solo con l'OSD *Autosave scores*
   o con *Save settings*), se il core è avviato dal `.mra`.
 - **Nuovo sfidante**: durante la presentazione di un livello, la partita
   contro la CPU o il livello superato, un secondo giocatore con un credito (o in Free Play) preme
@@ -224,7 +224,7 @@ con gli applausi, sull'unico SID.
 - **Finale**: battuto l'ultimo avversario arrivano CONGRATULATIONS e la voce "YOU WIN!", la
   sfilata dei sette avversari con il timbro DEFEATED (sul MiSTer la racchetta battuta si spegne),
   il punteggio finale con il premio del
-  campione (la vittoria dell'ultimo livello, più la partita perfetta), "YOU ARE THE PADD WS
+  campione (la vittoria dell'ultimo livello, più la partita perfetta), "YOU ARE THE PADD
   CHAMPION" con i fuochi d'artificio, tra cui passa l'astronave del campione, che rallenta, carica e
   salta nell'iperspazio, il finale del personaggio scelto (un'illustrazione e due o tre righe, sul
   PC, nel browser e sul MiSTer), i titoli di coda e THE END con l'illustrazione della sua astronave, in
@@ -424,7 +424,7 @@ sfondo, campo al laser), *Audio* (volumi di musica ed effetti, suoni dell'attrac
 ### Commodore 64
 
 Versione in assembly 6502 che gioca la stessa partita del core Rust, bit per bit: un tick per
-frame (50 Hz, sull'NTSC 60), campo di 320×200 pixel, musiche ed effetti sul SID vero. La cartuccia EasyFlash `paddws-horizontal-pal.crt`, o `paddws-horizontal-ntsc.crt` per i C64 NTSC (C64 Ultimate, EasyFlash vera scritta con EasyProg, VICE):
+frame (50 Hz, sull'NTSC 60), campo di 320×200 pixel, musiche ed effetti sul SID vero. La cartuccia EasyFlash `padd-horizontal-pal.crt`, o `padd-horizontal-ntsc.crt` per i C64 NTSC (C64 Ultimate, EasyFlash vera scritta con EasyProg, VICE):
 tutto in un file, avvio immediato e voce delle presentazioni della scalata senza caricamenti; la classifica si salva
 nella flash della cartuccia e resta anche da spenti (in VICE con `-easyflashcrtwrite`).
 
@@ -498,5 +498,5 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | ![Commodore 64, cartuccia verticale: partita NEXT](../screenshots/c64-vertical-next.png) | ![Commodore 64, cartuccia orizzontale: partita NEXT](../screenshots/c64-next.png) |
 | Commodore 64, verticale: NEXT contro TITAN, col campo al laser e l'HUD a destra | Commodore 64, orizzontale: NEXT contro HAMMER, col campo al laser e lo sfondo animato |
 
-Le schermate PC vengono da `paddws --screenshot-tour DIR` (versione Rust), quelle MiSTer dalla
+Le schermate PC vengono da `padd --screenshot-tour DIR` (versione Rust), quelle MiSTer dalla
 simulazione del core con Verilator (`mister/sim/frames`), quelle C64 da VICE (`c64/shot.ps1`).

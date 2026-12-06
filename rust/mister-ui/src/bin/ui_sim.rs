@@ -34,7 +34,7 @@ struct Model {
     gfx: Vec<u32>,
     /// immagine scrivibile (map::GRAM)
     gram: Vec<u32>,
-    /// grafica della DDR3 (paddws_gfx.rom), finestra e registri della copia (gfx_ddr.v): la copia
+    /// grafica della DDR3 (padd_gfx.rom), finestra e registri della copia (gfx_ddr.v): la copia
     /// qui è istantanea
     ddr: Vec<u32>,
     wram: Vec<u32>,
@@ -470,8 +470,8 @@ fn main() -> ExitCode {
             .flat_map(|f| read_hex(f, |s| u32::from_str_radix(s, 16).unwrap()))
             .collect(),
         gram: vec![0; map::GRAM_WORDS as usize],
-        // grafica della DDR3 (paddws_gfx.rom, parole a 32 bit little endian)
-        ddr: fs::read(rtl_gen.join("paddws_gfx.rom"))
+        // grafica della DDR3 (padd_gfx.rom, parole a 32 bit little endian)
+        ddr: fs::read(rtl_gen.join("padd_gfx.rom"))
             .map(|b| b.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect())
             .unwrap_or_default(),
         wram: vec![0; paddws_mister_ui::assets::WIN_WORDS as usize],

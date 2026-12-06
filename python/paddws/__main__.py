@@ -13,7 +13,7 @@ from paddws.hardware import enable_dpi_awareness
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="paddws", description="PADD WS")
+    parser = argparse.ArgumentParser(prog="paddws", description="PADD")
     parser.add_argument("--config", type=Path, default=paths.DEFAULT_CONFIG, help="configuration file")
     parser.add_argument("--fullscreen", dest="fullscreen", action="store_true", default=None)
     parser.add_argument("--windowed", dest="fullscreen", action="store_false")
@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
                         format="%(levelname)s %(name)s: %(message)s")
 
-    logging.getLogger("paddws").info("PADD WS %s", __version__)
+    logging.getLogger("paddws").info("PADD %s", __version__)
     paths.migrate_old_name(args.config, "pong_config.json")
     cfg = load_config(args.config)
     if args.fullscreen is not None:

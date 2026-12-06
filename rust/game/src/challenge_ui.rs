@@ -2261,11 +2261,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("paddws_egg_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let config = dir.join("padd_config.json");
-        let saved = r#"[{"name":"WS!","score":90000,"level":3},{"name":"a?b","score":50000,"level":1}]"#;
+        let saved = r#"[{"name":"AD!","score":90000,"level":3},{"name":"a?b","score":50000,"level":1}]"#;
         std::fs::write(dir.join("padd_scores.json"), saved).unwrap();
         let table = load_scores(&config);
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(&table.entries[0].name, b"WS!");
+        assert_eq!(&table.entries[0].name, b"AD!");
         // i caratteri che non sono tra le lettere restano spazi
         assert_eq!(&table.entries[1].name, b"A B");
     }

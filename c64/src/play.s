@@ -1800,8 +1800,8 @@ vol_text:   .byte "100%", 0     ; il valore di VOLUME, scritto da v_volume
 ; titolo della pagina (nella riga 2, centrato)
 title_lo:   .byte <s_title, <s_graphics, <s_audio
 title_hi:   .byte >s_title, >s_graphics, >s_audio
-title_col:  .byte 16, 16, 17
-s_title:    .byte "PADD WS", 0
+title_col:  .byte 18, 16, 17
+s_title:    .byte "PADD", 0
 ; voci delle pagine GRAPHICS e AUDIO (per riga), e dove comincia ciascuna
 .ifdef BACKDROPS
 sub_items:  .byte MI_BORDER, MI_LASER, MI_BG, MI_BACK, MI_VOLUME, MI_ASOUND, MI_BACK

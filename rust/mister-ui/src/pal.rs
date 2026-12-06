@@ -58,6 +58,8 @@ pub const OMEGA_Q: u8 = 115;
 pub const CELL_FRAME: u8 = 116;
 /// ciano brillante dell'effetto iperspazio e delle stelle di THE END
 pub const CYAN: u8 = 117;
+/// ciano del giocatore 2 / CPU nella scelta del personaggio (coincide con `arc::BONUS_CYAN`)
+pub const P2_CYAN: u8 = 118;
 /// Ritratti dei personaggi (assets::portraits, 4 bit per pixel: il ruolo + 1): la base della tavolozza
 /// del personaggio k (i sette tipi, poi OMEGA) è PORTRAIT + 8 k; i colori li scrive `Ui::init`.
 pub const PORTRAIT: u8 = 120;
@@ -225,7 +227,7 @@ const GOLD3: u32 = 0x8C5F0F;
 const GOLD4: u32 = 0x3C2305;
 
 /// Colori RGB a 24 bit, nell'ordine degli indici.
-pub const COLORS: [u32; 118] = [
+pub const COLORS: [u32; 119] = [
     0x000000, 0x000000, K, W, Y, 0xD4F7C8, 0xB4B4B4, DG, 0x8C1414, GH, 0x9A9A9A, 0x5E5E5E, 0x303030, 0xA9B0B8,
     0x2E2607, 0x5C4C0D, // TL
     0, K, W, Y, DY, TG, DG, R, // TL_HI (la voce 24 è il rosso scuro di TL)
@@ -239,6 +241,6 @@ pub const COLORS: [u32; 118] = [
     // 87
     0x4A4A4A, 0x3F3F3F, R, // 90: TL_GOLD (ruoli 1-8), poi TL_GOLD_GLINT
     K, GOLD1, GOLD2, GOLD3, TG, DG, R, GOLD4, K, W, W, W, TG, DG, R, GOLD4, // 106: viola di OMEGA, poi TL_WHITE (ruoli 1-8)
-    0xA040E0, W, W, W, W, W, W, W, W, // 115: punto di domanda di OMEGA, bordo delle caselle, ciano iperspazio
-    0xE040FF, 0x464646, 0x38ECFF,
+    0xA040E0, W, W, W, W, W, W, W, W, // 115: punto di domanda di OMEGA, bordo delle caselle, ciano iperspazio, ciano P2
+    0xE040FF, 0x464646, 0x38ECFF, 0x38ECEC,
 ];

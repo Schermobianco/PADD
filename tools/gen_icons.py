@@ -1,4 +1,4 @@
-"""Genera l'icona di PADD WS: sfondo giallo dello splash e due racchette nere sfalsate.
+"""Genera l'icona di PADD: sfondo giallo dello splash e due racchette nere sfalsate.
 
 Ogni dimensione è disegnata a parte con le racchette allineate alla griglia dei pixel,
 così l'icona resta nitida anche a 16x16; solo gli angoli arrotondati sono antialiasati.

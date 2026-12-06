@@ -1608,19 +1608,13 @@ pub struct PaddlePick {
     #[cfg(not(target_arch = "wasm32"))]
     first_delay: [i32; 2],
     /// avanzamento dell'ingrandimento di ciascuna casella selezionabile (0..=1, 4 frame a 60 Hz)
-    #[cfg(not(target_arch = "wasm32"))]
     cell_zoom: [f32; PaddleKind::COUNT],
 }
 
-/// Prova (solo PC nativo): cella del personaggio selezionato ingrandita (48x48, 1,5x) con contorno
-/// nero di 1 pixel arcade e senza bordo giallo. Impostare a `false` per tornare al bordo giallo.
-#[cfg(not(target_arch = "wasm32"))]
-const PICK_ZOOM_CELL: bool = true;
-/// Passi di crescita/rientro della cella (4 frame a 60 Hz, +2 px arcade per lato a passo -> 48x48).
-#[cfg(not(target_arch = "wasm32"))]
+/// Passi di crescita/rientro della cella selezionata (4 frame a 60 Hz, +1 px arcade per lato a
+/// passo -> 40x40, 1,25x esatto), comuni a PC, web e MiSTer (`rust/mister-ui/src/pick.rs`).
 const PICK_ZOOM_STEPS: i32 = 4;
-#[cfg(not(target_arch = "wasm32"))]
-const PICK_ZOOM_STEP_PX: i32 = 2;
+const PICK_ZOOM_STEP_PX: i32 = 1;
 
 /// Scelta: booster accesi più a lungo alla conferma che al cambio di racchetta.
 const CONFIRM_BOOST_SECONDS: f64 = 0.5;
@@ -1655,7 +1649,6 @@ impl PaddlePick {
             idle: [0.0; 2],
             #[cfg(not(target_arch = "wasm32"))]
             first_delay: [PICK_FIRST_DELAY, PICK_FIRST_DELAY + PICK_INITIAL_STAGGER],
-            #[cfg(not(target_arch = "wasm32"))]
             cell_zoom: [0.0; PaddleKind::COUNT],
         };
         if let Some(run) = &app.run {
@@ -1668,7 +1661,6 @@ impl PaddlePick {
             pick.cursor[1] = rng.below(PaddleKind::COUNT as u32) as usize;
             pick.chosen[1] = true;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         pick.sync_cell_zoom();
         pick
     }
@@ -1684,7 +1676,6 @@ impl PaddlePick {
         pick.chosen[champion] = true;
         pick.cursor[free as usize] = 0;
         pick.cursor[champion] = app.paddles[champion].map_or(0, |k| k as usize);
-        #[cfg(not(target_arch = "wasm32"))]
         pick.sync_cell_zoom();
         pick
     }
@@ -1698,7 +1689,6 @@ impl PaddlePick {
         pick.duel = Some(Side::Right);
         pick.chosen = [false; 2];
         pick.cursor = [0; 2];
-        #[cfg(not(target_arch = "wasm32"))]
         pick.sync_cell_zoom();
         pick
     }
@@ -1712,7 +1702,6 @@ impl PaddlePick {
         pick.duel = Some(me);
         pick.remote = true;
         pick.cursor[me as usize] = app.paddles[me as usize].map_or(0, |k| k as usize);
-        #[cfg(not(target_arch = "wasm32"))]
         pick.sync_cell_zoom();
         if let Some(room) = &app.online {
             room.send_paddle(pick.cursor[me as usize], false);
@@ -1765,23 +1754,20 @@ impl PaddlePick {
         self.fixed = None;
         self.cursor = kinds.map(|k| k as usize);
         self.chosen = [false, true];
-        #[cfg(not(target_arch = "wasm32"))]
         self.sync_cell_zoom();
     }
 
-    /// Per la verifica automatica: imposta cursori, conferme e modalità CPU (su PC nativo con le
-    /// celle selezionate già ingrandite a regime).
+    /// Per la verifica automatica: imposta cursori, conferme e modalità CPU (con le celle
+    /// selezionate già ingrandite a regime).
     pub fn set_demo_state(&mut self, kinds: [PaddleKind; 2], chosen: [bool; 2], cpu: bool) {
         self.cpu = cpu;
         self.fixed = cpu.then_some(1);
         self.cursor = kinds.map(|k| k as usize);
         self.chosen = chosen;
-        #[cfg(not(target_arch = "wasm32"))]
         self.sync_cell_zoom();
     }
 
     /// Porta subito a regime `cell_zoom` sulle celle attualmente puntate (nessuna crescita all'apertura).
-    #[cfg(not(target_arch = "wasm32"))]
     fn sync_cell_zoom(&mut self) {
         self.cell_zoom = [0.0; PaddleKind::COUNT];
         for &c in &self.cursor {
@@ -1793,7 +1779,6 @@ impl PaddlePick {
 
     /// Avanza l'animazione di crescita/rientro delle celle (4 frame a 60 Hz); le celle confermate
     /// restano ingrandite e ferme senza animazione.
-    #[cfg(not(target_arch = "wasm32"))]
     fn step_cell_zoom(&mut self, dt: f64) {
         let step = (dt as f32) * 60.0 / PICK_ZOOM_STEPS as f32;
         for (i, z) in self.cell_zoom.iter_mut().enumerate() {
@@ -1844,7 +1829,6 @@ impl PaddlePick {
     pub fn joined(app: &App, left: (usize, bool)) -> Self {
         let mut pick = Self::opening_duel(app);
         (pick.cursor[0], pick.chosen[0]) = left;
-        #[cfg(not(target_arch = "wasm32"))]
         pick.sync_cell_zoom();
         pick
     }
@@ -1867,8 +1851,8 @@ impl PaddlePick {
                 self.clock += dt;
                 self.idle[0] += dt;
                 self.idle[1] += dt;
-                self.step_cell_zoom(dt);
             }
+            self.step_cell_zoom(dt);
             t -= dt;
             self.ready = Some(t);
             if t <= 0.0 {
@@ -1984,7 +1968,6 @@ impl PaddlePick {
                 }
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
         self.step_cell_zoom(dt);
         // online: la scelta di questo giocatore, per lo schermo dell'altro
         if let (Some(peer), Some(room)) = (remote, &app.online) {
@@ -2118,16 +2101,9 @@ impl PaddlePick {
             r.text_centered(tagline(kind), font, t1, half_x, at(app, 0.0, line(22)).y, 0.0, white);
         }
 
-        // cursori sopra la griglia: su PC nativo (prova `PICK_ZOOM_CELL`) cella ingrandita 48x48
-        // senza bordo giallo; sul web (o con `PICK_ZOOM_CELL = false`) bordo giallo classico
-        #[cfg(not(target_arch = "wasm32"))]
-        if PICK_ZOOM_CELL {
-            self.draw_zoomed_cursors(app, accent);
-        } else {
-            self.draw_yellow_cursors(app, accent);
-        }
-        #[cfg(target_arch = "wasm32")]
-        self.draw_yellow_cursors(app, accent);
+        // cursori sopra la griglia: cella ingrandita 40x40 con contorno colorato di 1 px (e 1 px
+        // nero esterno di stacco) ed etichette 1P/2P senza sfondo nero (PC e web)
+        self.draw_zoomed_cursors(app, accent);
 
         let hint_y = at(app, 0.0, line(24)).y;
         if self.ready.is_some() && (get_time() * 6.0) as i64 % 2 == 0 {
@@ -2147,37 +2123,10 @@ impl PaddlePick {
         }
     }
 
-    /// Cursori classici: bordo giallo lampeggiante di 2 pixel arcade ed etichetta 1P/2P su sfondo nero.
-    fn draw_yellow_cursors(&self, app: &App, accent: Color) {
-        let r = &app.renderer;
-        let u = unit(app);
-        let font = &app.assets.font_text;
-        let t1 = r.text_1x();
-        let on = (get_time() * 4.0) as i64 % 4 != 3;
-        for side in 0..2 {
-            if !self.chosen[side] && self.fixed != Some(side) && self.ready.is_none() && !on {
-                continue;
-            }
-            let cell = cell_rect(app, self.cursor[side]);
-            // bordo sottile, di 2 pixel arcade dentro la casella (la linea è centrata sul bordo: si
-            // restringe il rettangolo di un pixel), come sul MiSTer
-            draw_rectangle_lines(cell.x + u, cell.y + u, cell.w - 2.0 * u, cell.h - 2.0 * u, 2.0 * u, accent);
-            let tag = if self.cpu && self.fixed == Some(side) { "CPU".to_string() } else { format!("{}P", side + 1) };
-            let tag_w = (tag.len() as f32 * 8.0 + 2.0) * u;
-            let x = if side == 0 { cell.x + 2.0 * u } else { cell.x + cell.w - 2.0 * u - tag_w };
-            // in basso; con i due cursori sulla stessa casella quella di destra va in alto, se no le
-            // sigle si coprono
-            let top = side == 1 && self.cursor[0] == self.cursor[1];
-            let y = if top { cell.y + 1.0 * u } else { cell.y + cell.h - 10.0 * u };
-            draw_rectangle(x, y, tag_w, 9.0 * u, BLACK);
-            r.text_centered(&tag, font, t1, x + tag_w / 2.0, y + 4.5 * u, 0.0, accent);
-        }
-    }
-
-    /// Prova (solo PC nativo): disegna per ultime, sopra la griglia normale, le celle ingrandite
-    /// (fino a 48x48 = 1,5x a pixel arcade interi, contorno nero di 1 px, senza bordo giallo) e le
-    /// etichette 1P/2P senza sfondo nero, con bordo nero di 1 px attorno ai glifi (8 direzioni).
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Disegna per ultime, sopra la griglia normale, le celle ingrandite (fino a 40x40 = 1,25x a
+    /// pixel arcade interi) con contorno di 1 px nel colore del giocatore (diviso in due L uguali
+    /// — alto+sinistra P1, basso+destra P2 — quando i due cursori condividono la cella) più 1 px
+    /// nero esterno per staccarle dalle celle vicine, ed etichette 1P/2P/CPU senza sfondo nero.
     fn draw_zoomed_cursors(&self, app: &App, accent: Color) {
         let r = &app.renderer;
         let u = unit(app);
@@ -2205,10 +2154,29 @@ impl PaddlePick {
             let cx0 = GRID_X as i32 + (i % 4) as i32 * CELL as i32 - grow;
             let cy0 = GRID_Y as i32 + (i / 4) as i32 * CELL as i32 - grow;
             let size = CELL as i32 + 2 * grow;
+            let has_p1 = self.cursor[0] == i;
+            let has_p2 = self.cursor[1] == i;
 
-            // Contorno nero di 1 pixel arcade attorno al ritratto ingrandito per staccarlo dalle vicine
-            let border = at(app, (cx0 - 1) as f32, (cy0 - 1) as f32);
-            draw_rectangle(border.x, border.y, (size + 2) as f32 * u, (size + 2) as f32 * u, BLACK);
+            if has_p1 || has_p2 {
+                // 1 px nero esterno per staccare il contorno colorato dalle celle vicine (es. ARCADE/RUSH)
+                let outer = at(app, (cx0 - 2) as f32, (cy0 - 2) as f32);
+                draw_rectangle(outer.x, outer.y, (size + 4) as f32 * u, (size + 4) as f32 * u, BLACK);
+
+                // 1 px colorato nel colore del giocatore (sulla stessa cella: alto+sinistra P1, basso+destra P2)
+                let border = at(app, (cx0 - 1) as f32, (cy0 - 1) as f32);
+                let col1 = if has_p1 { accent } else { p2_color };
+                draw_rectangle(border.x, border.y, (size + 2) as f32 * u, (size + 2) as f32 * u, col1);
+                if has_p1 && has_p2 {
+                    let right_bar = at(app, (cx0 + size) as f32, (cy0 - 1) as f32);
+                    draw_rectangle(right_bar.x, right_bar.y, u, (size + 2) as f32 * u, p2_color);
+                    let bottom_bar = at(app, cx0 as f32, (cy0 + size) as f32);
+                    draw_rectangle(bottom_bar.x, bottom_bar.y, size as f32 * u, u, p2_color);
+                }
+            } else {
+                // Cella in rientro: solo contorno nero di stacco di 1 px (nessun colore di cursore)
+                let border = at(app, (cx0 - 1) as f32, (cy0 - 1) as f32);
+                draw_rectangle(border.x, border.y, (size + 2) as f32 * u, (size + 2) as f32 * u, BLACK);
+            }
 
             let pos = at(app, cx0 as f32, cy0 as f32);
             let kind = PaddleKind::ALL[i];
@@ -2218,18 +2186,21 @@ impl PaddlePick {
             });
 
             // Etichette 1P / 2P (o CPU): senza sfondo nero, solo glifi nel colore del giocatore
-            // bordati di nero (1 px in 8 direzioni). Sulla stessa cella stanno affiancate in basso;
-            // su celle diverse l'etichetta è centrata sul bordo basso (o alto se l'altro cursore
-            // occupa la cella direttamente sotto nella stessa colonna, così nessuna etichetta viene
-            // coperta da una cella adiacente).
-            let has_p1 = self.cursor[0] == i;
-            let has_p2 = self.cursor[1] == i;
+            // bordati di nero (1 px in 8 direzioni). Sulla stessa cella 1P e 2P stanno affiancate
+            // in basso (a 40x40 restano 4 px puliti fra i contorni); con CPU (larga 23 px) CPU va
+            // in alto a destra per non sovrapporsi a 1P. Su celle diverse l'etichetta è centrata
+            // sul bordo basso (o alto se l'altro cursore occupa la cella direttamente sotto).
             if has_p1 && has_p2 {
-                let ly = (cy0 + size - 9) as f32;
-                let p1_pos = at(app, (cx0 + 2) as f32, ly);
+                let ly_bot = (cy0 + size - 9) as f32;
+                let p1_pos = at(app, (cx0 + 2) as f32, ly_bot);
                 r.text_pixel_outlined("1P", font, 1, p1_pos.x, p1_pos.y, -1, BLACK, accent);
-                let tag2 = if self.cpu && self.fixed == Some(1) { "CPU" } else { "2P" };
-                let p2_pos = at(app, (cx0 + size - 2) as f32, ly);
+                let is_cpu = self.cpu && self.fixed == Some(1);
+                let (tag2, ly2) = if is_cpu {
+                    ("CPU", (cy0 + 2) as f32)
+                } else {
+                    ("2P", ly_bot)
+                };
+                let p2_pos = at(app, (cx0 + size - 2) as f32, ly2);
                 r.text_pixel_outlined(tag2, font, 1, p2_pos.x, p2_pos.y, 1, BLACK, p2_color);
             } else if has_p1 || has_p2 {
                 let side = usize::from(has_p2);

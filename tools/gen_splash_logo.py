@@ -2,9 +2,9 @@
 
 Le lettere sono geometriche come quelle del logo originale: aste larghe 20 px, P con la pancia
 in alto, A ad arco (come la N del vecchio logo) con la traversa all'altezza della pancia della P,
-D con l'asta e un mezzo ellisse. Occupano esattamente lo spazio del vecchio logo (x 245-548,
+D con l'asta e un mezzo ellisse. occupano esattamente lo spazio del vecchio logo (x 245-548,
 y 191-291), cioè la bitmap 152x51 che tools/gen_attract_assets.py ritaglia nello schermo 320x240;
-strisce e scritta WS restano quelle dello splash.
+le strisce restano quelle dello splash, senza la scritta WS.
 
 Le forme sono disegnate in grande e ridotte con la media dei pixel, per l'antialiasing.
 
@@ -79,6 +79,8 @@ def main() -> None:
     # nero dove c'è la lettera, giallo dello splash altrove (con i bordi sfumati)
     zone = Image.composite(Image.new("RGB", (w, h), (0, 0, 0)), Image.new("RGB", (w, h), YELLOW), mask)
     im.paste(zone, (x0, y0))
+    # chiude la vecchia scritta WS copiando la striscia centrale destra su quella in basso
+    im.paste(im.crop((555, 231, im.width, 254)), (555, 269))
     im.save(SPLASH)
     print(f"logo PADD in {SPLASH}")
 

@@ -8,13 +8,13 @@ use crate::arcade::{
 use crate::assets::game::{BONUS_NAMES, KIND_TAGS};
 use crate::assets::{IMG_NAME, IMG_PICK_NET, portraits};
 use crate::cast::{
-    Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, centered, flip_for_side, frame, line, name_art, name_x,
-    portrait,
+    Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, centered, flip_for_side, line, name_art, name_x,
+    pal_of, portrait,
 };
 use crate::dl::{CLASS_A, Dl, Kind, Obj, code};
 use crate::map;
 use crate::moves::{self, PICK_FIRST_DELAY, PICK_INITIAL_STAGGER, PICK_REPEAT_PERIOD};
-use crate::pal::{ACCENT, BLACK, CELL_FRAME, DIM, GRAY, OMEGA_Q, TL, WHITE, arc};
+use crate::pal::{ACCENT, BLACK, CELL_FRAME, DIM, GRAY, OMEGA_Q, P2_CYAN, TL, WHITE, arc};
 use crate::regs::{Regs, field};
 
 const W: i32 = 320;
@@ -51,10 +51,14 @@ impl Pick {
 /// Booster accesi al cambio di racchetta (15 frame, come lo scatto) e alla conferma (il doppio).
 const KICK_FRAMES: i32 = 15;
 const CONFIRM_FRAMES: i32 = 30;
+/// Crescita/rientro della cella selezionata (4 frame a 60 Hz, +1 px per lato a passo -> 40x40),
+/// identici a `PICK_ZOOM_STEPS` / `PICK_ZOOM_STEP_PX` in `rust/game/src/paddle_ui.rs`.
+const PICK_ZOOM_STEPS: i32 = 4;
+const PICK_ZOOM_STEP_PX: i32 = 1;
 
 /// Stato della scelta della racchetta che resta da un frame all'altro: cursori e conferme del frame
-/// prima (per accorgersi dei cambi), booster accesi e contatore di sosta di ciascun lato per la
-/// mossa tipica (avanzato a passo di `r.frame` a 11 bit, senza rischio di salto al giro dei 2048).
+/// prima (per accorgersi dei cambi), booster accesi, crescita delle celle selezionate (0..=4) e
+/// contatore di sosta di ciascun lato per la mossa tipica (avanzato a passo di `r.frame` a 11 bit).
 pub struct PickFx {
     on: bool,
     kcur: [u32; 2],
@@ -63,6 +67,7 @@ pub struct PickFx {
     last_f: i32,
     idle: [i32; 2],
     delay: [i32; 2],
+    cell_zoom: [u8; 7],
     /// ordine di scelta dei bonus (0..6) per ciascun lato nella schermata PICK 3 BONUSES:
     /// tracciato lato firmware da `pick_mask` senza toccare l'RTL
     bonus_on: bool,
@@ -81,6 +86,7 @@ impl PickFx {
             last_f: 0,
             idle: [0; 2],
             delay: [PICK_FIRST_DELAY, PICK_FIRST_DELAY + PICK_INITIAL_STAGGER],
+            cell_zoom: [0; 7],
             bonus_on: false,
             bonus_mask: [0; 2],
             bonus_order: [[0; 3]; 2],
@@ -178,6 +184,28 @@ impl PickFx {
             }
             if self.idle[side] >= self.delay[side] + PICK_REPEAT_PERIOD {
                 self.idle[side] -= PICK_REPEAT_PERIOD;
+            }
+        }
+        if !self.on {
+            self.cell_zoom = [0; 7];
+            for &c in &p.kcur {
+                if (c as usize) < 7 {
+                    self.cell_zoom[c as usize] = PICK_ZOOM_STEPS as u8;
+                }
+            }
+        } else {
+            let step = df.min(PICK_ZOOM_STEPS) as u8;
+            for (i, z) in self.cell_zoom.iter_mut().enumerate() {
+                let active = p.kcur[0] as usize == i || p.kcur[1] as usize == i;
+                let locked = ((p.chosen & 1) != 0 && p.kcur[0] as usize == i)
+                    || ((p.chosen & 2) != 0 && p.kcur[1] as usize == i);
+                if locked {
+                    *z = PICK_ZOOM_STEPS as u8;
+                } else if active {
+                    *z = z.saturating_add(step).min(PICK_ZOOM_STEPS as u8);
+                } else {
+                    *z = z.saturating_sub(step);
+                }
             }
         }
         (self.on, self.kcur, self.chosen, self.last_f) = (true, p.kcur, p.chosen, f);
@@ -661,6 +689,84 @@ fn cell_xy(i: u32) -> (i32, i32) {
     (GRID_X + (i % 4) as i32 * CELL, GRID_Y + (i / 4) as i32 * CELL)
 }
 
+// Layout in GRAM per PICK YOUR PADDLE (507 parole su 512 disponibili):
+// - G_PADDLE_HALO (3*9 = 27 parole): contorni neri 1 bpp a 8 direzioni per 1P, 2P e CPU
+// - G_PADDLE_ZOOM (3*160 = 480 parole): fino a 3 ritratti ingranditi (32 righe x 5 parole a 4 bpp)
+const G_PADDLE_HALO: u32 = 0;
+const G_PADDLE_ZOOM: u32 = 27;
+const G_ZOOM_STRIDE: u32 = 160;
+const _: () = assert!(G_PADDLE_ZOOM + 3 * G_ZOOM_STRIDE <= map::GRAM_WORDS);
+
+/// Ritratto 32x32 del personaggio `kind` (0..7) ingrandito a `size x size` (`32..=40`, pixel
+/// nearest-neighbor centrati `((2*j+1)*16)/size` come il filtro Nearest di OpenGL su PC/web).
+/// A `32` usa la ROM grafica; oltre scrive le 32 righe allargate in `GRAM` (`slot_base`) e le
+/// scala in verticale con la tabella delle righe (`ltrow`), in un solo oggetto `Dl`.
+#[inline(never)]
+fn zoomed_portrait(d: &mut Dl, kind: usize, x: i32, y: i32, size: i32, slot_base: u32) {
+    if size <= CELL {
+        portrait(d, &portraits::SMALL[kind], kind, x, y);
+        return;
+    }
+    let sz = size as usize;
+    let mut col_map = [0u8; 40];
+    for (dx, slot) in col_map[..sz].iter_mut().enumerate() {
+        *slot = (((2 * dx as i32 + 1) * 16) / size) as u8;
+    }
+    let src_px = &portraits::SMALL_PX[kind];
+    for v in 0..32usize {
+        let src = &src_px[v * 4..v * 4 + 4];
+        let mut dst = [0u32; 5];
+        for (dx, &sx_u8) in col_map[..sz].iter().enumerate() {
+            let sx = sx_u8 as usize;
+            let nib = (src[sx >> 3] >> (28 - 4 * (sx & 7))) & 0xF;
+            dst[dx >> 3] |= nib << (28 - 4 * (dx & 7));
+        }
+        d.port().write_block(map::GRAM + slot_base + (v * 5) as u32, &dst);
+    }
+    let mut rows = [0i32; 40];
+    for (j, slot) in rows[..sz].iter_mut().enumerate() {
+        *slot = (((2 * j as i32 + 1) * 16) / size) * 5;
+    }
+    let lt = d.lines(&rows[..sz]);
+    let mut o = Obj::new(Kind::Img, x, y, size, size);
+    o.base = map::GRAM_BASE as u32 + slot_base;
+    o.bpp = 2;
+    o.ssh = 0;
+    o.ca = pal_of(kind);
+    o.lt = Some(lt);
+    o.ltrow = true;
+    o.class = d.class;
+    d.push(&o);
+}
+
+/// Etichetta `1P` (0), `2P` (1) o `CPU` (2) senza sfondo nero, con contorno nero di 1 px nelle 8
+/// direzioni da `GRAM` (`TAG_HALO`) e glifi nel colore `col` (`align`: -1 sinistra, 0 centro, +1 destra).
+#[inline(never)]
+fn tag_outlined(d: &mut Dl, tag_idx: usize, x: i32, ly: i32, align: i8, col: u8) {
+    let (bytes, l, r, hw): (&[u8], i32, i32, i32) = match tag_idx {
+        0 => (b"1P", 1, 15, 18),
+        1 => (b"2P", 0, 15, 18),
+        _ => (b"CPU", 0, 23, 26),
+    };
+    let left_x = match align {
+        0 => x - (l + r) / 2,
+        1 => x - r,
+        _ => x,
+    };
+    gram_1bpp(
+        d,
+        left_x - 1,
+        ly - 1,
+        hw,
+        9,
+        G_PADDLE_HALO + (tag_idx * 9) as u32,
+        false,
+        BLACK,
+        0,
+    );
+    d.text(left_x, ly, bytes, col, 0);
+}
+
 #[inline(never)]
 fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
     let mut cast = Cast::new();
@@ -670,11 +776,20 @@ fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
     for i in 0..8u32 {
         let (x, y) = cell_xy(i);
         portrait(d, &portraits::SMALL[i as usize], i as usize, x, y);
-        frame(d, x, y, CELL, CELL, 1, CELL_FRAME);
         if i as usize == OMEGA {
             centered(d, b"?", x + CELL / 2, y + CELL - 6, OMEGA_Q);
         }
     }
+    // cornice grigia della griglia 4x2 in 8 rettangoli (3 orizzontali + 5 verticali invece di 32):
+    // pixel identici, risparmia 24 oggetti per lasciare margine alle celle ingrandite
+    d.rect(GRID_X, GRID_Y, 4 * CELL, 1, CELL_FRAME);
+    d.rect(GRID_X, GRID_Y + CELL - 1, 4 * CELL, 2, CELL_FRAME);
+    d.rect(GRID_X, GRID_Y + 2 * CELL - 1, 4 * CELL, 1, CELL_FRAME);
+    d.rect(GRID_X, GRID_Y, 1, 2 * CELL, CELL_FRAME);
+    d.rect(GRID_X + CELL - 1, GRID_Y, 2, 2 * CELL, CELL_FRAME);
+    d.rect(GRID_X + 2 * CELL - 1, GRID_Y, 2, 2 * CELL, CELL_FRAME);
+    d.rect(GRID_X + 3 * CELL - 1, GRID_Y, 2, 2 * CELL, CELL_FRAME);
+    d.rect(GRID_X + 4 * CELL - 1, GRID_Y, 1, 2 * CELL, CELL_FRAME);
     // sotto la griglia le due racchette, senza mezzeria (tolta nella 4.8, come su PC)
     for side in 0..2usize {
         let kind = p.kcur[side];
@@ -709,27 +824,83 @@ fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
         );
         centered(d, KIND_TAGS[kind as usize], HALF_X[side], line(22), WHITE);
     }
-    // cursori sopra la griglia, gialli con la sigla del giocatore; lampeggiano finché si sceglie
-    let on = (f / 15) % 4 != 3;
-    for side in 0..2usize {
-        let chosen = p.chosen >> side & 1 != 0;
-        let fixed = p.lock >> side & 1 != 0;
-        if !chosen && !fixed && !p.ready && !on {
-            continue;
+    // cursori sopra la griglia: cella ingrandita fino a 40x40 (+4 px per lato) con contorno di 1 px
+    // nel colore del giocatore (diviso in due L uguali sulla stessa cella) + 1 px nero esterno, ed
+    // etichette 1P/2P/CPU senza sfondo nero, come `PaddlePick::draw_zoomed_cursors` su PC e web
+    for (idx, halo) in portraits::TAG_HALO.iter().enumerate() {
+        d.port().write_block(map::GRAM + G_PADDLE_HALO + (idx * 9) as u32, halo);
+    }
+    let mut draw_list: [(usize, i32, bool); 7] = [(0, 0, false); 7];
+    let mut count = 0usize;
+    for i in 0..7usize {
+        let active = p.kcur[0] as usize == i || p.kcur[1] as usize == i;
+        let grow = (fx.cell_zoom[i] as i32).clamp(0, PICK_ZOOM_STEPS) * PICK_ZOOM_STEP_PX;
+        if active || grow > 0 {
+            draw_list[count] = (i, grow, active);
+            count += 1;
         }
-        let (x, y) = cell_xy(p.kcur[side]);
-        frame(d, x, y, CELL, CELL, 2, ACCENT);
-        let tag: &[u8] = match side {
-            0 => b"1P",
-            _ if p.cpu && fixed => b"CPU",
-            _ => b"2P",
-        };
-        let tw = tag.len() as i32 * 8 + 2;
-        let tx = if side == 0 { x + 2 } else { x + CELL - 2 - tw };
-        // sulla stessa casella la sigla di destra va in alto, 1P resta in basso
-        let ty = if side == 1 && p.kcur[0] == p.kcur[1] { y + 1 } else { y + CELL - 10 };
-        d.rect(tx, ty, tw, 9, BLACK);
-        d.text(tx + 1, ty + 1, tag, ACCENT, 0);
+    }
+    // ordinamento per (active, grow): prima le celle in rientro, per ultime quelle puntate ora
+    for a in 1..count {
+        let key = draw_list[a];
+        let mut b = a;
+        while b > 0 && (draw_list[b - 1].2, draw_list[b - 1].1) > (key.2, key.1) {
+            draw_list[b] = draw_list[b - 1];
+            b -= 1;
+        }
+        draw_list[b] = key;
+    }
+    let start = count.saturating_sub(3);
+    let same_cell = p.kcur[0] == p.kcur[1];
+    let is_cpu = p.cpu && (p.lock >> 1 & 1 != 0);
+    let mut gram_slot = 0u32;
+    for &(i, grow, _) in &draw_list[start..count] {
+        let cx0 = GRID_X + (i % 4) as i32 * CELL - grow;
+        let cy0 = GRID_Y + (i / 4) as i32 * CELL - grow;
+        let size = CELL + 2 * grow;
+        let has_p1 = p.kcur[0] as usize == i;
+        let has_p2 = p.kcur[1] as usize == i;
+
+        if has_p1 || has_p2 {
+            // 1 px nero esterno + 1 px colorato (alto+sinistra P1, basso+destra P2 se stessa cella)
+            d.rect(cx0 - 2, cy0 - 2, size + 4, size + 4, BLACK);
+            d.rect(cx0 - 1, cy0 - 1, size + 2, size + 2, if has_p1 { ACCENT } else { P2_CYAN });
+            if has_p1 && has_p2 {
+                d.rect(cx0 + size, cy0 - 1, 1, size + 2, P2_CYAN);
+                d.rect(cx0, cy0 + size, size, 1, P2_CYAN);
+            }
+        } else {
+            // cella in rientro: solo 1 px nero di stacco
+            d.rect(cx0 - 1, cy0 - 1, size + 2, size + 2, BLACK);
+        }
+
+        let slot_base = G_PADDLE_ZOOM + gram_slot * G_ZOOM_STRIDE;
+        if size > CELL {
+            gram_slot += 1;
+        }
+        zoomed_portrait(d, i, cx0, cy0, size, slot_base);
+
+        if has_p1 && has_p2 {
+            tag_outlined(d, 0, cx0 + 2, cy0 + size - 9, -1, ACCENT);
+            if is_cpu {
+                tag_outlined(d, 2, cx0 + size - 2, cy0 + 2, 1, P2_CYAN);
+            } else {
+                tag_outlined(d, 1, cx0 + size - 2, cy0 + size - 9, 1, P2_CYAN);
+            }
+        } else if has_p1 || has_p2 {
+            let side = usize::from(has_p2);
+            let other = p.kcur[1 - side] as usize;
+            let below_taken = !same_cell && i < 4 && other == i + 4;
+            let ly = if below_taken { cy0 + 2 } else { cy0 + size - 9 };
+            let (tag_idx, col) = if side == 0 {
+                (0, ACCENT)
+            } else if is_cpu {
+                (2, P2_CYAN)
+            } else {
+                (1, P2_CYAN)
+            };
+            tag_outlined(d, tag_idx, cx0 + size / 2, ly, 0, col);
+        }
     }
     if p.ready {
         if (f / 10) % 2 == 0 {
@@ -757,6 +928,7 @@ mod tests {
         obj_count: u32,
         objs: [(i32, i32, i32, i32); 128],
         cur_w: [u32; 8],
+        max_lt: u32,
     }
 
     impl CountPort {
@@ -765,6 +937,7 @@ mod tests {
                 obj_count: 0,
                 objs: [(0, 0, 0, 0); 128],
                 cur_w: [0; 8],
+                max_lt: 0,
             }
         }
 
@@ -784,6 +957,26 @@ mod tests {
             }
             worst
         }
+
+        /// Stima esatta dei cicli a 60 MHz per riga in `ui_render.v` (budget 3.816 cicli/riga):
+        /// 320 pulizia + `obj_count` scansione + per ogni oggetto sulla riga 18 cicli fissi
+        /// (`S_LOAD` 8 + `S_LT` 1 + `S_SET1` 2 + `S_SET2` 1 + `S_DRAIN` 6) + pixel disegnati.
+        fn max_line_cycles(&self) -> i32 {
+            let mut worst = 0i32;
+            for y in 0..240i32 {
+                let mut cyc = 320 + self.obj_count as i32;
+                for i in 0..self.obj_count as usize {
+                    let (ya, yb, x0, x1) = self.objs[i];
+                    if y >= ya && y < yb {
+                        cyc += 18 + (x1 - x0).max(0);
+                    }
+                }
+                if cyc > worst {
+                    worst = cyc;
+                }
+            }
+            worst
+        }
     }
 
     impl Port for CountPort {
@@ -793,6 +986,8 @@ mod tests {
         fn write(&mut self, word: u32, value: u32) {
             if word == map::CTRL {
                 self.obj_count = value & 0xFF;
+            } else if (map::LT..map::LT + map::MAX_LT).contains(&word) {
+                self.max_lt = self.max_lt.max(word - map::LT + 1);
             } else if word < map::TILE {
                 let idx = (word / 8) as usize;
                 let lane = (word % 8) as usize;
@@ -876,5 +1071,94 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn paddle_pick_zoom_animation_and_budget() {
+        // Verifica i 4 passi di crescita/rientro (32->34->36->38->40) e il budget oggetti/cicli
+        // in tutte le combinazioni critiche (stessa cella 2P/CPU, riga bassa, mosse al picco, stella cadente).
+        let mut fx = PickFx::new();
+        let make_regs = |f: i32, k0: u32, k1: u32, chosen: u32, cpu: bool, lock: u32, ready: bool| {
+            let mut w = [0u32; crate::regs::WORDS];
+            w[0] = M_PICK | (((f as u32) & 0x7FF) << 4);
+            w[7] = (1 << 26)
+                | (u32::from(ready) << 22)
+                | (u32::from(cpu) << 23)
+                | (lock << 24);
+            w[28] = k0 | (k1 << 3) | (chosen << 6);
+            Regs::decode(w)
+        };
+        // Apertura: le celle puntate partono subito a regime (4 = 40x40)
+        let r0 = make_regs(0, 0, 6, 2, false, 0, false);
+        let mut port = CountPort::new();
+        let mut win = Win::new();
+        let mut d = Dl::new(&mut port, &mut win);
+        draw(&r0, &mut fx, &mut d);
+        d.finish();
+        assert_eq!(fx.cell_zoom[0], 4);
+        assert_eq!(fx.cell_zoom[6], 4);
+        // P1 si sposta da ARCADE (0) a HAMMER (2): in 4 frame 0 rientra (3,2,1,0) e 2 cresce (1,2,3,4)
+        for step in 1..=4i32 {
+            let r = make_regs(step, 2, 6, 2, false, 0, false);
+            let mut p = CountPort::new();
+            let mut w = Win::new();
+            let mut dl = Dl::new(&mut p, &mut w);
+            draw(&r, &mut fx, &mut dl);
+            dl.finish();
+            assert_eq!(fx.cell_zoom[0], (4 - step) as u8);
+            assert_eq!(fx.cell_zoom[2], step as u8);
+            assert!(p.obj_count < map::MAX_OBJ, "overflow oggetti step {step}: {}", p.obj_count);
+            assert!(p.max_line_cycles() < 3816, "overflow cicli step {step}: {}", p.max_line_cycles());
+            assert!(p.max_lt <= map::MAX_LT);
+        }
+
+        // Casi peggiori: mosse tipiche al picco + stella cadente (frame 50) + 2 celle che rientrano
+        let cases: &[(u32, u32, u32, bool, u32, bool)] = &[
+            (2, 5, 0, false, 0, false), // HAMMER / RUSH
+            (2, 2, 0, false, 0, false), // stessa cella 2P
+            (2, 2, 2, true, 2, false),  // stessa cella 1P vs CPU
+            (3, 5, 0, false, 0, false), // TWIST / RUSH
+            (4, 1, 0, false, 0, false), // BLASTER / TITAN
+            (1, 5, 0, false, 0, false), // TITAN / RUSH (verticalmente adiacenti)
+            (6, 0, 3, false, 0, true),  // GUARDIAN / ARCADE (mosse piu ricche di oggetti) + READY!
+        ];
+        let mut worst_objs = 0u32;
+        let mut worst_cyc = 0i32;
+        let mut worst_lt = 0u32;
+        for &(k0, k1, chosen, cpu, lock, ready) in cases {
+            let mut fx = PickFx::new();
+            // Frame 0..=90 (copre stella cadente a 41..87 e mosse tipiche da frame 30..90)
+            // più cambio doppio al frame 52 per avere 3 celle zoomate insieme
+            for f in 0..=90i32 {
+                let (c0, c1) = if f == 52 { ((k0 + 1) % 7, (k1 + 1) % 7) } else { (k0, k1) };
+                let r = make_regs(f, c0, c1, chosen, cpu, lock, ready);
+                let mut p = CountPort::new();
+                let mut w = Win::new();
+                let mut dl = Dl::new(&mut p, &mut w);
+                draw(&r, &mut fx, &mut dl);
+                dl.finish();
+                worst_objs = worst_objs.max(p.obj_count);
+                worst_cyc = worst_cyc.max(p.max_line_cycles());
+                worst_lt = worst_lt.max(p.max_lt);
+                assert!(
+                    p.obj_count < map::MAX_OBJ,
+                    "overflow oggetti ({c0},{c1},f={f}): {}",
+                    p.obj_count
+                );
+                assert!(
+                    p.max_line_cycles() < 3816,
+                    "overflow cicli ({c0},{c1},f={f}): {}",
+                    p.max_line_cycles()
+                );
+                assert!(p.max_lt <= map::MAX_LT, "overflow lt ({c0},{c1},f={f}): {}", p.max_lt);
+            }
+        }
+        extern crate std;
+        std::println!(
+            "paddle_pick budget max: oggetti={worst_objs}/{}, cicli/riga={worst_cyc}/3816, lt={worst_lt}/{}",
+            map::MAX_OBJ,
+            map::MAX_LT
+        );
+        assert!(worst_objs < map::MAX_OBJ && worst_cyc < 3816 && worst_lt <= map::MAX_LT);
     }
 }

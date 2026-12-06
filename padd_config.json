@@ -6,7 +6,7 @@
     "game": {
         "title_bar": true,
         "fps": 60,
-        "game_name": "PADD WS",
+        "game_name": "PADD",
         "fullscreen": true,
         "vsync": true,
         "keep_aspect": true,

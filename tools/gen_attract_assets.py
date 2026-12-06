@@ -6,7 +6,7 @@ versioni desktop lo ingrandiscono di altezza/240 intorno al centro dello schermo
 Uscite:
   assets/attract/attract.json   tempi (in frame a 60 Hz), posizioni e colori
   assets/attract/*.png          bitmap a 1 bit (bianco su trasparente, da colorare al disegno):
-                                logo PADD, scritta WS, testi e cifre in Press Start 2P
+                                logo PADD, testi e cifre in Press Start 2P
                                 a 8 px (assets/fonts, SIL OFL 1.1)
   mister/rtl/gen/pong_attract.vh  le stesse bitmap come funzioni ROM Verilog
 
@@ -26,7 +26,7 @@ VERILOG = ROOT / "mister" / "rtl" / "gen" / "pong_attract.vh"
 
 W, H = 320, 240
 
-BOOT_LINES = ["PADD WS  V4.9", "", "RAM ........ OK", "ROM ........ OK", "VIDEO 240P .. OK", "AUDIO ...... OK"]
+BOOT_LINES = ["PADD  V4.9", "", "RAM ........ OK", "ROM ........ OK", "VIDEO 240P .. OK", "AUDIO ...... OK"]
 STRINGS = {
     "insert_coin": "INSERT COIN",
     "press_start": "PRESS START",
@@ -59,8 +59,8 @@ def ease_out_back(x: float) -> float:
     return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
 
 
-def splash_masks() -> tuple[Image.Image, Image.Image]:
-    """Logo PADD (nero dello splash tra le strisce) e scritta WS (giallo dentro la striscia)."""
+def splash_masks() -> Image.Image:
+    """Logo PADD (nero dello splash tra le strisce)."""
     im = Image.open(ROOT / "assets/images/splash.png").convert("RGB")
     small = im.resize((400, 240), Image.NEAREST).crop((40, 0, 360, 240))     # "cover" a 320x240
     px = small.load()
@@ -69,11 +69,7 @@ def splash_masks() -> tuple[Image.Image, Image.Image]:
     for y in range(51):
         for x in range(152):
             logo.putpixel((x, y), 1 if black(82 + x, 94 + y) else 0)
-    ws = Image.new("1", (22, 8), 0)
-    for y in range(8):
-        for x in range(22):
-            ws.putpixel((x, y), 0 if black(241 + x, 136 + y) else 1)
-    return logo, ws
+    return logo
 
 
 # NEXT sotto il logo (solo con il tipo di partita NEXT): quattro lettere disegnate a pixel, alte 10 e
@@ -256,7 +252,7 @@ def verilog_timing(spec: dict, ease: list[int]) -> str:
         # reciproco (2^16 / frame per riga, per eccesso): frame / line_frames = frame * R >> 16
         "AT_BOOT_LINE_RECIP": -(-65536 // b["line_frames"]), "AT_STRIPE_START_STEP": st["start_step"], "AT_SLIDE_LAST": len(ease) - 1,
         "AT_STRIPE_H": st["height"], "AT_LOGO_X": lg["x"], "AT_LOGO_Y": lg["y"], "AT_WIPE_FRAMES": lg["wipe_frames"],
-        "AT_FLASH_FRAMES": lg["flash_frames"], "AT_WS_X": spec["ws"]["x"], "AT_WS_Y": spec["ws"]["y"],
+        "AT_FLASH_FRAMES": lg["flash_frames"],
         "AT_LABEL_Y": t["label_y"], "AT_CREDIT_Y": t["credit_y"], "AT_COPYRIGHT_Y": t["copyright_y"],
         "AT_LABEL_FROM": t["label_from"], "AT_BLINK_PERIOD": t["blink_period"], "AT_BLINK_ON": t["blink_on"],
         "AT_DEMO_LABEL_Y": spec["demo"]["label_y"], "AT_GAME_OVER_Y": spec["game_over"]["label_y"],
@@ -267,8 +263,6 @@ def verilog_timing(spec: dict, ease: list[int]) -> str:
     }
     lines = [f"localparam integer {k} = {v};" for k, v in values.items()]
     lines += [f"localparam integer AT_STRIPE_ROW_{i} = {r};" for i, r in enumerate(st["rows"])]
-    (a0, b0), (a1, b1) = spec["ws"]["off"]
-    lines.append(f"localparam integer AT_WS_OFF0_A = {a0}, AT_WS_OFF0_B = {b0}, AT_WS_OFF1_A = {a1}, AT_WS_OFF1_B = {b1};")
     out = "\n".join(lines) + "\n"
     # strisce: bordo destro di quella sinistra e bordo sinistro di quella destra a ogni frame
     slide_bits = (len(ease) - 1).bit_length()
@@ -282,9 +276,9 @@ def verilog_timing(spec: dict, ease: list[int]) -> str:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    logo, ws = splash_masks()
+    logo = splash_masks()
     texts = text_masks()
-    images = {"logo": logo, "ws": ws, "next": next_mask(), **texts}
+    images = {"logo": logo, "next": next_mask(), **texts}
     for name, mask in images.items():
         save_mask(mask, OUT / f"{name}.png")
 
@@ -300,7 +294,6 @@ def main() -> None:
         "stripes": {"rows": [96, 115, 134], "height": 12, "left_end": 75, "right_start": 241,
                     "start_step": 12, "slide": ease},
         "logo": {"x": 82, "y": 94, "wipe_frames": 84, "flash_frames": 3},
-        "ws": {"x": 241, "y": 136, "off": [[0, 15], [30, 45]]},
         "title": {"label_y": 172, "label_scale": 1, "credit_y": 204, "copyright_y": 222,
                   "blink_period": 60, "blink_on": 37, "label_from": 54,
                   "ball": {"x": 10, "y": 60, "vx": 1.6, "vy": 1.1667, "size": 4}},

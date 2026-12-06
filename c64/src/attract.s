@@ -1,7 +1,7 @@
 ; Attract: auto-test e titolo, come nelle altre versioni (assets/attract, rust/game/src/attract.rs),
 ; riportati a 320x200 e 50 Hz da tools/gen_c64_assets.py.
 ;
-; L'auto-test è a caratteri; il titolo è una bitmap hires gialla e nera ($E000), ferma: strisce, WS,
+; L'auto-test è a caratteri; il titolo è una bitmap hires gialla e nera ($E000), ferma: strisce,
 ; logo e simbolo del copyright. Il titolo completo è già pronto in gen/title.bin, che l'avvio
 ; decomprime a TITLE_BUF (unpack.s): prima del titolo, a schermo spento, si pulisce la bitmap, si
 ; disegnano le strisce e si copia il logo da lì (title_prep_frame). La pallina del titolo rimbalza sui
@@ -39,7 +39,7 @@ nx_glyphs:  .byte NX_GLYPHS
 ; titolo non pulisce la bitmap)
 .segment "BOOTCODE"
 boot_lines: .word boot_0, 0, boot_2, boot_3, boot_4, boot_5
-boot_0: .byte "PADD WS  V4.9", 0
+boot_0: .byte "PADD  V4.9", 0
 boot_2: .byte "RAM ........ OK", 0
 boot_3: .byte "ROM ........ OK", 0
 .ifdef NTSC
@@ -53,7 +53,7 @@ BOOT_LINES = 6
 BOOT_COL = 5
 BOOT_ROW = 5
 
-; title.bin (a TITLE_BUF) ha solo il blocco A (righe di caratteri del logo e di WS, colonne TITLE_A_C0 per
+; title.bin (a TITLE_BUF) ha solo il blocco A (righe di caratteri del logo, colonne TITLE_A_C0 per
 ; TITLE_A_W) e il blocco B (righe del copyright, larghe tutto lo schermo): title_rows dà per ogni
 ; riga di caratteri l'indirizzo della colonna 0 (anche fuori dal blocco)
 TITLE_A_SIZE = (TITLE_A_END - TITLE_A_ROW) * TITLE_A_W * 8
@@ -490,7 +490,7 @@ title_rows_hi:
 ; ------------------------------------------------------------------------------------ preparazione
 
 ; Prepara il titolo a schermo spento: bitmap tutta gialla (BM_PARTS frame), le sei strisce (tre per
-; frame, circa 2.400 cicli l'una), il logo in tre parti da 17 righe e WS; poi la bitmap si accende.
+; frame, circa 2.400 cicli l'una) e il logo in tre parti da 17 righe; poi la bitmap si accende.
 .proc title_prep_enter
     jsr math_invalidate         ; la bitmap copre le tabelle dei quadrati
     lda #0
@@ -514,7 +514,7 @@ LOGO_PART = 17
 ; MENUDATA; gira a $C000, nello schermo di testo (spento). title_prep_frame lo copia una pagina
 ; (circa 3.300 cicli) per frame: la pagina 0 con l'ultima parte della pulizia (i colori), la 1 con
 ; le prime tre strisce, la 2 con le altre tre, la 3 su un frame dedicato dopo il logo (prima di
-; ws_on e title_enter).
+; title_enter).
 TI_RUN   = $C000
 TI_SRC   = $80 + 4
 TI_PAGES = 4
@@ -609,7 +609,6 @@ page3:
     jsr ti_copy
     jmp tick
 done:
-    jsr ws_on
     lda #MODE_BITMAP
     sta sh_mode
     sec
@@ -737,16 +736,6 @@ next:
 .endproc
 
 .segment TI_SEG                 ; (a $C000, copiato da title_prep_frame)
-
-; WS nella striscia destra (copiato dal titolo, chiamato a fine title_prep_frame dopo ti_copy).
-.proc ws_on
-    lda #AT_WS_C0
-    ldx #AT_WS_C1 - AT_WS_C0 + 1
-    jsr set_cols
-    lda #AT_WS_Y
-    ldx #AT_WS_H
-    jmp copy_rows
-.endproc
 
 ; ------------------------------------------------------------------------------------ titolo
 

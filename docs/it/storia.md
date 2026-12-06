@@ -1,4 +1,4 @@
-# La storia di PADD WS
+# La storia di PADD
 
 La storia c'è su PC, nel browser, sul MiSTer e sul Commodore 64. Sul C64 le illustrazioni sono in
 bitmap multicolor, ferme, ed entrano ed escono a celle; la scheda dell'avversario è su fondo nero
@@ -41,7 +41,7 @@ una copia costruita da OMEGA: «OMEGA MADE A COPY OF YOU! / IT EVEN COPIED YOUR 
   nome, mestiere e casa (JOB, HOME) e la sua frase, scritta lettera per lettera. Start la salta.
 - **Allarme di OMEGA**: sotto WARNING! le righe «A NEW CHALLENGER? NO... / THE MACHINE ITSELF WANTS
   TO PLAY!», poi la scheda di OMEGA.
-- **Finale del personaggio**, dopo YOU ARE THE PADD WS CHAMPION e prima dei titoli di coda:
+- **Finale del personaggio**, dopo YOU ARE THE PADD CHAMPION e prima dei titoli di coda:
   un'illustrazione e due o tre righe per il personaggio scelto dal giocatore.
 - **Fine di OMEGA**: per riavviarlo, dopo la sconfitta, qualcuno gli stacca la spina («THE ULTIMATE
   MACHINE HAS FALLEN! / TIME FOR A REBOOT! UNPLUG IT!»). Nessuno sapeva che OMEGA governava anche le
@@ -58,7 +58,7 @@ una copia costruita da OMEGA: «OMEGA MADE A COPY OF YOU! / IT EVEN COPIED YOUR 
 | | |
 |---|---|
 | ARCADE | ARCADE TYPED THE WINNING INITIALS / AT THE TOP OF THE TABLE, FOREVER! / ...A A A. THE STICK WAS STUCK. |
-| TWIST | TWIST HAD ONE LAST PARCEL: / TO: THE PADD WS CHAMPION. / IT WAS THE CUP. SIGNED FOR! |
+| TWIST | TWIST HAD ONE LAST PARCEL: / TO: THE PADD CHAMPION. / IT WAS THE CUP. SIGNED FOR! |
 | HAMMER | HAMMER CELEBRATED WITH ONE SWING! / THE GLASS CUP WAS IN THE WAY. |
 | TITAN | TITAN IS TOWING THE GLASS CUP HOME! / EXPECTED ARRIVAL: IN NINE YEARS. |
 | BLASTER | THE GREEN FLEET'S FIRST VICTORY! / IT WAS A TABLE GAME. IT COUNTS. |

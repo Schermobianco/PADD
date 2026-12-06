@@ -96,13 +96,13 @@ con STEER la manopola girata lontano dalla racchetta (ferma) guida la palla.
 ## Versione Rust
 
 ```sh
-# dall'ultima release: paddws-X.Y.Z-linux-aarch64.tar.gz (Raspberry Pi OS a 64 bit)
-# oppure paddws-X.Y.Z-linux-armv7.tar.gz (Raspberry Pi OS a 32 bit, Pi 2 v1.1)
-mkdir -p /home/pi/paddws-rust
-tar xzf paddws-*-linux-aarch64.tar.gz --strip-components=1 -C /home/pi/paddws-rust
+# dall'ultima release: padd-X.Y.Z-linux-aarch64.tar.gz (Raspberry Pi OS a 64 bit)
+# oppure padd-X.Y.Z-linux-armv7.tar.gz (Raspberry Pi OS a 32 bit, Pi 2 v1.1)
+mkdir -p /home/pi/padd
+tar xzf padd-*-linux-aarch64.tar.gz --strip-components=1 -C /home/pi/padd
 ```
 
-In `/home/pi/paddws-rust/padd_config.json` impostare `"encoder": {"enabled": true, ...}`. Poi:
+In `/home/pi/padd/padd_config.json` impostare `"encoder": {"enabled": true, ...}`. Poi:
 
 ```sh
 sudo cp deploy/raspberry/paddws-rust.service /etc/systemd/system/

@@ -1,6 +1,6 @@
 [<img src="../docs/flags/it.svg" alt="" height="14"> **Italiano**](README.md) · [<img src="../docs/flags/gb.svg" alt="" height="14"> English](README.en.md)
 
-# PADD WS – versione Rust
+# PADD – versione Rust
 
 Un unico eseguibile, con font, suoni, musica e grafica dell'attract dentro, per Windows, Linux
 x86_64, Linux ARM64 e ARM a 32 bit (Raspberry Pi); lo stesso codice in WebAssembly è la versione
@@ -9,7 +9,7 @@ web. Regole e comandi completi in [Come si gioca](../docs/it/come-si-gioca.md).
 ## Avvio e opzioni
 
 ```
-paddws [--config FILE] [--fullscreen | --windowed] [--crt | --no-crt] [--width N] [--height N] [--version]
+padd [--config FILE] [--fullscreen | --windowed] [--crt | --no-crt] [--width N] [--height N] [--version]
 ```
 
 `--width 0` prende le proporzioni del monitor, `--width 320 --height 240` è la risoluzione del
@@ -72,7 +72,7 @@ Su Windows con la toolchain portable in `C:\DEV\@Compiler`:
 ```powershell
 . .\tools\rust-env.ps1          # Rust e MinGW nella sola sessione corrente
 cd rust
-cargo run --release             # oppure cargo build --release: target\release\paddws.exe
+cargo run --release             # oppure cargo build --release: target\release\padd.exe
 ```
 
 Su Debian, Ubuntu e Raspberry Pi OS:

@@ -359,10 +359,11 @@ int main(int argc, char** argv) {
     // "schermate": cattura diretta delle tre nuove schermate arcade (HIGH SCORES, LEVEL CLEAR, FINAL SCORE);
     // "vsorient": cattura diretta degli schermi VS con HAMMER, BLASTER, RUSH e TWIST sui due lati;
     // "mosse": cattura diretta delle mosse tipiche (BLASTER, RUSH, HAMMER, GUARDIAN) nel VS e nella scelta;
-    // "bonus": cattura diretta della schermata arcade PICK 3 BONUSES (a metà scelta, CPU e READY!)
+    // "bonus": cattura diretta della schermata arcade PICK 3 BONUSES (a metà scelta, CPU e READY!);
+    // "cella": cattura diretta di PICK YOUR PADDLE con la cella ingrandita 40x40 (diverse, stessa 2P/CPU, riga bassa, transizione)
     const bool sheen_test = arg == "sheen", nf_test = arg == "nextfree", ef_test = arg == "effetti",
                vince_test = arg == "vince", sch_test = arg == "schermate", vs_orient_test = arg == "vsorient",
-               mosse_test = arg == "mosse", bonus_test = arg == "bonus";
+               mosse_test = arg == "mosse", bonus_test = arg == "bonus", cella_test = arg == "cella";
     const char* lv_env = std::getenv("PONG_LEVEL");
     const int card_level = lv_env ? std::atoi(lv_env) : (sheen_test || ef_test ? 6 : vince_test ? 2 : 0);
     int card_end = -1;   // "card": frame in cui finisce la scheda
@@ -372,7 +373,7 @@ int main(int argc, char** argv) {
     const int es_kind = es_env ? std::atoi(es_env) : 0;
     const char* dn_env = std::getenv("PONG_DEMO");
     const int dn_type = dn_env ? std::atoi(dn_env) : 2;
-    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test || sch_test || vs_orient_test || mosse_test || bonus_test;
+    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test || sch_test || vs_orient_test || mosse_test || bonus_test || cella_test;
     int dn_at = -1, up_end = -1;   // "demonext": inizio della demo; "unplug": inizio del finale dopo la spina
     const bool nv_test = arg == "nvram";
     int howto_phase = 0, howto_from = 2;          // "howto": 0 joystick, 1 spinner, 2 paddle; inizio del giro
@@ -457,17 +458,17 @@ int main(int argc, char** argv) {
     };
     // DDR3 (rtl/gfx_ddr.v, rom_cache.v, ddr_arb.v): modello comune (../ddr3_model.h) e caricamento dei
     // file del .mra all'avvio (ioctl, indice 0, rispettando ioctl_wait) con il reset alto, come
-    // Main_MiSTer (status[0] alto mentre manda le ROM, tolto alla fine). Il file è paddws_fw.rom
-    // (sempre FW_ROM_BYTES) seguito da paddws_gfx.rom: la ROM del firmware si copia subito nel modello,
+    // Main_MiSTer (status[0] alto mentre manda le ROM, tolto alla fine). Il file è padd_fw.rom
+    // (sempre FW_ROM_BYTES) seguito da padd_gfx.rom: la ROM del firmware si copia subito nel modello,
     // la grafica passa dal caricamento vero, un byte ogni 2 cicli di clk dall'indirizzo FW_ROM_BYTES
     // (finisce dentro i 20 ms di reset, come prima della ROM nella DDR3: gli scenari non cambiano).
     // Il reset dura almeno 20 ms e comunque fino alla fine del caricamento; il processore parte solo
     // dopo (gfx_ok).
     Ddr3Model ddr;
-    const std::vector<uint8_t> fw_file = read_file("../../rtl/gen/paddws_fw.rom");
-    const std::vector<uint8_t> gfx_file = read_file("../../rtl/gen/paddws_gfx.rom");
+    const std::vector<uint8_t> fw_file = read_file("../../rtl/gen/padd_fw.rom");
+    const std::vector<uint8_t> gfx_file = read_file("../../rtl/gen/padd_gfx.rom");
     if (fw_file.empty() || gfx_file.empty()) {
-        std::fprintf(stderr, "mancano rtl/gen/paddws_fw.rom o paddws_gfx.rom\n");
+        std::fprintf(stderr, "mancano rtl/gen/padd_fw.rom o padd_gfx.rom\n");
         return 1;
     }
     const size_t gfx_at = fw_file.size();   // FW_ROM_BYTES: la grafica comincia qui
@@ -547,8 +548,8 @@ int main(int argc, char** argv) {
     key = key ? hash_file("../../rtl/gen/sid_music.hex", key) : 0;
     // anche il firmware (le schermate sono sue) e le ROM dello schermo a oggetti: si leggono
     // all'avvio del modello, quindi cambiano senza ricompilare
-    for (const char* f : {"../../rtl/gen/paddws_fw.rom", "../../rtl/gen/ui_font.hex", "../../rtl/gen/ui_gfx.hex",
-                          "../../rtl/gen/ui_gfx2.hex", "../../rtl/gen/paddws_gfx.rom"})
+    for (const char* f : {"../../rtl/gen/padd_fw.rom", "../../rtl/gen/ui_font.hex", "../../rtl/gen/ui_gfx.hex",
+                          "../../rtl/gen/ui_gfx2.hex", "../../rtl/gen/padd_gfx.rom"})
         key = key ? hash_file(f, key) : 0;
     for (const char c : arg + (kinds_test ? kinds_arg : std::string()))
         key = (key ^ static_cast<unsigned char>(c)) * 0x100000001b3ULL;
@@ -936,12 +937,12 @@ int main(int argc, char** argv) {
                 };
                 if (frames == 3) nv_start(true, std::vector<uint8_t>(192, 0));
                 if (frames == 4) {
-                    // classifica iniziale: intestazione, iniziali PWS e somma di controllo giuste
+                    // classifica iniziale: intestazione, iniziali PAD e somma di controllo giuste
                     nv_default = nv_got;
                     uint8_t sum = 0;
                     for (uint8_t b : nv_got) sum += b;
                     const bool ok = nv_got[0] == 'P' && nv_got[1] == 'W' && nv_got[2] == 'S' && nv_got[3] == 1 &&
-                                    nv_got[16] == 25 && nv_got[17] == 32 && nv_got[18] == 28 && sum == 0x5A;
+                                    nv_got[16] == 25 && nv_got[17] == 10 && nv_got[18] == 13 && sum == 0x5A;
                     std::printf("nvram, classifica iniziale riletta: %s\n", ok ? "OK" : "SBAGLIATA");
                     nv_errors += !ok;
                     nv_start(false, bad_sum);
@@ -2126,6 +2127,73 @@ int main(int argc, char** argv) {
                     end_shot = true;
                     end_name = "bn_ready";
                 } else if (frames >= 38) {
+                    break;
+                }
+            }
+            if (cella_test) {
+                auto& e = *r;
+                if (frames == 25) {
+                    // 1) Cursori su celle diverse: HAMMER (2) e RUSH (5)
+                    e.pong_top__DOT__mode = 7;
+                    e.pong_top__DOT__pick_paddle = 1;
+                    e.pong_top__DOT__pick_cpu = 0;
+                    e.pong_top__DOT__pick_lock = 0;
+                    e.pong_top__DOT__pick_ready = 0;
+                    e.pong_top__DOT__kind_chosen = 0;
+                    e.pong_top__DOT__kind_cur[0] = 2;
+                    e.pong_top__DOT__kind_cur[1] = 5;
+                    e.pong_top__DOT__mframe = 0;
+                } else if (frames == 29) {
+                    end_shot = true;
+                    end_name = "cl_diff";
+                    // 2) Stessa cella 2P: HAMMER (2) / HAMMER (2), contorno diviso P1/P2
+                    e.pong_top__DOT__kind_cur[0] = 2;
+                    e.pong_top__DOT__kind_cur[1] = 2;
+                } else if (frames == 36) {
+                    end_shot = true;
+                    end_name = "cl_same";
+                    // 3) Stessa cella 1P vs CPU: HAMMER (2) / HAMMER (2)
+                    e.pong_top__DOT__pick_cpu = 1;
+                    e.pong_top__DOT__pick_lock = 2;
+                    e.pong_top__DOT__kind_chosen = 2;
+                } else if (frames == 40) {
+                    end_shot = true;
+                    end_name = "cl_same_cpu";
+                    // 4) TWIST (3) + RUSH (5) nella riga bassa: porta TWIST al picco verso l'alto (dy = -10)
+                    e.pong_top__DOT__pick_cpu = 0;
+                    e.pong_top__DOT__pick_lock = 0;
+                    e.pong_top__DOT__kind_chosen = 0;
+                    e.pong_top__DOT__kind_cur[0] = 3;
+                    e.pong_top__DOT__kind_cur[1] = 5;
+                    e.pong_top__DOT__mframe = 10;
+                } else if (frames == 46) {
+                    e.pong_top__DOT__mframe = 64;
+                } else if (frames == 48) {
+                    end_shot = true;
+                    end_name = "cl_bottom_twist_rush";
+                    // 5) BLASTER (4) nella riga bassa + TITAN (1, alto 48 px)
+                    e.pong_top__DOT__kind_cur[0] = 4;
+                    e.pong_top__DOT__kind_cur[1] = 1;
+                    e.pong_top__DOT__mframe = 0;
+                } else if (frames == 55) {
+                    end_shot = true;
+                    end_name = "cl_bottom_blaster_titan";
+                    // 6) TITAN (1) e RUSH (5) nella stessa colonna (1P sul bordo alto)
+                    e.pong_top__DOT__kind_cur[0] = 1;
+                    e.pong_top__DOT__kind_cur[1] = 5;
+                } else if (frames == 62) {
+                    end_shot = true;
+                    end_name = "cl_adjacent";
+                    // 7) Transizione: ARCADE (0) -> HAMMER (2) con GUARDIAN (6) confermato
+                    e.pong_top__DOT__kind_cur[0] = 0;
+                    e.pong_top__DOT__kind_cur[1] = 6;
+                    e.pong_top__DOT__kind_chosen = 2;
+                } else if (frames == 69) {
+                    e.pong_top__DOT__kind_cur[0] = 2;
+                } else if (frames == 72) {
+                    end_shot = true;
+                    end_name = "cl_grow2";
+                } else if (frames >= 73) {
                     break;
                 }
             }

@@ -17,7 +17,7 @@
 // Source location: https://github.com/daglem/reDIP-SID
 // ----------------------------------------------------------------------------
 
-// PaddWS: moltiplicazioni in logica, i DSP del core sono tutti usati
+// PADD: moltiplicazioni in logica, i DSP del core sono tutti usati
 (* multstyle = "logic" *) module sid_filter
 (
 	input               clk,
@@ -34,7 +34,7 @@
 
 	output       [17:0] audio,
 
-	// PaddWS: uscita di ogni voce per gli oscilloscopi (rete di OMEGA, JUKEBOX), come take_voice_out
+	// PADD: uscita di ogni voce per gli oscilloscopi (rete di OMEGA, JUKEBOX), come take_voice_out
 	// del SID Rust (rust/sid/src/chip.rs): l'uscita del filtro se è l'unica voce che ci passa, se no
 	// la voce diretta, nella scala della via diretta (16 bit); aggiornata una volta per campione
 	output reg signed [15:0] scope1 = 0,
@@ -205,7 +205,7 @@ always @(posedge clk) begin
 				tmix_c_r <= tmix_c;
 			end
 		7: begin
-				// PaddWS: oscilloscopi delle voci (vedi le porte)
+				// PADD: oscilloscopi delle voci (vedi le porte)
 				scope1 <= (Res_Filt[2:0] == 3'b001) ? tmix_c_r : 16'(voice1 >>> 7);
 				scope2 <= (Res_Filt[2:0] == 3'b010) ? tmix_c_r : 16'(voice2 >>> 7);
 				scope3 <= (Res_Filt[2:0] == 3'b100) ? tmix_c_r : 16'(voice3 >>> 7);

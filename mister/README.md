@@ -1,8 +1,8 @@
 [<img src="../docs/flags/it.svg" alt="" height="14"> **Italiano**](README.md) · [<img src="../docs/flags/gb.svg" alt="" height="14"> English](README.en.md)
 
-# PADD WS – core MiSTer
+# PADD – core MiSTer
 
-Il core FPGA di PADD WS per il MiSTer (DE10-Nano): video 320×240p a 15,7 kHz e 60 Hz, l'attract
+Il core FPGA di PADD per il MiSTer (DE10-Nano): video 320×240p a 15,7 kHz e 60 Hz, l'attract
 anni '80, musiche ed effetti con un SID emulato (8580 o 6581), joystick, paddle e spinner. Ci sono
 tutte le modalità, Classic, EVO e NEXT con la scalata, gli sfidanti e l'allenamento, e
 nell'attract una demo giocata da due CPU.
@@ -20,11 +20,11 @@ e spinner.
 
 ## Installazione
 
-Lo zip della release, `PaddWS_MiSTer_AAAAMMGG.zip`, si scompatta nella radice della SD
-(`/media/fat/`): mette `PaddWS.mra` in `_Arcade/`, `PaddWS_AAAAMMGG.rbf` in `_Arcade/cores/` (con i
-testi delle licenze in `_Arcade/cores/PaddWS_licenses/`) e `paddws.zip` in `games/mame/`. Lo zip
+Lo zip della release, `PADD_MiSTer_AAAAMMGG.zip`, si scompatta nella radice della SD
+(`/media/fat/`): mette `PADD.mra` in `_Arcade/`, `PADD_AAAAMMGG.rbf` in `_Arcade/cores/` (con i
+testi delle licenze in `_Arcade/cores/PADD_licenses/`) e `padd.zip` in `games/mame/`. Lo zip
 contiene il firmware del core e la grafica dei personaggi (ritratti e astronavi), che il core carica
-nella DDR3 all'avvio: non sono ROM di un altro gioco, fanno parte di PADD WS, e senza lo zip il core
+nella DDR3 all'avvio: non sono ROM di un altro gioco, fanno parte di PADD, e senza lo zip il core
 non parte. Il gioco compare tra i titoli arcade.
 
 Con update_all (o downloader) il core si installa e si aggiorna da solo: basta aggiungere in fondo a
@@ -41,7 +41,7 @@ db_url = https://raw.githubusercontent.com/Schermobianco/PaddWS/db/db.json.zip
 La classifica della scalata di NEXT, insieme agli sblocchi (allenamento, OMEGA, jukebox), si salva
 nella NVRAM,
 come nei core arcade:
-`/media/fat/config/nvram/PaddWS.nvm`. Con *Autosave scores: On* (il default), dopo ogni modifica il
+`/media/fat/config/nvram/PADD.nvm`. Con *Autosave scores: On* (il default), dopo ogni modifica il
 MiSTer la salva la prossima volta che si apre l'OSD; con *Off* solo con *Save settings* del menu di
 sistema. Funziona solo avviando il core dal `.mra`: dal `.rbf` la classifica dura finché il core
 resta acceso. Un file guasto viene ignorato e resta la classifica iniziale. I core fino alla 4.3.0
@@ -71,7 +71,7 @@ Scanline e filtri sono quelli del MiSTer.
 
 La sintesi usa Quartus Prime Lite 17.0.2 dentro il container Docker
 `theypsilon/quartus-lite-c5`, fissato per digest in `quartus-image.txt`: serve solo Docker, non
-l'account Intel. Il `.rbf` esce in `mister/output_files/PaddWS.rbf`.
+l'account Intel. Il `.rbf` esce in `mister/output_files/PADD.rbf`.
 
 ```powershell
 .\mister\synth.ps1        # Windows con Docker Desktop
@@ -89,7 +89,7 @@ Python. Non si modificano a mano: si cambia il generatore e si rilancia.
 
 | file | generatore |
 |---|---|
-| `paddws_fw.rom`, `pong_fw.vh` (firmware) | `tools/gen_mister_fw.py` |
+| `padd_fw.rom`, `pong_fw.vh` (firmware) | `tools/gen_mister_fw.py` |
 | `pong_params.vh` | `paddws-trace` (scritto in `sim/trace/`, da copiare in `rtl/gen/`) |
 | `pong_fonts.vh` | `tools/gen_mister_assets.py` |
 | `pong_attract.vh` | `tools/gen_attract_assets.py` |
@@ -169,7 +169,7 @@ indicata da `PADDWS_COMPILERS`.
 
 ## Sorgenti
 
-- `PaddWS.sv`: collegamento al framework `sys/` di Template_MiSTer (OSD, joystick, PLL, video, audio).
+- `PADD.sv`: collegamento al framework `sys/` di Template_MiSTer (OSD, joystick, PLL, video, audio).
 - `rtl/pong_top.v`: sequenza attract, partite, gettoni, scalata e allenamento; i 4 tick a 240 Hz di ogni frame.
 - `rtl/pong_logic_rv.v`: il processore (`rtl/vexriscv/`), la RAM del firmware e i registri.
 - `rtl/pong_render.v`, `rtl/next_render.v`: il campo di gioco e le aggiunte di NEXT;

@@ -17,7 +17,7 @@ Uscite (vanno nel repository, così la sintesi e il firmware non richiedono Pyth
   rust/mister-ui/src/assets.rs codici del font (tabella ASCII), posto, misure e formato di ogni immagine,
                                costanti e tabelle delle schermate
 
-Immagini: logo e WS dell'attract, cifre dei punteggi (pong-score.ttf), icone dei bonus, titoli disegnati
+Immagini: logo dell'attract, cifre dei punteggi (pong-score.ttf), icone dei bonus, titoli disegnati
 (assets/titles: il ruolo del colore a 4 bit, come faceva tools/gen_mister_titles.py), figurine di HOW TO
 PLAY, ritratti dei personaggi (assets/characters/portraits: scelta della racchetta, schermo VS,
 sfilata del finale).
@@ -167,8 +167,8 @@ def attract_consts() -> list[str]:
         "BOOT_X": b["x"], "BOOT_Y": b["y"], "BOOT_STEP": b["line_step"], "BOOT_GRID_FROM": b["grid_from"],
         "BOOT_LINE_RECIP": -(-65536 // b["line_frames"]), "STRIPE_START_STEP": st["start_step"],
         "SLIDE_LAST": len(ease) - 1, "STRIPE_H": st["height"], "LOGO_X": lg["x"], "LOGO_Y": lg["y"],
-        "WIPE_FRAMES": lg["wipe_frames"], "FLASH_FRAMES": lg["flash_frames"], "WS_X": spec["ws"]["x"],
-        "WS_Y": spec["ws"]["y"], "LABEL_Y": t["label_y"], "CREDIT_Y": t["credit_y"], "COPYRIGHT_Y": t["copyright_y"],
+        "WIPE_FRAMES": lg["wipe_frames"], "FLASH_FRAMES": lg["flash_frames"],
+        "LABEL_Y": t["label_y"], "CREDIT_Y": t["credit_y"], "COPYRIGHT_Y": t["copyright_y"],
         "LABEL_FROM": t["label_from"], "BLINK_ON": t["blink_on"], "DEMO_LABEL_Y": spec["demo"]["label_y"],
         "GAME_OVER_Y": spec["game_over"]["label_y"], "WINNER_Y": spec["game_over"]["winner_y"],
     }
@@ -489,7 +489,7 @@ def portrait_assets(gfx: Gfx, ddr: Gfx) -> list[str]:
     sceglie con la tabella delle righe, senza il passo di 16 parole), caselle della griglia (32x32, i
     sette tipi e OMEGA in sagoma), medi della sfilata (64x72, normali e sconfitti, e OMEGA in sagoma).
     4 bit per pixel: il ruolo + 1; i colori dei ruoli di ogni personaggio vanno nella tavolozza.
-    Grandi e medi stanno nella DDR3 (`ddr`, file paddws_gfx.rom: la base è la parola nel file), le
+    Grandi e medi stanno nella DDR3 (`ddr`, file padd_gfx.rom: la base è la parola nel file), le
     caselle nella ROM grafica."""
     import json
     spec = json.loads((PORTRAITS / "portraits.json").read_text(encoding="utf-8"))
@@ -498,9 +498,51 @@ def portrait_assets(gfx: Gfx, ddr: Gfx) -> list[str]:
     names = KINDS + ["omega"]
     row_words = {ddr.add_packed(f"pt_big_{n}", portrait_px(n, big, cut=True), 4) for n in names}
     assert len(row_words) == 1
+    small_px_words = []
     for n in KINDS:
-        gfx.add(f"pt_small_{n}", portrait_px(f"{n}_small", small), 4)
+        spx = portrait_px(f"{n}_small", small)
+        gfx.add(f"pt_small_{n}", spx, 4)
+        words = []
+        for row in spx:
+            for k in range(4):
+                w = 0
+                for s in range(8):
+                    w |= row[k * 8 + s] << (28 - 4 * s)
+                words.append(w)
+        small_px_words.append(words)
     gfx.add("pt_small_omega", portrait_px("omega_small", small), 4)
+
+    # Maschere 1 bpp del contorno nero (1 px in 8 direzioni) per le etichette 1P, 2P, CPU nella scelta
+    # della racchetta: 9 righe (glifo 0..=6 dilatato a -1..=7), larghezza 8*len + 2 (bit 31 = x 0).
+    tag_halos = []
+    for tag in ("1P", "2P", "CPU"):
+        tw = 8 * len(tag)
+        grid = [[0] * tw for _ in range(8)]
+        for ci, ch in enumerate(tag):
+            grows = glyph(ch)
+            for y in range(8):
+                for x in range(8):
+                    if (grows[y] >> (7 - x)) & 1:
+                        grid[y][ci * 8 + x] = 1
+        hwords = []
+        for hy in range(9):
+            gy = hy - 1
+            w = 0
+            for hx in range(tw + 2):
+                gx = hx - 1
+                lit = False
+                for oy in (-1, 0, 1):
+                    for ox in (-1, 0, 1):
+                        nx, ny = gx + ox, gy + oy
+                        if 0 <= nx < tw and 0 <= ny < 8 and grid[ny][nx]:
+                            lit = True
+                            break
+                    if lit:
+                        break
+                if lit:
+                    w |= 1 << (31 - hx)
+            hwords.append(w)
+        tag_halos.append(hwords)
     for n in names:
         ddr.add(f"pt_mid_{n}", portrait_px(f"{n}_mid", mid), 4)
         ddr.add(f"pt_mid_{n}_defeated", portrait_px(f"{n}_mid_defeated", mid), 4)
@@ -541,6 +583,20 @@ def portrait_assets(gfx: Gfx, ddr: Gfx) -> list[str]:
            f"    pub const ART_BASE: i32 = {spec['art_base']};",
            f"    /// colori RGB dei ruoli 1-{len(roles)} di ogni personaggio",
            f"    pub const PAL: [[u32; {len(roles)}]; 8] = [{', '.join(pal)}];",
+           "    /// pixel 32x32 (4 bpp, 4 parole per riga) dei 7 ritratti selezionabili, per lo zoom in GRAM",
+           "    pub const SMALL_PX: [[u32; 128]; 7] = [",
+           *[
+               "        [" + ", ".join(f"0x{w:08X}" for w in ws) + "],"
+               for ws in small_px_words
+           ],
+           "    ];",
+           "    /// contorno nero a 8 direzioni (1 bpp, 9 righe, bit 31 = x 0) per 1P, 2P e CPU",
+           "    pub const TAG_HALO: [[u32; 9]; 3] = [",
+           *[
+               "        [" + ", ".join(f"0x{w:08X}" for w in hw) + "],"
+               for hw in tag_halos
+           ],
+           "    ];",
            "}"]
     return out
 
@@ -1021,9 +1077,8 @@ def main() -> None:
     checked = check_texts(glyphs)
 
     gfx = Gfx()
-    logo, ws = attract.splash_masks()
+    logo = attract.splash_masks()
     gfx.add("logo", mask_px(logo), 1)
-    gfx.add("ws", mask_px(ws), 1)
     gfx.add("next", mask_px(attract.next_mask()), 1)
     for d, cell in enumerate(score_digits()):
         gfx.add(f"score_{d}", cell, 1)
@@ -1056,7 +1111,7 @@ def main() -> None:
         gfx.add(f"streak_{deg}", streak_px(deg), 4)
     howto = howto_assets(gfx)
     ending = ending_assets(gfx)
-    # immagini nella DDR3 (file paddws_gfx.rom, caricato dal .mra all'avvio): il firmware le copia
+    # immagini nella DDR3 (file padd_gfx.rom, caricato dal .mra all'avvio): il firmware le copia
     # nella finestra (WIN_BASE) quando servono; la loro base è la parola nel file
     ddr = Gfx()
     portraits = portrait_assets(gfx, ddr)
@@ -1072,7 +1127,7 @@ def main() -> None:
     (OUT / "ui_gfx.hex").write_text("".join(f"{w:08x}\n" for w in low), encoding="ascii", newline="\n")
     (OUT / "ui_gfx2.hex").write_text("".join(f"{w:08x}\n" for w in high), encoding="ascii", newline="\n")
     # DDR3: parole a 32 bit little endian, nell'ordine del file (due per parola a 64 bit della DDR3)
-    (OUT / "paddws_gfx.rom").write_bytes(b"".join(w.to_bytes(4, "little") for w in ddr.words))
+    (OUT / "padd_gfx.rom").write_bytes(b"".join(w.to_bytes(4, "little") for w in ddr.words))
     (OUT / "ui_gfx.vh").write_text(
         "// Generato da tools/gen_mister_ui.py: non modificare a mano.\n"
         f"localparam integer UI_GFX_WORDS = {len(gfx.words)};\n"
@@ -1084,7 +1139,7 @@ def main() -> None:
         f"// finestra della DDR3: base nello spazio delle immagini e parole\n"
         f"localparam integer UI_WIN_BASE = {WIN_BASE};\n"
         f"localparam integer UI_WIN_WORDS = {WIN_WORDS};\n"
-        f"// file paddws_gfx.rom (parole a 32 bit)\n"
+        f"// file padd_gfx.rom (parole a 32 bit)\n"
         f"localparam integer UI_DDR_WORDS = {len(ddr.words)};\n",
         encoding="ascii", newline="\n")
 
@@ -1117,7 +1172,7 @@ def main() -> None:
     for name, base, w, h, bpp_sh, stride_sh in gfx.images:
         lines.append(f"pub const {rust_name(name)}: Img = Img {{ base: {base}, w: {w}, h: {h}, "
                      f"bpp_sh: {bpp_sh}, stride_sh: {stride_sh} }};")
-    lines.append("// immagini nella DDR3: `base` è la parola nel file paddws_gfx.rom; si disegnano dopo averle")
+    lines.append("// immagini nella DDR3: `base` è la parola nel file padd_gfx.rom; si disegnano dopo averle")
     lines.append("// copiate nella finestra (`Win`)")
     for name, base, w, h, bpp_sh, stride_sh in ddr.images:
         lines.append(f"pub const {rust_name(name)}: Img = Img {{ base: {base}, w: {w}, h: {h}, "
@@ -1125,7 +1180,7 @@ def main() -> None:
     lines.append("/// Finestra della DDR3 nello spazio delle immagini: base e parole (ui_render.v).")
     lines.append(f"pub const WIN_BASE: u16 = {WIN_BASE};")
     lines.append(f"pub const WIN_WORDS: u16 = {WIN_WORDS};")
-    lines.append("/// Parole del file paddws_gfx.rom.")
+    lines.append("/// Parole del file padd_gfx.rom.")
     lines.append(f"pub const DDR_WORDS: u32 = {len(ddr.words)};")
     lines += attract_consts()
     lines += space_consts()

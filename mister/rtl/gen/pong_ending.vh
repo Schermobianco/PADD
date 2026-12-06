@@ -16,7 +16,7 @@ localparam integer END_SCORE_COUNT = 180;
 localparam integer END_BONUS_END = 240;
 localparam integer END_TOTAL_AT = 270;
 localparam integer END_FLASH0 = 30, END_FLASH5 = 40;
-localparam integer END_TEXT_ROWS = 299, END_TEXT_BYTES = 11960;
+localparam integer END_TEXT_ROWS = 298, END_TEXT_BYTES = 11920;
 localparam integer END_MAP_SIZE = 833;
 localparam integer END_FW_SIZE = 11812;   // 9412 punti
 localparam integer END_GLYPH_H = 8, END_CELL = 8;

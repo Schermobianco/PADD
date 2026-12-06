@@ -18,7 +18,7 @@ Uscite in c64/gen/ (vanno nel repository, così l'assemblaggio non richiede Pyth
   sprites.bin   sprite (64 byte ciascuno): palla normale (4x4) e con il boost (6x6), posti delle
                 racchette, linee del raster dell'attract, bande grigie EVO di 1-10 righe
   title.bin     del titolo dell'attract in bitmap hires solo le righe di caratteri che l'attract
-                copia (logo con WS, il simbolo del copyright): due blocchi di righe intere, 320
+                copia (logo, il simbolo del copyright): due blocchi di righe intere, 320
                 byte ciascuna; le scritte le disegna il programma con i glifi del set
   (in assets.inc anche gli effetti della palla di NEXT come elenco di quadrati: il programma li
   disegna a inizio partita a $E000; e per le mosse speciali i caratteri della barra, le icone
@@ -49,7 +49,7 @@ Uscite in c64/gen/ (vanno nel repository, così l'assemblaggio non richiede Pyth
                 del rosso); nel file del finale della cartuccia, mappe e colori in assets.inc
 
 Le cifre del punteggio vengono da assets/fonts/pong-score.ttf a 22 px come sul MiSTer. Delle
-bitmap dell'attract (assets/attract) servono solo la grafica (logo e WS) e i tempi.
+bitmap dell'attract (assets/attract) servono solo la grafica (logo) e i tempi.
 
 Uso:  .venv\\Scripts\\python tools\\gen_c64_assets.py   (richiede Pillow)
 """
@@ -721,18 +721,16 @@ def next_consts() -> list[str]:
 
 
 def attract_assets(lines: list[str]) -> dict[str, bytes]:
-    st, logo, ws, t = SPEC["stripes"], SPEC["logo"], SPEC["ws"], SPEC["title"]
+    st, logo, t = SPEC["stripes"], SPEC["logo"], SPEC["title"]
     rows = [int(r) - Y_SHIFT for r in st["rows"]]
     height, left_end, right_start = int(st["height"]), int(st["left_end"]), int(st["right_start"])
-    logo_px, ws_px = png_pixels("logo"), png_pixels("ws")
+    logo_px = png_pixels("logo")
     lx, ly = int(logo["x"]), int(logo["y"]) - Y_SHIFT
-    wx, wy = int(ws["x"]), int(ws["y"]) - Y_SHIFT
-    # titolo completo: strisce, WS (giallo dentro la striscia), logo, copyright
+    # titolo completo: strisce, logo, copyright
     title = Bitmap()
     for r in rows:
         title.rect(0, r, left_end, height)
         title.rect(right_start, r, W64 - right_start, height)
-    title.put(ws_px, wx, wy, value=False)
     title.put(logo_px, lx, ly)
     # copyright: il simbolo, poi uno spazio e il testo (riga COPYRIGHT_ROW, centrati)
     cp_col = (40 - 2 - len(COPYRIGHT_TEXT)) // 2
@@ -758,10 +756,6 @@ def attract_assets(lines: list[str]) -> dict[str, bytes]:
         "AT_LOGO_W": len(logo_px[0]),
         "AT_LOGO_C0": lx // 8,
         "AT_LOGO_C1": (lx + len(logo_px[0]) - 1) // 8,
-        "AT_WS_Y": wy,
-        "AT_WS_H": len(ws_px),
-        "AT_WS_C0": wx // 8,
-        "AT_WS_C1": (wx + len(ws_px[0]) - 1) // 8,
         "AT_BLINK_PERIOD": f50(t["blink_period"]),
         "AT_BLINK_ON": f50(t["blink_on"]),
         "AT_LABEL_FROM": f50(t["label_from"]),
@@ -789,14 +783,14 @@ def attract_assets(lines: list[str]) -> dict[str, bytes]:
     for i, r in enumerate(rows):
         lines.append(f"AT_STRIPE_Y{i} = {r}")
     lines += next_consts()
-    # del titolo servono solo le righe di caratteri con il logo e WS (blocco A) e con il copyright
+    # del titolo servono solo le righe di caratteri con il logo (blocco A) e con il copyright
     # (blocco B): l'attract li copia nella bitmap a schermo
-    # del blocco A solo le colonne del logo e di WS
+    # del blocco A solo le colonne del logo
     full = title.c64()
-    a0, a1 = min(ly, wy) // 8, (max(ly + len(logo_px), wy + len(ws_px)) - 1) // 8 + 1
+    a0, a1 = ly // 8, (ly + len(logo_px) - 1) // 8 + 1
     b0, b1 = COPYRIGHT_ROW, COPYRIGHT_ROW + 1
-    c0, c1 = lx // 8, (wx + len(ws_px[0]) - 1) // 8 + 1
-    assert a1 <= b0 and c0 <= wx // 8
+    c0, c1 = lx // 8, (lx + len(logo_px[0]) - 1) // 8 + 1
+    assert a1 <= b0
     lines.append(f"TITLE_A_ROW = {a0}    ; righe di caratteri del blocco A in title.bin, poi il B")
     lines.append(f"TITLE_A_END = {a1}")
     lines.append(f"TITLE_A_C0 = {c0}    ; colonne del blocco A (il B è largo tutto lo schermo)")
@@ -888,7 +882,7 @@ def fw_glyph(color: int, mask: int) -> Tile:
 # un GAP in più prima di THANK YOU, così l'ultima riga arriva al centro nello stesso frame di prima
 # (la durata va con la musica).
 END_CREDITS = [
-    ("big", "PADD WS"),
+    ("big", "PADD"),
     ("head", "GAME DESIGN AND PROGRAMMING"),
     ("text", "SCHERMOBIANCO"),
     ("head", "PLATFORMS"),
@@ -979,7 +973,7 @@ FW_UNIT = 200 / 480 / 4                 # griglia per unità dello schermo alto 
 FW_RISE = 45                            # frame del razzo (14 passi del PC)
 FW_GRAV = 3
 FW_SLOTS, FW_MAX = 4, 24                # fuochi accesi insieme, scintille per fuoco
-FW_CHAMPION = 350                       # frame di YOU ARE THE PADD WS CHAMPION
+FW_CHAMPION = 350                       # frame di YOU ARE THE PADD CHAMPION
 
 
 def fireworks_tables() -> list[str]:

@@ -31,7 +31,7 @@ mod mixer;
 
 pub use snd::{AudioContext, Playback, Sound};
 
-/// PADD WS: sorgente continua del mixer nativo (vedi `mixer::set_stream`).
+/// PADD: sorgente continua del mixer nativo (vedi `mixer::set_stream`).
 #[cfg(not(target_arch = "wasm32"))]
 pub use mixer::{set_stream, Stream};
 

@@ -1,4 +1,4 @@
-﻿# Release online, alternativa a build_onforge.bat: le GitHub Action, avviate da qui sul tag, costruiscono
+# Release online, alternativa a build_onforge.bat: le GitHub Action, avviate da qui sul tag, costruiscono
 # i pacchetti, sintesi del core MiSTer compresa, e li allegano alla release; alla fine questo script
 # mette le note dal changelog (tools/release_notes.py) e la versione web su GitHub Pages. Manca
 # solo l'immagine della SD del Deck, che costruisce forge (tools/forge/build.sh, con deck-cache).
@@ -109,7 +109,7 @@ Remove-Item $notes
 Step "versione web su GitHub Pages"
 $dist = Join-Path $root "dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
-& $gh release download $tag --pattern "paddws-$v-web.zip" --dir $dist --clobber
+& $gh release download $tag --pattern "padd-$v-web.zip" --dir $dist --clobber
 if ($LASTEXITCODE -ne 0) { Fail "download dello zip web" }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "publish-pages.ps1")
 if ($LASTEXITCODE -ne 0) { Fail "pubblicazione su GitHub Pages" }

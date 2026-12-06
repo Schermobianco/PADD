@@ -1,6 +1,6 @@
 # Code of Conduct
 
-*In italiano: chi partecipa a PADD WS (issue, discussioni, pull request) segue il codice di condotta
+*In italiano: chi partecipa a PADD (issue, discussioni, pull request) segue il codice di condotta
 qui sotto, il Contributor Covenant 2.1; le [traduzioni ufficiali](https://www.contributor-covenant.org/translations/)
 sono sul sito del progetto. Le segnalazioni si fanno in privato, come spiegato in
 [Segnalazioni](#enforcement).*

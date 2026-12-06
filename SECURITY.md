@@ -2,7 +2,7 @@
 
 # Sicurezza
 
-PADD WS è un gioco: non gestisce account, pagamenti o dati personali. Le parti più esposte sono la
+PADD è un gioco: non gestisce account, pagamenti o dati personali. Le parti più esposte sono la
 versione web (<https://schermobianco.github.io/PaddWS/>), la lettura dei file di configurazione e
 della classifica, e l'immagine della SD del Deck, un sistema Linux pronto all'uso.
 
@@ -25,7 +25,7 @@ l'ha fatta viene ringraziato, se lo desidera.
 
 # Security policy
 
-PADD WS is a game: it handles no accounts, payments or personal data. The most exposed parts are
+PADD is a game: it handles no accounts, payments or personal data. The most exposed parts are
 the web version (<https://schermobianco.github.io/PaddWS/>), the reading of the configuration and
 high-score files, and the Deck SD card image, a ready-to-use Linux system.
 

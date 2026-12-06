@@ -1,5 +1,5 @@
 "use strict";
-// Partita online di PADD WS nel browser: il collegamento diretto tra i due giocatori (WebRTC), che
+// Partita online di PADD nel browser: il collegamento diretto tra i due giocatori (WebRTC), che
 // il gioco usa da rust/game/src/online.rs. Il server di signaling (matchbox_server) serve solo a
 // far incontrare i due di una stanza: gli si parla in WebSocket con il suo protocollo JSON
 // (IdAssigned, NewPeer, PeerLeft, Signal), poi i dati della partita passano da un browser

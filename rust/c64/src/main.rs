@@ -676,7 +676,7 @@ fn menu_pages_ui(m: &mut Machine) -> Result<(), String> {
         m.write_u8("joy_edge", 0, 0);
     };
     let at = |m: &Machine, row: u16, col: u16, text: &str| text_at(m, 0xC000, row, col, text);
-    if !at(m, 2, 16, "PADD WS") || !at(m, 14, 8, "GRAPHICS") || !at(m, 16, 8, "AUDIO") || !at(m, 18, 8, "PLAY") {
+    if !at(m, 2, 18, "PADD") || !at(m, 14, 8, "GRAPHICS") || !at(m, 16, 8, "AUDIO") || !at(m, 18, 8, "PLAY") {
         return Err("pagina principale: titolo o voci GRAPHICS, AUDIO, PLAY fuori posto".into());
     }
     // GRAPHICS: BORDER, LASER FIELD, (con gli sfondi BACKGROUND,) BACK
@@ -696,7 +696,7 @@ fn menu_pages_ui(m: &mut Machine) -> Result<(), String> {
     }
     fire(m, 1);
     fire(m, back);
-    if m.read_u8("menu_page", 0) != 0 || m.read_u8("menu_sel", 0) != 5 || !at(m, 2, 16, "PADD WS") {
+    if m.read_u8("menu_page", 0) != 0 || m.read_u8("menu_sel", 0) != 5 || !at(m, 2, 18, "PADD") {
         return Err("BACK da GRAPHICS: non la pagina principale su GRAPHICS".into());
     }
     // AUDIO: VOLUME, ATTRACT SOUND, BACK; RUN/STOP torna alla principale
@@ -9587,8 +9587,8 @@ fn ending_run(m: &mut Machine, score: u32, fire_at: Option<u32>, omega: bool) ->
                 );
             }
             (EP_CHAMP, 100) => check(
-                text_at(m, 0xC000, 21, 12, "PADD WS CHAMPION") && text_at(m, 0xC000, 19, 14, "YOU ARE THE"),
-                "YOU ARE THE PADD WS CHAMPION non a schermo",
+                text_at(m, 0xC000, 21, 13, "PADD CHAMPION") && text_at(m, 0xC000, 19, 14, "YOU ARE THE"),
+                "YOU ARE THE PADD CHAMPION non a schermo",
             ),
             (EP_THEEND, 20) => check(text_at(m, 0xC000, 17, 16, "THE END"), "THE END non a schermo"),
             // la storia (story.s): l'illustrazione entrata (bitmap a $C000, colori a $F000), le

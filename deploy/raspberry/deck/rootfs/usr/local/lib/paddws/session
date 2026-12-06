@@ -23,6 +23,6 @@ while ! { { [ -e $R/prepared ] || [ ! -e $R/cage.pid ]; } && audio_ready; }; do
 done
 
 if [ -s /data/padd_config.json ]; then
-    cd /data && exec /opt/paddws/paddws --fullscreen --config /data/padd_config.json
+    cd /data && exec /opt/paddws/padd --fullscreen --config /data/padd_config.json
 fi
-cd /tmp && exec /opt/paddws/paddws --fullscreen --config /opt/paddws/deck_config.json
+cd /tmp && exec /opt/paddws/padd --fullscreen --config /opt/paddws/deck_config.json

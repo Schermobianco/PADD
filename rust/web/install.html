@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Pagina per installare PADD WS come app (link da dare: .../install.html).
+<!-- Pagina per installare PADD come app (link da dare: .../install.html).
      Nessun browser installa da un link senza conferma: qui un pulsante apre la richiesta del
      browser (evento beforeinstallprompt: Chrome, Edge, Samsung Internet, Android). Su iPhone e iPad
      non c'è: si spiega Condividi -> Aggiungi alla schermata Home. Se la pagina è già aperta come
@@ -8,12 +8,12 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>PADD WS - installa</title>
+<title>PADD - installa</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="PADD WS">
+<meta name="apple-mobile-web-app-title" content="PADD">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-64.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -46,7 +46,7 @@
 <body>
 <main>
     <img src="icon-512.png" alt="">
-    <h1>PADD WS</h1>
+    <h1>PADD</h1>
     <p id="intro"></p>
 
     <button id="install" class="button" type="button" hidden></button>
@@ -76,7 +76,7 @@
         done: "Installato. Lo trovi tra le app.",
         ios1: "Tocca " + share + " <b>Condividi</b> nella barra del browser.",
         ios2: "Scegli <b>Aggiungi alla schermata Home</b> (se non lo vedi, scorri l'elenco).",
-        ios3: "Tocca <b>Aggiungi</b>: PADD WS compare tra le app.",
+        ios3: "Tocca <b>Aggiungi</b>: PADD compare tra le app.",
         other: "Se il pulsante non compare, nel menu del browser cerca <b>Installa app</b> (Chrome, Edge, Android) o <b>Aggiungi al Dock</b> (Safari sul Mac). Forse l'app è già installata. Si gioca anche nel browser, senza installare.",
         play: "GIOCA NEL BROWSER"
     } : {
@@ -85,12 +85,12 @@
         done: "Installed. You will find it among your apps.",
         ios1: "Tap " + share + " <b>Share</b> in the browser bar.",
         ios2: "Choose <b>Add to Home Screen</b> (scroll the list if you don't see it).",
-        ios3: "Tap <b>Add</b>: PADD WS appears among your apps.",
+        ios3: "Tap <b>Add</b>: PADD appears among your apps.",
         other: "If the button doesn't appear, look for <b>Install app</b> in the browser menu (Chrome, Edge, Android) or <b>Add to Dock</b> (Safari on the Mac). The app may already be installed. You can also play in the browser without installing.",
         play: "PLAY IN THE BROWSER"
     };
     document.documentElement.lang = it ? "it" : "en";
-    document.title = it ? "PADD WS - installa" : "PADD WS - install";
+    document.title = it ? "PADD - installa" : "PADD - install";
     const $ = (id) => document.getElementById(id);
     $("intro").textContent = T.intro;
     $("install").textContent = T.install;

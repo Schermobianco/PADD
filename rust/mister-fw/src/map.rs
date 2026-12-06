@@ -1,7 +1,7 @@
 //! Mappa della memoria e dei registri tra il firmware e `mister/rtl/pong_logic_rv.v`.
 //!
 //! - ROM da `ROM_BASE`: codice e costanti, nella DDR3. Il `.mra` carica il file
-//!   `mister/rtl/gen/paddws_fw.rom` all'avvio e il processore parte solo dopo; le righe lette passano
+//!   `mister/rtl/gen/padd_fw.rom` all'avvio e il processore parte solo dopo; le righe lette passano
 //!   dalla cache L2 di `mister/rtl/rom_cache.v`. Il firmware non ci scrive.
 //! - RAM (BRAM) da `RAM_BASE`: `.bss` e stack (azzerati e scritti dal firmware).
 //!   Il bit 31 dell'indirizzo a zero per tutte e due: le cache del VexRiscv le trattano come memoria.
@@ -17,7 +17,7 @@
 
 /// Inizio della ROM (codice e costanti nella DDR3).
 pub const ROM_BASE: u32 = 0x0000_0000;
-/// Dimensione della ROM in byte: il file `paddws_fw.rom` è lungo così, la grafica della DDR3 viene
+/// Dimensione della ROM in byte: il file `padd_fw.rom` è lungo così, la grafica della DDR3 viene
 /// dopo (`gfx_ddr.v`). Come `link.x` e `FW_ROM_BYTES` di `pong_fw.vh`.
 pub const ROM_SIZE: u32 = 512 * 1024;
 /// Inizio della RAM (BRAM di `pong_logic_rv.v`): subito dopo la ROM, così l'HDL la riconosce dal bit 19

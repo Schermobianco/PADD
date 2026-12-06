@@ -3,8 +3,8 @@
 # dentro l'immagine Docker theypsilon/quartus-lite-c5, fissata per digest in
 # mister/quartus-image.txt (la stessa di mister/synth.sh e synth.ps1 per la sintesi in locale).
 # La sintesi dura circa mezz'ora: a ogni push consumerebbe gran parte dei minuti gratuiti.
-# Il core .rbf e il PaddWS.mra, già nelle cartelle della SD del MiSTer (_Arcade/ e _Arcade/cores/),
-# con games/mame/paddws.zip (il firmware e la grafica della DDR3),
+# Il core .rbf e il PADD.mra, già nelle cartelle della SD del MiSTer (_Arcade/ e _Arcade/cores/),
+# con games/mame/padd.zip (il firmware e la grafica della DDR3),
 # sono allegati alla run; su un tag vX.Y.Z uguale alla versione in rust/Cargo.toml finiscono anche
 # nella release, accanto agli eseguibili Rust, in un unico zip da scompattare nella radice della SD.
 
@@ -44,24 +44,24 @@ jobs:
       - name: Sintesi con Quartus 17.0.2 Lite
         run: |
           docker run --rm -v "$PWD/mister:/project" -w /project "$(cat mister/quartus-image.txt)" \
-            quartus_sh --flow compile PaddWS
+            quartus_sh --flow compile PADD
 
       - name: Risorse e tempi
         working-directory: mister/output_files
         run: |
           {
-            echo "## Sintesi PADD WS"
+            echo "## Sintesi PADD"
             echo '```'
-            grep -E "Logic utilization|Total registers|Total block memory bits|Total DSP Blocks|Total pins" PaddWS.fit.summary || true
+            grep -E "Logic utilization|Total registers|Total block memory bits|Total DSP Blocks|Total pins" PADD.fit.summary || true
             echo '```'
             echo "### Timing"
             echo '```'
-            grep -E "^(Type|Slack|TNS)" PaddWS.sta.summary || true
+            grep -E "^(Type|Slack|TNS)" PADD.sta.summary || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
-          if grep -qE "^Slack\s*:\s*-" PaddWS.sta.summary; then
-            echo "::error::Timing non rispettato (slack negativo): vedi PaddWS.sta.summary"
+          if grep -qE "^Slack\s*:\s*-" PADD.sta.summary; then
+            echo "::error::Timing non rispettato (slack negativo): vedi PADD.sta.summary"
             exit 1
           fi
 
@@ -70,28 +70,28 @@ jobs:
         run: |
           day=$(date -u +%Y%m%d)
           mkdir -p sd/_Arcade/cores dist
-          cp mister/output_files/PaddWS.rbf "sd/_Arcade/cores/PaddWS_$day.rbf"   # nome standard dei core MiSTer
-          cp mister/PaddWS.mra sd/_Arcade/
-          # firmware e grafica dei personaggi che il core tiene nella DDR3: il .mra li carica da games/mame/paddws.zip
+          cp mister/output_files/PADD.rbf "sd/_Arcade/cores/PADD_$day.rbf"   # nome standard dei core MiSTer
+          cp mister/PADD.mra sd/_Arcade/
+          # firmware e grafica dei personaggi che il core tiene nella DDR3: il .mra li carica da games/mame/padd.zip
           mkdir -p sd/games/mame
-          zip -qj -X sd/games/mame/paddws.zip mister/rtl/gen/paddws_fw.rom mister/rtl/gen/paddws_gfx.rom
+          zip -qj -X sd/games/mame/padd.zip mister/rtl/gen/padd_fw.rom mister/rtl/gen/padd_gfx.rom
           # licenze accanto al core: GPL v2 (framework MiSTer), CERN-OHL-S v2 (SID), componenti di terzi
-          mkdir -p sd/_Arcade/cores/PaddWS_licenses
-          cp mister/LICENSE sd/_Arcade/cores/PaddWS_licenses/LICENSE-GPL-2.0.txt
-          cp LICENSE sd/_Arcade/cores/PaddWS_licenses/LICENSE-GPL-3.0.txt
-          cp mister/rtl/sid/LICENSE-CERN-OHL-S-2.0.txt THIRD_PARTY.md assets/fonts/OFL-PressStart2P.txt sd/_Arcade/cores/PaddWS_licenses/
-          cp mister/rtl/vexriscv/LICENSE sd/_Arcade/cores/PaddWS_licenses/LICENSE-VexRiscv-MIT.txt
+          mkdir -p sd/_Arcade/cores/PADD_licenses
+          cp mister/LICENSE sd/_Arcade/cores/PADD_licenses/LICENSE-GPL-2.0.txt
+          cp LICENSE sd/_Arcade/cores/PADD_licenses/LICENSE-GPL-3.0.txt
+          cp mister/rtl/sid/LICENSE-CERN-OHL-S-2.0.txt THIRD_PARTY.md assets/fonts/OFL-PressStart2P.txt sd/_Arcade/cores/PADD_licenses/
+          cp mister/rtl/vexriscv/LICENSE sd/_Arcade/cores/PADD_licenses/LICENSE-VexRiscv-MIT.txt
           # un solo zip con le cartelle della SD: si scompatta nella radice (/media/fat)
-          zip="dist/PaddWS_MiSTer_$day.zip"
+          zip="dist/PADD_MiSTer_$day.zip"
           (cd sd && zip -r -X "../$zip" _Arcade games)
-          cp mister/output_files/PaddWS.fit.summary mister/output_files/PaddWS.sta.summary dist/
+          cp mister/output_files/PADD.fit.summary mister/output_files/PADD.sta.summary dist/
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: PaddWS-mister
+          name: PADD-mister
           path: dist
 
       - name: Release

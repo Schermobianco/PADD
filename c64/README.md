@@ -1,8 +1,8 @@
 [<img src="../docs/flags/it.svg" alt="" height="14"> **Italiano**](README.md) · [<img src="../docs/flags/gb.svg" alt="" height="14"> English](README.en.md)
 
-# PADD WS – versione Commodore 64
+# PADD – versione Commodore 64
 
-PADD WS per C64 PAL e NTSC, su cartuccia EasyFlash. Gioca la stessa partita del core Rust
+PADD per C64 PAL e NTSC, su cartuccia EasyFlash. Gioca la stessa partita del core Rust
 ([`rust/core`](../rust/core)) bit per bit: campo 320×200, un tick per frame (50 Hz, sull'NTSC 60), aritmetica
 Q16.16 a 32 bit in 6502 identica a `fixed.rs` e gli stessi parametri delle altre versioni
 (`Tuning::c64()`). Ci sono Classic, EVO, NEXT con le mosse speciali e la scalata (sfidanti, WINS,
@@ -36,17 +36,17 @@ palla al più di 1,5 volte (invece di 2), come RISING STRIKE. Si costruisce con 
 
 ## Avviare
 
-`paddws-horizontal-pal.crt` e `paddws-horizontal-ntsc.crt` sono nella release
-(`paddws-X.Y.Z-c64.zip`), insieme a quelle del campo girato, `paddws-vertical-pal.crt` e
-`paddws-vertical-ntsc.crt`; dopo la compilazione sono `c64\build\paddws.crt`,
+`padd-horizontal-pal.crt` e `padd-horizontal-ntsc.crt` sono nella release
+(`padd-X.Y.Z-c64.zip`), insieme a quelle del campo girato, `padd-vertical-pal.crt` e
+`padd-vertical-ntsc.crt`; dopo la compilazione sono `c64\build\paddws.crt`,
 `c64\build\ntsc\paddws.crt`, `c64\build\rotated\paddws.crt` e
 `c64\build\rotated\ntsc\paddws.crt`. Il nome scritto dentro ognuna (lo mostrano VICE e il C64
-Ultimate) dice quale è: `PADD WS HORIZONTAL PAL`, `PADD WS VERTICAL NTSC` e così via. Si
+Ultimate) dice quale è: `PADD HORIZONTAL PAL`, `PADD VERTICAL NTSC` e così via. Si
 monta in VICE o sul C64 Ultimate, oppure si scrive in una EasyFlash con EasyProg, e parte
 all'accensione. Perché la classifica resti, il `.crt` deve essere scrivibile; in VICE:
 
 ```
-x64sc -easyflashcrtwrite -cartcrt paddws-horizontal-pal.crt
+x64sc -easyflashcrtwrite -cartcrt padd-horizontal-pal.crt
 ```
 
 ## Comandi

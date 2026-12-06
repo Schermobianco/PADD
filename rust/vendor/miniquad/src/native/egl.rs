@@ -210,7 +210,7 @@ pub unsafe fn create_egl_context(
     assert!(cfg_count <= 32);
 
     // find config with 8-bit rgb buffer if available, ndk sample does not trust egl spec
-    // PADD WS: senza alfa richiesto si cerca prima un formato senza alfa (XRGB). Su Wayland il
+    // PADD: senza alfa richiesto si cerca prima un formato senza alfa (XRGB). Su Wayland il
     // compositor usa l'alfa del buffer: con un formato ARGB le zone disegnate con alfa 0
     // risultavano trasparenti (la classifica del gioco nera sotto cage). Poi come prima.
     let mut config: EGLConfig = null_mut();

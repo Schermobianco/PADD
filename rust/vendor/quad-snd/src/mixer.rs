@@ -42,13 +42,13 @@ impl SoundState {
     }
 }
 
-/// PADD WS: sorgente continua che il mixer somma ai suoni a ogni buffer (la musica del SID
+/// PADD: sorgente continua che il mixer somma ai suoni a ogni buffer (la musica del SID
 /// sintetizzata dal gioco). Riceve il buffer stereo interleaved a 44,1 kHz, già con i suoni.
 pub type Stream = Box<dyn FnMut(&mut [f32]) + Send>;
 
 static STREAM: std::sync::Mutex<Option<Stream>> = std::sync::Mutex::new(None);
 
-/// PADD WS: installa (o toglie, con `None`) la sorgente continua del mixer nativo.
+/// PADD: installa (o toglie, con `None`) la sorgente continua del mixer nativo.
 pub fn set_stream(stream: Option<Stream>) {
     *STREAM.lock().unwrap_or_else(|e| e.into_inner()) = stream;
 }
@@ -250,7 +250,7 @@ impl Mixer {
             }
         }
 
-        // PADD WS: la sorgente continua, sopra i suoni
+        // PADD: la sorgente continua, sopra i suoni
         if let Ok(mut stream) = STREAM.lock() {
             if let Some(stream) = stream.as_mut() {
                 stream(buffer);

@@ -55,29 +55,29 @@ if [ -z "$nomister" ] && { [ -z "$checkonly" ] || [ -n "$synth" ]; }; then
     echo "== core MiSTer: sintesi con Quartus (circa 16 minuti)"
     sh "$src/mister/synth.sh" > "$HOME/forge/synth.log" 2>&1 || { tail -30 "$HOME/forge/synth.log"; exit 1; }
     grep -E "Logic utilization" "$HOME/forge/synth.log" | sed 's/^/  /'
-    grep -E "^Total (RAM Blocks|DSP Blocks)" "$src/mister/output_files/PaddWS.fit.summary" | sed 's/^/  /'
+    grep -E "^Total (RAM Blocks|DSP Blocks)" "$src/mister/output_files/PADD.fit.summary" | sed 's/^/  /'
     LC_ALL=C awk -F: '/^Slack/ { v = $2 + 0; if (n == 0 || v < m) m = v; n++ } END { printf "  slack peggiore %.3f ns su %d controlli\n", m, n }' \
-        "$src/mister/output_files/PaddWS.sta.summary"
+        "$src/mister/output_files/PADD.sta.summary"
 fi
 if [ -z "$checkonly" ] && [ -z "$nomister" ]; then
     # le cartelle della SD come nella CI: _Arcade con il .mra, il .rbf datato e le licenze, e
-    # games/mame/paddws.zip con il firmware e la grafica della DDR3
+    # games/mame/padd.zip con il firmware e la grafica della DDR3
     day=$(date +%Y%m%d)
     sd=$(mktemp -d)
-    lic=$sd/_Arcade/cores/PaddWS_licenses
+    lic=$sd/_Arcade/cores/PADD_licenses
     mkdir -p "$lic"
-    cp "$src/mister/output_files/PaddWS.rbf" "$sd/_Arcade/cores/PaddWS_$day.rbf"
-    cp "$src/mister/PaddWS.mra" "$sd/_Arcade/"
-    # firmware e grafica dei personaggi che il core tiene nella DDR3: il .mra li carica da games/mame/paddws.zip
+    cp "$src/mister/output_files/PADD.rbf" "$sd/_Arcade/cores/PADD_$day.rbf"
+    cp "$src/mister/PADD.mra" "$sd/_Arcade/"
+    # firmware e grafica dei personaggi che il core tiene nella DDR3: il .mra li carica da games/mame/padd.zip
     mkdir -p "$sd/games/mame"
-    docker run --rm -v "$src/mister/rtl/gen:/g:ro" -v "$sd:/sd" -w /g paddws-build         zip -qj -X /sd/games/mame/paddws.zip paddws_fw.rom paddws_gfx.rom
+    docker run --rm -v "$src/mister/rtl/gen:/g:ro" -v "$sd:/sd" -w /g paddws-build         zip -qj -X /sd/games/mame/padd.zip padd_fw.rom padd_gfx.rom
     cp "$src/mister/LICENSE" "$lic/LICENSE-GPL-2.0.txt"
     cp "$src/LICENSE" "$lic/LICENSE-GPL-3.0.txt"          # il firmware Rust dentro il core
     cp "$src/mister/rtl/sid/LICENSE-CERN-OHL-S-2.0.txt" "$src/THIRD_PARTY.md" "$src/assets/fonts/OFL-PressStart2P.txt" "$lic/"
     cp "$src/mister/rtl/vexriscv/LICENSE" "$lic/LICENSE-VexRiscv-MIT.txt"
-    docker run --rm -v "$sd:/sd" -v "$out:/out" -w /sd paddws-build zip -qr -X "/out/PaddWS_MiSTer_$day.zip" _Arcade games
+    docker run --rm -v "$sd:/sd" -v "$out:/out" -w /sd paddws-build zip -qr -X "/out/PADD_MiSTer_$day.zip" _Arcade games
     rm -rf "$sd"
-    echo "  $out/PaddWS_MiSTer_$day.zip"
+    echo "  $out/PADD_MiSTer_$day.zip"
 fi
 # immagine della SD del Deck (deploy/raspberry/deck) dal pacchetto linux-armv7 appena fatto. La
 # Lite, Mesa senza LLVM e il kernel del Deck si preparano una volta in ~/forge/deck-cache
@@ -86,8 +86,8 @@ deck=$HOME/forge/deck-cache
 if [ -z "$checkonly" ] && [ -f "$deck/lite.img" ]; then
     echo
     echo "== immagine della SD del Deck (circa 10 minuti)"
-    img=$out/paddws-$version-deck-pi2.img
-    set -- "$deck/lite.img" "$out/paddws-$version-linux-armv7.tar.gz" "$img"
+    img=$out/padd-$version-deck-pi2.img
+    set -- "$deck/lite.img" "$out/padd-$version-linux-armv7.tar.gz" "$img"
     if [ -f "$deck/mesa.tar" ]; then set -- "$@" "$deck/mesa.tar"; else set -- "$@" -; fi
     [ -f "$deck/kernel.tar" ] && set -- "$@" "$deck/kernel.tar"
     sudo bash "$src/deploy/raspberry/deck/build-image.sh" "$@" > "$HOME/forge/deck.log" 2>&1 ||

@@ -1,6 +1,6 @@
 [package]
 name = "paddws-trace"
-description = "Genera parametri Verilog e vettori di test dal core di PADD WS, per il core MiSTer"
+description = "Genera parametri Verilog e vettori di test dal core di PADD, per il core MiSTer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

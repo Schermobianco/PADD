@@ -126,7 +126,7 @@ non si rifà. Senza la cache la release salta solo l'immagine del Deck.
 3. sintetizza il core MiSTer con Quartus (`mister/synth.sh`, immagine fissata per digest in
    `mister/quartus-image.txt`) e fa lo zip della SD;
 4. se c'è la cache del Deck, costruisce dal pacchetto armv7 l'immagine della SD del Deck,
-   `paddws-X.Y.Z-deck-pi2.img.xz` ([deploy/raspberry/deck](../../deploy/raspberry/deck/README.md),
+   `padd-X.Y.Z-deck-pi2.img.xz` ([deploy/raspberry/deck](../../deploy/raspberry/deck/README.md),
    circa 10 minuti, con `sudo`).
 
 I pacchetti restano in `~/forge/out` con `BUILD.txt` (versione, commit, esito). Le crate e la

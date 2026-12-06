@@ -1,4 +1,4 @@
-"""Crea una nuova versione di PADD WS (Python, Rust e core MiSTer hanno lo stesso numero).
+"""Crea una nuova versione di PADD (Python, Rust e core MiSTer hanno lo stesso numero).
 
 Uso:
     python tools/release.py patch|minor|major|X.Y.Z|X.Y.Z-alpha.N [--dry-run] [--trailer TESTO]
@@ -115,7 +115,7 @@ def main() -> None:
     today = datetime.date.today().isoformat()
     changelog = release_changelog(CHANGELOG.read_text(encoding="utf-8"), old, new, today)
 
-    print(f"PADD WS {old} -> {new} ({today})")
+    print(f"PADD {old} -> {new} ({today})")
     if args.dry_run:
         return
 
@@ -124,7 +124,7 @@ def main() -> None:
     message = f"Versione {new}" + (f"\n\n{args.trailer}" if args.trailer else "")
     git("add", str(VERSION_FILE), str(CARGO_TOML), str(CARGO_LOCK), str(CHANGELOG))
     git("commit", "-q", "-m", message)
-    git("tag", "-a", f"v{new}", "-m", f"PADD WS {new}")
+    git("tag", "-a", f"v{new}", "-m", f"PADD {new}")
     print(f"Creati commit e tag v{new}. Per pubblicare: git push --follow-tags")
 
 

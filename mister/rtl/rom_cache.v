@@ -1,5 +1,5 @@
 // Cache L2 della ROM del firmware: codice e costanti del processore di pong_logic_rv stanno nella
-// DDR3 (file paddws_fw.rom, caricato dal .mra con la grafica, vedi gfx_ddr.v), e qui ne resta una
+// DDR3 (file padd_fw.rom, caricato dal .mra con la grafica, vedi gfx_ddr.v), e qui ne resta una
 // copia delle righe usate di recente, nelle M10K.
 //
 // Le due cache del VexRiscv (istruzioni e dati, 4 KB ciascuna, righe da 32 byte) chiedono una riga

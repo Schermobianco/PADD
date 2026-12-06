@@ -1,5 +1,5 @@
 "use strict";
-// Dati di PADD WS nel browser: la configurazione con le preferenze del menu (padd_config.json) e la
+// Dati di PADD nel browser: la configurazione con le preferenze del menu (padd_config.json) e la
 // classifica della CHALLENGE (padd_scores.json) stanno nel localStorage, con il nome del file come
 // chiave (rust/game/src/platform.rs, read_text e write_text). Il testo passa per la memoria del wasm
 // in UTF-8. Senza localStorage (navigazione privata, blocchi del browser) si gioca con i default e

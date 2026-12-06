@@ -22,8 +22,6 @@ localparam integer AT_LOGO_X = 82;
 localparam integer AT_LOGO_Y = 94;
 localparam integer AT_WIPE_FRAMES = 84;
 localparam integer AT_FLASH_FRAMES = 3;
-localparam integer AT_WS_X = 241;
-localparam integer AT_WS_Y = 136;
 localparam integer AT_LABEL_Y = 172;
 localparam integer AT_CREDIT_Y = 204;
 localparam integer AT_COPYRIGHT_Y = 222;
@@ -40,7 +38,6 @@ localparam integer AT_NEXT_LINE_START = 54;
 localparam integer AT_STRIPE_ROW_0 = 96;
 localparam integer AT_STRIPE_ROW_1 = 115;
 localparam integer AT_STRIPE_ROW_2 = 134;
-localparam integer AT_WS_OFF0_A = 0, AT_WS_OFF0_B = 15, AT_WS_OFF1_A = 30, AT_WS_OFF1_B = 45;
 function [8:0] stripe_left_end(input [5:0] i);
     case (i)
         6'd0: stripe_left_end = 9'd0;
@@ -289,29 +286,6 @@ function logo_lit(input [9:0] dx, input [9:0] dy);
     begin
         r = logo_row(dy[5:0]);
         logo_lit = (dx < 152 && dy < 51) ? r[151 - dx] : 1'b0;
-    end
-endfunction
-
-localparam WS_W = 22;
-localparam WS_H = 8;
-function [21:0] ws_row(input [2:0] row);
-    case (row)
-        3'd0: ws_row = 22'b0011000011001111100000;
-        3'd1: ws_row = 22'b0011000011011100110000;
-        3'd2: ws_row = 22'b0011001011011100000000;
-        3'd3: ws_row = 22'b0011111111001111110000;
-        3'd4: ws_row = 22'b0011111111000000010000;
-        3'd5: ws_row = 22'b0011111111000000011100;
-        3'd6: ws_row = 22'b0011100111011100011100;
-        3'd7: ws_row = 22'b0011000011001111111000;
-        default: ws_row = 22'd0;
-    endcase
-endfunction
-function ws_lit(input [9:0] dx, input [9:0] dy);
-    reg [21:0] r;
-    begin
-        r = ws_row(dy[2:0]);
-        ws_lit = (dx < 22 && dy < 8) ? r[21 - dx] : 1'b0;
     end
 endfunction
 
@@ -693,25 +667,25 @@ function mode_challenge_lit(input [9:0] dx, input [9:0] dy);
     end
 endfunction
 
-localparam BOOT_0_W = 103;
+localparam BOOT_0_W = 79;
 localparam BOOT_0_H = 8;
-function [102:0] boot_0_row(input [2:0] row);
+function [78:0] boot_0_row(input [2:0] row);
     case (row)
-        3'd0: boot_0_row = 103'b1111110000111000111110001111100000000000110101100111110000000000000000001100011000011100000000000111110;
-        3'd1: boot_0_row = 103'b1100011001101100110011001100110000000000110101101100011000000000000000001100011000111100000000001100011;
-        3'd2: boot_0_row = 103'b1100011011000110110001101100011000000000110101101100000000000000000000001100011001101100000000001100011;
-        3'd3: boot_0_row = 103'b1100011011000110110001101100011000000000110101100111110000000000000000001110111011001100000000000111111;
-        3'd4: boot_0_row = 103'b1111110011111110110001101100011000000000111111100000011000000000000000000111110011111110000000000000011;
-        3'd5: boot_0_row = 103'b1100000011000110110011001100110000000000111011101100011000000000000000000011100000001100001100000000110;
-        3'd6: boot_0_row = 103'b1100000011000110111110001111100000000000010001000111110000000000000000000001000000001100001100000111100;
-        default: boot_0_row = 103'd0;
+        3'd0: boot_0_row = 79'b1111110000111000111110001111100000000000000000001100011000011100000000000111110;
+        3'd1: boot_0_row = 79'b1100011001101100110011001100110000000000000000001100011000111100000000001100011;
+        3'd2: boot_0_row = 79'b1100011011000110110001101100011000000000000000001100011001101100000000001100011;
+        3'd3: boot_0_row = 79'b1100011011000110110001101100011000000000000000001110111011001100000000000111111;
+        3'd4: boot_0_row = 79'b1111110011111110110001101100011000000000000000000111110011111110000000000000011;
+        3'd5: boot_0_row = 79'b1100000011000110110011001100110000000000000000000011100000001100001100000000110;
+        3'd6: boot_0_row = 79'b1100000011000110111110001111100000000000000000000001000000001100001100000111100;
+        default: boot_0_row = 79'd0;
     endcase
 endfunction
 function boot_0_lit(input [9:0] dx, input [9:0] dy);
-    reg [102:0] r;
+    reg [78:0] r;
     begin
         r = boot_0_row(dy[2:0]);
-        boot_0_lit = (dx < 103 && dy < 8) ? r[102 - dx] : 1'b0;
+        boot_0_lit = (dx < 79 && dy < 8) ? r[78 - dx] : 1'b0;
     end
 endfunction
 

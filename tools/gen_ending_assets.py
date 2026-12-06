@@ -57,7 +57,7 @@ SKIP_AFTER = 0.5
 FLASH_CONGRATS, FLASH_END = 0.5, 0.66
 
 CREDITS = [
-    ("title", "PADD WS"),
+    ("title", "PADD"),
     ("head", "GAME DESIGN AND PROGRAMMING"),
     ("text", "SCHERMOBIANCO"),
     ("head", "PLATFORMS"),
@@ -129,7 +129,7 @@ GLYPHS = "0123456789+"
 
 def all_strings() -> list[str]:
     fixed = ["CONGRATULATIONS!", "YOU WIN!", "YOUR OPPONENTS", "FINAL SCORE", "SCORE", "CHAMPION BONUS",
-             "TOTAL", "YOU ARE THE", "PADD WS CHAMPION", "THE END"]
+             "TOTAL", "YOU ARE THE", "PADD CHAMPION", "THE END"]
     return fixed + [t for k, t in CREDITS if k != "gap"]
 
 
@@ -253,7 +253,7 @@ def static_parts(t: Text) -> dict[int, list[tuple]]:
             ("CHAMPION BONUS", 110, s, C_YELLOW, 1, N_BONUS, lx),
             ("TOTAL", 140, s, C_WHITE, 2, N_TOTAL, lx)],
         3: [("YOU ARE THE", 184, 1, C_WHITE, 0, N_NONE, None),
-            ("PADD WS CHAMPION", 200, 1, C_YELLOW, 0, N_NONE, None)],
+            ("PADD CHAMPION", 200, 1, C_YELLOW, 0, N_NONE, None)],
         5: [("THE END", 178, 1, C_FLASH, 0, N_NONE, None)],
     }
 

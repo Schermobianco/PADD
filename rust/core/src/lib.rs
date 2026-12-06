@@ -1,4 +1,4 @@
-//! Logica di gioco di PADD WS.
+//! Logica di gioco di PADD.
 //!
 //! - `no_std`, nessuna allocazione, solo aritmetica intera (Q16.16, vedi [`fixed`]);
 //! - tick fisso a [`TICK_HZ`] (sul C64 a [`C64_TICK_HZ`], un tick per frame), input esplicito

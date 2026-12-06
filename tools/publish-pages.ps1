@@ -1,5 +1,5 @@
-﻿# Pubblica la versione web su GitHub Pages (https://schermobianco.github.io/PaddWS/): il contenuto
-# di dist\paddws-X.Y.Z-web.zip diventa un commit nuovo del ramo gh-pages, figlio del precedente, e
+# Pubblica la versione web su GitHub Pages (https://schermobianco.github.io/PaddWS/): il contenuto
+# di dist\padd-X.Y.Z-web.zip diventa un commit nuovo del ramo gh-pages, figlio del precedente, e
 # si invia. Il commit si costruisce con un indice temporaneo: il ramo attuale e i file di lavoro non
 # cambiano. La prima volta attiva anche Pages sul ramo gh-pages. Lo chiama build_onforge.bat -Publish dopo
 # la release; si può lanciare anche da solo, con lo zip della versione attuale in dist\.
@@ -13,10 +13,10 @@ function Fail($msg) { Write-Host "ERRORE: $msg" -ForegroundColor Red; exit 1 }
 
 Set-Location $root
 $version = (Select-String -Path "$root\rust\Cargo.toml" -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-$zip = Join-Path $root "dist\paddws-$version-web.zip"
+$zip = Join-Path $root "dist\padd-$version-web.zip"
 if (-not (Test-Path $zip)) { Fail "$zip non c'è (build_onforge.bat)" }
 
-# il sito: i file dello zip (che stanno in una cartella paddws-X.Y.Z-web) più .nojekyll, perché
+# il sito: i file dello zip (che stanno in una cartella padd-X.Y.Z-web) più .nojekyll, perché
 # GitHub serva i file così come sono
 $site = Join-Path $env:TEMP "paddws-pages"
 if (Test-Path $site) { Remove-Item -Recurse -Force $site }

@@ -1,4 +1,4 @@
-"""La storia di PADD WS sul C64 (docs/it/storia.md, assets/story/story.json): illustrazioni, testi e
+"""La storia di PADD sul C64 (docs/it/storia.md, assets/story/story.json): illustrazioni, testi e
 tempi per c64/src/story.s.
 
 Due passi:

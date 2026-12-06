@@ -7,7 +7,7 @@
 # c64/gen/ntsc/params.inc e il simbolo NTSC per il resto. Con --rotated la versione con il campo
 # girato, una cartuccia a sé, in c64/build/rotated (con anche --ntsc in c64/build/rotated/ntsc): i
 # file di c64/gen/rotated prima degli altri e il simbolo ROTATED. Il nome dentro il .crt dice quale
-# delle quattro è: PADD WS HORIZONTAL PAL, HORIZONTAL NTSC, VERTICAL PAL (il campo girato), VERTICAL
+# delle quattro è: PADD HORIZONTAL PAL, HORIZONTAL NTSC, VERTICAL PAL (il campo girato), VERTICAL
 # NTSC.
 # --define SIMBOLO[=valore] (anche più volte) passa il simbolo al programma, come -Define di
 # build.ps1. Con BACKDROPS (sfondi animati, solo campo orizzontale) tools/gen_c64_bgtheme.py
@@ -87,5 +87,5 @@ for k in 0 1 2 3 4 5 6 7; do
 done
 part crt.s paddws-crt .bin crt.cfg
 # shellcheck disable=SC2086
-python3 "$root/tools/make_crt.py" $pads --name "PADD WS $field $system" "$out/paddws.crt" "$out/paddws-crt.bin" "$out/paddws.prg" "$c64/gen/pick_bank.bin" "$out/paddws.prg.end" "$out/paddws.prg.omega" $voices > /dev/null
+python3 "$root/tools/make_crt.py" $pads --name "PADD $field $system" "$out/paddws.crt" "$out/paddws-crt.bin" "$out/paddws.prg" "$c64/gen/pick_bank.bin" "$out/paddws.prg.end" "$out/paddws.prg.omega" $voices > /dev/null
 echo "$where/paddws.crt: cartuccia EasyFlash"

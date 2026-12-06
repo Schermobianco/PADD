@@ -1,6 +1,6 @@
 [<img src="../docs/flags/it.svg" alt="" height="14"> Italiano](README.md) · [<img src="../docs/flags/gb.svg" alt="" height="14"> **English**](README.en.md)
 
-# PADD WS – Rust version
+# PADD – Rust version
 
 A single executable, with fonts, sounds, music and attract graphics built in, for Windows, Linux
 x86_64, Linux ARM64 and 32-bit ARM (Raspberry Pi); the same code compiled to WebAssembly is the web
@@ -9,7 +9,7 @@ version. Full rules and controls in [How to play](../docs/en/how-to-play.md).
 ## Launching and options
 
 ```
-paddws [--config FILE] [--fullscreen | --windowed] [--crt | --no-crt] [--width N] [--height N] [--version]
+padd [--config FILE] [--fullscreen | --windowed] [--crt | --no-crt] [--width N] [--height N] [--version]
 ```
 
 `--width 0` follows the monitor's aspect ratio, `--width 320 --height 240` is the MiSTer core's
@@ -72,7 +72,7 @@ On Windows with the portable toolchain in `C:\DEV\@Compiler`:
 ```powershell
 . .\tools\rust-env.ps1          # Rust and MinGW for the current session only
 cd rust
-cargo run --release             # or cargo build --release: target\release\paddws.exe
+cargo run --release             # or cargo build --release: target\release\padd.exe
 ```
 
 On Debian, Ubuntu and Raspberry Pi OS:

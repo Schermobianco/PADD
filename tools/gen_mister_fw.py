@@ -1,8 +1,8 @@
 """Compila il firmware RISC-V del core MiSTer (rust/mister-fw) e scrive l'immagine della ROM.
 
 Uscite in mister/rtl/gen/ (vanno nel repository, così la sintesi non richiede Rust):
-  paddws_fw.rom  codice e costanti (la ROM del firmware, dall'indirizzo 0), lungo esattamente
-                 ROM_BYTES (il resto a zero): il .mra lo carica nella DDR3 prima di paddws_gfx.rom,
+  padd_fw.rom    codice e costanti (la ROM del firmware, dall'indirizzo 0), lungo esattamente
+                 ROM_BYTES (il resto a zero): il .mra lo carica nella DDR3 prima di padd_gfx.rom,
                  che quindi comincia sempre allo stesso posto (rtl/gfx_ddr.v). Il processore lo legge
                  attraverso la cache L2 di rtl/rom_cache.v; .bss e stack stanno nella BRAM di
                  rtl/pong_logic_rv.v (RAM_BYTES), subito dopo la ROM negli indirizzi
@@ -131,9 +131,9 @@ def header(image: bytes, bss_end: int, fp: str) -> str:
     return (
         "// Generato da tools/gen_mister_fw.py: non modificare a mano.\n"
         f"// Firmware RISC-V (rust/mister-fw), impronta dei sorgenti {fp}\n"
-        f"localparam integer FW_ROM_BYTES = {ROM_BYTES};   // ROM nella DDR3 (paddws_fw.rom): codice e costanti\n"
+        f"localparam integer FW_ROM_BYTES = {ROM_BYTES};   // ROM nella DDR3 (padd_fw.rom): codice e costanti\n"
         f"localparam integer FW_RAM_BYTES = {RAM_BYTES};   // BRAM: .bss e stack, dall'indirizzo FW_ROM_BYTES\n"
-        f"localparam integer FW_IMAGE_BYTES = {len(image)};   // byte usati di paddws_fw.rom\n"
+        f"localparam integer FW_IMAGE_BYTES = {len(image)};   // byte usati di padd_fw.rom\n"
         f"localparam integer FW_BSS_END = {bss_end};   // fine di .bss: sopra c'è lo stack\n"
     )
 
@@ -157,7 +157,7 @@ def main() -> None:
     ram_end = RAM_BASE + RAM_BYTES
     if not RAM_BASE <= bss_end <= ram_end or ram_end - bss_end < STACK_MIN:
         sys.exit(f".bss fino a {bss_end:#x}, restano {ram_end - bss_end} byte per lo stack (ne servono {STACK_MIN})")
-    (OUT / "paddws_fw.rom").write_bytes(image + bytes(ROM_BYTES - len(image)))
+    (OUT / "padd_fw.rom").write_bytes(image + bytes(ROM_BYTES - len(image)))
     (OUT / "pong_fw.vh").write_text(header(image, bss_end, fp), encoding="utf-8", newline="\n")
     for old in OUT.glob("pong_fw_b?.hex"):
         old.unlink()   # immagine della BRAM di prima della 4.8

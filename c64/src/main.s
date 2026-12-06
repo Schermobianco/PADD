@@ -1,4 +1,4 @@
-; PADD WS per Commodore 64: punto d'ingresso.
+; PADD per Commodore 64: punto d'ingresso.
 ;
 ; Un solo modulo assemblato: i file degli altri sottosistemi sono inclusi qui. La logica di gioco
 ; è la traduzione del core Rust (rust/core), verificata tick per tick dal banco di prova

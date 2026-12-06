@@ -7,8 +7,7 @@ tagliata al centro diventa il campo 320x240, quindi x_splash = (x + 40) * 2, y_s
     esclusi (151x50, come un crop di PIL);
   - ridotta con BOX a 78x26 e soglia al 50% (pixel acceso se almeno metà è nera);
   - poi le correzioni fatte a mano sulla prima prova: la seconda D è la copia esatta della prima,
-    due colonne vuote fra tutte le lettere, tolta la riga vuota in alto: 79x25;
-  - niente WS.
+    due colonne vuote fra tutte le lettere, tolta la riga vuota in alto: 79x25.
 Tre strisce per lato, spesse 6 e lunghe 40, alle righe 0, 10 e 19 del logo, a 4 pixel dal logo;
 si spengono verso l'esterno in 5 gradini da 8 pixel (1,0 / 0,72 / 0,48 / 0,3 / 0,16 del giallo).
 Le misure sono in pixel del campo 320x240.

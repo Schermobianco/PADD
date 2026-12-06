@@ -29,7 +29,6 @@ struct Spec {
     boot: Boot,
     stripes: Stripes,
     logo: Logo,
-    ws: Ws,
     title: Title,
     next: NextSpec,
     demo: Demo,
@@ -75,12 +74,6 @@ struct Stripes {
 
 #[derive(Deserialize)]
 struct Logo {
-    x: f32,
-    y: f32,
-}
-
-#[derive(Deserialize)]
-struct Ws {
     x: f32,
     y: f32,
 }
@@ -184,7 +177,6 @@ macro_rules! bitmaps {
 
 const BITMAPS: &[(&str, &[u8])] = bitmaps!(
     "logo",
-    "ws",
     "next",
     "insert_coin",
     "press_start",
@@ -545,8 +537,7 @@ impl Attract {
         let (fx, fy) = (x as f32, y as f32);
         for &row in &s.stripes.rows {
             if fy >= row && fy < row + s.stripes.height && (fx < s.stripes.left_end || fx >= s.stripes.right_start) {
-                let ws = art.bm("ws");
-                return !ws.lit(x - s.ws.x as i32, y - s.ws.y as i32); // "WS" è giallo
+                return true;
             }
         }
         if art.bm("logo").lit(x - s.logo.x as i32, y - s.logo.y as i32) {
@@ -683,7 +674,6 @@ impl Attract {
                 let t = &s.title;
                 r.fill(yellow);
                 draw_stripes(art, &view, black);
-                view.bitmap(art.bm("ws"), s.ws.x, s.ws.y, 1.0, yellow);
                 view.bitmap(art.bm("logo"), s.logo.x, s.logo.y, 1.0, black);
                 if hud.next {
                     self.draw_next(art, &view, black);

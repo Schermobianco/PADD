@@ -1,11 +1,11 @@
-# Servizio systemd per avviare la versione Rust di PADD WS all'accensione del cabinato.
+# Servizio systemd per avviare la versione Rust di PADD all'accensione del cabinato.
 # Copiare in /etc/systemd/system/paddws-rust.service e adattare User e percorsi.
 # Si alterna con paddws.service (la versione Python): ne gira uno solo, quello abilitato.
 # Come la versione Python usa la sessione grafica X11 (o XWayland): login automatico nel desktop.
 # Gli encoder si leggono da /dev/gpiochip*: l'utente deve essere nel gruppo gpio (pi lo è già).
 
 [Unit]
-Description=PADD WS (versione Rust)
+Description=PADD (versione Rust)
 After=graphical.target
 Conflicts=paddws.service
 
@@ -14,8 +14,8 @@ Type=simple
 User=pi
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=/home/pi/.Xauthority
-WorkingDirectory=/home/pi/paddws-rust
-ExecStart=/home/pi/paddws-rust/paddws --fullscreen
+WorkingDirectory=/home/pi/padd
+ExecStart=/home/pi/padd/padd --fullscreen
 Restart=on-failure
 RestartSec=2
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="900" viewBox="0 0 1000 900" font-family="Helvetica, Arial, sans-serif" font-size="13">
 <rect width="1000" height="900" fill="#ffffff"/>
-<text x="500.0" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD WS - encoder ottici 360 / 600 P/R</text>
+<text x="500.0" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD - encoder ottici 360 / 600 P/R</text>
 <text x="500.0" y="56" text-anchor="middle" fill="#555">connettore GPIO a 40 pin visto dall'alto, pin 1 in alto a sinistra (numeri GPIO = BCM)</text>
 <rect x="468" y="74" width="64" height="602" rx="4" fill="#263238"/>
 <rect x="50" y="360" width="190" height="170" rx="8" fill="#fafafa" stroke="#37474f" stroke-width="2"/>

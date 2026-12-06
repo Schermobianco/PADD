@@ -1,5 +1,5 @@
 "use strict";
-// Gamepad e stick arcade di PADD WS nel browser, con la Gamepad API: il gioco chiede a ogni frame
+// Gamepad e stick arcade di PADD nel browser, con la Gamepad API: il gioco chiede a ogni frame
 // lo stato dei gamepad collegati (rust/game/src/gamepad.rs, backend web). Per ognuno scrive
 // quattro numeri nella memoria del wasm: indice, levetta x e y (y in giù positiva) e i pulsanti
 // come bit di `Control` (su, giù, sinistra, destra, A, B, C, Start, Select). Il browser mostra i

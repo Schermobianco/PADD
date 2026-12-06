@@ -296,7 +296,7 @@ impl Default for Table {
     /// Classifica iniziale: punteggi da battere, da 20000 a 2000.
     fn default() -> Self {
         let mut entries = [Entry {
-            name: *b"PWS",
+            name: *b"PAD",
             score: 0,
             level: 1,
         }; TABLE_SIZE];

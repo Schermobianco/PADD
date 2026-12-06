@@ -1,9 +1,9 @@
-// Logica di gioco di PADD WS su un processore RISC-V, CPU avversarie comprese: le porte verso
+// Logica di gioco di PADD su un processore RISC-V, CPU avversarie comprese: le porte verso
 // pong_top.v e i renderer.
 //
 // Il processore (VexRiscv, RV32IM, rtl/vexriscv) esegue il firmware rust/mister-fw, cioè il core
 // Rust vero (paddws-core): `Match::step` e `Cpu::input`. Codice e costanti del firmware stanno nella
-// DDR3 (file rtl/gen/paddws_fw.rom di tools/gen_mister_fw.py, caricato dal .mra con la grafica:
+// DDR3 (file rtl/gen/padd_fw.rom di tools/gen_mister_fw.py, caricato dal .mra con la grafica:
 // gfx_ddr.v), letti attraverso la cache L2 di rom_cache.v; il processore resta fermo finché il file
 // non è caricato (`rom_ok`). Nella BRAM qui sotto solo .bss e stack.
 //

@@ -1,5 +1,5 @@
 "use strict";
-// Service worker della versione web di PADD WS: il gioco parte anche senza rete e il browser lo
+// Service worker della versione web di PADD: il gioco parte anche senza rete e il browser lo
 // può installare come app (Android e computer con "Installa app", iPhone e iPad con "Aggiungi a
 // Home"). Lo registra index.html, solo nelle pagine sicure (https o localhost).
 //
@@ -9,11 +9,11 @@
 // un wasm di una versione con il JavaScript di un'altra). All'installazione si copiano tutti i
 // file, perché anche la prima partita senza rete trovi tutto.
 //
-// VERSION la scrive tools/build-web.ps1 (versione del gioco e impronta di paddws.wasm): cambia a
+// VERSION la scrive tools/build-web.ps1 (versione del gioco e impronta di padd.wasm): cambia a
 // ogni build, il browser installa il service worker nuovo e questo cancella le copie vecchie.
 
 const VERSION = "__PADDWS_VERSION__";
-const CACHE = "paddws-" + VERSION;
+const CACHE = "padd-" + VERSION;
 const FILES = [
     "./",
     "index.html",
@@ -23,7 +23,7 @@ const FILES = [
     "storage.js",
     "fullscreen.js",
     "net.js",
-    "paddws.wasm",
+    "padd.wasm",
     "manifest.webmanifest",
     "icon-64.png",
     "icon-180.png",
@@ -45,7 +45,7 @@ self.addEventListener("activate", (event) => {
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(keys
-                .filter((key) => key.startsWith("paddws-") && key !== CACHE)
+                .filter((key) => (key.startsWith("padd-") || key.startsWith("paddws-")) && key !== CACHE)
                 .map((key) => caches.delete(key))))
             .then(() => self.clients.claim())
     );

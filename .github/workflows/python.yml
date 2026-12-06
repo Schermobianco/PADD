@@ -32,7 +32,7 @@ jobs:
         id: package
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' python/paddws/__init__.py)
-          dir="paddws-$version-python"
+          dir="padd-$version-python"
           # solo i file del repository: niente cache, ambienti virtuali o file di sviluppo
           git archive --format=zip --prefix="$dir/" -o "$dir.zip" HEAD \
             python assets deploy padd_config.json README.md README.en.md CHANGELOG.md             LICENSE THIRD_PARTY.md
@@ -41,7 +41,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: paddws-python
+          name: padd-python
           path: ${{ steps.package.outputs.archive }}
 
       - name: Release

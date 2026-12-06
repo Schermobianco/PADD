@@ -4,7 +4,7 @@
 ;   2. la sfilata dei sette avversari battuti (le racchette vere negli sprite, una al secondo) con
 ;      il timbro rosso DEFEATED mezzo secondo dopo;
 ;   3. il punteggio: SCORE che sale in 3 s, CHAMPION BONUS in 1 s, poi TOTAL, che resta;
-;   4. YOU ARE THE PADD WS CHAMPION con i fuochi d'artificio: razzi negli sprite che salgono
+;   4. YOU ARE THE PADD CHAMPION con i fuochi d'artificio: razzi negli sprite che salgono
 ;      rallentando, poi lo scoppio con la gravità, sei tipi a turno (anello, salice, palma,
 ;      crisantemo, crepitio, croce che si divide);
 ;   5. i titoli di coda che salgono dal basso, a sezioni, finché l'ultima riga arriva al centro;
@@ -768,7 +768,7 @@ e_line:  .byte 0
     jsr print_at
     .byte 14, 19, "YOU ARE THE", 0
     jsr print_at
-    .byte 12, 21, "PADD WS CHAMPION", 0
+    .byte 13, 21, "PADD CHAMPION", 0
     lda #COL_YELLOW
     ldy #21
     jsr color_rows2

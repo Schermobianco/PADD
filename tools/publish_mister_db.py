@@ -5,9 +5,9 @@ Chi ha un MiSTer aggiunge in fondo a /media/fat/downloader.ini:
     [Schermobianco/PaddWS]
     db_url = https://raw.githubusercontent.com/Schermobianco/PaddWS/db/db.json.zip
 
-e update_all (o downloader) installa e aggiorna PADD WS in _Arcade, togliendo il .rbf vecchio.
+e update_all (o downloader) installa e aggiorna PADD in _Arcade, togliendo il .rbf vecchio.
 
-Lo script prende dist/PaddWS_MiSTer_*.zip (build_onforge.bat) e lo pubblica nel ramo db di GitHub:
+Lo script prende dist/PADD_MiSTer_*.zip (build_onforge.bat) e lo pubblica nel ramo db di GitHub:
 un commit con i file del core alle stesse posizioni che hanno sulla SD, e sopra un commit che
 aggiunge db.json.zip (formato: docs/custom-databases.md di MiSTer-devel/Downloader_MiSTer). Il
 database punta ai file del primo commit, che non cambia più (come fa il modello DB-Template_MiSTer).
@@ -78,9 +78,9 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="prepara i commit ma non fa il push")
     args = ap.parse_args()
 
-    zips = sorted(DIST.glob("PaddWS_MiSTer_*.zip"))
+    zips = sorted(DIST.glob("PADD_MiSTer_*.zip"))
     if len(zips) != 1:
-        sys.exit(f"ERRORE: in {DIST} serve uno e un solo PaddWS_MiSTer_*.zip (trovati {len(zips)})")
+        sys.exit(f"ERRORE: in {DIST} serve uno e un solo PADD_MiSTer_*.zip (trovati {len(zips)})")
     work = Path(tempfile.mkdtemp(prefix="paddws-db-"))
     try:
         files_dir = work / "sd"

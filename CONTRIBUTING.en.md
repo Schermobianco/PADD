@@ -1,8 +1,8 @@
 [<img src="docs/flags/it.svg" alt="" height="14"> Italiano](CONTRIBUTING.md) · [<img src="docs/flags/gb.svg" alt="" height="14"> **English**](CONTRIBUTING.en.md)
 
-# Contributing to PADD WS
+# Contributing to PADD
 
-PADD WS is a personal project, open to anyone who wants to help: reporting a bug, trying the game
+PADD is a personal project, open to anyone who wants to help: reporting a bug, trying the game
 on real hardware, fixing the code, porting it to another machine. Some rules are stricter than
 usual, because the same match runs identically in five versions: this page explains how the work
 is done.

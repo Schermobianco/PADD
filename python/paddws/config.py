@@ -33,7 +33,7 @@ class GameConfig:
     title_bar: bool = True
     fps: int = 60                   # limite di frame, usato solo con vsync disattivato
     vsync: bool = True
-    game_name: str = "PADD WS"
+    game_name: str = "PADD"
     fullscreen: bool = False
     keep_aspect: bool = True        # a schermo intero: bande nere invece di deformare
     serve_delay: float = 0.5        # secondi di attesa della palla al centro dopo un punto

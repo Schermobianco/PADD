@@ -11,9 +11,9 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1 | tr -d 
 step() { echo; echo "== $*"; }
 licenses="LICENSE THIRD_PARTY.md assets/fonts/OFL-PressStart2P.txt"
 
-# cartella paddws-$version-$1 in /tmp/pkg con i file indicati dopo
+# cartella padd-$version-$1 in /tmp/pkg con i file indicati dopo
 stage() {
-    dir=/tmp/pkg/paddws-$version-$1
+    dir=/tmp/pkg/padd-$version-$1
     rm -rf "$dir" && mkdir -p "$dir"
     shift
     cp -r "$@" "$dir/"
@@ -35,7 +35,7 @@ if [ -z "$CHECKONLY" ]; then
     # cartelle sopra di sé
     stage python python assets deploy padd_config.json README.md README.en.md \
         CHANGELOG.md LICENSE THIRD_PARTY.md
-    zipdir "paddws-$version-python"
+    zipdir "padd-$version-python"
 fi
 
 if [ -z "$NOCHECK" ]; then
@@ -86,44 +86,44 @@ fi
 
 step "Windows x86_64 (MinGW)"
 (cd rust && cargo build --release -q -p paddws --target x86_64-pc-windows-gnu)
-stage windows-x86_64 rust/target/x86_64-pc-windows-gnu/release/paddws.exe padd_config.json $licenses
-zipdir "paddws-$version-windows-x86_64"
+stage windows-x86_64 rust/target/x86_64-pc-windows-gnu/release/padd.exe padd_config.json $licenses
+zipdir "padd-$version-windows-x86_64"
 
 step "Linux x86_64"
 (cd rust && cargo build --release -q -p paddws)
-glibc objdump rust/target/release/paddws
-stage linux-x86_64 rust/target/release/paddws padd_config.json $licenses
-tardir "paddws-$version-linux-x86_64"
+glibc objdump rust/target/release/padd
+stage linux-x86_64 rust/target/release/padd padd_config.json $licenses
+tardir "padd-$version-linux-x86_64"
 
 step "Linux aarch64 (compilazione incrociata)"
 (cd rust && PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig \
     cargo build --release -q -p paddws --target aarch64-unknown-linux-gnu)
-glibc aarch64-linux-gnu-objdump rust/target/aarch64-unknown-linux-gnu/release/paddws
-stage linux-aarch64 rust/target/aarch64-unknown-linux-gnu/release/paddws padd_config.json $licenses
-tardir "paddws-$version-linux-aarch64"
+glibc aarch64-linux-gnu-objdump rust/target/aarch64-unknown-linux-gnu/release/padd
+stage linux-aarch64 rust/target/aarch64-unknown-linux-gnu/release/padd padd_config.json $licenses
+tardir "padd-$version-linux-aarch64"
 
 step "Linux armv7 (compilazione incrociata, Raspberry Pi OS a 32 bit)"
 (cd rust && PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig \
     cargo build --release -q -p paddws --target armv7-unknown-linux-gnueabihf)
-glibc arm-linux-gnueabihf-objdump rust/target/armv7-unknown-linux-gnueabihf/release/paddws
-stage linux-armv7 rust/target/armv7-unknown-linux-gnueabihf/release/paddws padd_config.json $licenses
-tardir "paddws-$version-linux-armv7"
+glibc arm-linux-gnueabihf-objdump rust/target/armv7-unknown-linux-gnueabihf/release/padd
+stage linux-armv7 rust/target/armv7-unknown-linux-gnueabihf/release/padd padd_config.json $licenses
+tardir "padd-$version-linux-armv7"
 
 step "web"
 CI=1 pwsh -NoProfile -File tools/build-web.ps1 > /tmp/web.log 2>&1 || { tail -20 /tmp/web.log; exit 1; }
 stage web rust/target/web/. $licenses
-zipdir "paddws-$version-web"
+zipdir "padd-$version-web"
 
 step "C64"
 sh c64/build.sh
 sh c64/build.sh --ntsc
 sh c64/build.sh --rotated
 sh c64/build.sh --rotated --ntsc
-cp c64/build/paddws.crt /tmp/paddws-horizontal-pal.crt
-cp c64/build/ntsc/paddws.crt /tmp/paddws-horizontal-ntsc.crt
-cp c64/build/rotated/paddws.crt /tmp/paddws-vertical-pal.crt
-cp c64/build/rotated/ntsc/paddws.crt /tmp/paddws-vertical-ntsc.crt
+cp c64/build/paddws.crt /tmp/padd-horizontal-pal.crt
+cp c64/build/ntsc/paddws.crt /tmp/padd-horizontal-ntsc.crt
+cp c64/build/rotated/paddws.crt /tmp/padd-vertical-pal.crt
+cp c64/build/rotated/ntsc/paddws.crt /tmp/padd-vertical-ntsc.crt
 # il C64 scrive con il font della ROM della macchina: nessun font di terzi nella cartuccia; due
 # cartucce (campo di oggi, horizontal, e girato, vertical), PAL e NTSC
-stage c64 /tmp/paddws-horizontal-pal.crt /tmp/paddws-horizontal-ntsc.crt /tmp/paddws-vertical-pal.crt /tmp/paddws-vertical-ntsc.crt LICENSE THIRD_PARTY.md
-zipdir "paddws-$version-c64"
+stage c64 /tmp/padd-horizontal-pal.crt /tmp/padd-horizontal-ntsc.crt /tmp/padd-vertical-pal.crt /tmp/padd-vertical-ntsc.crt LICENSE THIRD_PARTY.md
+zipdir "padd-$version-c64"

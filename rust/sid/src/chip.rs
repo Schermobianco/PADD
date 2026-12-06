@@ -1,4 +1,4 @@
-//! SID semplificato, scritto per PADD WS: solo quello che usano le nostre musiche, con lo stesso
+//! SID semplificato, scritto per PADD: solo quello che usano le nostre musiche, con lo stesso
 //! comportamento del SID 8580 del core MiSTer (`mister/rtl/sid`, quello delle registrazioni).
 //!
 //! - Tre voci con oscillatore a 24 bit (frequenza a 16 bit) a 1 MHz.

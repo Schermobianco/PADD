@@ -1,4 +1,4 @@
-﻿# Release in locale sulla macchina forge (tools\forge): questo PC manda i sorgenti del commit attuale,
+# Release in locale sulla macchina forge (tools\forge): questo PC manda i sorgenti del commit attuale,
 # forge fa nei suoi container gli stessi controlli e gli stessi pacchetti delle GitHub Action (core
 # MiSTer compreso) e questo PC li riprende in dist\. Sul PC servono solo git, ssh e, per pubblicare, gh.
 # Se forge è spenta la accende (VMware, senza finestra) e alla fine la rispegne.
@@ -59,16 +59,16 @@ if ($WorkingTree) {
 } elseif ($Synth) {
     Fail "-Synth va con -WorkingTree (la release fa sempre la sintesi)"
 }
-Write-Host "PADD WS $version (commit $commit) su $vm"
+Write-Host "PADD $version (commit $commit) su $vm"
 # -PublishOnly non manda sorgenti a forge: le modifiche in corso non contano
 if (-not $WorkingTree -and -not $PublishOnly -and (git status --porcelain)) { Fail "il repository ha modifiche non committate: forge riceve il commit, non i file modificati (per provarle: check_onforge.bat)" }
 if ($PublishOnly) {
     if ($Publish -or $WorkingTree -or $CheckOnly) { Fail "-PublishOnly va da solo: pubblica i pacchetti già in dist" }
     $Publish = $true
     # i pacchetti in dist devono essere di questa versione (quelli del MiSTer hanno la data)
-    $mine = @(Get-ChildItem $dist -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "paddws-$version-*" })
+    $mine = @(Get-ChildItem $dist -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "padd-$version-*" })
     if ($mine.Count -eq 0) { Fail "in $dist non ci sono i pacchetti della ${version}: prima build_onforge.bat" }
-    $other = @(Get-ChildItem $dist -File | Where-Object { $_.Name -like "paddws-*" -and $_.Name -notlike "paddws-$version-*" })
+    $other = @(Get-ChildItem $dist -File | Where-Object { $_.Name -like "padd-*" -and $_.Name -notlike "padd-$version-*" })
     if ($other.Count -gt 0) { Fail "in $dist ci sono pacchetti di un'altra versione: $($other.Name -join ', ')" }
 }
 if ($Publish) {

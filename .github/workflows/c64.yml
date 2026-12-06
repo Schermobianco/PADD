@@ -2,7 +2,7 @@
 # che lo esegue in un emulatore 6502 e lo confronta con il core Rust. La cartuccia EasyFlash .crt
 # (programma, voci di CHALLENGE, classifica salvata nella flash) è allegata alla run; su un tag
 # vX.Y.Z uguale alla versione in rust/Cargo.toml finisce anche nella release, in
-# paddws-X.Y.Z-c64.zip.
+# padd-X.Y.Z-c64.zip.
 
 name: C64
 
@@ -73,12 +73,12 @@ jobs:
         id: package
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
-          dir="paddws-$version-c64"
+          dir="padd-$version-c64"
           mkdir -p "$dir"
-          cp c64/build/paddws.crt "$dir/paddws-horizontal-pal.crt"
-          cp c64/build/ntsc/paddws.crt "$dir/paddws-horizontal-ntsc.crt"
-          cp c64/build/rotated/paddws.crt "$dir/paddws-vertical-pal.crt"
-          cp c64/build/rotated/ntsc/paddws.crt "$dir/paddws-vertical-ntsc.crt"
+          cp c64/build/paddws.crt "$dir/padd-horizontal-pal.crt"
+          cp c64/build/ntsc/paddws.crt "$dir/padd-horizontal-ntsc.crt"
+          cp c64/build/rotated/paddws.crt "$dir/padd-vertical-pal.crt"
+          cp c64/build/rotated/ntsc/paddws.crt "$dir/padd-vertical-ntsc.crt"
           cp LICENSE THIRD_PARTY.md "$dir/"
           zip -r -X "$dir.zip" "$dir"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
@@ -88,7 +88,7 @@ jobs:
       - name: Cartuccia per il C64
         uses: actions/upload-artifact@v7
         with:
-          name: paddws-c64
+          name: padd-c64
           path: ${{ steps.package.outputs.dir }}
 
       - name: Release

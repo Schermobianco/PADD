@@ -1,4 +1,4 @@
-/* Firmware del core MiSTer: codice e costanti nella ROM (DDR3, file paddws_fw.rom caricato dal
+/* Firmware del core MiSTer: codice e costanti nella ROM (DDR3, file padd_fw.rom caricato dal
    .mra, letta attraverso la cache L2 di rom_cache.v), .bss e stack nella RAM (BRAM di
    pong_logic_rv.v), subito dopo la ROM. Le dimensioni devono coincidere con map::ROM_SIZE e
    map::RAM_SIZE e con FW_ROM_BYTES e FW_RAM_BYTES di rtl/gen/pong_fw.vh (tools/gen_mister_fw.py

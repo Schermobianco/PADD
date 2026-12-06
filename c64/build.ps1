@@ -15,7 +15,7 @@
 #       (-Rotated: la versione con il campo girato, una cartuccia a sé, in c64\build\rotated (con
 #       -Ntsc in c64\build\rotated\ntsc): i file di c64\gen\rotated prima degli altri, il simbolo
 #       ROTATED per il resto)
-#       (il nome dentro il .crt dice quale delle quattro è: PADD WS HORIZONTAL PAL, HORIZONTAL
+#       (il nome dentro il .crt dice quale delle quattro è: PADD HORIZONTAL PAL, HORIZONTAL
 #       NTSC, VERTICAL PAL (il campo girato), VERTICAL NTSC)
 #       (-Name autostart -Define AUTOSTART: parte subito con una partita, per le schermate;
 #       con anche AUTONEXT la partita è NEXT, con AUTOCHALLENGE CHALLENGE, dalle scelte; il
@@ -78,7 +78,7 @@ foreach ($k in 0..7) {
 }
 Build-Part "crt.s" "$Name-crt" ".bin" "crt.cfg" @()
 $pads = @(if ($Rotated) { "--pads", "$c64\gen\rotated\paddles.bin" })
-$crtName = "PADD WS " + $(if ($Rotated) { "VERTICAL" } else { "HORIZONTAL" }) + $(if ($Ntsc) { " NTSC" } else { " PAL" })
+$crtName = "PADD " + $(if ($Rotated) { "VERTICAL" } else { "HORIZONTAL" }) + $(if ($Ntsc) { " NTSC" } else { " PAL" })
 & $py "$root\tools\make_crt.py" @pads --name $crtName "$out\$Name.crt" "$out\$Name-crt.bin" "$out\$Name.prg" "$c64\gen\pick_bank.bin" "$out\$Name.prg.end" "$out\$Name.prg.omega" @voices | Out-Null
 if ($LASTEXITCODE -ne 0) { exit 1 }
 Write-Host "c64\$where\$Name.crt: cartuccia EasyFlash ($Name.prg per il banco di prova)"
