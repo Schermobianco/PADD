@@ -1103,6 +1103,479 @@ pub fn draw_gallery(app: &App, kind: PaddleKind, zoom: f32) {
     draw_paddle(r, &shape, u, look);
 }
 
+// ------------------------------------------------------------ mosse dimostrative (PC nativo)
+
+/// Tempi (a 60 Hz) e disegno della mossa tipica di ogni racchetta nella scelta (`PaddlePick`) e
+/// nello schermo VS (`Stage::vs`), allineati al pixel arcade 320x240 e al frame del MiSTer
+/// (`rust/mister-ui/src/moves.rs`). La versione web (wasm32) mantiene la presentazione ferma.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const PICK_FIRST_DELAY: i32 = 30;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const PICK_INITIAL_STAGGER: i32 = 16;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const PICK_REPEAT_PERIOD: i32 = 180;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const VS_MOVE_AT: i32 = 50;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const VS_MOVE_STAGGER: i32 = 16;
+
+/// Durata (in frame a 60 Hz) della mossa tipica del personaggio (`omega`: cambio di forma nel VS).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn showcase_move_len(kind: PaddleKind, omega: bool) -> i32 {
+    if omega {
+        return 64;
+    }
+    match kind {
+        PaddleKind::Arcade => 84,
+        PaddleKind::Titan => 84,
+        PaddleKind::Hammer => 78,
+        PaddleKind::Twist => 84,
+        PaddleKind::Blaster => 78,
+        PaddleKind::Rush => 80,
+        PaddleKind::Guardian => 90,
+    }
+}
+
+/// Spostamento verticale del volo da fermi (pixel arcade, verso il basso) al frame `frame` (60 Hz).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn hover_frame(frame: i32, side: usize) -> i32 {
+    let n = HOVER.len() as i32;
+    let step = (frame.rem_euclid(10 * n) / 10 + side as i32 * (n / 2)) % n;
+    HOVER[step as usize]
+}
+
+/// Frame locale della mossa tipica nella scelta, dati i frame di sosta del cursore e il ritardo
+/// iniziale (`PICK_FIRST_DELAY` dopo un cambio, `+ PICK_INITIAL_STAGGER` a destra all'apertura).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn pick_move_frame(idle_frames: i32, first_delay: i32, kind: PaddleKind) -> Option<i32> {
+    if idle_frames < first_delay {
+        return None;
+    }
+    let phase = (idle_frames - first_delay) % PICK_REPEAT_PERIOD;
+    (phase < showcase_move_len(kind, false)).then_some(phase)
+}
+
+/// Frame locale della mossa tipica nello schermo VS (una sola volta per lato, sfalsate di
+/// `VS_MOVE_STAGGER` frame).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn vs_move_frame(vs_f: i32, theirs: bool, kind: PaddleKind, omega: bool) -> Option<i32> {
+    let start = VS_MOVE_AT + if theirs { VS_MOVE_STAGGER } else { 0 };
+    let age = vs_f - start;
+    (0..showcase_move_len(kind, omega)).contains(&age).then_some(age)
+}
+
+/// Curva di scatto in avanti del RUSH (12 frame, pixel arcade verso il centro).
+#[cfg(not(target_arch = "wasm32"))]
+const RUSH_DASH_CURVE: [i32; 12] = [3, 7, 11, 15, 18, 20, 22, 23, 24, 24, 24, 24];
+
+/// Forme attraversate da OMEGA durante la sua breve mossa nello schermo VS.
+#[cfg(not(target_arch = "wasm32"))]
+const OMEGA_VS_FORMS: [PaddleKind; 4] = [
+    PaddleKind::Hammer,
+    PaddleKind::Titan,
+    PaddleKind::Blaster,
+    PaddleKind::Arcade,
+];
+
+/// Rettangolo pieno in pixel arcade (320x240) espresso come offset rispetto alla casa `(cx, cy)`:
+/// `fwd_min` è il bordo arretrato lungo il verso `dir` (+1 destra, -1 sinistra), `w` la larghezza
+/// verso `dir`, `dy` il bordo alto rispetto a `cy`. Garantisce specchiatura perfetta tra i due lati.
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
+fn showcase_rect(
+    app: &App,
+    cx: i32,
+    cy: i32,
+    dir: i32,
+    shake: Vec2,
+    fwd_min: i32,
+    dy: i32,
+    w: i32,
+    h: i32,
+    color: Color,
+) {
+    let u = unit(app);
+    let x = if dir > 0 { cx + fwd_min } else { cx - fwd_min - w };
+    let p = at(app, x as f32, (cy + dy) as f32) + shake;
+    draw_rectangle(p.x, p.y, w as f32 * u, h as f32 * u, color);
+}
+
+/// Disegna la racchetta a grandezza reale nella scelta o nello schermo VS, eseguendo la sua mossa
+/// tipica quando `move_f` è `Some(mf)` e rimanendo in volo leggero con fiamme vive altrimenti.
+/// Tutti gli effetti restano rigorosamente nell'area della racchetta (senza toccare ritratti, nomi,
+/// icone o il centro dello schermo) e usano colori pieni Neo Geo identici a `mister-ui/src/moves.rs`.
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_showcase_paddle(
+    app: &App,
+    kind: PaddleKind,
+    omega: bool,
+    home: (i32, i32),
+    shake: Vec2,
+    side: usize,
+    frame: i32,
+    move_f: Option<i32>,
+    kick_fade: f32,
+    white: Color,
+) {
+    let r = &app.renderer;
+    let u = unit(app);
+    let p = &app.params;
+    let dir: i32 = if side == 0 { 1 } else { -1 };
+    let (hx, hy) = home;
+    let hov = hover_frame(frame, side);
+    let base_cy = hy + hov;
+
+    let mark = if omega {
+        crate::next_ui::omega_color(app)
+    } else {
+        app.assets.portraits.accent(kind)
+    };
+    let mark_dark = scaled(mark, [0.6; 3]);
+    let mark_light = lighter(mark, 0.45);
+
+    let mut dx_fwd: i32 = 0;
+    let mut dy_move: i32 = 0;
+    let mut tilt: f32 = 0.0;
+    let mut shown_kind = kind;
+    let mut mark_override: Option<Color> = omega.then_some(mark);
+    let mut anim = Anim::still(frame as f32 / 60.0);
+    // boost extra (da mossa o da cambio/conferma nella scelta): (x_partenza_in_world, fade)
+    let home_world_x = at(app, hx as f32, 0.0).x + shake.x;
+    let mut dash: Option<(f32, f32)> = None;
+
+    // --- 1. Calcolo cinematica della mossa ed effetti DIETRO la racchetta ---
+    if let Some(mf) = move_f {
+        if omega {
+            let slot = (mf / 16).min(3) as usize;
+            let local = mf - slot as i32 * 16;
+            shown_kind = OMEGA_VS_FORMS[slot];
+            let flash_len = if slot == 3 { 6 } else { 4 };
+            if local < flash_len {
+                mark_override = Some(white);
+            }
+        } else {
+            match kind {
+                PaddleKind::Arcade => {
+                    if mf < 30 {
+                        anim.coin = Some(mf as f32 / 60.0);
+                    }
+                    if (20..24).contains(&mf) {
+                        dx_fwd = -1;
+                    }
+                }
+                PaddleKind::Titan => {
+                    if mf < 20 {
+                        dx_fwd = (mf * 5) / 20;
+                        let fade = if mf < 4 { 0.95 } else { 0.65 };
+                        dash = Some((at(app, (hx + dir * dx_fwd) as f32, 0.0).x + shake.x, fade));
+                    } else if mf == 20 {
+                        dx_fwd = 6;
+                        dy_move = 1;
+                    } else if mf < 56 {
+                        dx_fwd = 5;
+                    } else {
+                        dx_fwd = 5 - ((mf - 56) * 5) / 28;
+                        if mf < 64 {
+                            dash = Some((at(app, (hx + dir * dx_fwd) as f32, 0.0).x + shake.x, 0.5));
+                        }
+                    }
+                }
+                PaddleKind::Hammer => {
+                    if mf < 18 {
+                        let jitter = if mf >= 8 && (mf / 2) % 2 == 1 { -1 } else { 0 };
+                        dx_fwd = -(mf * 5) / 18 + jitter;
+                        if mf >= 8 {
+                            dash = Some((at(app, (hx + dir * dx_fwd) as f32, 0.0).x + shake.x, 0.6));
+                        }
+                    } else if mf < 25 {
+                        dx_fwd = -5 + ((mf - 18) * 15) / 7;
+                        let fade = if mf < 23 { 0.95 } else { 0.65 };
+                        dash = Some((at(app, (hx + dir * dx_fwd) as f32, 0.0).x + shake.x, fade));
+                    } else if mf < 34 {
+                        dx_fwd = if (27..30).contains(&mf) { 9 } else { 10 };
+                    } else if mf < 68 {
+                        dx_fwd = 10 - ((mf - 34) * 10) / 34;
+                    }
+                    if (25..55).contains(&mf) {
+                        anim.spark = Some(((mf - 25) as f32 / 60.0, 0.5));
+                    }
+                }
+                PaddleKind::Twist => {
+                    let tilt_dir: i32 = if mf < 20 {
+                        dy_move = -(mf * 10) / 20;
+                        1
+                    } else if mf < 26 {
+                        dy_move = -10;
+                        0
+                    } else if mf < 54 {
+                        dy_move = -10 + ((mf - 26) * 20) / 28;
+                        -1
+                    } else if mf < 62 {
+                        dy_move = 10;
+                        0
+                    } else if mf < 78 {
+                        dy_move = 10 - ((mf - 62) * 10) / 16;
+                        1
+                    } else {
+                        0
+                    };
+                    tilt = tilt_dir as f32 * TWIST_MAX_TILT;
+                    anim.vy = match tilt_dir {
+                        1 => -2.0,
+                        -1 => 2.0,
+                        _ => 0.0,
+                    };
+                    if (54..68).contains(&mf) {
+                        anim.spark = Some(((mf - 54) as f32 / 60.0, 0.5));
+                    }
+                    // scia viola a trattini dietro le estremità durante le virate
+                    if tilt_dir != 0 {
+                        let trail_y = if tilt_dir > 0 { 16 } else { -17 };
+                        let phase = (mf / 2) % 3;
+                        showcase_rect(app, hx, base_cy + dy_move, dir, shake, -14 - phase, trail_y, 4, 1, mark_light);
+                        showcase_rect(app, hx, base_cy + dy_move, dir, shake, -18 - phase, trail_y + tilt_dir * 2, 3, 1, mark);
+                        showcase_rect(app, hx, base_cy + dy_move, dir, shake, -21 - phase, trail_y + tilt_dir * 4, 2, 1, mark_dark);
+                    }
+                }
+                PaddleKind::Blaster => {
+                    let salvo_age = [8, 30]
+                        .into_iter()
+                        .find_map(|s| (s..s + 20).contains(&mf).then_some(mf - s));
+                    if let Some(age) = salvo_age {
+                        dx_fwd = if age < 3 { -2 } else if age < 6 { -1 } else { 0 };
+                        anim.fire = Some(age as f32 / 60.0);
+                    }
+                    if mf < 8 {
+                        anim.ammo = 6;
+                    } else if mf < 30 {
+                        anim.ammo = 5;
+                    } else if mf < 56 {
+                        anim.ammo = 4;
+                    } else if mf < 74 {
+                        anim.ammo = 0;
+                        anim.reload = Some((mf - 56) as f32 / 18.0);
+                    } else {
+                        anim.ammo = 6;
+                    }
+                }
+                PaddleKind::Rush => {
+                    if mf < 10 {
+                        dx_fwd = if (mf / 2) % 2 == 0 { -1 } else { 0 };
+                        if mf >= 7 {
+                            dash = Some((at(app, (hx + dir * dx_fwd) as f32, 0.0).x + shake.x, 0.95));
+                        }
+                    } else if mf < 22 {
+                        dx_fwd = RUSH_DASH_CURVE[(mf - 10) as usize];
+                        anim.dashing = true;
+                        let fade = if mf < 13 { 0.95 } else { 0.72 };
+                        dash = Some((home_world_x, fade));
+                    } else if mf < 46 {
+                        dx_fwd = 24;
+                        anim.dashing = mf < 30;
+                        if mf < 38 {
+                            let fade = ((38 - mf) as f32 / 16.0).clamp(0.0, 1.0);
+                            dash = Some((home_world_x, fade));
+                        }
+                    } else if mf < 76 {
+                        dx_fwd = 24 - ((mf - 46) * 24) / 30;
+                        // due trattini di frenata davanti mentre torna indietro
+                        if mf < 68 {
+                            let step = (mf / 2) % 3;
+                            showcase_rect(app, hx, base_cy, dir, shake, dx_fwd + 4 + step, -11, 3, 1, mark_dark);
+                            showcase_rect(app, hx, base_cy, dir, shake, dx_fwd + 4 + step, 10, 3, 1, mark_dark);
+                        }
+                    } else if mf < 78 {
+                        dx_fwd = -1;
+                    }
+                }
+                PaddleKind::Guardian => {
+                    if mf < 14 {
+                        dx_fwd = (mf * 10) / 14;
+                        if mf < 10 {
+                            dash = Some((at(app, (hx + dir * dx_fwd) as f32, 0.0).x + shake.x, 0.6));
+                        }
+                    } else if mf < 72 {
+                        dx_fwd = 10;
+                    } else {
+                        dx_fwd = 10 - ((mf - 72) * 10) / 18;
+                    }
+                    // muro a 5 settori blu dietro GUARDIAN (ancorato in `hy`, 16 px dietro casa -> x=98..102)
+                    if (14..72).contains(&mf) {
+                        for i in 0..5i32 {
+                            let t_on = 14 + (4 - i) * 4;
+                            let t_off = match i {
+                                0 | 4 => 64,
+                                1 | 3 => 68,
+                                _ => 72,
+                            };
+                            if mf < t_on || mf >= t_off {
+                                continue;
+                            }
+                            let col = if mf < t_on + 2 {
+                                white
+                            } else if mf < t_on + 4 {
+                                mark_light
+                            } else if mf >= t_off - 2 {
+                                mark_dark
+                            } else if i == 2 && (50..60).contains(&mf) {
+                                if ((mf - 50) / 2) % 2 == 0 { white } else { mark_light }
+                            } else if (34..54).contains(&mf) && (mf - 34) / 4 == i {
+                                mark_light
+                            } else {
+                                mark
+                            };
+                            showcase_rect(app, hx, hy, dir, shake, -18, -26 + i * 11, 4, 9, col);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // booster del cambio/conferma nella scelta (se la mossa non li sta già usando)
+    let pad_x_px = hx + dir * dx_fwd;
+    let pad_y_px = base_cy + dy_move;
+    let c = at(app, pad_x_px as f32, pad_y_px as f32) + shake;
+    if dash.is_none() && kick_fade > 0.0 {
+        dash = Some((c.x, kick_fade));
+    }
+
+    // --- 2. Disegno della racchetta vera (riusa `draw_paddle` / `ships.rs`) ---
+    let shape = Shape {
+        kind: Some(shown_kind),
+        x: c.x,
+        y: r.screen_y(c.y),
+        w: to_f32(p.pad_width),
+        h: to_f32(p.kinds[shown_kind as usize].height),
+        front: dir as f32,
+        tilt,
+        dash,
+        preview: false,
+        scan: None,
+        anim,
+    };
+    let mut pad_look = look(app, Some(shown_kind), white);
+    if let Some(m) = mark_override {
+        pad_look.mark = m;
+    }
+    draw_paddle(r, &shape, u, pad_look);
+
+    // --- 3. Effetti DAVANTI / SOPRA la racchetta (pixel arcade pieni Neo Geo) ---
+    let Some(mf) = move_f else { return };
+    if omega {
+        let slot = (mf / 16).min(3);
+        let local = mf - slot * 16;
+        if local < 4 {
+            let spread = local * 2;
+            let col = if local < 2 { white } else { mark_light };
+            for sy in [-1, 1] {
+                for sx in [-1, 1] {
+                    showcase_rect(app, hx, base_cy, dir, shake, sx * (9 + spread), sy * (13 + spread), 2, 2, col);
+                }
+            }
+        }
+        return;
+    }
+    match kind {
+        PaddleKind::Arcade => {
+            if (24..74).contains(&mf) {
+                let u_age = mf - 24;
+                let cap_fwd = 10 + (16 * u_age.min(20)) / 20;
+                let bounce = [-2, -3, -2, 0, 1, 0, -1, 0][((u_age / 6) % 8) as usize];
+                let inverted = (8..13).contains(&u_age) || (26..31).contains(&u_age) || (44..50).contains(&u_age);
+                let col = if u_age >= 47 { white } else { mark };
+                let cap_pos = at(app, (hx + dir * cap_fwd) as f32, (base_cy + bounce) as f32) + shake;
+                crate::next_ui::draw_capsule(paddws_core::Bonus::Super, cap_pos.x, cap_pos.y, 13.0 * u, u, inverted, col);
+            } else if (74..82).contains(&mf) {
+                let d = 2 + (mf - 74) / 2;
+                let col = if mf < 77 { white } else { mark_light };
+                for &(ox, oy) in &[(d, -d), (d, d), (-d, -d), (-d, d)] {
+                    showcase_rect(app, hx, base_cy, dir, shake, 26 + ox, oy, 2, 1, col);
+                }
+            }
+        }
+        PaddleKind::Titan => {
+            // riflesso metallico che scende lungo i 48 px della corazza
+            if (24..48).contains(&mf) {
+                let vy = -22 + (mf - 24) * 2;
+                let top = (vy - 2).max(-23);
+                let bot = (vy + 2).min(23);
+                if top < vy.min(23) {
+                    showcase_rect(app, hx, base_cy, dir, shake, dx_fwd - 4, top, 6, vy.min(23) - top, mark_light);
+                }
+                if vy.max(-23) < bot {
+                    showcase_rect(app, hx, base_cy, dir, shake, dx_fwd - 3, vy.max(-23), 5, bot - vy.max(-23), white);
+                }
+            }
+            // due stelline a croce sulle piastre alta e bassa (sottolineano l'altezza di TITAN)
+            for &(start, sy) in &[(30, -17), (44, 17)] {
+                if (start..start + 14).contains(&mf) {
+                    let age = mf - start;
+                    let arm = if (3..10).contains(&age) { 2 } else { 1 };
+                    let col = if (4..9).contains(&age) { white } else { mark_light };
+                    showcase_rect(app, hx, base_cy, dir, shake, dx_fwd - 1 - arm, sy, arm * 2 + 1, 1, col);
+                    showcase_rect(app, hx, base_cy, dir, shake, dx_fwd - 1, sy - arm, 1, arm * 2 + 1, col);
+                }
+            }
+        }
+        PaddleKind::Hammer => {
+            // lampo sulla faccia al momento della martellata
+            if (25..29).contains(&mf) {
+                let col = if mf < 27 { white } else { mark_light };
+                showcase_rect(app, hx, base_cy, dir, shake, dx_fwd + 2, -18, 2, 36, col);
+            }
+            // onda d'urto rossa a 3 gradini che avanza fino a +34 px
+            if (25..51).contains(&mf) {
+                let age = mf - 25;
+                if age < 20 || age % 2 == 0 {
+                    let xw = 13 + (age * 21) / 25;
+                    let hh = 11 + (age * 7) / 25;
+                    let col = if age < 4 {
+                        white
+                    } else if age < 12 {
+                        mark_light
+                    } else if age < 20 {
+                        mark
+                    } else {
+                        mark_dark
+                    };
+                    let half_c = hh / 2;
+                    showcase_rect(app, hx, base_cy, dir, shake, xw, -half_c, 2, half_c * 2, col);
+                    showcase_rect(app, hx, base_cy, dir, shake, xw - 2, -hh, 2, hh - half_c, col);
+                    showcase_rect(app, hx, base_cy, dir, shake, xw - 2, half_c, 2, hh - half_c, col);
+                }
+            }
+        }
+        PaddleKind::Blaster => {
+            // due raffiche doppie di fasci laser verdi dai cannoni alari (dy = ±10) fino a +34 px
+            for shot_at in [8, 30] {
+                if !(shot_at..shot_at + 20).contains(&mf) {
+                    continue;
+                }
+                let age = mf - shot_at;
+                if age < 14 {
+                    let x_beam = 8 + (age * 26) / 14;
+                    let core_col = if age < 3 { white } else { mark_light };
+                    for gun_y in [-10, 10] {
+                        showcase_rect(app, hx, base_cy, dir, shake, x_beam - 4, gun_y - 1, 9, 2, mark);
+                        showcase_rect(app, hx, base_cy, dir, shake, x_beam, gun_y - 1, 5, 1, core_col);
+                    }
+                } else {
+                    let pop = age - 14;
+                    let col = if pop < 3 { white } else { mark_light };
+                    let sz = if pop < 3 { 3 } else { 1 };
+                    let off = if pop < 3 { -1 } else { 0 };
+                    for gun_y in [-10, 10] {
+                        showcase_rect(app, hx, base_cy, dir, shake, 34 + off, gun_y + off, sz, sz, col);
+                    }
+                }
+            }
+        }
+        PaddleKind::Twist | PaddleKind::Rush | PaddleKind::Guardian => {}
+    }
+}
+
 // ------------------------------------------------------------------ scelta
 
 /// Scelta della racchetta di ciascun giocatore, prima dei bonus (`Pick`).
@@ -1125,16 +1598,40 @@ pub struct PaddlePick {
     /// partita online: il lato fisso è dell'altro giocatore, che sceglie sul suo schermo; cursore
     /// e conferma arrivano dalla stanza (`online::Room`). Una racchetta confermata non si cambia
     remote: bool,
+    /// orologio locale della schermata (secondi, avanzato in `update`) per volo e mosse dimostrative
+    #[cfg(not(target_arch = "wasm32"))]
+    clock: f64,
+    /// secondi di sosta del cursore di ciascun lato sull'attuale personaggio (si azzera al cambio)
+    #[cfg(not(target_arch = "wasm32"))]
+    idle: [f64; 2],
+    /// ritardo (in frame a 60 Hz) prima della prima mossa di ciascun lato
+    #[cfg(not(target_arch = "wasm32"))]
+    first_delay: [i32; 2],
+    /// avanzamento dell'ingrandimento di ciascuna casella selezionabile (0..=1, 4 frame a 60 Hz)
+    #[cfg(not(target_arch = "wasm32"))]
+    cell_zoom: [f32; PaddleKind::COUNT],
 }
+
+/// Prova (solo PC nativo): cella del personaggio selezionato ingrandita (48x48, 1,5x) con contorno
+/// nero di 1 pixel arcade e senza bordo giallo. Impostare a `false` per tornare al bordo giallo.
+#[cfg(not(target_arch = "wasm32"))]
+const PICK_ZOOM_CELL: bool = true;
+/// Passi di crescita/rientro della cella (4 frame a 60 Hz, +2 px arcade per lato a passo -> 48x48).
+#[cfg(not(target_arch = "wasm32"))]
+const PICK_ZOOM_STEPS: i32 = 4;
+#[cfg(not(target_arch = "wasm32"))]
+const PICK_ZOOM_STEP_PX: i32 = 2;
 
 /// Scelta: booster accesi più a lungo alla conferma che al cambio di racchetta.
 const CONFIRM_BOOST_SECONDS: f64 = 0.5;
 /// Scelta: le navi salgono e scendono piano, in pixel arcade, un passo ogni `HOVER_STEP` secondi
 /// (un giro in 2 s); quella di destra sfasata di mezzo giro. Come `HOVER` di mister-ui/src/pick.rs.
 const HOVER: [i32; 12] = [0, 1, 2, 2, 2, 1, 0, -1, -2, -2, -2, -1];
+#[cfg(target_arch = "wasm32")]
 const HOVER_STEP: f64 = 1.0 / 6.0;
 
 /// Spostamento verticale (pixel arcade, verso il basso) della nave del lato `side` all'istante `t`.
+#[cfg(target_arch = "wasm32")]
 fn hover(t: f64, side: usize) -> f32 {
     let n = HOVER.len();
     HOVER[((t / HOVER_STEP).floor() as usize + side * n / 2) % n] as f32
@@ -1152,6 +1649,14 @@ impl PaddlePick {
             knobs_ready: false,
             kick: [None; 2],
             remote: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            clock: 0.0,
+            #[cfg(not(target_arch = "wasm32"))]
+            idle: [0.0; 2],
+            #[cfg(not(target_arch = "wasm32"))]
+            first_delay: [PICK_FIRST_DELAY, PICK_FIRST_DELAY + PICK_INITIAL_STAGGER],
+            #[cfg(not(target_arch = "wasm32"))]
+            cell_zoom: [0.0; PaddleKind::COUNT],
         };
         if let Some(run) = &app.run {
             // scalata: la CPU cambia racchetta a ogni livello, qui si vede quella del primo;
@@ -1163,6 +1668,8 @@ impl PaddlePick {
             pick.cursor[1] = rng.below(PaddleKind::COUNT as u32) as usize;
             pick.chosen[1] = true;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        pick.sync_cell_zoom();
         pick
     }
 
@@ -1177,6 +1684,8 @@ impl PaddlePick {
         pick.chosen[champion] = true;
         pick.cursor[free as usize] = 0;
         pick.cursor[champion] = app.paddles[champion].map_or(0, |k| k as usize);
+        #[cfg(not(target_arch = "wasm32"))]
+        pick.sync_cell_zoom();
         pick
     }
 
@@ -1189,6 +1698,8 @@ impl PaddlePick {
         pick.duel = Some(Side::Right);
         pick.chosen = [false; 2];
         pick.cursor = [0; 2];
+        #[cfg(not(target_arch = "wasm32"))]
+        pick.sync_cell_zoom();
         pick
     }
 
@@ -1201,6 +1712,8 @@ impl PaddlePick {
         pick.duel = Some(me);
         pick.remote = true;
         pick.cursor[me as usize] = app.paddles[me as usize].map_or(0, |k| k as usize);
+        #[cfg(not(target_arch = "wasm32"))]
+        pick.sync_cell_zoom();
         if let Some(room) = &app.online {
             room.send_paddle(pick.cursor[me as usize], false);
         }
@@ -1252,6 +1765,59 @@ impl PaddlePick {
         self.fixed = None;
         self.cursor = kinds.map(|k| k as usize);
         self.chosen = [false, true];
+        #[cfg(not(target_arch = "wasm32"))]
+        self.sync_cell_zoom();
+    }
+
+    /// Per la verifica automatica: imposta cursori, conferme e modalità CPU (su PC nativo con le
+    /// celle selezionate già ingrandite a regime).
+    pub fn set_demo_state(&mut self, kinds: [PaddleKind; 2], chosen: [bool; 2], cpu: bool) {
+        self.cpu = cpu;
+        self.fixed = cpu.then_some(1);
+        self.cursor = kinds.map(|k| k as usize);
+        self.chosen = chosen;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.sync_cell_zoom();
+    }
+
+    /// Porta subito a regime `cell_zoom` sulle celle attualmente puntate (nessuna crescita all'apertura).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn sync_cell_zoom(&mut self) {
+        self.cell_zoom = [0.0; PaddleKind::COUNT];
+        for &c in &self.cursor {
+            if c < PaddleKind::COUNT {
+                self.cell_zoom[c] = 1.0;
+            }
+        }
+    }
+
+    /// Avanza l'animazione di crescita/rientro delle celle (4 frame a 60 Hz); le celle confermate
+    /// restano ingrandite e ferme senza animazione.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn step_cell_zoom(&mut self, dt: f64) {
+        let step = (dt as f32) * 60.0 / PICK_ZOOM_STEPS as f32;
+        for (i, z) in self.cell_zoom.iter_mut().enumerate() {
+            let locked = (self.chosen[0] && self.cursor[0] == i) || (self.chosen[1] && self.cursor[1] == i);
+            let active = self.cursor[0] == i || self.cursor[1] == i;
+            if locked {
+                *z = 1.0;
+            } else if active {
+                *z = (*z + step).min(1.0);
+            } else {
+                *z = (*z - step).max(0.0);
+            }
+        }
+    }
+
+    /// Per la verifica automatica: sposta il cursore del lato `side` su `kind`, interrompendo
+    /// l'eventuale mossa in corso e riavviando il ritardo iniziale di 0,5 s (con i booster accesi).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_demo_cursor(&mut self, side: usize, kind: PaddleKind) {
+        self.cursor[side] = kind as usize;
+        self.chosen[side] = false;
+        self.idle[side] = 0.0;
+        self.first_delay[side] = PICK_FIRST_DELAY;
+        self.kick[side] = Some((self.clock, f64::from(BOOST_SECONDS)));
     }
 
     /// Lati che scelgono (non la CPU né il campione che tiene la sua racchetta).
@@ -1278,6 +1844,8 @@ impl PaddlePick {
     pub fn joined(app: &App, left: (usize, bool)) -> Self {
         let mut pick = Self::opening_duel(app);
         (pick.cursor[0], pick.chosen[0]) = left;
+        #[cfg(not(target_arch = "wasm32"))]
+        pick.sync_cell_zoom();
         pick
     }
 
@@ -1293,9 +1861,17 @@ impl PaddlePick {
             app.play(Event::Hit);
             return Some(Scene::Paddles(Self::joined(app, (self.cursor[0], self.chosen[0]))));
         }
-        if let Some(t) = &mut self.ready {
-            *t -= dt;
-            if *t <= 0.0 {
+        if let Some(mut t) = self.ready {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.clock += dt;
+                self.idle[0] += dt;
+                self.idle[1] += dt;
+                self.step_cell_zoom(dt);
+            }
+            t -= dt;
+            self.ready = Some(t);
+            if t <= 0.0 {
                 // poi la scelta dei bonus (nella sfida solo lo sfidante)
                 if self.remote {
                     app.paddles = self.cursor.map(|i| Some(PaddleKind::ALL[i]));
@@ -1384,14 +1960,32 @@ impl PaddlePick {
             }
         }
         // la nave nuova arriva con i booster accesi, quella confermata li accende più a lungo
+        #[cfg(not(target_arch = "wasm32"))]
+        let now = {
+            self.clock += dt;
+            self.clock
+        };
+        #[cfg(target_arch = "wasm32")]
         let now = get_time();
         for side in 0..2 {
             if self.chosen[side] && !before.1[side] {
                 self.kick[side] = Some((now, CONFIRM_BOOST_SECONDS));
             } else if self.cursor[side] != before.0[side] {
                 self.kick[side] = Some((now, f64::from(BOOST_SECONDS)));
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    self.idle[side] = 0.0;
+                    self.first_delay[side] = PICK_FIRST_DELAY;
+                }
+            } else {
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    self.idle[side] += dt;
+                }
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.step_cell_zoom(dt);
         // online: la scelta di questo giocatore, per lo schermo dell'altro
         if let (Some(peer), Some(room)) = (remote, &app.online) {
             let me = 1 - peer;
@@ -1419,6 +2013,7 @@ impl PaddlePick {
         let frame = Color::from_rgba(0x46, 0x46, 0x46, 255);
         let font = &app.assets.font_text;
         let portraits = &app.assets.portraits;
+        #[cfg(target_arch = "wasm32")]
         let p = &app.params;
         let t1 = r.text_1x();
         r.fill(BLACK);
@@ -1476,32 +2071,88 @@ impl PaddlePick {
             let paint = crate::titles::paint(colors);
             let name_y = pick_name_y(portraits.art_base());
             r.art_centered(name, 1.0, at(app, cx, 0.0).x, at(app, 0.0, name_y).y, 0.0, ArtPart::Whole, &paint);
-            // la nave sta in volo: sale e scende piano; booster accesi dopo un cambio o la conferma
-            let now = get_time();
-            let x = at(app, PADDLE_X[side], 0.0).x;
-            let fade = self.kick[side].map_or(0.0, |(t0, len)| (1.0 - (now - t0) / len).max(0.0) as f32);
-            let shape = Shape {
-                kind: Some(kind),
-                x,
-                y: r.world_h - at(app, 0.0, COURT_Y + COURT_H / 2.0 + hover(now, side)).y,
-                w: to_f32(p.pad_width),
-                h: to_f32(p.kinds[kind as usize].height),
-                front: if side == 0 { 1.0 } else { -1.0 },
-                // TWIST si mostra inclinato, come quando sale
-                tilt: if kind == PaddleKind::Twist { TWIST_MAX_TILT } else { 0.0 },
-                // (dalla sua stessa x: i booster senza la scia dello scatto)
-                dash: (fade > 0.0).then_some((x, fade)),
-                preview: true,
-                scan: None,
-                anim: Anim::still(get_time() as f32),
-            };
-            draw_paddle(r, &shape, u, look(app, Some(kind), white));
+            // la nave sta in volo: su PC nativo fa la sua mossa tipica dopo ~0,5 s di sosta del
+            // cursore e ogni ~3 s mentre resta lì; sul web resta ferma in volo leggero come prima
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let frame = (self.clock * 60.0).floor() as i32;
+                let idle_f = (self.idle[side] * 60.0).floor() as i32;
+                let fade = self.kick[side].map_or(0.0, |(t0, len)| (1.0 - (self.clock - t0) / len).max(0.0) as f32);
+                let mf = pick_move_frame(idle_f, self.first_delay[side], kind);
+                draw_showcase_paddle(
+                    app,
+                    kind,
+                    false,
+                    (PADDLE_X[side] as i32, (COURT_Y + COURT_H / 2.0) as i32),
+                    Vec2::ZERO,
+                    side,
+                    frame,
+                    mf,
+                    fade,
+                    white,
+                );
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                let now = get_time();
+                let x = at(app, PADDLE_X[side], 0.0).x;
+                let fade = self.kick[side].map_or(0.0, |(t0, len)| (1.0 - (now - t0) / len).max(0.0) as f32);
+                let shape = Shape {
+                    kind: Some(kind),
+                    x,
+                    y: r.world_h - at(app, 0.0, COURT_Y + COURT_H / 2.0 + hover(now, side)).y,
+                    w: to_f32(p.pad_width),
+                    h: to_f32(p.kinds[kind as usize].height),
+                    front: if side == 0 { 1.0 } else { -1.0 },
+                    // TWIST si mostra inclinato, come quando sale
+                    tilt: if kind == PaddleKind::Twist { TWIST_MAX_TILT } else { 0.0 },
+                    // (dalla sua stessa x: i booster senza la scia dello scatto)
+                    dash: (fade > 0.0).then_some((x, fade)),
+                    preview: true,
+                    scan: None,
+                    anim: Anim::still(get_time() as f32),
+                };
+                draw_paddle(r, &shape, u, look(app, Some(kind), white));
+            }
             let half_x = at(app, HALF_X[side], 0.0).x;
             r.text_centered(tagline(kind), font, t1, half_x, at(app, 0.0, line(22)).y, 0.0, white);
         }
 
-        // cursori sopra la griglia, gialli tutti e due con la sigla del giocatore; finché si sceglie
-        // lampeggiano (sul C64 sono sprite)
+        // cursori sopra la griglia: su PC nativo (prova `PICK_ZOOM_CELL`) cella ingrandita 48x48
+        // senza bordo giallo; sul web (o con `PICK_ZOOM_CELL = false`) bordo giallo classico
+        #[cfg(not(target_arch = "wasm32"))]
+        if PICK_ZOOM_CELL {
+            self.draw_zoomed_cursors(app, accent);
+        } else {
+            self.draw_yellow_cursors(app, accent);
+        }
+        #[cfg(target_arch = "wasm32")]
+        self.draw_yellow_cursors(app, accent);
+
+        let hint_y = at(app, 0.0, line(24)).y;
+        if self.ready.is_some() && (get_time() * 6.0) as i64 % 2 == 0 {
+            r.text_centered("READY!", font, t1, w / 2.0, hint_y, 0.0, accent);
+        } else if self.ready.is_none() {
+            for side in self.choosing() {
+                if app.touch && self.chosen[side] {
+                    continue;
+                }
+                let hint = match (app.touch, side) {
+                    (true, _) => "TAP OK TO CHOOSE",
+                    (false, 0) => "WASD + C",
+                    (false, _) => "ARROWS + -",
+                };
+                r.text_centered(hint, font, t1, at(app, HALF_X[side], 0.0).x, hint_y, 0.0, gray);
+            }
+        }
+    }
+
+    /// Cursori classici: bordo giallo lampeggiante di 2 pixel arcade ed etichetta 1P/2P su sfondo nero.
+    fn draw_yellow_cursors(&self, app: &App, accent: Color) {
+        let r = &app.renderer;
+        let u = unit(app);
+        let font = &app.assets.font_text;
+        let t1 = r.text_1x();
         let on = (get_time() * 4.0) as i64 % 4 != 3;
         for side in 0..2 {
             if !self.chosen[side] && self.fixed != Some(side) && self.ready.is_none() && !on {
@@ -1521,21 +2172,79 @@ impl PaddlePick {
             draw_rectangle(x, y, tag_w, 9.0 * u, BLACK);
             r.text_centered(&tag, font, t1, x + tag_w / 2.0, y + 4.5 * u, 0.0, accent);
         }
+    }
 
-        let hint_y = at(app, 0.0, line(24)).y;
-        if self.ready.is_some() && (get_time() * 6.0) as i64 % 2 == 0 {
-            r.text_centered("READY!", font, t1, w / 2.0, hint_y, 0.0, accent);
-        } else if self.ready.is_none() {
-            for side in self.choosing() {
-                if app.touch && self.chosen[side] {
-                    continue;
-                }
-                let hint = match (app.touch, side) {
-                    (true, _) => "TAP OK TO CHOOSE",
-                    (false, 0) => "WASD + C",
-                    (false, _) => "ARROWS + -",
+    /// Prova (solo PC nativo): disegna per ultime, sopra la griglia normale, le celle ingrandite
+    /// (fino a 48x48 = 1,5x a pixel arcade interi, contorno nero di 1 px, senza bordo giallo) e le
+    /// etichette 1P/2P senza sfondo nero, con bordo nero di 1 px attorno ai glifi (8 direzioni).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn draw_zoomed_cursors(&self, app: &App, accent: Color) {
+        let r = &app.renderer;
+        let u = unit(app);
+        let font = &app.assets.font_text;
+        let portraits = &app.assets.portraits;
+        let p2_color = crate::arcade_ui::BONUS_CYAN;
+
+        // Ordine di disegno: prima le celle che stanno rientrando (dalla più piccola alla più grande),
+        // per ultime quelle puntate dai cursori attuali, così il nuovo cursore sta sempre davanti.
+        let mut draw_list: [(usize, i32, bool); PaddleKind::COUNT] = [(0, 0, false); PaddleKind::COUNT];
+        let mut count = 0;
+        for i in 0..PaddleKind::COUNT {
+            let active = self.cursor[0] == i || self.cursor[1] == i;
+            let step = (self.cell_zoom[i] * PICK_ZOOM_STEPS as f32).round() as i32;
+            let grow = step.clamp(0, PICK_ZOOM_STEPS) * PICK_ZOOM_STEP_PX;
+            if active || grow > 0 {
+                draw_list[count] = (i, grow, active);
+                count += 1;
+            }
+        }
+        draw_list[..count].sort_by_key(|&(_, grow, active)| (active, grow));
+
+        let same_cell = self.cursor[0] == self.cursor[1];
+        for &(i, grow, _) in &draw_list[..count] {
+            let cx0 = GRID_X as i32 + (i % 4) as i32 * CELL as i32 - grow;
+            let cy0 = GRID_Y as i32 + (i / 4) as i32 * CELL as i32 - grow;
+            let size = CELL as i32 + 2 * grow;
+
+            // Contorno nero di 1 pixel arcade attorno al ritratto ingrandito per staccarlo dalle vicine
+            let border = at(app, (cx0 - 1) as f32, (cy0 - 1) as f32);
+            draw_rectangle(border.x, border.y, (size + 2) as f32 * u, (size + 2) as f32 * u, BLACK);
+
+            let pos = at(app, cx0 as f32, cy0 as f32);
+            let kind = PaddleKind::ALL[i];
+            draw_texture_ex(portraits.small(kind), pos.x, pos.y, WHITE, DrawTextureParams {
+                dest_size: Some(vec2(size as f32 * u, size as f32 * u)),
+                ..Default::default()
+            });
+
+            // Etichette 1P / 2P (o CPU): senza sfondo nero, solo glifi nel colore del giocatore
+            // bordati di nero (1 px in 8 direzioni). Sulla stessa cella stanno affiancate in basso;
+            // su celle diverse l'etichetta è centrata sul bordo basso (o alto se l'altro cursore
+            // occupa la cella direttamente sotto nella stessa colonna, così nessuna etichetta viene
+            // coperta da una cella adiacente).
+            let has_p1 = self.cursor[0] == i;
+            let has_p2 = self.cursor[1] == i;
+            if has_p1 && has_p2 {
+                let ly = (cy0 + size - 9) as f32;
+                let p1_pos = at(app, (cx0 + 2) as f32, ly);
+                r.text_pixel_outlined("1P", font, 1, p1_pos.x, p1_pos.y, -1, BLACK, accent);
+                let tag2 = if self.cpu && self.fixed == Some(1) { "CPU" } else { "2P" };
+                let p2_pos = at(app, (cx0 + size - 2) as f32, ly);
+                r.text_pixel_outlined(tag2, font, 1, p2_pos.x, p2_pos.y, 1, BLACK, p2_color);
+            } else if has_p1 || has_p2 {
+                let side = usize::from(has_p2);
+                let other = self.cursor[1 - side];
+                let below_taken = !same_cell && i < 4 && other == i + 4;
+                let ly = if below_taken { (cy0 + 2) as f32 } else { (cy0 + size - 9) as f32 };
+                let (tag, col) = if side == 0 {
+                    ("1P", accent)
+                } else if self.cpu && self.fixed == Some(1) {
+                    ("CPU", p2_color)
+                } else {
+                    ("2P", p2_color)
                 };
-                r.text_centered(hint, font, t1, at(app, HALF_X[side], 0.0).x, hint_y, 0.0, gray);
+                let p = at(app, (cx0 + size / 2) as f32, ly);
+                r.text_pixel_outlined(tag, font, 1, p.x, p.y, 0, BLACK, col);
             }
         }
     }

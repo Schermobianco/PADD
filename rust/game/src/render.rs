@@ -1005,6 +1005,48 @@ impl Renderer {
         }
     }
 
+    /// Testo del font a pixel a scala intera `times` (1 o 2 pixel arcade per pixel del font) con
+    /// contorno di 1 pixel arcade attorno ai glifi nelle 8 direzioni (`outline`), senza riquadro di
+    /// sfondo. `align`: `-1` sinistra su `x`, `0` centrato su `x`, `+1` destra su `x`; `top_y` è il
+    /// bordo alto della cella 8x8 in coordinate di disegno.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_pixel_outlined(
+        &self,
+        text: &str,
+        font: &GameFont,
+        times: u32,
+        x: f32,
+        top_y: f32,
+        align: i8,
+        outline: Color,
+        color: Color,
+    ) {
+        let Some(pixel) = &font.pixel else { return };
+        let Some((l, _, r, _)) = pixel.ink(text) else { return };
+        let u = self.unit_times(times as f32);
+        let u1 = self.unit_times(1.0);
+        let left_x = match align {
+            0 => x - (l + r) / 2.0 * u.x,
+            1 => x - r * u.x,
+            _ => x,
+        };
+        let origin = self.snap(vec2(left_x, top_y + 8.0 * u.y));
+        for &(ox, oy) in &[
+            (-1.0, -1.0),
+            (0.0, -1.0),
+            (1.0, -1.0),
+            (-1.0, 0.0),
+            (1.0, 0.0),
+            (-1.0, 1.0),
+            (0.0, 1.0),
+            (1.0, 1.0),
+        ] {
+            self.pixel_glyphs(text, pixel, u, origin + vec2(ox * u1.x, oy * u1.y), 0.0, outline);
+        }
+        self.pixel_glyphs(text, pixel, u, origin, 0.0, color);
+    }
+
     /// Riflesso diagonale (banda larga `band_w` pixel del font che si sposta di `+1` px per riga)
     /// su un testo del font a pixel a scala 1x allineato a sinistra in `(x, top_y)`.
     #[allow(clippy::too_many_arguments)]

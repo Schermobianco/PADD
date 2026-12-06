@@ -51,11 +51,13 @@ pub const RIBBON_BG: Color = rgb(0x10, 0x16, 0x24);
 pub const PERFECT_BG: Color = rgb(0x2C, 0x1A, 0x04);
 pub const TOTAL_BG: Color = rgb(0x0A, 0x12, 0x24);
 
-/// Azzurri e ciani di FINAL SCORE.
+/// Azzurri e ciani di FINAL SCORE e della colonna P2 in PICK 3 BONUSES.
 pub const TOTAL_BORDER: Color = rgb(0x48, 0xB8, 0xFF);
 pub const TOTAL_CYAN: Color = rgb(0xA8, 0xEC, 0xFF);
 pub const BONUS_CYAN: Color = rgb(0x38, 0xEC, 0xEC);
 pub const BONUS_CYAN_SH: Color = rgb(0x12, 0x42, 0x78);
+/// Bordo ciano scuro dell'intestazione P2 in PICK 3 BONUSES (coincide con `OPP_RUSH.1` / `arc::RUSH_BG`).
+pub const CYAN_BORDER: Color = rgb(0x10, 0x68, 0x70);
 
 /// Colori dei badge e dei nastri per avversario: `(brillante, scuro)`.
 /// Ordine della scala: 1 ARCADE giallo, 2 TWIST viola, 3 HAMMER rosso, 4 TITAN arancio,
@@ -101,8 +103,12 @@ pub fn stage_colors(level: usize) -> (Color, Color) {
 
 // ----------------------------------------------------------------- bande testo
 
-/// Titolo bicolore bianco / oro (HIGH SCORES, FINAL SCORE, prompt in basso).
+/// Titolo bicolore bianco / oro (HIGH SCORES, FINAL SCORE, PICK 3 BONUSES, P1).
 pub const BANDS_TITLE: &[(u8, u8, Color)] = &[(0, 4, WHITE), (4, 8, GOLD)];
+/// Intestazione P2 bicolore bianco / ciano (PICK 3 BONUSES).
+pub const BANDS_P2_TITLE: &[(u8, u8, Color)] = &[(0, 4, WHITE), (4, 8, BONUS_CYAN)];
+/// Riga cursore P2 in PICK 3 BONUSES (bianco / ciano chiaro / ciano).
+pub const BANDS_P2_HL: &[(u8, u8, Color)] = &[(0, 2, WHITE), (2, 5, TOTAL_CYAN), (5, 8, BONUS_CYAN)];
 /// Titolo LEVEL CLEAR (bianco / oro / arancio).
 pub const BANDS_CLEAR: &[(u8, u8, Color)] = &[(0, 3, WHITE), (3, 5, GOLD), (5, 8, ORANGE)];
 /// Primo posto in classifica (oro a tre fasce).

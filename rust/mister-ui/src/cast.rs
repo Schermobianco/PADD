@@ -132,19 +132,12 @@ pub fn frame(d: &mut Dl, x: i32, y: i32, w: i32, h: i32, t: i32, c: u8) {
     d.rect(x + w - t, y + t, t, h - 2 * t, c);
 }
 
-/// Racchetta del tipo `kind` a grandezza reale (anteprima: TWIST inclinata, le immagini dello scatto
-/// del RUSH) centrata in (cx, cy), con il davanti verso destra o verso sinistra.
-#[inline(never)]
-pub fn paddle(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool) {
-    pad_image(d, &pads::PREVIEW, kind, cx, cy, right, PADS);
-}
-
-/// Booster accesi sopra la racchetta di `paddle` (stessi argomenti): `stage` 3 l'accensione con il
+/// Booster accesi sopra la racchetta (stessi argomenti): `stage` 3 l'accensione con il
 /// lampo agli ugelli, 2 o 1 le fiamme lunghe (come `Boost` di paddle_ui.rs, senza scia), 0 niente.
 #[inline(never)]
 pub fn paddle_boost(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool, stage: u32) {
     if stage > 0 {
-        pad_image(d, &pads::BOOST[(stage < 3) as usize], kind, cx, cy, right, PADS);
+        pad_image_ex(d, &pads::BOOST[(stage < 3) as usize], kind, cx, cy, right, false, None, PADS);
     }
 }
 
@@ -152,7 +145,7 @@ pub fn paddle_boost(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool, stage:
 /// bianche nel lampo.
 #[inline(never)]
 pub fn plain_paddle(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool, omega: bool) {
-    pad_image(d, &pads::PLAIN, kind, cx, cy, right, if omega { PADS_OMEGA } else { PADS });
+    pad_image_ex(d, &pads::PLAIN, kind, cx, cy, right, false, None, if omega { PADS_OMEGA } else { PADS });
 }
 
 /// Racchetta del tipo `kind` allungata orizzontalmente di `1 << sx` (`0=1x, 1=2x, 2=4x`) centrata
@@ -169,14 +162,31 @@ pub fn paddle_warp(d: &mut Dl, kind: u32, cx: i32, cy: i32, right: bool, sx: u32
 }
 
 /// Immagine della racchetta `kind` di `set` (colonna t = 0 al retro del corpo, specchiata se è
-/// rivolta a sinistra) centrata in (cx, cy), con la tavolozza da `base`.
-fn pad_image(d: &mut Dl, set: &[(Img, i32, i32); 7], kind: u32, cx: i32, cy: i32, right: bool, base: u8) {
+/// rivolta a sinistra, specchiata in verticale se `fy` e con eventuale ritaglio orizzontale
+/// `clip_x`) centrata in `(cx, cy)`, con la tavolozza da `base`.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+pub fn pad_image_ex(
+    d: &mut Dl,
+    set: &[(Img, i32, i32); 7],
+    kind: u32,
+    cx: i32,
+    cy: i32,
+    right: bool,
+    fy: bool,
+    clip_x: Option<(i32, i32)>,
+    base: u8,
+) {
     let (img, t0, r0) = &set[kind as usize];
     let xa = cx - PW / 2;
     let xb = xa + PW - 1;
     let x = if right { xa + t0 } else { xb - t0 - img.w as i32 + 1 };
     let mut o = d.img_obj(x, cy - (KIND_H[kind as usize] >> 1) + r0, img, base);
     o.fx = !right;
+    o.fy = fy;
+    if let Some((x0, x1)) = clip_x {
+        o = o.clip(x0, x1, 0, 240);
+    }
     d.push(&o);
 }
 

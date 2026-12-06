@@ -33,7 +33,7 @@ use crate::gamepad::Control;
 use crate::input::{self, PadKeys};
 use crate::next_ui::{draw_capsule, unit};
 use crate::paddle_ui::{
-    self, Anim, HALF_X, PADDLE_X, PORTRAIT_H, PORTRAIT_W, PORTRAIT_X, PaddlePick, Shape, TOP, TWIST_MAX_TILT, draw_paddle, line,
+    self, Anim, HALF_X, PADDLE_X, PORTRAIT_H, PORTRAIT_W, PORTRAIT_X, PaddlePick, Shape, TOP, draw_paddle, line,
     tagline,
 };
 use crate::platform;
@@ -1062,29 +1062,53 @@ impl<'a> Stage<'a> {
                 titles::draw_glint(r, art, times, c, &paint, self.white, g, 12.0);
             }
         }
-        // il campo: le due racchette, senza mezzeria (tolta nella 4.8, come nella scelta)
+        // il campo: le due racchette, senza mezzeria (tolta nella 4.8, come nella scelta). Su PC
+        // nativo ciascuna esegue una volta la sua mossa tipica (sfalsate tra i due lati), poi resta
+        // in volo leggero; sul web restano ferme come prima.
         if f >= VS_PADDLES_AT {
             for (side, &kind) in kinds.iter().enumerate() {
-                let c = at(PADDLE_X[side], VS_COURT_Y + VS_COURT_H / 2.0);
-                let shape = Shape {
-                    kind: Some(kind),
-                    x: c.x,
-                    y: r.screen_y(c.y),
-                    w: to_f32(app.params.pad_width),
-                    h: to_f32(app.params.kinds[kind as usize].height),
-                    front: if side == 0 { 1.0 } else { -1.0 },
-                    tilt: if kind == PaddleKind::Twist { TWIST_MAX_TILT } else { 0.0 },
-                    dash: None,
-                    preview: true,
-                    scan: None,
-                    anim: Anim::still(get_time() as f32),
-                };
-                // OMEGA: corpo normale e segni viola
-                let mut look = paddle_ui::look(app, Some(kind), self.white);
-                if self.omega && side != me {
-                    look.mark = crate::next_ui::omega_color(app);
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let theirs = if self.duel { side == 1 } else { side != me };
+                    let omega_side = self.omega && side != me;
+                    let vs_f = f as i32;
+                    let mf = paddle_ui::vs_move_frame(vs_f, theirs, kind, omega_side);
+                    paddle_ui::draw_showcase_paddle(
+                        app,
+                        kind,
+                        omega_side,
+                        (PADDLE_X[side] as i32, (VS_COURT_Y + VS_COURT_H / 2.0) as i32),
+                        shake,
+                        side,
+                        vs_f,
+                        mf,
+                        0.0,
+                        self.white,
+                    );
                 }
-                draw_paddle(r, &shape, u, look);
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let c = at(PADDLE_X[side], VS_COURT_Y + VS_COURT_H / 2.0);
+                    let shape = Shape {
+                        kind: Some(kind),
+                        x: c.x,
+                        y: r.screen_y(c.y),
+                        w: to_f32(app.params.pad_width),
+                        h: to_f32(app.params.kinds[kind as usize].height),
+                        front: if side == 0 { 1.0 } else { -1.0 },
+                        tilt: if kind == PaddleKind::Twist { paddle_ui::TWIST_MAX_TILT } else { 0.0 },
+                        dash: None,
+                        preview: true,
+                        scan: None,
+                        anim: Anim::still(get_time() as f32),
+                    };
+                    // OMEGA: corpo normale e segni viola
+                    let mut look = paddle_ui::look(app, Some(kind), self.white);
+                    if self.omega && side != me {
+                        look.mark = crate::next_ui::omega_color(app);
+                    }
+                    draw_paddle(r, &shape, u, look);
+                }
             }
         }
         // nomi, motti e bonus: prima il giocatore, poi l'avversario `VS_THEIRS` frame dopo

@@ -20,6 +20,8 @@ const G_CORNER_RED: u32 = 26; // 8 parole: 2 bpp angolare rosso 8x8 con puntino 
 const G_CORNER_W: u32 = 34; // 9 parole: 1 bpp angolare bianco 9x9
 const G_PLQ_CORNER: u32 = 43; // 4 parole: 2 bpp angolo smussato 4x4 della targa (1=outer, 2=inner)
 const GRAM_LEN: usize = 47;
+/// Prima parola libera in `GRAM` dopo le primitive arcade condivise (`pick.rs` vi carica capsule, badge e slot).
+pub const GRAM_FREE: u32 = GRAM_LEN as u32;
 
 /// Codifica una riga di al più 16 pixel a 2 bpp (MSB = pixel 0).
 const fn pack2(row: &[u8]) -> u32 {
@@ -132,6 +134,9 @@ pub fn stage_colors(level: u32) -> (u8, u8) {
 // ----------------------------------------------------------------- bande testo
 
 pub const BANDS_TITLE: &[(i32, i32, u8)] = &[(0, 4, WHITE), (4, 8, arc::GOLD)];
+pub const BANDS_P2_TITLE: &[(i32, i32, u8)] = &[(0, 4, WHITE), (4, 8, arc::BONUS_CYAN)];
+pub const BANDS_P1_CUR: &[(i32, i32, u8)] = &[(0, 3, arc::CREAM), (3, 8, arc::GOLD)];
+pub const BANDS_P2_CUR: &[(i32, i32, u8)] = &[(0, 3, WHITE), (3, 8, arc::BONUS_CYAN)];
 pub const BANDS_CLEAR: &[(i32, i32, u8)] = &[(0, 3, WHITE), (3, 5, arc::GOLD), (5, 8, arc::ORANGE)];
 pub const BANDS_FIRST: &[(i32, i32, u8)] = &[(0, 2, arc::CREAM), (2, 4, arc::GOLD_HI), (4, 8, arc::ORANGE)];
 pub const BANDS_SECOND: &[(i32, i32, u8)] = &[

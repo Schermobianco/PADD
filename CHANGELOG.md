@@ -138,6 +138,24 @@ crea il commit e il tag `vX.Y.Z`.
     stazionamento) ed entrano dal basso in modo sfalsato durante il conto alla rovescia, frenando
     con fiamme lunghe prima del passaggio di luce sul vetro. Identiche pixel per pixel tra PC e
     MiSTer.
+- PC (versione nativa) e MiSTer, **mosse tipiche delle racchette nella scelta e nello schermo VS**:
+  nella scelta della racchetta (`PICK YOUR PADDLE`, dopo ~0,5 s di sosta del cursore e poi ogni
+  3 s; cambiando personaggio riparte subito) e nello schermo VS (una volta per lato, sfalsate di
+  qualche frame dopo l'entrata dei ritratti, prima di tornare al volo leggero con fiamme vive),
+  ogni astronave esegue una breve azione dimostrativa in stile Neo Geo (colori pieni, stessa
+  geometria 320x240 e stessi tempi a 60 Hz su PC e sul firmware del MiSTer, senza modifiche all'RTL
+  né alla logica di partita; la versione web resta invariata):
+  - **ARCADE**: gettone dorato nella cabina e lancio di una capsula SUPER lampeggiante;
+  - **TITAN**: avanzata pesante coi booster, riflesso metallico lungo i 48 px di corazza e due
+    stelline sulle piastre alta e bassa;
+  - **HAMMER**: carica col pistone, martellata in avanti con lampo, onda d'urto rossa e scintille;
+  - **TWIST**: virata acrobatica a S su e giù con inclinazione dinamica, getti RCS, scia viola e
+    onda alle punte;
+  - **BLASTER**: doppia raffica di fasci laser verdi dai cannoni alari con rinculo, lampo e pop;
+  - **RUSH**: carica turbo e scatto lungo in avanti lasciando tre sagome-scia ciano e scie alari;
+  - **GUARDIAN**: avanzata e alzata del muro a 5 settori blu dietro di sé con scansione e lampo;
+  - **OMEGA** (nel proprio VS, mantenendo intatta la presentazione precedente): breve cambio rapido
+    di forma (`HAMMER` -> `TITAN` -> `BLASTER` -> `ARCADE`) con lampi viola e bianchi.
 
 ### Cambiato
 - PC, web e MiSTer: **nuove schermate arcade** in stile Neo Geo (320x240, colori pieni, fasce
@@ -157,6 +175,13 @@ crea il commit e il tag `vX.Y.Z`.
   - **FINAL SCORE**: pilastri laterali a scacchiera rosso scuro con filetto oro, targa rossa del
     titolo, `SCORE` e `CHAMPION BONUS` (in ciano) con tratteggio guida, e grande riquadro blu ad
     angoli tagliati per `TOTAL` con cifre 2x a fasce fuoco-oro e due scintille laterali.
+  - **PICK 3 BONUSES**: targa rossa smussata con titolo a fasce 2x e scintille, angolari rossi
+    esterni, due colonne affiancate P1 (oro) e P2/CPU (ciano) con intestazione a nastro (`n/3`,
+    nome/bandiera online e pulsante touch `OK`), sei righe a strisce alterne con capsule bianche
+    13x13 (piene in negativo se scelte o sotto cursore), fascia cursore a scacchiera e badge
+    numerati `1`/`2`/`3`, vassoi `PICKS` a tre slot in basso, riquadro di descrizione breve in
+    inglese del bonus puntato (o dell'equipaggiamento fissato della CPU/campione) e nastro dorato
+    `READY!` lampeggiante con scintille a scelta completata.
 - PC, web e MiSTer: nella scalata di NEXT contro la CPU, quando l'avversario vince un livello
   (tutti e sette gli avversari e OMEGA), al posto di **CPU WINS** compare al centro **il nome
   grafico dell'avversario** (con i suoi colori e due brevi lampi bianchi d'entrata) seguito da

@@ -771,7 +771,24 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         pick.demo_kinds(kinds);
         Scene::Paddles(pick)
     }
-    let shots: [(&str, MakeScene); 190] = [
+    fn pick_state(app: &mut App, kinds: [K; 2], chosen: [bool; 2], cpu: bool) -> Scene {
+        app.players = 2;
+        app.cpu = cpu;
+        app.next = true;
+        let mut pick = PaddlePick::new(app);
+        pick.set_demo_state(kinds, chosen, cpu);
+        Scene::Paddles(pick)
+    }
+    fn bonus_state(app: &mut App, cursors: [usize; 2], chosen: [&[paddws_core::Bonus]; 2], ready: bool, cpu: bool) -> Scene {
+        app.players = 2;
+        app.cpu = cpu;
+        app.next = true;
+        app.paddles = [Some(K::Blaster), Some(K::Hammer)];
+        let mut pick = Pick::new(app);
+        pick.demo_state(cursors, chosen, ready, cpu);
+        Scene::Pick(pick)
+    }
+    let shots: [(&str, MakeScene); 200] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -1068,6 +1085,36 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             app.next = true;
             Scene::Pick(Pick::new(app))
         }),
+        // PICK 3 BONUSES arcade (variante A con capsule bianche): metà scelta (come bonus_A), READY!, CPU e touch
+        ("6_bonus_mid", |app| {
+            use paddws_core::Bonus as B;
+            bonus_state(app, [2, 4], [&[B::Teleport, B::Smash], &[B::Curve]], false, false)
+        }),
+        ("6_bonus_ready", |app| {
+            use paddws_core::Bonus as B;
+            bonus_state(
+                app,
+                [2, 5],
+                [&[B::Teleport, B::Smash, B::Slow], &[B::Curve, B::Ghost, B::Steer]],
+                true,
+                false,
+            )
+        }),
+        ("6_bonus_cpu", |app| {
+            use paddws_core::Bonus as B;
+            bonus_state(app, [1, 0], [&[B::Teleport], &[B::Smash, B::Slow, B::Curve]], false, true)
+        }),
+        ("6_bonus_touch", |app| {
+            use paddws_core::Bonus as B;
+            app.touch = true;
+            app.players = 2;
+            app.cpu = false;
+            app.next = true;
+            let mut pick = Pick::new(app);
+            pick.demo_state([2, 4], [&[B::Teleport, B::Smash, B::Slow], &[B::Curve]], false, false);
+            pick.set_confirmed(0, false);
+            Scene::Pick(pick)
+        }),
         ("6_next_paddles", |app| {
             app.players = 2;
             app.next = true;
@@ -1078,6 +1125,13 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         // scelta del personaggio con HAMMER su ciascun lato (verifica orientamento ritratti)
         ("6_pick_hammer_left", |app| pick_kinds(app, [K::Hammer, K::Blaster])),
         ("6_pick_hammer_right", |app| pick_kinds(app, [K::Twist, K::Hammer])),
+        // prova cella ingrandita senza bordo giallo (solo PC nativo): centro, angoli, stessa cella, confermato, adiacenti
+        ("6_pick_zoom_center", |app| pick_state(app, [K::Hammer, K::Rush], [false, false], false)),
+        ("6_pick_zoom_corners", |app| pick_state(app, [K::Arcade, K::Twist], [false, false], false)),
+        ("6_pick_zoom_bottom", |app| pick_state(app, [K::Blaster, K::Guardian], [false, false], false)),
+        ("6_pick_zoom_same", |app| pick_state(app, [K::Hammer, K::Hammer], [false, false], false)),
+        ("6_pick_zoom_confirmed", |app| pick_state(app, [K::Titan, K::Blaster], [true, false], false)),
+        ("6_pick_zoom_adjacent", |app| pick_state(app, [K::Titan, K::Rush], [false, false], false)),
         ("7_next_kinds_blaster_guardian", |app| {
             kinds(app, [K::Blaster, K::Guardian])
         }),
@@ -1500,6 +1554,115 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             }
         }
     }
+    // sequenza di fotogrammi delle mosse tipiche nella scelta e nel VS (4.9.0-beta.4, solo PC)
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::var_os("PADDWS_MOVES_FRAMES").is_some() {
+        use paddws_core::PaddleKind as K;
+        let _ = std::fs::create_dir_all(dir);
+        app.set_egg(false);
+        app.sid_music.set_scope(false);
+        app.set_music(None);
+        // 8 presentazioni VS (i 7 livelli della scala + OMEGA)
+        let vs_cases: [(&str, usize, K, f64, usize); 8] = [
+            ("vs_arcade", 0, K::Rush, 42.0 / 60.0, 62),
+            ("vs_twist", 1, K::Arcade, 42.0 / 60.0, 62),
+            ("vs_hammer", 2, K::Blaster, 42.0 / 60.0, 62),
+            ("vs_titan", 3, K::Twist, 42.0 / 60.0, 62),
+            ("vs_blaster", 4, K::Hammer, 42.0 / 60.0, 62),
+            ("vs_rush", 5, K::Guardian, 42.0 / 60.0, 62),
+            ("vs_guardian", 6, K::Titan, 42.0 / 60.0, 64),
+            ("vs_omega", 7, K::Blaster, 192.0 / 60.0, 52),
+        ];
+        for (name, level, mine, start_s, steps) in vs_cases {
+            challenge(app, level);
+            app.paddles[0] = Some(mine);
+            let mut intro = challenge_ui::Intro::new(app);
+            intro.skip_to(start_s);
+            let mut scene = Scene::Intro(intro);
+            for step in 0..steps {
+                app.renderer.update_layout(&app.cfg.crt_effects);
+                app.renderer.begin();
+                scene.draw(app);
+                app.renderer.end(app.cfg.game.white_level);
+                let path = dir.join(format!("{name}_{step:03}{suffix}.png"));
+                get_screen_data().export_png(&path.to_string_lossy());
+                next_frame().await;
+                for _ in 0..2 {
+                    let _ = scene.update(app, 1.0 / 60.0);
+                }
+            }
+            println!("ok {name} ({steps} frame)");
+        }
+        // Scelta della racchetta con 4 personaggi (P1: BLASTER -> RUSH; P2: HAMMER -> GUARDIAN)
+        app.run = None;
+        app.players = 2;
+        app.cpu = false;
+        app.next = true;
+        let mut pick = paddle_ui::PaddlePick::new(app);
+        pick.set_demo_cursor(0, K::Blaster);
+        pick.set_demo_cursor(1, K::Hammer);
+        let mut scene = Scene::Paddles(pick);
+        for step in 0..130 {
+            if step == 62
+                && let Scene::Paddles(p) = &mut scene
+            {
+                p.set_demo_cursor(0, K::Rush);
+            }
+            if step == 66
+                && let Scene::Paddles(p) = &mut scene
+            {
+                p.set_demo_cursor(1, K::Guardian);
+            }
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("pick_moves_{step:03}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            next_frame().await;
+            for _ in 0..2 {
+                let _ = scene.update(app, 1.0 / 60.0);
+            }
+        }
+        println!("ok pick_moves (130 frame)");
+        app.set_music(None);
+        return;
+    }
+
+    // sequenza di crescita/rientro della cella ingrandita nella scelta (4.9.0-beta.4, solo PC)
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::var_os("PADDWS_PICK_ZOOM_FRAMES").is_some() {
+        use paddws_core::PaddleKind as K;
+        let _ = std::fs::create_dir_all(dir);
+        app.set_egg(false);
+        app.sid_music.set_scope(false);
+        app.set_music(None);
+        app.run = None;
+        app.players = 2;
+        app.cpu = false;
+        app.next = true;
+        let mut pick = paddle_ui::PaddlePick::new(app);
+        pick.set_demo_state([K::Arcade, K::Guardian], [false, true], false);
+        let mut scene = Scene::Paddles(pick);
+        for step in 0..7 {
+            if step == 1
+                && let Scene::Paddles(p) = &mut scene
+            {
+                p.set_demo_cursor(0, K::Hammer);
+            }
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("pick_zoom_grow_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            let _ = scene.update(app, 1.0 / 60.0);
+        }
+        return;
+    }
+
     // sequenza di fotogrammi degli effetti grafici 4.9.0-beta.2 (per montare le GIF di verifica)
     if std::env::var_os("PADDWS_FX_FRAMES").is_some() {
         // 1) Colpo MAX: screen shake + crepa bianca sul vetro + esplosione di 16 scintille

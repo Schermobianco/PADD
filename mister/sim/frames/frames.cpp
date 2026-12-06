@@ -357,9 +357,12 @@ int main(int argc, char** argv) {
     // flash al match point e sul punto decisivo;
     // "vince": livello della scalata (PONG_LEVEL, 2 = HAMMER, 7 = OMEGA) perso contro la CPU: nome grafico + WINS;
     // "schermate": cattura diretta delle tre nuove schermate arcade (HIGH SCORES, LEVEL CLEAR, FINAL SCORE);
-    // "vsorient": cattura diretta degli schermi VS con HAMMER, BLASTER, RUSH e TWIST sui due lati
+    // "vsorient": cattura diretta degli schermi VS con HAMMER, BLASTER, RUSH e TWIST sui due lati;
+    // "mosse": cattura diretta delle mosse tipiche (BLASTER, RUSH, HAMMER, GUARDIAN) nel VS e nella scelta;
+    // "bonus": cattura diretta della schermata arcade PICK 3 BONUSES (a metà scelta, CPU e READY!)
     const bool sheen_test = arg == "sheen", nf_test = arg == "nextfree", ef_test = arg == "effetti",
-               vince_test = arg == "vince", sch_test = arg == "schermate", vs_orient_test = arg == "vsorient";
+               vince_test = arg == "vince", sch_test = arg == "schermate", vs_orient_test = arg == "vsorient",
+               mosse_test = arg == "mosse", bonus_test = arg == "bonus";
     const char* lv_env = std::getenv("PONG_LEVEL");
     const int card_level = lv_env ? std::atoi(lv_env) : (sheen_test || ef_test ? 6 : vince_test ? 2 : 0);
     int card_end = -1;   // "card": frame in cui finisce la scheda
@@ -369,7 +372,7 @@ int main(int argc, char** argv) {
     const int es_kind = es_env ? std::atoi(es_env) : 0;
     const char* dn_env = std::getenv("PONG_DEMO");
     const int dn_type = dn_env ? std::atoi(dn_env) : 2;
-    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test || sch_test || vs_orient_test;
+    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test || sch_test || vs_orient_test || mosse_test || bonus_test;
     int dn_at = -1, up_end = -1;   // "demonext": inizio della demo; "unplug": inizio del finale dopo la spina
     const bool nv_test = arg == "nvram";
     int howto_phase = 0, howto_from = 2;          // "howto": 0 joystick, 1 spinner, 2 paddle; inizio del giro
@@ -388,7 +391,7 @@ int main(int argc, char** argv) {
     const int coin_at = (egg_test || story_test || direct_test) ? -1 : skip_attract ? 10 : 620,
               start_at = (egg_test || ds_test || story_test || direct_test) ? -1 : skip_attract ? 30 : next_test ? 1100 : demo_test ? -1 : 1600;
     int last = omega_test ? 9000 : jb_test ? 900 : (mute_test || countdown_only) ? 1660 : (win_test || music_test) ? 4000 : (warp_test || steer_test || ghost_test || kinds_test || ch_test || sup_test || chal_test || bul_test || end_test || train_test || wins_test || ds_test) ? 6000
-             : demo_test ? 9400 : story_test ? 1140 : es_test ? 470 : up_test ? 600 : dn_test ? 1260 : card_test ? 360 : ef_test ? 260 : (sheen_test || nf_test || vince_test || sch_test || vs_orient_test) ? 120 : nv_test ? 60 : egg_test ? 3000 : howto_test ? 400 : next_test ? 3720 : (paddle_test || spin_test) ? start_at + 380 : 2900;
+             : demo_test ? 9400 : story_test ? 1140 : es_test ? 470 : up_test ? 600 : dn_test ? 1260 : card_test ? 360 : ef_test ? 260 : (sheen_test || nf_test || vince_test || sch_test || vs_orient_test || mosse_test || bonus_test) ? 120 : nv_test ? 60 : egg_test ? 3000 : howto_test ? 400 : next_test ? 3720 : (paddle_test || spin_test) ? start_at + 380 : 2900;
     if (!requested.empty()) {
         wanted = requested;
         last = *requested.rbegin();
@@ -2027,6 +2030,101 @@ int main(int argc, char** argv) {
                 } else if (frames == 37) {
                     end_shot = true;
                     end_name = "vs_twist_blaster";
+                } else if (frames >= 38) {
+                    break;
+                }
+            }
+            if (mosse_test) {
+                auto& e = *r;
+                if (frames == 25) {
+                    // 1) VS: BLASTER (4) a sinistra contro RUSH (livello 5) a destra — prima raffica laser
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__train = 0;
+                    e.pong_top__DOT__ch_side = 0;
+                    e.pong_top__DOT__ch_kind = 4;
+                    e.pong_top__DOT__ch_level = 5;
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__mode = 8;
+                    e.pong_top__DOT__mframe = 61;
+                } else if (frames == 29) {
+                    end_shot = true;
+                    end_name = "ms_vs_blaster";
+                    // 2) stesso VS al picco: seconda raffica BLASTER + scatto lungo RUSH con 3 sagome
+                    e.pong_top__DOT__mframe = 83;
+                } else if (frames == 33) {
+                    end_shot = true;
+                    end_name = "ms_vs_blaster_rush";
+                    // 3) VS: HAMMER (2) a sinistra (onda rossa) contro GUARDIAN (livello 6, muro blu)
+                    e.pong_top__DOT__ch_kind = 2;
+                    e.pong_top__DOT__ch_level = 6;
+                    e.pong_top__DOT__mframe = 81;
+                } else if (frames == 37) {
+                    end_shot = true;
+                    end_name = "ms_vs_hammer_guardian";
+                    // 4) Scelta (PICK): P1 BLASTER (4), P2 RUSH (5)
+                    e.pong_top__DOT__mode = 7;
+                    e.pong_top__DOT__pick_paddle = 1;
+                    e.pong_top__DOT__pick_cpu = 0;
+                    e.pong_top__DOT__pick_lock = 0;
+                    e.pong_top__DOT__kind_cur[0] = 4;
+                    e.pong_top__DOT__kind_cur[1] = 5;
+                    e.pong_top__DOT__mframe = 0;
+                } else if (frames == 40) {
+                    // PickFx attivo: salta avanti di 42 frame -> BLASTER spara la prima raffica (mf = 12)
+                    e.pong_top__DOT__mframe = 42;
+                } else if (frames == 44) {
+                    end_shot = true;
+                    end_name = "ms_pick_blaster";
+                    // Salta avanti di ~22 frame -> RUSH scatta in avanti con le 3 sagome (mf ~ 19) + BLASTER 2a raffica
+                    e.pong_top__DOT__mframe = 65;
+                } else if (frames == 48) {
+                    end_shot = true;
+                    end_name = "ms_pick_rush";
+                } else if (frames >= 49) {
+                    break;
+                }
+            }
+            if (bonus_test) {
+                auto& e = *r;
+                if (frames == 25) {
+                    // 1) PICK 3 BONUSES a metà scelta (come bonus_A): P1 2/3 (TELEPORT, SMASH) su SLOW;
+                    //    P2 1/3 (CURVE) su GHOST
+                    e.pong_top__DOT__mode = 7;
+                    e.pong_top__DOT__pick_paddle = 0;
+                    e.pong_top__DOT__pick_cpu = 0;
+                    e.pong_top__DOT__pick_lock = 0;
+                    e.pong_top__DOT__pick_ready = 0;
+                    e.pong_top__DOT__pick_cur[0] = 2;
+                    e.pong_top__DOT__pick_cur[1] = 4;
+                    e.pong_top__DOT__pick_mask[0] = 0b000011;
+                    e.pong_top__DOT__pick_mask[1] = 0b001000;
+                    e.pong_top__DOT__mframe = 10;
+                } else if (frames == 29) {
+                    end_shot = true;
+                    end_name = "bn_mid";
+                    // 2) 1P vs CPU: P1 1/3 (TELEPORT) su SMASH; CPU fissa 3/3 (SMASH, SLOW, CURVE)
+                    e.pong_top__DOT__pick_cpu = 1;
+                    e.pong_top__DOT__pick_lock = 2;
+                    e.pong_top__DOT__pick_cur[0] = 1;
+                    e.pong_top__DOT__pick_cur[1] = 0;
+                    e.pong_top__DOT__pick_mask[0] = 0b000001;
+                    e.pong_top__DOT__pick_mask[1] = 0b001110;
+                    e.pong_top__DOT__mframe = 20;
+                } else if (frames == 33) {
+                    end_shot = true;
+                    end_name = "bn_cpu";
+                    // 3) READY! (entrambi 3/3, nastro dorato con scintille)
+                    e.pong_top__DOT__pick_cpu = 0;
+                    e.pong_top__DOT__pick_lock = 0;
+                    e.pong_top__DOT__pick_ready = 1;
+                    e.pong_top__DOT__pick_mask[0] = 0b000111;
+                    e.pong_top__DOT__pick_mask[1] = 0b111000;
+                    e.pong_top__DOT__mframe = 5;
+                } else if (frames == 37) {
+                    end_shot = true;
+                    end_name = "bn_ready";
                 } else if (frames >= 38) {
                     break;
                 }

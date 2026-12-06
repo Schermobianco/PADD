@@ -24,6 +24,7 @@ mod howto;
 mod intro;
 mod jukebox;
 mod laser;
+mod moves;
 mod omega;
 pub mod pal;
 mod pick;
@@ -203,15 +204,17 @@ impl Ui {
         }
         let r = Regs::read(p);
         // tavolozza condivisa in pal::PORTRAIT (120..183): nave su THE END, palette arcade su
-        // HIGH SCORES / LEVEL CLEAR / FINAL SCORE, oppure i ritratti dei personaggi
+        // HIGH SCORES / LEVEL CLEAR / FINAL SCORE / PICK 3 BONUSES, oppure i ritratti dei personaggi
         let om_peek = regs::Omega::new(&r);
         let in_ending = r.mode == regs::M_ENDING && !(om_peek.won && om_peek.shatter < omega::UNPLUG);
         let end_part = regs::field(r.w[41], 11, 3);
+        let in_pick_bonuses = r.mode == regs::M_PICK && regs::field(r.w[7], 26, 1) == 0;
         let want_bank = if in_ending && end_part == 5 {
             PalBank::Ship(regs::field(r.w[47], 9, 3).min(6) as usize)
         } else if r.mode == regs::M_SCORES
             || r.mode == regs::M_CLEAR
             || (in_ending && end_part == 2)
+            || in_pick_bonuses
         {
             PalBank::Arcade
         } else {

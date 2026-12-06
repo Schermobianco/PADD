@@ -976,11 +976,6 @@ fn opponent_wins(r: &Regs, g: &Game, ch: &crate::challenge::Ch, age: i32, d: &mu
         let wins_y = name_y + nh + OPP_GAP;
         let name_x = (W - nw) / 2;
         let wins_x = (W - WINS_W) / 2;
-        let box_w = nw.max(WINS_W) + 12;
-        let box_h = content_h + 10;
-        let box_x = (W - box_w) / 2;
-        let box_y = name_y - 5;
-        d.rect(box_x, box_y, box_w, box_h, BLACK);
         let o = d.img_obj(name_x, name_y, img, pal);
         d.push(&o);
         if wins_on {
@@ -999,7 +994,6 @@ fn opponent_wins(r: &Regs, g: &Game, ch: &crate::challenge::Ch, age: i32, d: &mu
         let bx0 = cx - bh / 2;
         let y0 = (H - bw) / 2 + if right { ROT_SHIFT } else { -ROT_SHIFT };
         let b = [bx0 - 5, bx0 + bh + 5, y0 - 6, y0 + bw + 6];
-        fill(d, b, BLACK);
         let (name_x, wins_cx) = if right {
             (bx0, bx0 + nh + OPP_GAP + 4)
         } else {

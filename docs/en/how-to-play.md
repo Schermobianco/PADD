@@ -52,7 +52,9 @@ game starts in NEXT (on the C64 at every power-on). If you go back to the menu d
 
 ### NEXT power-ups
 
-Each capsule shows the symbol of its power-up:
+Before the match each player picks 3 out of 6 power-ups (on PC, web, and MiSTer on the arcade
+**PICK 3 BONUSES** screen, with the three picked slots underneath and a short description of the
+highlighted power-up). Each capsule shows the symbol of its power-up:
 
 | power-up | effect |
 |:---:|---|
@@ -71,7 +73,11 @@ Before the power-ups each player picks a paddle (each opponent of the ladder has
 recognisable in play (the paddles in the picture are to scale; on the C64 the drawings are still).
 The hitting face stays a straight edge, as tall as the paddle. On PC and MiSTer the engines fire
 and, on the forward dash, the boosters ignite: a flash at the nozzles and a jet that starts where
-the paddle was and shrinks within a quarter of a second. The types are balanced so that each wins
+the paddle was and shrinks within a quarter of a second. On the paddle select and VS screens, on
+native PC and MiSTer, each spaceship also performs its signature move (ARCADE's coin and SUPER
+capsule, TITAN's armoured sheen, HAMMER's red shockwave slam, TWIST's tilted S-manoeuvre,
+BLASTER's twin green laser volley, RUSH's long dash with cyan silhouettes, GUARDIAN's 5-piece blue
+wall, and OMEGA's quick morph). The types are balanced so that each wins
 about half of the points against the normal paddle.
 
 ![The seven paddle types, to scale, with their marks](../icons/paddles.png)

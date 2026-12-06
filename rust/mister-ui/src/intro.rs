@@ -15,9 +15,10 @@
 
 use crate::assets::game::KIND_TAGS;
 use crate::assets::{IMG_ICON, IMG_NAME, IMG_NAME_OMEGA, IMG_VS1, IMG_VS2, IMG_VS3, portraits};
-use crate::cast::{Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, flip_for_side, line, name_x, paddle, plain_paddle};
+use crate::cast::{Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, flip_for_side, line, name_x, plain_paddle};
 use crate::challenge::Ch;
 use crate::dl::{CLASS_A, Dl, Obj, code, text_w};
+use crate::moves;
 use crate::pal::{ACCENT, BLACK, DIM, GRAY, TL, TL_GOLD, TL_GOLD_GLINT, TL_OMEGA, TL_WHITE, WHITE};
 use crate::regs::{Omega, Regs, field};
 
@@ -288,21 +289,24 @@ fn vs(r: &Regs, d: &mut Dl, st: &Stage, f: i32) {
             let g = (t - VS_GLINT_AT) % VS_GLINT_PERIOD * 4 - 20;
             for v in 0..h / s {
                 let (x0, y0) = (x + (g - v) * s, y + v * s);
-                let o = d.img_obj(x, y, img, TL_GOLD_GLINT).clip(x0, x0 + 12 * s, y0, y0 + s);
-                d.push(&sh(o, k));
+                let (cx0, cx1) = (x0.max(x), (x0 + 12 * s).min(x + w));
+                if cx0 < cx1 {
+                    let o = d.img_obj(x, y, img, TL_GOLD_GLINT).clip(cx0, cx1, y0, y0 + s);
+                    d.push(&sh(o, k));
+                }
             }
         }
     }
-    // il campo: le due racchette, senza mezzeria (tolta nella 4.8, come su PC)
+    // il campo: le due racchette, senza mezzeria (tolta nella 4.8, come su PC); ciascuna fa la sua
+    // mossa tipica una volta (sfalsate fra loro), poi resta in volo leggero con fiamme vive
     if f >= VS_PADDLES_AT {
         let cy = VS_COURT_Y + VS_COURT_H / 2 + k.1;
         for side in 0..2usize {
             let cx = PADDLE_X[side] + k.0;
-            if st.omega && side != me {
-                plain_paddle(d, K_ARCADE, cx, cy, side == 0, true);
-            } else {
-                paddle(d, kinds[side], cx, cy, side == 0);
-            }
+            let omega_side = st.omega && side != me;
+            let kind = if omega_side { K_ARCADE } else { kinds[side] };
+            let mf = moves::vs_move_frame(f, theirs(side), kind, omega_side);
+            moves::draw(d, kind, omega_side, cx, cy, side, f, mf, 0);
         }
     }
     // nomi, motti e bonus: prima il giocatore, poi l'avversario VS_THEIRS frame dopo

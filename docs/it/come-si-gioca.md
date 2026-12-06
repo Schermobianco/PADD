@@ -51,7 +51,9 @@ gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una
 
 ### Bonus di NEXT
 
-Ogni capsula mostra il simbolo del suo bonus:
+Prima della partita ognuno sceglie 3 bonus su 6 (su PC, web e MiSTer nella schermata arcade
+**PICK 3 BONUSES**, con i tre slot scelti in basso e una breve descrizione del bonus sotto il
+cursore). Ogni capsula mostra il simbolo del suo bonus:
 
 | bonus | effetto |
 |:---:|---|
@@ -70,7 +72,11 @@ Prima dei bonus ognuno sceglie la sua racchetta (ogni avversario della scalata h
 riconoscere in partita (nell'immagine le racchette sono in proporzione; sul C64 i disegni sono fermi).
 La faccia che colpisce resta un bordo dritto, alto quanto la racchetta. Su PC e MiSTer i motori
 fanno fuoco e, allo scatto in avanti, si accendono i booster: un lampo agli ugelli e un getto che
-parte da dove era la racchetta e si accorcia in un quarto di secondo. I tipi sono bilanciati perché
+parte da dove era la racchetta e si accorcia in un quarto di secondo. Nella scelta della racchetta
+e nello schermo VS, su PC (versione nativa) e MiSTer, ogni astronave mostra anche la sua mossa
+tipica (capsula di ARCADE, riflesso corazzato di TITAN, martellata con onda rossa di HAMMER,
+virata inclinata di TWIST, doppia raffica laser di BLASTER, scatto lungo con sagome di RUSH, muro
+a 5 settori di GUARDIAN e cambio di forma di OMEGA). I tipi sono bilanciati perché
 ognuno vinca circa metà dei punti contro la racchetta normale.
 
 ![I sette tipi di racchetta, in proporzione, con i loro segni](../icons/paddles.png)

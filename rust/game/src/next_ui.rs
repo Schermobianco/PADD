@@ -119,8 +119,35 @@ const ICONS: [[&str; 9]; Bonus::COUNT] = [
 const DEFAULT_PICK: [Bonus; 3] = [Bonus::Smash, Bonus::Teleport, Bonus::Slow];
 /// Secondi per scegliere e pausa prima del servizio.
 pub const READY_SECONDS: f64 = 1.2;
-/// Riga dei nomi e dei conteggi sopra le colonne della scelta (unità a 480 righe).
-const HEAD_Y: f32 = 132.0;
+/// Geometria 320x240 della schermata arcade PICK 3 BONUSES (variante A con capsule bianche,
+/// condivisa con `rust/mister-ui/src/pick.rs`).
+const PICK_COL_X: [i32; 2] = [14, 168];
+const PICK_COL_W: i32 = 138;
+const PICK_HEAD_Y: i32 = 42;
+const PICK_HEAD_H: i32 = 15;
+const PICK_ROW_Y0: i32 = 61;
+const PICK_ROW_STEP: i32 = 17;
+const PICK_ROW_H: i32 = 15;
+const PICK_SLOTS_Y: i32 = 166;
+const PICK_DESC_X: i32 = 10;
+const PICK_DESC_Y: i32 = 188;
+const PICK_DESC_W: i32 = 300;
+const PICK_DESC_H: i32 = 32;
+const PICK_HINT_Y: i32 = 226;
+
+/// Descrizione breve in inglese maiuscolo di ciascun bonus scegliibile (riquadro inferiore di
+/// PICK 3 BONUSES, entro 30 caratteri così con l'etichetta P1/P2/CPU resta sotto 36).
+fn bonus_desc(bonus: Bonus) -> &'static str {
+    match bonus {
+        Bonus::Teleport => "TELEPORT: PADDLE JUMPS TO BALL",
+        Bonus::Smash => "SMASH: FASTER ANGLED SHOT",
+        Bonus::Slow => "SLOW: BALL LOSES 1/3 SPEED",
+        Bonus::Curve => "CURVE: THE NEXT SHOT CURVES",
+        Bonus::Ghost => "GHOST: SEEN ONLY IN FLASHES",
+        Bonus::Steer => "STEER: GUIDE BALL UP AND DOWN",
+        _ => "",
+    }
+}
 /// Scatto in avanti: booster accesi di tutte le racchette e immagini del RUSH (l'avanzamento a
 /// schermo dura meno).
 const RUSH_GHOST_SECONDS: f64 = paddle_ui::BOOST_SECONDS as f64;
@@ -674,12 +701,34 @@ impl Pick {
         }
     }
 
-    /// y del centro della riga `i` e altezza delle righe (coordinate di disegno).
+    /// y del centro della riga `i` e altezza delle righe (coordinate di disegno, allineate alla
+    /// griglia 320x240 della schermata arcade PICK 3 BONUSES).
     fn row(app: &App, i: usize) -> (f32, f32) {
-        let s = app.scale();
-        let rows = Bonus::PICKABLE.len() as f32;
-        let row_h = ((app.renderer.world_h - 170.0 * s) / rows).min(60.0 * s);
-        (175.0 * s + i as f32 * row_h, row_h)
+        let u = unit(app);
+        let cy = paddle_ui::at(
+            app,
+            0.0,
+            (PICK_ROW_Y0 + i as i32 * PICK_ROW_STEP) as f32 + PICK_ROW_H as f32 / 2.0,
+        )
+        .y;
+        (cy, PICK_ROW_STEP as f32 * u)
+    }
+
+    /// Per la verifica automatica (`--screenshot-tour`): imposta cursori, bonus già scelti,
+    /// eventuale stato `READY!` e modalità CPU.
+    pub fn demo_state(&mut self, cursors: [usize; 2], chosen: [&[Bonus]; 2], ready: bool, cpu: bool) {
+        self.cpu = cpu;
+        self.fixed = cpu.then_some(1);
+        self.remote = false;
+        self.cursor = cursors;
+        self.chosen = [chosen[0].to_vec(), chosen[1].to_vec()];
+        self.confirmed = [chosen[0].len() == 3, chosen[1].len() == 3];
+        self.ready = ready.then_some(READY_SECONDS + 0.5);
+    }
+
+    /// Per la verifica automatica: imposta lo stato di conferma del lato `side` (es. touch OK).
+    pub fn set_confirmed(&mut self, side: usize, yes: bool) {
+        self.confirmed[side] = yes;
     }
 
     /// Prende o lascia il bonus sotto il cursore del giocatore `side`.
@@ -846,74 +895,249 @@ impl Pick {
     }
 
     pub fn draw(&self, app: &App) {
+        use crate::arcade_ui as arc;
+
         let r = &app.renderer;
-        let (w, h) = (r.world_w, r.world_h);
-        let s = app.scale();
         let u = unit(app);
-        let white = App::color(app.cfg.colors.white);
-        let gray = App::color(app.cfg.colors.lgray);
-        let accent = App::color(app.cfg.colors.accent);
-        let font = &app.assets.font_text;
         let t1 = r.text_1x();
+        let font = &app.assets.font_text;
+        let now = get_time();
+        let blink_slow = (now * 3.0) as i64 % 2 != 0;
+        let checker_phase = (now * 3.75) as i64 % 2 != 0;
+
         r.fill(BLACK);
-        // le code delle stelle cadenti hanno il colore della racchetta di destra, se è già scelta
+        // sfondo spaziale con stelle cadenti nel colore della racchetta di destra (se già scelta)
         let peak = app.paddles[1].map_or(crate::space::NEUTRAL, |k| app.assets.portraits.accent_rgb(k));
         crate::space::draw(app, peak);
-        r.text_centered("PICK 3 BONUSES", font, t1, w / 2.0, 34.0 * s, 0.0, accent);
-        let dash = 10.0 * s;
-        let mut y = 120.0 * s;
-        while y < h - 20.0 * s {
-            draw_rectangle(w / 2.0 - u, y, 2.0 * u, dash, white);
-            y += dash * 2.0;
+
+        // targa rossa smussata con titolo bicolore 2x e scintille ai lati
+        arc::plaque(app, 24, 6, 272, 28, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
+        arc::text_banded(app, "PICK 3 BONUSES", 160, 13, 2, 0, Some(BLACK), arc::BANDS_TITLE);
+        arc::sparkle(app, 13, 20, blink_slow);
+        arc::sparkle(app, 306, 20, !blink_slow);
+
+        // angolari rossi con puntino oro attorno alle due colonne
+        arc::corners(app, 8, 38, 304, 134, 8, arc::CORNER_RED, Some(arc::GOLD));
+
+        // mezzeria verticale tratteggiata grigia fra le due colonne
+        let mut dy = 44;
+        while dy < 168 {
+            arc::rect(app, 159, dy, 2, 4, arc::SHADOW_DARK);
+            dy += 8;
         }
 
-        let size = 13.0 * u;
-        for side in 0..2 {
-            let col = if side == 0 { w / 4.0 } else { 3.0 * w / 4.0 };
+        let cap_size = 13.0 * u;
+        for (side, &col_x) in PICK_COL_X.iter().enumerate() {
             let chosen = &self.chosen[side];
-            let head = HEAD_Y * s;
-            let name = self.name(app, side);
-            crate::online_ui::draw_player_name(app, side, &name, col - 70.0 * s, head, white);
-            if app.touch && chosen.len() == 3 && !self.confirmed[side] && self.fixed != Some(side) && self.ready.is_none() {
-                // touch: il pulsante con cui si chiude la scelta
-                draw_rectangle(col + 35.0 * s, head - 18.0 * s, 70.0 * s, 36.0 * s, accent);
-                let black = App::color(app.cfg.colors.black);
-                r.text_centered("OK", font, t1, col + 70.0 * s, head, 0.0, black);
+            let locked_preset = self.fixed == Some(side) && !self.remote;
+            let (p_col, p_border, p_dark, hl_bg, chk_a, head_bands, hl_bands) = if side == 0 {
+                (
+                    arc::GOLD,
+                    arc::GOLD_DARK,
+                    arc::PERFECT_BG,
+                    arc::HL_BG,
+                    arc::ORANGE,
+                    arc::BANDS_TITLE,
+                    arc::BANDS_HL,
+                )
             } else {
-                r.text_centered(
-                    &format!("{}/3", chosen.len()),
-                    font,
-                    t1,
-                    col + 70.0 * s,
-                    head,
-                    0.0,
-                    if chosen.len() == 3 { white } else { gray },
-                );
+                (
+                    arc::BONUS_CYAN,
+                    arc::CYAN_BORDER,
+                    arc::TOTAL_BG,
+                    arc::BONUS_CYAN_SH,
+                    arc::TOTAL_BORDER,
+                    arc::BANDS_P2_TITLE,
+                    arc::BANDS_P2_HL,
+                )
+            };
+
+            // intestazione colonna: nastro nel colore del giocatore con nome (e bandiera online) e n/3
+            arc::ribbon(app, col_x, PICK_HEAD_Y, PICK_COL_W, PICK_HEAD_H, p_border, p_dark, p_col);
+            let name = self.name(app, side);
+            let name_y = PICK_HEAD_Y + 4;
+            let flag = crate::online::player_flag(app, side).filter(|f| app.assets.flags.index(f).is_some());
+            if let Some(code) = flag {
+                let fy = paddle_ui::at(app, 0.0, (PICK_HEAD_Y + PICK_HEAD_H / 2) as f32).y;
+                let fx = paddle_ui::at(app, (col_x + 8) as f32 + crate::flags::W / 2.0, 0.0).x;
+                app.assets.flags.draw(&code, fx, fy, r.arcade_px());
+                let nx = col_x + 8 + crate::flags::W as i32 + 3;
+                arc::text_banded(app, &name, nx, name_y, 1, -1, Some(BLACK), head_bands);
+            } else {
+                arc::text_banded(app, &name, col_x + 9, name_y, 1, -1, Some(BLACK), head_bands);
             }
+
+            if app.touch
+                && chosen.len() == 3
+                && !self.confirmed[side]
+                && self.fixed != Some(side)
+                && self.ready.is_none()
+            {
+                // touch: pulsante OK nell'intestazione per chiudere la scelta
+                arc::rect(app, col_x + PICK_COL_W - 31, PICK_HEAD_Y + 2, 23, 11, p_col);
+                arc::text_solid(app, "OK", col_x + PICK_COL_W - 20, PICK_HEAD_Y + 4, 1, 0, None, BLACK);
+            } else {
+                let cnt = format!("{}/3", chosen.len());
+                let cnt_col = if chosen.len() == 3 { WHITE } else { p_col };
+                arc::text_solid(app, &cnt, col_x + PICK_COL_W - 9, name_y, 1, 1, Some(BLACK), cnt_col);
+            }
+
+            // sei righe a strisce alterne: capsula bianca 13x13, nome e badge d'ordine [1]/[2]/[3]
             for (i, &b) in Bonus::PICKABLE.iter().enumerate() {
-                let (cy, _) = Self::row(app, i);
-                let on = chosen.contains(&b);
-                let here = self.cursor[side] == i && chosen.len() < 3 && self.ready.is_none();
-                let color = if on || here { white } else { gray };
+                let y = PICK_ROW_Y0 + i as i32 * PICK_ROW_STEP;
+                let order = chosen.iter().position(|&c| c == b);
+                let on = order.is_some();
+                let here = self.cursor[side] == i && !locked_preset && chosen.len() < 3 && self.ready.is_none();
+
                 if here {
-                    r.text_centered(">", font, t1, col - 105.0 * s, cy, 0.0, accent);
+                    arc::rect(app, col_x, y + 1, PICK_COL_W - 8, PICK_ROW_H - 2, hl_bg);
+                    let (ca, cb) = if checker_phase { (chk_a, hl_bg) } else { (hl_bg, chk_a) };
+                    arc::checker_rect(app, col_x + PICK_COL_W - 8, y + 1, 8, PICK_ROW_H - 2, ca, cb);
+                    arc::rect(app, col_x, y, PICK_COL_W, 1, p_col);
+                    arc::rect(app, col_x, y + PICK_ROW_H - 1, PICK_COL_W, 1, p_col);
+                    arc::text_solid(app, ">", col_x + 4, y + 4, 1, -1, Some(BLACK), p_col);
+                } else if i % 2 == 0 {
+                    arc::rect(app, col_x, y, PICK_COL_W, PICK_ROW_H, arc::ZEBRA_BG);
                 }
-                draw_capsule(b, col - 70.0 * s, cy, size, u, on, color);
-                // il nome allineato a sinistra, a distanza fissa dalla capsula (centrato, a 1x,
-                // TELEPORT la toccava nel campo 4:3)
-                let left = col - 70.0 * s + size / 2.0 + 10.0 * s;
-                r.text_centered(b.name(), font, t1, left + r.text_width(b.name(), font, t1) / 2.0, cy, 0.0, color);
+
+                // capsula 13x13 tutta bianca (piena con pittogramma nero se scelta o sotto cursore;
+                // contorno e pittogramma attenuati altrimenti)
+                let filled = on || here;
+                let cap_col = if filled { WHITE } else { arc::GRAY_DIM };
+                let cap_c = paddle_ui::at(app, (col_x + 15) as f32 + 6.5, (y + 1) as f32 + 6.5);
+                draw_capsule(b, cap_c.x, cap_c.y, cap_size, u, filled, cap_col);
+
+                if here {
+                    arc::text_banded(app, b.name(), col_x + 32, y + 4, 1, -1, Some(BLACK), hl_bands);
+                } else if on {
+                    arc::text_solid(app, b.name(), col_x + 32, y + 4, 1, -1, None, WHITE);
+                } else {
+                    arc::text_solid(app, b.name(), col_x + 32, y + 4, 1, -1, None, arc::GRAY_DIM);
+                }
+
+                if let Some(ord) = order {
+                    let bx = col_x + 117;
+                    let by = y + 2;
+                    arc::rect(app, bx, by, 13, 11, p_col);
+                    arc::rect(app, bx + 1, by + 1, 11, 9, p_dark);
+                    let num = (b'1' + ord as u8) as char;
+                    let mut buf = [0u8; 4];
+                    let s = num.encode_utf8(&mut buf);
+                    arc::text_solid(app, s, bx + 3, by + 2, 1, -1, None, p_col);
+                }
+            }
+
+            // vassoi PICKS sotto la colonna: tre slot 17x17 che si riempiono con le capsule bianche
+            arc::text_solid(app, "PICKS", col_x + 5, PICK_SLOTS_Y + 5, 1, -1, None, arc::SILVER_MID);
+            for k in 0..3usize {
+                let sx = col_x + 56 + k as i32 * 24;
+                if let Some(&b) = chosen.get(k) {
+                    arc::rect(app, sx, PICK_SLOTS_Y, 17, 17, p_col);
+                    arc::rect(app, sx + 1, PICK_SLOTS_Y + 1, 15, 15, p_dark);
+                    let sc = paddle_ui::at(app, (sx + 2) as f32 + 6.5, (PICK_SLOTS_Y + 2) as f32 + 6.5);
+                    draw_capsule(b, sc.x, sc.y, cap_size, u, true, WHITE);
+                } else {
+                    arc::rect(app, sx, PICK_SLOTS_Y, 17, 17, arc::DIM);
+                    arc::rect(app, sx + 1, PICK_SLOTS_Y + 1, 15, 15, arc::ZEBRA_BG);
+                    let num = (b'1' + k as u8) as char;
+                    let mut buf = [0u8; 4];
+                    let s = num.encode_utf8(&mut buf);
+                    arc::text_solid(app, s, sx + 5, PICK_SLOTS_Y + 5, 1, -1, None, arc::SHADOW_DARK);
+                }
             }
         }
-        if self.ready.is_some() && (get_time() * 6.0) as i64 % 2 == 0 {
-            r.text_centered("READY!", font, t1, w / 2.0, h - 20.0 * s, 0.0, accent);
-        } else if self.ready.is_none() && !app.touch {
-            // tasti di ciascun giocatore, centrati sotto la sua colonna (chi non sceglie non ne ha)
-            if self.fixed != Some(0) {
-                r.text_centered("W S + C", font, t1, w / 4.0, h - 16.0 * s, 0.0, gray);
+
+        // fondo: quando entrambi hanno scelto, nastro dorato con READY! 2x e scintille; altrimenti
+        // riquadro con una riga di descrizione per giocatore e i tasti in fondo
+        if self.ready.is_some() {
+            arc::gold_ribbon(app, 46, PICK_DESC_Y, 228, PICK_DESC_H);
+            let (ca, cb) = if checker_phase {
+                (arc::ORANGE, arc::HL_BG)
+            } else {
+                (arc::HL_BG, arc::ORANGE)
+            };
+            arc::checker_rect(app, 52, PICK_DESC_Y + 5, 12, PICK_DESC_H - 10, ca, cb);
+            arc::checker_rect(app, 256, PICK_DESC_Y + 5, 12, PICK_DESC_H - 10, cb, ca);
+            arc::sparkle(app, 20, PICK_DESC_Y + 8, blink_slow);
+            arc::sparkle(app, 32, PICK_DESC_Y + 20, !blink_slow);
+            arc::sparkle(app, 299, PICK_DESC_Y + 8, !blink_slow);
+            arc::sparkle(app, 287, PICK_DESC_Y + 20, blink_slow);
+            let ready_on = self.ready.is_some_and(|rem| ((READY_SECONDS - rem).max(0.0) * 6.0) as i64 % 2 == 0);
+            if ready_on {
+                arc::text_banded(
+                    app,
+                    "READY!",
+                    160,
+                    PICK_DESC_Y + 9,
+                    2,
+                    0,
+                    Some(arc::SHADOW_GOLD),
+                    arc::BANDS_FIRE_BIG,
+                );
             }
-            if self.fixed != Some(1) {
-                r.text_centered("UP DOWN + -", font, t1, 3.0 * w / 4.0, h - 16.0 * s, 0.0, gray);
+        } else {
+            arc::rect(app, PICK_DESC_X, PICK_DESC_Y, PICK_DESC_W, PICK_DESC_H, arc::GOLD_DARK);
+            arc::rect(
+                app,
+                PICK_DESC_X + 1,
+                PICK_DESC_Y + 1,
+                PICK_DESC_W - 2,
+                PICK_DESC_H - 2,
+                arc::RIBBON_BG,
+            );
+            for side in 0..2usize {
+                let ry = PICK_DESC_Y + 4 + side as i32 * 14;
+                let (p_col, text_col) = if side == 0 {
+                    (arc::GOLD, arc::CREAM)
+                } else {
+                    (arc::BONUS_CYAN, arc::TOTAL_CYAN)
+                };
+                let is_cpu = self.cpu && self.fixed == Some(side);
+                let tag = if is_cpu {
+                    "CPU"
+                } else if side == 0 {
+                    "P1"
+                } else {
+                    "P2"
+                };
+                let bw = if is_cpu { 28 } else { 20 };
+                let tx = if is_cpu { 48 } else { 40 };
+                arc::rect(app, 13, ry, bw, 11, p_col);
+                arc::text_solid(app, tag, 16, ry + 2, 1, -1, None, BLACK);
+
+                let locked_preset = self.fixed == Some(side) && !self.remote;
+                let chosen = &self.chosen[side];
+                let line_buf: String;
+                let desc: &str = if locked_preset {
+                    if chosen.len() == 3 {
+                        line_buf = format!("LOCKED: {}, {}, {}", chosen[0].name(), chosen[1].name(), chosen[2].name());
+                        &line_buf
+                    } else {
+                        ""
+                    }
+                } else if chosen.len() == 3 {
+                    if app.touch && !self.confirmed[side] && self.fixed != Some(side) {
+                        "TAP OK TO CONFIRM"
+                    } else {
+                        line_buf = format!("READY: {}, {}, {}", chosen[0].name(), chosen[1].name(), chosen[2].name());
+                        &line_buf
+                    }
+                } else {
+                    bonus_desc(Bonus::PICKABLE[self.cursor[side]])
+                };
+                arc::text_solid(app, desc, tx, ry + 2, 1, -1, None, text_col);
+            }
+
+            if !app.touch {
+                let hy = paddle_ui::at(app, 0.0, (PICK_HINT_Y + 4) as f32).y;
+                if self.fixed != Some(0) {
+                    let hx = paddle_ui::at(app, (PICK_COL_X[0] + PICK_COL_W / 2) as f32, 0.0).x;
+                    r.text_centered("W S + C", font, t1, hx, hy, 0.0, arc::SILVER_HI);
+                }
+                if self.fixed != Some(1) {
+                    let hx = paddle_ui::at(app, (PICK_COL_X[1] + PICK_COL_W / 2) as f32, 0.0).x;
+                    r.text_centered("UP DOWN + -", font, t1, hx, hy, 0.0, arc::SILVER_HI);
+                }
             }
         }
     }
