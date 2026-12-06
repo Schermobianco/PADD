@@ -1459,7 +1459,7 @@ impl Continue {
             let r = &app.renderer;
             let none = (Vec2::ZERO, 0.0);
             let perfect = (&app.assets.titles.perfect, &titles::paint(&app.cfg.colors));
-            crate::attract::draw_game_over_anim(&app.attract, perfect, r, Some("game_over"), None, white, accent,
+            crate::attract::draw_game_over_anim(&app.attract, perfect, None, r, Some("game_over"), None, white, accent,
                                                 t + crate::attract::TYPE_LEAD, none);
             crate::attract::draw_crt_close(r, t, total);
             return;

@@ -573,7 +573,7 @@ version = "4.9.0-beta.1"
 
 [[package]]
 name = "paddws-net"
-version = "4.8.0-beta.1"
+version = "4.9.0-beta.1"
 dependencies = [
  "paddws-core",
 ]

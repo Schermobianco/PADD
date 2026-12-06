@@ -109,8 +109,50 @@ crea il commit e il tag `vX.Y.Z`.
   altro avversario e per OMEGA), in fasce sotto il punteggio. Si spegne con **BACKGROUND** nella
   pagina GRAPHICS del menu. Le cartucce col campo girato non li hanno. Per disegnarli c'è un editor
   (`tools/backdrop_editor.html`, servito da `tools/c64_editor.py --backdrop`).
+- PC, web e MiSTer, **passaggio di luce sul vetro** a inizio partita NEXT (con STANDS & GLASS e uno
+  sfondo accesi): alla fine del conto alla rovescia, a campo al laser già disegnato e prima della
+  prima battuta, una doppia fascia diagonale (una larga a cuore chiaro e una sottile parallela, con
+  bordi a retino a scacchi in stile Neo Geo) attraversa una volta tutto il campo in 0,70 s (42 frame
+  a 60 Hz), sommandosi con saturazione a quello che c'è sotto. Stessa geometria in pixel arcade su
+  PC/web (`SHEEN_FRAGMENT`) e MiSTer (`pong_top.v`).
+- PC, web e MiSTer, **effetti grafici di partita** in stile Neo Geo (puramente visivi, senza cambiare
+  la logica né il gioco online):
+  - **scossa dello schermo** sui colpi forti (mosse speciali MAX, punti segnati e SMASH: 1-2 pixel
+    arcade per 6-8 frame decrescenti sul campo; la fascia HUD in alto e il punteggio arcade restano
+    fermi), accesa di partenza e disattivabile dalla pagina **VIDEO** (**SCREEN SHAKE**,
+    `game.screen_shake`) e dall'OSD del MiSTer (*Graphics -> Screen shake*, `status[48]`);
+  - **flash fotografici nelle tribune**: lampi bianchi di un frame sparsi a caso fra il pubblico,
+    radi in gioco normale, più fitti al match point e a raffica sul punto decisivo;
+  - **crepa sul vetro al colpo MAX**: con il vetro acceso, una piccola crepa bianca radiale (~12 px
+    di raggio) nel punto dell'impatto, che sparisce in circa 0,5 s (30 frame) dai rami esterni con
+    retino a scacchiera;
+  - **scintille d'impatto** proporzionali alla forza del colpo (poche sul colpo normale, di più su
+    scatto/boost/mossa di livello 1, pioggia su MAX/SMASH/SUPER);
+  - **materializzazione della palla alla battuta**: prima di ogni servizio la palla entra al centro
+    riga per riga come il TELEPORT in circa 0,3 s invece di comparire lampeggiando;
+  - **tribune uguali, moto 3D, propulsori correttivi ed entrata sfalsata**: entrambe le navi tribuna
+    hanno le stesse proporzioni (22 righe, 3 file di pubblico), ondeggiano più ampiamente (±2 px)
+    con periodi indipendenti, si avvicinano e si allontanano piano insieme (larghezza, altezza e
+    luminosità: le due navi hanno sempre la stessa misura),
+    correggono la deriva con razzi su tutti e sei gli assi (fiamme tremolanti e brevi sbuffi di
+    stazionamento) ed entrano dal basso in modo sfalsato durante il conto alla rovescia, frenando
+    con fiamme lunghe prima del passaggio di luce sul vetro. Identiche pixel per pixel tra PC e
+    MiSTer.
 
 ### Cambiato
+- PC, web e MiSTer: nella scalata di NEXT contro la CPU, quando l'avversario vince un livello
+  (tutti e sette gli avversari e OMEGA), al posto di **CPU WINS** compare al centro **il nome
+  grafico dell'avversario** (con i suoi colori e due brevi lampi bianchi d'entrata) seguito da
+  **WINS** scritto lettera per lettera sotto con il cursore, prima del continue (o del finale dopo
+  OMEGA). Restano invariati YOU WIN, P1/P2 WINS, PERFECT, GAME OVER e CPU WINS fuori dalla scalata
+  (allenamento, CLASSIC, EVO).
+- Tutte le versioni (PC, web, MiSTer, C64): **laser del BLASTER**: lo stordimento iniziale (un quarto
+  della velocità) scende da 1 s a 0,5 s (il rallentamento resta di 3 s: 0,5 s a un quarto, 2,5 s a
+  metà), e dopo la fine di un rallentamento la racchetta ha 3 s di immunità allo stordimento: un
+  colpo in quella finestra, o mentre è già rallentata, applica solo la parte a metà velocità (2,5 s,
+  senza allungare un eventuale stordimento in corso) e alla fine l'immunità riparte da capo; si
+  azzera al punto. Su PC il vecchio valore `blaster_stun_seconds` (`1.0`) in `padd_config.json` passa
+  da solo a `0.5` e si aggiunge `blaster_guard_seconds` (`3.0`).
 - Tutte le versioni (PC, web, MiSTer, C64): **il bonus armato resta al suo posto nella riserva** e
   lampeggia lì finché non si usa, invece dell'icona accanto alla racchetta. Il posto resta occupato:
   con un bonus armato e due in riserva la capsula successiva passa oltre. Con STEER la racchetta
@@ -126,6 +168,10 @@ crea il commit e il tag `vX.Y.Z`.
 - PC, web e MiSTer: il **riflesso degli oggetti nel vetro** (STANDS & GLASS) è più tenue e schiarisce
   lo sfondo invece di coprirlo: prima i suoi pixel scuri facevano dei buchi sullo sfondo
   dell'avversario.
+- PC, web e MiSTer: le **partite NEXT a due giocatori fuori dalla scalata** prendono a ogni partita
+  un tema a caso fra i sette avversari (musica in ripetizione, sfondo e colore del campo al laser
+  seguono lo stesso tema), con il vetro (riflesso degli oggetti e passaggio di luce) se STANDS &
+  GLASS è acceso ma senza le tribune né il loro boato. Vetro e tribune sono separati.
 - C64, **paddle**: ogni paddle si tara da solo sulla corsa che legge (minimo e massimo, da capo
   all'accensione e quando si rimette PADDLE nel menu), così la racchetta copre tutto il campo anche
   con i paddle a corsa corta, come quelli veri sull'Ultimate 64. Un filtro (mediana degli ultimi tre

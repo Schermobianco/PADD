@@ -351,14 +351,22 @@ int main(int argc, char** argv) {
     // dell'avversario del livello PONG_LEVEL (0-6) e l'inizio dello schermo VS, card<livello>_<frame>.ppm
     const bool es_test = arg == "endstory", up_test = arg == "unplug", dn_test = arg == "demonext";
     const bool card_test = arg == "card";
+    // "sheen": passaggio di luce sul vetro nella scalata (livello PONG_LEVEL, 6 = GUARDIAN);
+    // "nextfree": partita NEXT a due fuori dalla scalata (sfondo a caso, vetro, niente tribune);
+    // "effetti": entrata tribune + stazionamento, materializzazione palla, colpo MAX (shake+crepa+scintille),
+    // flash al match point e sul punto decisivo;
+    // "vince": livello della scalata (PONG_LEVEL, 2 = HAMMER, 7 = OMEGA) perso contro la CPU: nome grafico + WINS
+    const bool sheen_test = arg == "sheen", nf_test = arg == "nextfree", ef_test = arg == "effetti", vince_test = arg == "vince";
     const char* lv_env = std::getenv("PONG_LEVEL");
-    const int card_level = lv_env ? std::atoi(lv_env) : 0;
+    const int card_level = lv_env ? std::atoi(lv_env) : (sheen_test || ef_test ? 6 : vince_test ? 2 : 0);
     int card_end = -1;   // "card": frame in cui finisce la scheda
+    int sheen_jumped = 0;
+    long long nf_stands_px = 0;
     const char* es_env = std::getenv("PONG_KIND");
     const int es_kind = es_env ? std::atoi(es_env) : 0;
     const char* dn_env = std::getenv("PONG_DEMO");
     const int dn_type = dn_env ? std::atoi(dn_env) : 2;
-    const bool direct_test = es_test || up_test || dn_test || card_test;
+    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test;
     int dn_at = -1, up_end = -1;   // "demonext": inizio della demo; "unplug": inizio del finale dopo la spina
     const bool nv_test = arg == "nvram";
     int howto_phase = 0, howto_from = 2;          // "howto": 0 joystick, 1 spinner, 2 paddle; inizio del giro
@@ -377,7 +385,7 @@ int main(int argc, char** argv) {
     const int coin_at = (egg_test || story_test || direct_test) ? -1 : skip_attract ? 10 : 620,
               start_at = (egg_test || ds_test || story_test || direct_test) ? -1 : skip_attract ? 30 : next_test ? 1100 : demo_test ? -1 : 1600;
     int last = omega_test ? 9000 : jb_test ? 900 : (mute_test || countdown_only) ? 1660 : (win_test || music_test) ? 4000 : (warp_test || steer_test || ghost_test || kinds_test || ch_test || sup_test || chal_test || bul_test || end_test || train_test || wins_test || ds_test) ? 6000
-             : demo_test ? 9400 : story_test ? 1140 : es_test ? 470 : up_test ? 600 : dn_test ? 1260 : card_test ? 360 : nv_test ? 60 : egg_test ? 3000 : howto_test ? 400 : next_test ? 3720 : (paddle_test || spin_test) ? start_at + 380 : 2900;
+             : demo_test ? 9400 : story_test ? 1140 : es_test ? 470 : up_test ? 600 : dn_test ? 1260 : card_test ? 360 : ef_test ? 260 : (sheen_test || nf_test || vince_test) ? 120 : nv_test ? 60 : egg_test ? 3000 : howto_test ? 400 : next_test ? 3720 : (paddle_test || spin_test) ? start_at + 380 : 2900;
     if (!requested.empty()) {
         wanted = requested;
         last = *requested.rbegin();
@@ -392,8 +400,8 @@ int main(int argc, char** argv) {
     // senza input la partita a un giocatore finisce in fretta; la scalata di NEXT è il tipo 3, NEXT
     // libera contro la CPU il tipo 2 (solo qui: l'OSD non ce l'ha); in NEXT i giocatori non contano
     const bool ladder = ch_test || chal_test || end_test || egg_test || train_test || wins_test || ds_test;
-    top.players_mode = (ladder || next_test || mute_test || win_test) ? 0 : 1;
-    top.game_type = (ladder || es_test || up_test || card_test) ? 3 : dn_test ? dn_type : (next_test || howto_test) ? 2 : 0;
+    top.players_mode = (ladder || next_test || mute_test || win_test || nf_test) ? 0 : 1;
+    top.game_type = (ladder || es_test || up_test || card_test || sheen_test || ef_test || vince_test) ? 3 : dn_test ? dn_type : (next_test || howto_test || nf_test) ? 2 : 0;
     top.train_level = train_test ? train_level : 0;
     top.free_play = 0;
     top.difficulty = (omega_test || up_test) ? 2 : 1;      // OMEGA solo a HARD o EXPERT
@@ -401,6 +409,7 @@ int main(int argc, char** argv) {
     top.bg_level = 3;                         // OSD: sfondo al 75% e campo al laser (i default)
     top.laser_field = 1;
     top.stands_on = 1;                        // OSD: tribune e vetro accesi (il default)
+    top.screen_shake = 1;                     // OSD: scossa dello schermo accesa (il default)
     top.upright = upright || arg == "up" || arg == "cdup" || arg == "winup" || arg == "perfectup";
     top.joy0 = top.joy1 = 0;
     top.ps2_key = 0;
@@ -760,6 +769,7 @@ int main(int argc, char** argv) {
             uint8_t* p = &frame[(vc * W + hc) * 3];
             p[0] = c >> 16; p[1] = c >> 8; p[2] = c;
             const uint32_t s = r->pong_top__DOT__stands__DOT__px_on ? r->pong_top__DOT__stands__DOT__px_rgb : 0;
+            if (nf_test && r->pong_top__DOT__mode == 5 && r->pong_top__DOT__stands__DOT__px_on) nf_stands_px++;
             uint8_t* q = &stands[(vc * W + hc) * 3];
             q[0] = s >> 16; q[1] = s >> 8; q[2] = s;
         }
@@ -1700,6 +1710,180 @@ int main(int argc, char** argv) {
                 }
                 if (dn_at >= 0 && r->pong_top__DOT__mode != 4) break;
             }
+            if (sheen_test) {
+                auto& e = *r;
+                if (frames == 30) {
+                    // dritti dalla fine dello schermo VS alla partita (match_reset vero, sfondo e tribune)
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__ch_level = card_level;
+                    e.pong_top__DOT__ch_kind = 4;   // BLASTER
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__mode = 8;      // M_INTRO
+                    e.pong_top__DOT__mframe = 240;
+                }
+                if (!sheen_jumped && frames >= 36 && e.pong_top__DOT__mode == 5) {
+                    sheen_jumped = 1;
+                    e.pong_top__DOT__mframe = 136;
+                }
+                if (sheen_jumped && e.pong_top__DOT__mode == 5) {
+                    const int mf = e.pong_top__DOT__mframe;
+                    if (mf == 137 || mf == 148 || mf == 159 || mf == 169 || mf == 181) {
+                        end_shot = true;
+                        end_name = "sheen_" + std::to_string(mf);
+                        std::printf("sheen: frame %d mframe %d glass_on=%d song=%d\n", frames, mf,
+                                    int(e.pong_top__DOT__glass_on), int(e.pong_top__DOT__sid__DOT__song_q));
+                    }
+                    if (mf >= 182) break;
+                }
+            }
+            if (nf_test) {
+                auto& e = *r;
+                if (frames == 30) {
+                    // fine di HOW TO PLAY fuori dalla scalata: pick_done -> match_reset vero di NEXT a due
+                    e.pong_top__DOT__ch_active = 0;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__match_cpu = 0;
+                    e.pong_top__DOT__pick_mask[0] = 7;
+                    e.pong_top__DOT__pick_mask[1] = 7;
+                    e.pong_top__DOT__kind_cur[0] = 4;   // BLASTER
+                    e.pong_top__DOT__kind_cur[1] = 6;   // GUARDIAN
+                    e.pong_top__DOT__mode = 13;         // M_HOWTO
+                    e.pong_top__DOT__mframe = 480;
+                }
+                if (!sheen_jumped && frames >= 36 && e.pong_top__DOT__mode == 5) {
+                    sheen_jumped = 1;
+                    e.pong_top__DOT__mframe = 136;
+                }
+                if (sheen_jumped && e.pong_top__DOT__mode == 5) {
+                    const int mf = e.pong_top__DOT__mframe;
+                    if (mf == 159 || mf == 185) {
+                        end_shot = true;
+                        end_name = mf == 159 ? "nf_sheen" : "nf_game";
+                        const int th = (e.pong_top__DOT__uis[46] >> 29) & 7;
+                        std::printf("nextfree: frame %d mframe %d theme=%d song=%d glass_on=%d stands_px=%lld\n",
+                                    frames, mf, th, int(e.pong_top__DOT__sid__DOT__song_q),
+                                    int(e.pong_top__DOT__glass_on), nf_stands_px);
+                    }
+                    if (mf >= 186) break;
+                }
+            }
+            if (ef_test) {
+                auto& e = *r;
+                if (frames == 30) {
+                    // dritti alla partita della scalata (livello 6 GUARDIAN)
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__ch_level = card_level;
+                    e.pong_top__DOT__ch_kind = 4;   // BLASTER
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__mode = 8;      // M_INTRO
+                    e.pong_top__DOT__mframe = 240;
+                }
+                if (frames >= 36 && e.pong_top__DOT__mode == 5) {
+                    const int mf = e.pong_top__DOT__mframe;
+                    // 1) entrata sfalsata tribune (frame 42, 60, 96) + salto a fine conto alla rovescia
+                    if (mf == 42 || mf == 60 || mf == 96) {
+                        end_shot = true;
+                        end_name = "ef_st_in_" + std::to_string(mf);
+                    }
+                    if (!sheen_jumped && mf == 98) {
+                        sheen_jumped = 1;
+                        e.pong_top__DOT__mframe = 179;
+                    }
+                    // 2) materializzazione a righe della palla alla battuta
+                    if (sheen_jumped && (mf == 184 || mf == 189 || mf == 194 || mf == 202)) {
+                        end_shot = true;
+                        end_name = "ef_serve_" + std::to_string(mf - 180);
+                    }
+                    // 3) colpo MAX: screen shake 8 frame + crepa sul vetro + 16 scintille
+                    if (sheen_jumped && mf == 210) {
+                        e.pong_top__DOT__shk_rem = 8;
+                        e.pong_top__DOT__crack_on = 1;
+                        e.pong_top__DOT__crack_age = 0;
+                        e.pong_top__DOT__crack_x = 46;
+                        e.pong_top__DOT__crack_y = 120;
+                        e.pong_top__DOT__crack_flip = 0;
+                        e.pong_top__DOT__imp_seq = (e.pong_top__DOT__imp_seq + 1) & 15;
+                        e.pong_top__DOT__imp_x = 46;
+                        e.pong_top__DOT__imp_y = 120;
+                        e.pong_top__DOT__imp_dir = 1;
+                        e.pong_top__DOT__imp_tier = 2;
+                    }
+                    if (sheen_jumped && (mf == 211 || mf == 212 || mf == 216 || mf == 230)) {
+                        end_shot = true;
+                        end_name = "ef_max_" + std::to_string(mf - 210);
+                    }
+                    // 4) flash fotografici: match point (6-5) e punto decisivo (7-5)
+                    if (sheen_jumped && mf == 240) {
+                        set_score(r, 0, 6);
+                        set_score(r, 1, 5);
+                    }
+                    if (sheen_jumped && (mf == 243 || mf == 246)) {
+                        end_shot = true;
+                        end_name = "ef_mp_" + std::to_string(mf - 240);
+                    }
+                    if (sheen_jumped && mf == 248) {
+                        set_score(r, 0, 7);
+                        set_score(r, 1, 5);
+                    }
+                    if (sheen_jumped && (mf == 254 || mf == 258)) {
+                        end_shot = true;
+                        end_name = "ef_fin_" + std::to_string(mf - 248);
+                    }
+                    if (sheen_jumped && mf >= 260) break;
+                }
+            }
+            if (vince_test) {
+                auto& e = *r;
+                if (frames == 30) {
+                    // dritti alla fine della presentazione del livello scelto -> partita reale della scalata
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__train = 0;
+                    e.pong_top__DOT__ch_level = card_level;
+                    e.pong_top__DOT__ch_kind = 0;   // ARCADE per il giocatore
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__mode = 8;      // M_INTRO
+                    e.pong_top__DOT__mframe = 310;
+                }
+                if (frames >= 32 && e.pong_top__DOT__mode == 5) {
+                    if (sheen_jumped == 0) {
+                        sheen_jumped = 1;
+                        e.pong_top__DOT__mframe = 179;
+                    } else if (sheen_jumped == 1 && e.pong_top__DOT__mframe >= 184) {
+                        sheen_jumped = 2;
+                        set_score(r, 0, 2);
+                        set_score(r, 1, 7);
+                    }
+                }
+                if (sheen_jumped >= 2 && e.pong_top__DOT__mode == 6) {
+                    const int mf = e.pong_top__DOT__mframe;
+                    if (sheen_jumped == 2 && mf >= 2) {
+                        sheen_jumped = 3;
+                        e.pong_top__DOT__mframe = 13;
+                    } else if (mf == 16) {
+                        end_shot = true;
+                        end_name = "vince_" + std::to_string(card_level) + "_flash";
+                        std::printf("vince: lvl=%d frame=%d mf=%d (flash)\n", card_level, frames, mf);
+                        e.pong_top__DOT__mframe = 29;
+                    } else if (mf == 32) {
+                        end_shot = true;
+                        end_name = "vince_" + std::to_string(card_level) + "_typing";
+                        std::printf("vince: lvl=%d frame=%d mf=%d (typing)\n", card_level, frames, mf);
+                        e.pong_top__DOT__mframe = 47;
+                    } else if (mf == 50) {
+                        end_shot = true;
+                        end_name = "vince_" + std::to_string(card_level) + "_wins";
+                        std::printf("vince: lvl=%d frame=%d mf=%d (wins)\n", card_level, frames, mf);
+                    } else if (mf >= 51) {
+                        break;
+                    }
+                }
+            }
             // "jukebox": sblocco forzato, poi i brani con giù e lo stop con A
             bool jb_shot = false;
             std::string jb_name;
@@ -2094,10 +2278,12 @@ int main(int argc, char** argv) {
                     std::fprintf(g, "P6\n%d %d\n255\n", W, H);
                     std::fwrite(stands.data(), 1, stands.size(), g);
                     std::fclose(g);
-                    std::printf("%s: tribune frame %d colore %06X luce %d punto %d df %d da sinistra %d\n", st.c_str(),
+                    std::printf("%s: tribune frame %d colore %06X luce %d punto %d df %d da sinistra %d intro %d mp %d fin %d\n", st.c_str(),
                                 int(r->pong_top__DOT__stands__DOT__f16), unsigned(r->pong_top__DOT__st_acc),
                                 int(r->pong_top__DOT__st_fade), int(r->pong_top__DOT__stands__DOT__had_point),
-                                int(r->pong_top__DOT__stands__DOT__df), int(r->pong_top__DOT__stands__DOT__from_left));
+                                int(r->pong_top__DOT__stands__DOT__df), int(r->pong_top__DOT__stands__DOT__from_left),
+                                int(r->pong_top__DOT__st_intro_f), int(r->pong_top__DOT__st_match_point),
+                                int(r->pong_top__DOT__stands__DOT__final_pt));
                 }
             }
             if (warp_test && (warp || warp_end)) warp_f++;

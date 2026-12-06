@@ -1267,15 +1267,13 @@ pp_done:
     bcc changed                 ; 550 cicli anche senza disegnare)
 quiet:
     rts
-.ifdef BACKDROPS
+.if .defined(BACKDROPS) .or .defined(NTSC)
 diff:
-    lda bg_on                   ; con lo sfondo acceso anche riserve/selezione aspettano un frame libero
-    beq changed
-    jsr frame_late_hud
+    jsr frame_late_hud          ; su NTSC (e con gli sfondi) anche riserve/selezione aspettano un frame libero
     bcs quiet
     bcc changed                 ; (sempre: C = 0)
 .else
-diff = changed                  ; (senza lo sfondo subito, come prima)
+diff = changed                  ; (PAL senza sfondi: subito, come prima)
 .endif
 anyarm:
     ; con un bonus armato: riserve, selezioni, armati e fase come all'ultimo giro (senza lo sfondo
@@ -2591,13 +2589,10 @@ stop:
     lda #1
     sta sv_n
     jsr shots_erase
-.if .defined(NTSC) .and .defined(BACKDROPS)
-    lda bg_on                   ; con lo sfondo acceso: rifare tutti i colpi ora sforerebbe il frame
-    beq :+                      ; (il frame dopo riparte da capo con sv_n = 0; tv_late per LaserCheck)
-    sec
-    ror tv_late
+.ifdef NTSC
+    sec                         ; su NTSC rifare tutti i colpi ora sforerebbe il frame (il frame dopo
+    ror tv_late                 ; riparte da capo con sv_n = 0; tv_late per LaserCheck)
     rts
-:
 .endif
     jmp next_shots::start
 .endproc

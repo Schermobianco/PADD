@@ -433,35 +433,163 @@ fn blaster_fires_six_shots_in_a_row_then_reloads() {
     assert_eq!(m.next.as_ref().unwrap().players[0].ammo, m.params.blaster_shots);
 }
 
+/// Spara dal BLASTER sinistro e avanza finché il colpo raggiunge la racchetta destra (ferma davanti).
+fn fire_and_hit_right(m: &mut Match) {
+    m.next.as_mut().unwrap().players[0].ammo = m.params.blaster_shots;
+    m.next.as_mut().unwrap().players[0].gap = 0;
+    let mut fire = Input::default();
+    fire.players[0].fire = true;
+    assert!(m.step(&fire).has(Event::Fire));
+    for _ in 0..TICK_HZ * 2 {
+        let had = m.next.as_ref().unwrap().players[0].shots.iter().any(Option::is_some);
+        m.step(&Input::default());
+        let has = m.next.as_ref().unwrap().players[0].shots.iter().any(Option::is_some);
+        if had && !has {
+            return;
+        }
+    }
+    panic!("il colpo del BLASTER non ha raggiunto la racchetta destra");
+}
+
 #[test]
 fn blaster_laser_slows_opponent_paddle_on_hit() {
     let mut m = make_kinds([Some(PaddleKind::Blaster), None]);
     m.next.as_mut().unwrap().spawn_timer = u32::MAX;
     m.serve_timer = u32::MAX;
+    let (slow_ticks, stun_ticks, guard_ticks) = (
+        m.params.blaster_slow_ticks,
+        m.params.blaster_stun_ticks,
+        m.params.blaster_guard_ticks,
+    );
+    assert_eq!(stun_ticks, TICK_HZ / 2, "stordimento di mezzo secondo");
+    assert_eq!(slow_ticks, 3 * TICK_HZ, "rallentamento di 3 secondi");
+    assert_eq!(guard_ticks, 3 * TICK_HZ, "immunità di 3 secondi");
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
     // spara verso l'avversario fermo davanti alla stessa altezza
-    let mut fire = Input::default();
-    fire.players[0].fire = true;
-    assert!(m.step(&fire).has(Event::Fire));
-    // aspetta che il laser colpisca la racchetta destra
-    let mut hit = false;
-    for _ in 0..TICK_HZ * 2 {
-        m.step(&Input::default());
-        if m.next.as_ref().unwrap().players[1].laser_slow > 0 {
-            hit = true;
-            break;
-        }
-    }
-    assert!(hit, "il laser del BLASTER deve rallentare l'avversario colpito");
-    // prima stordita (un quarto della velocità), poi a metà fino alla fine
+    fire_and_hit_right(&mut m);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, slow_ticks);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
+    // prima stordita (un quarto della velocità per 0,5 s), poi a metà fino alla fine (2,5 s)
     assert_eq!(m.paddle_slow_shifts()[1], paddws_core::next::PAD_STUNNED);
     assert_eq!(paddws_core::next::pad_slowed(fixed::int(8), paddws_core::next::PAD_STUNNED), fixed::int(2));
-    let (slow_ticks, stun_ticks) = (m.params.blaster_slow_ticks, m.params.blaster_stun_ticks);
-    idle(&mut m, stun_ticks);
+    idle(&mut m, stun_ticks - 1);
+    assert_eq!(m.paddle_slow_shifts()[1], paddws_core::next::PAD_STUNNED);
+    idle(&mut m, 1);
     assert_eq!(m.paddle_slow_shifts()[1], 1);
-    // a fine durata il rallentamento sparisce
-    idle(&mut m, slow_ticks - stun_ticks + 1);
+    // a fine durata il rallentamento sparisce e parte la finestra di immunità allo stordimento
+    idle(&mut m, slow_ticks - stun_ticks);
     assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, 0);
     assert_eq!(m.paddle_slow_shifts()[1], 0);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, guard_ticks);
+    idle(&mut m, guard_ticks);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
+}
+
+#[test]
+fn blaster_hit_during_immunity_only_halves_and_restarts_immunity() {
+    let mut m = make_kinds([Some(PaddleKind::Blaster), None]);
+    m.next.as_mut().unwrap().spawn_timer = u32::MAX;
+    m.serve_timer = u32::MAX;
+    let (slow_ticks, stun_ticks, guard_ticks) = (
+        m.params.blaster_slow_ticks,
+        m.params.blaster_stun_ticks,
+        m.params.blaster_guard_ticks,
+    );
+    let half_slow = slow_ticks - stun_ticks;
+    // primo colpo: stordimento completo, poi finisce e parte l'immunità
+    fire_and_hit_right(&mut m);
+    idle(&mut m, slow_ticks);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, 0);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, guard_ticks);
+    // a metà della finestra di immunità arriva un altro colpo: solo metà velocità, niente quarto
+    idle(&mut m, guard_ticks / 2);
+    assert!(m.next.as_ref().unwrap().players[1].laser_guard > 0);
+    fire_and_hit_right(&mut m);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, half_slow);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
+    assert_eq!(m.paddle_slow_shifts()[1], 1);
+    // finito anche il rallentamento solo a metà, l'immunità riparte da capo
+    idle(&mut m, half_slow);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, 0);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, guard_ticks);
+    // scaduta l'immunità, un colpo stordisce di nuovo
+    idle(&mut m, guard_ticks);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
+    fire_and_hit_right(&mut m);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, slow_ticks);
+    assert_eq!(m.paddle_slow_shifts()[1], paddws_core::next::PAD_STUNNED);
+}
+
+#[test]
+fn blaster_hit_during_slow_does_not_restun_and_refreshes_half() {
+    let mut m = make_kinds([Some(PaddleKind::Blaster), None]);
+    m.next.as_mut().unwrap().spawn_timer = u32::MAX;
+    m.serve_timer = u32::MAX;
+    let (slow_ticks, stun_ticks, guard_ticks) = (
+        m.params.blaster_slow_ticks,
+        m.params.blaster_stun_ticks,
+        m.params.blaster_guard_ticks,
+    );
+    let half_slow = slow_ticks - stun_ticks;
+    // primo colpo: entra nello stordimento
+    fire_and_hit_right(&mut m);
+    // durante lo stordimento arriva un secondo colpo: lo stordimento NON si allunga
+    idle(&mut m, 10);
+    let before_hit = m.next.as_ref().unwrap().players[1].laser_slow;
+    assert!(before_hit > half_slow);
+    // mette un colpo proprio davanti alla racchetta destra così colpisce al tick dopo
+    m.next.as_mut().unwrap().players[0].shots[0] = Some(paddws_core::next::Shot {
+        x: m.paddles[1].left() - fixed::int(1),
+        y: m.paddles[1].y,
+        vx: m.params.blaster_shot_speed,
+    });
+    m.step(&Input::default());
+    assert_eq!(
+        m.next.as_ref().unwrap().players[1].laser_slow,
+        before_hit - 1,
+        "un colpo durante lo stordimento non allunga il quarto di velocità"
+    );
+    assert_eq!(m.paddle_slow_shifts()[1], paddws_core::next::PAD_STUNNED);
+    // avanza nella parte a metà velocità (sotto half_slow) e colpisce di nuovo: riparte half_slow senza stordire
+    idle(&mut m, stun_ticks + 100);
+    assert_eq!(m.paddle_slow_shifts()[1], 1);
+    assert!(m.next.as_ref().unwrap().players[1].laser_slow < half_slow);
+    fire_and_hit_right(&mut m);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, half_slow);
+    assert_eq!(m.paddle_slow_shifts()[1], 1);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
+    // alla fine del rallentamento riparte l'immunità
+    idle(&mut m, half_slow);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, 0);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, guard_ticks);
+}
+
+#[test]
+fn blaster_laser_guard_resets_on_point() {
+    let mut m = make_kinds([Some(PaddleKind::Blaster), None]);
+    m.next.as_mut().unwrap().spawn_timer = u32::MAX;
+    m.serve_timer = u32::MAX;
+    let slow_ticks = m.params.blaster_slow_ticks;
+    // entra nella finestra di immunità
+    fire_and_hit_right(&mut m);
+    idle(&mut m, slow_ticks);
+    assert!(m.next.as_ref().unwrap().players[1].laser_guard > 0);
+    // un punto azzera l'immunità
+    m.serve_timer = 0;
+    m.paddles[1].y = m.params.height - m.paddles[1].height / 2;
+    m.ball.x = m.params.width - fixed::int(2);
+    m.ball.y = fixed::int(20);
+    m.ball.vx = fixed::int(2);
+    m.ball.vy = 0;
+    assert!(m.step(&Input::default()).has(Event::Score));
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, 0);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_guard, 0);
+    // il colpo dopo il punto stordisce subito
+    m.serve_timer = u32::MAX;
+    m.paddles[0].y = m.paddles[1].y;
+    fire_and_hit_right(&mut m);
+    assert_eq!(m.next.as_ref().unwrap().players[1].laser_slow, slow_ticks);
+    assert_eq!(m.paddle_slow_shifts()[1], paddws_core::next::PAD_STUNNED);
 }
 
 #[test]

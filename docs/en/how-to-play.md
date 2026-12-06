@@ -26,7 +26,7 @@ with the OSD options); each match costs one credit, even with two players. The m
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
 difficulty and the other options, grouped in three pages: **CRT EFFECTS** (the CRT filter and its
-settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD and STANDS & GLASS, full screen, scores)
+settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD and STANDS & GLASS, SCREEN SHAKE, full screen, scores)
 and **AUDIO** (music and effects volumes, attract sound); BACK or Esc go back to the menu. The
 choices are kept for next time. The first time, the
 game starts in NEXT (on the C64 at every power-on). If you go back to the menu during a match,
@@ -90,7 +90,7 @@ The spaceships, as they appear on the THE END screen of the ending:
 | **TITAN** | taller (1.2) | slower (0.8) |
 | **HAMMER** | shots leave faster (×1.4); with the dash that intercepts the ball the two boosts multiply (×1.5 × 1.4 = ×2.1) | slow (0.75) |
 | **TWIST** | passes three quarters of its vertical speed to the ball, up to about 60 degrees: hitting while moving gives angle; it tilts with its speed | — |
-| **BLASTER** | slightly taller (1.1) and it shoots two green laser beams from its wing guns: a magazine of 6 shots, shown by the green on the ship, which goes dark from the top with each shot (it reloads 3 s after the first shot); holding the button turns close shots into a continuous beam. The shots collect capsules, even those heading for the opponent, and when they hit the opponent's paddle they slow it down for 3 s: a quarter of its speed for the first second, then half (meanwhile the paddle flashes green) | no forward dash: that button shoots |
+| **BLASTER** | slightly taller (1.1) and it shoots two green laser beams from its wing guns: a magazine of 6 shots, shown by the green on the ship, which goes dark from the top with each shot (it reloads 3 s after the first shot); holding the button turns close shots into a continuous beam. The shots collect capsules, even those heading for the opponent, and when they hit the opponent's paddle they slow it down for 3 s: half a second at a quarter of its speed, then half speed for 2.5 s (meanwhile the paddle flashes green); once the slowdown ends there is a 3 s stun immunity window where a new hit (like a hit while already slowed) only halves speed without stunning again | no forward dash: that button shoots |
 | **RUSH** | longer forward dash (×1.5), which catches the ball more often; from the forward position shots leave faster (×1.15, also with the dash that intercepts the ball) and closer to the opponent; the forward paddle is also quicker (×1.15) | shorter (0.85) |
 | **GUARDIAN** | a 5-section wall behind the paddle, one per match: each missed ball bounces off the section at the ball's height, which then disappears | shorter (0.8) |
 
@@ -176,9 +176,13 @@ the field is composed without the pen: the centre line appears one cell at a tim
 column at a time, then the flash.
 
 On PC and in the browser with **STANDS & GLASS** on, on the MiSTer with *Stands & glass* in the OSD
-(and a background), the field is a glass plate in space: centre line, paddles, ball and scores are
-reflected in it, dark and dithered. Below, along the bottom edge, two stand ships full of spectators
-float in space, kept in place by small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's side.
+(and a background), the field is a glass plate in space: at the start of each match, at the end of
+the countdown, a diagonal glint of light sweeps across it once, and centre line, paddles, ball and
+scores are reflected in it, faint and dithered. Below, along the bottom edge, in the ladder, duels,
+online matches and the NEXT demo two stand ships full of spectators float in space, kept in place by
+small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's
+side. Two-player NEXT matches outside the ladder get a random opponent's background, theme music,
+laser field colour and the glass, without the stands or their roar.
 On the C64 there are no stands, but in NEXT matches the crowd can be heard: a roar with applause at
 every point, on the single SID.
 

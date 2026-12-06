@@ -3,6 +3,8 @@
 //! Si disegna in coordinate mondo (pixel del campo, y verso il basso come lo
 //! schermo); il core usa y verso l'alto, la conversione è in `screen_y`.
 
+use std::cell::Cell;
+
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use macroquad::prelude::*;
 
@@ -342,6 +344,14 @@ pub struct Renderer {
     /// riflesso degli oggetti nel vetro (`begin_ghost`): caricato col primo layout, None se lo
     /// shader non si carica (niente riflesso)
     ghost: Option<Material>,
+    /// passaggio di luce sul vetro a inizio partita NEXT (`draw_glass_sheen`): caricato col primo
+    /// layout, None se lo shader non si carica
+    sheen: Option<Material>,
+    /// scossa del campo (unità del campo, `set_shake`): sposta la telecamera del campo senza
+    /// toccare l'HUD fisso
+    shake: Cell<Vec2>,
+    /// siamo dentro `begin_blur`..`end_blur` (così `set_shake` aggiorna la telecamera giusta)
+    in_blur: Cell<bool>,
 }
 
 /// Sfocatura di uno strato del campo (il bullet time): si disegna lo strato in `scene`, grande
@@ -398,6 +408,9 @@ impl Renderer {
             swap: None,
             swap_on: false,
             ghost: None,
+            sheen: None,
+            shake: Cell::new(Vec2::ZERO),
+            in_blur: Cell::new(false),
         }
     }
 
@@ -505,6 +518,9 @@ impl Renderer {
         if self.ghost.is_none() {
             self.ghost = ghost_material();
         }
+        if self.sheen.is_none() {
+            self.sheen = sheen_material();
+        }
     }
 
     /// Bersaglio del campo: il buffer del CRT, se c'è, altrimenti lo schermo nel letterbox.
@@ -517,6 +533,7 @@ impl Renderer {
     /// sfocatura non è disponibile; altrimenti va chiuso con `end_blur`.
     pub fn begin_blur(&self) -> bool {
         let Some(blur) = &self.blur else { return false };
+        self.in_blur.set(true);
         set_camera(&self.world_camera(Some(blur.scene.clone())));
         clear_background(BLACK);
         true
@@ -574,6 +591,7 @@ impl Renderer {
             draw_texture_ex(&blur.scene.texture, dest.x, dest.y, WHITE, params.clone());
         }
         draw_texture_ex(&blur.low.texture, dest.x, dest.y, Color::new(1.0, 1.0, 1.0, k), params);
+        self.in_blur.set(false);
         set_camera(&self.world_camera(target));
         // gli strati sono già scambiati: lo scambio dei colori riprende solo da qui
         self.use_scene_material();
@@ -588,13 +606,26 @@ impl Renderer {
         // macroquad inverte l'asse y tra schermo e render target: y verso il basso in
         // entrambi i casi (la texture del render target viene poi disegnata con flip_y)
         let flip = if render_target.is_some() { -1.0 } else { 1.0 };
+        let shake = self.shake.get();
         Camera2D {
-            target: vec2(self.world_w / 2.0, self.world_h / 2.0),
+            target: vec2(self.world_w / 2.0, self.world_h / 2.0) - shake,
             zoom: vec2(2.0 / self.world_w, flip * 2.0 / self.world_h),
             viewport,
             render_target,
             ..Default::default()
         }
+    }
+
+    /// Imposta lo spostamento della telecamera del campo (in unità del campo, positivo a destra e
+    /// in basso) e aggiorna subito la telecamera attiva (campo o buffer del bullet time).
+    pub fn set_shake(&self, offset: Vec2) {
+        self.shake.set(offset);
+        let target = if self.in_blur.get() {
+            self.blur.as_ref().map(|b| b.scene.clone())
+        } else {
+            self.world_target()
+        };
+        set_camera(&self.world_camera(target));
     }
 
     /// Inizia il riflesso degli oggetti nel vetro (le tribune, `stands`): quello che si disegna da qui
@@ -620,8 +651,22 @@ impl Renderer {
         self.use_scene_material();
     }
 
+    /// Passaggio di luce sul vetro a inizio partita NEXT (`SHEEN_FRAGMENT`): una fascia diagonale
+    /// larga e una sottile parallele attraversano il campo in pixel arcade, sommandosi a quello che
+    /// c'è sotto con il retino a scacchi (stile Neo Geo, come `pong_top.v`).
+    pub fn draw_glass_sheen(&self, pos: f32) {
+        let Some(sheen) = &self.sheen else { return };
+        sheen.set_uniform("Unit", self.arcade_px());
+        sheen.set_uniform("Pos", pos);
+        gl_use_material(sheen);
+        draw_rectangle(0.0, 0.0, self.world_w, self.world_h, WHITE);
+        self.use_scene_material();
+    }
+
     /// Inizia il disegno del campo.
     pub fn begin(&self) {
+        self.shake.set(Vec2::ZERO);
+        self.in_blur.set(false);
         set_default_camera();
         clear_background(BLACK);
         match &self.crt {
@@ -1256,6 +1301,83 @@ fn ghost_material() -> Option<Material> {
         Ok(m) => Some(m),
         Err(err) => {
             eprintln!("Glass reflection unavailable: {err:?}");
+            None
+        }
+    }
+}
+
+/// Vertici del passaggio di luce sul vetro: porta la posizione in coordinate del campo allo shader
+/// dei frammenti, così i pixel arcade sono indipendenti da CRT, flip e letterbox.
+const SHEEN_VERTEX: &str = r#"#version 100
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+varying highp vec2 wpos;
+uniform mat4 Model;
+uniform mat4 Projection;
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1.0);
+    wpos = (Model * vec4(position, 1.0)).xy;
+}
+"#;
+
+/// Passaggio di luce sul vetro a inizio partita NEXT: fascia diagonale larga (30 pixel arcade, con
+/// bordi a retino a scacchi e cuore più chiaro) e fascia sottile parallela (8 pixel), in coordinate
+/// `d = 2*x + y - Pos` (stesse soglie e colori di `mister/rtl/pong_top.v`). Si somma a quello che
+/// c'è sotto con saturazione hardware (miscela additiva in `sheen_material`).
+const SHEEN_FRAGMENT: &str = r#"#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying highp vec2 wpos;
+uniform float Unit;
+uniform float Pos;
+void main() {
+    vec2 p = floor(wpos / Unit);
+    float d = 2.0 * p.x + p.y - Pos;
+    float chk = mod(p.x + p.y, 2.0);
+    float lvl = 0.0;
+    if (d >= 24.0 && d < 36.0) {
+        lvl = 2.0;
+    } else if ((d >= 16.0 && d < 24.0) || (d >= 36.0 && d < 44.0)) {
+        lvl = (chk >= 0.5) ? 2.0 : 1.0;
+    } else if ((d >= 8.0 && d < 16.0) || (d >= 44.0 && d < 52.0) || (d >= 78.0 && d < 86.0)) {
+        lvl = 1.0;
+    } else if ((d >= 0.0 && d < 8.0) || (d >= 52.0 && d < 60.0) || (d >= 74.0 && d < 78.0) || (d >= 86.0 && d < 90.0)) {
+        lvl = (chk >= 0.5) ? 1.0 : 0.0;
+    }
+    if (lvl < 0.5) discard;
+    vec3 c = (lvl > 1.5) ? vec3(56.0, 68.0, 84.0) / 255.0 : vec3(32.0, 40.0, 52.0) / 255.0;
+    gl_FragColor = vec4(c, 1.0);
+}
+"#;
+
+/// Il materiale del passaggio di luce sul vetro (`SHEEN_FRAGMENT`).
+fn sheen_material() -> Option<Material> {
+    let material = load_material(
+        ShaderSource::Glsl {
+            vertex: SHEEN_VERTEX,
+            fragment: SHEEN_FRAGMENT,
+        },
+        MaterialParams {
+            uniforms: vec![
+                UniformDesc::new("Unit", UniformType::Float1),
+                UniformDesc::new("Pos", UniformType::Float1),
+            ],
+            // la luce si somma a quello che c'è sotto con saturazione
+            pipeline_params: PipelineParams {
+                color_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+    match material {
+        Ok(m) => Some(m),
+        Err(err) => {
+            eprintln!("Glass sheen unavailable: {err:?}");
             None
         }
     }

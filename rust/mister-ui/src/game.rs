@@ -8,9 +8,9 @@
 //! lati (ruotate di 90 gradi).
 
 use crate::Img;
-use crate::assets::{IMG_PERFECT, IMG_SCORE};
+use crate::assets::{IMG_NAME, IMG_NAME_OMEGA, IMG_PERFECT, IMG_SCORE};
 use crate::dl::{CLASS_B, CLASS_C, Dl, Kind, Obj, code, letters, text_w};
-use crate::pal::{ACCENT, BLACK, GRAY, TL, TL_GLINT, WHITE};
+use crate::pal::{ACCENT, BLACK, GRAY, TL, TL_GLINT, TL_OMEGA, TL_WHITE, WHITE};
 use crate::regs::{self, Regs, field};
 
 const W: i32 = 320;
@@ -194,10 +194,25 @@ fn row_last(bottom: i32) -> i32 {
     15_728_640i32.wrapping_sub(32768).wrapping_sub(bottom) >> 16
 }
 
-/// Stato che il renderer di prima teneva da un frame all'altro: la fase del riflesso di PERFECT.
+/// Stato che il renderer di prima teneva da un frame all'altro: la fase del riflesso di PERFECT e
+/// gli scoppi di scintille d'impatto sui colpi di racchetta.
 #[derive(Default)]
 pub struct GameState {
     pub glint_ph: i32,
+    pub sparks: crate::laser::ImpactSparks,
+}
+
+impl GameState {
+    pub const fn new() -> Self {
+        Self { glint_ph: 0, sparks: crate::laser::ImpactSparks::new() }
+    }
+}
+
+/// Estensione di segno da 4 bit (per la scossa del campo in uis[28][31:24]).
+#[inline(always)]
+fn sext4(v: u32) -> i32 {
+    let x = (v & 0xF) as i32;
+    if x >= 8 { x - 16 } else { x }
 }
 
 #[inline(never)]
@@ -211,18 +226,14 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
         st.glint_ph + 1
     };
     if !matches!(g.mode, regs::M_DEMO | regs::M_GAME | regs::M_GAME_OVER) {
+        st.sparks.reset(r);
         return;
     }
     let upright = r.upright;
     let txt_c = if g.gray { GRAY } else { WHITE };
-    // hit-stop del SUPER: il campo (e le sue scritte) trema di 2 pixel (shake di pong_top)
-    let freeze = r.w[40] >> 16;
-    let shake = if g.nxt && freeze != 0 {
-        if freeze & 8 != 0 { -2 } else { 2 }
-    } else {
-        0
-    };
-    d.dx = -shake;
+    // scossa del campo (hit-stop del SUPER o scossa sui colpi forti: uis[28][27:24] x, [31:28] y)
+    d.dx = sext4(r.w[28] >> 24);
+    d.dy = sext4(r.w[28] >> 28);
 
     // ---- classe C: punteggi, TOP NN, BALLS n, crediti della demo
     d.class = CLASS_C;
@@ -360,6 +371,8 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
     if let Some(l) = &laser {
         crate::laser::draw(l, &spots, d);
     }
+    // scintille d'impatto sui colpi di racchetta (classe B, si muovono con la scossa del campo)
+    st.sparks.update_and_draw(r, g.nxt, d);
     // conto alla rovescia: il numero direttamente sul campo, senza riquadro nero (si vedono lo
     // sfondo e la mezzeria), come nel gioco Rust
     if g.countdown != 0 {
@@ -383,13 +396,15 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
         // chiusura del televisore sopra tutto: il nero stringe una fascia bordata di bianco, poi una
         // riga che si stringe, poi un puntino
         // (le parti a tutta larghezza non si spostano con la scossa)
-        let dx = d.dx;
+        let (dx, dy) = (d.dx, d.dy);
         d.dx = 0;
+        d.dy = 0;
         if age >= 180 {
             d.rect(0, 0, W, H, BLACK);
         } else if age >= 174 {
             d.rect(0, 0, W, H, BLACK);
             d.dx = dx;
+            d.dy = dy;
             d.rect(W / 2 - 1, H / 2 - 1, 2, 2, WHITE);
         } else if age >= 166 {
             let hw = if age >= 173 {
@@ -399,6 +414,7 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
             };
             d.rect(0, 0, W, H, BLACK);
             d.dx = dx;
+            d.dy = dy;
             d.rect(W / 2 - hw, H / 2 - 1, 2 * hw, 2, WHITE);
         } else {
             let hh = if age >= 166 { 1 } else { (120 - 15 * (age - 158)) & 255 };
@@ -408,12 +424,18 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
             d.rect(0, H / 2 + hh - 1, W, 1, WHITE);
         }
         d.dx = dx;
+        d.dy = dy;
     }
 }
 
 /// Fine partita animata (OV_* di pong_render).
 #[inline(never)]
 fn game_over(r: &Regs, g: &Game, st: &GameState, age: i32, d: &mut Dl) {
+    let ch = crate::challenge::Ch::new(r);
+    if g.solo && g.winner == 4 && ch.active && !ch.duel && !ch.train {
+        opponent_wins(r, g, &ch, age, d);
+        return;
+    }
     const OFF: u32 = 1;
     const TYPE: u32 = 2;
     const STAMP: u32 = 3;
@@ -907,5 +929,94 @@ fn hop_ball(r: &Regs, g: &Game, age: i32, d: &mut Dl) {
             (ha, hb)
         };
         d.rect(s12(x), s12(y), 4, 4, WHITE);
+    }
+}
+
+/// Livello della scalata di NEXT vinto dalla CPU (tutti gli avversari, OMEGA compreso): grafica del
+/// nome dell'avversario centrata con due lampi bianchi d'entrata (frame 12..15 e 20..23), poi dal
+/// frame 24 "WINS" scritta sotto lettera per lettera con il cursore, identica a `attract.rs`.
+#[inline(never)]
+fn opponent_wins(r: &Regs, g: &Game, ch: &crate::challenge::Ch, age: i32, d: &mut Dl) {
+    const OPP_AT: i32 = 12;
+    const OPP_FLASH: i32 = 12;
+    const OPP_WINS_AT: i32 = OPP_AT + OPP_FLASH;
+    const OPP_GAP: i32 = 5;
+    const WINS_W: i32 = 31;
+    const WINS_H: i32 = 7;
+
+    if age < OPP_AT {
+        return;
+    }
+    let omega = regs::Omega::new(r).level;
+    let img: &Img = if omega {
+        &IMG_NAME_OMEGA
+    } else {
+        &IMG_NAME[ch.kind.min(6) as usize]
+    };
+    let (nw, nh) = (img.w as i32, img.h as i32);
+    let nt = age - OPP_AT;
+    let flash_white = nt < 4 || (8..OPP_FLASH).contains(&nt);
+    let pal = if flash_white {
+        TL_WHITE
+    } else if omega {
+        TL_OMEGA
+    } else {
+        TL
+    };
+    let win_c = if g.nxt { ACCENT } else { WHITE };
+    let mut wl1 = [0i32; 16];
+    let wn = letters(b"WINS", None, Some(&mut wl1)) as i32;
+    let wins_on = age >= OPP_WINS_AT;
+    let shown = if wins_on { typed5(age - OPP_WINS_AT, wn) } else { 0 };
+    let upto = if shown > 0 { wl1[(shown - 1) as usize & 15] } else { 0 };
+
+    if r.upright {
+        let content_h = nh + OPP_GAP + WINS_H;
+        let name_y = (H - content_h) / 2;
+        let wins_y = name_y + nh + OPP_GAP;
+        let name_x = (W - nw) / 2;
+        let wins_x = (W - WINS_W) / 2;
+        let box_w = nw.max(WINS_W) + 12;
+        let box_h = content_h + 10;
+        let box_x = (W - box_w) / 2;
+        let box_y = name_y - 5;
+        d.rect(box_x, box_y, box_w, box_h, BLACK);
+        let o = d.img_obj(name_x, name_y, img, pal);
+        d.push(&o);
+        if wins_on {
+            let base = d.tiles(b"WINS", win_c);
+            let o = up_text(d, wins_x, wins_y, base, 4, 0).clip(0, wins_x + upto, 0, H);
+            d.push(&o);
+            if shown < wn || age & 16 != 0 {
+                d.rect(wins_x + upto + 2, wins_y, 4, WINS_H, WHITE);
+            }
+        }
+    } else {
+        let right = !g.you_right;
+        let cx = if right { ROT_CX_R } else { ROT_CX_L };
+        let bw = nw.max(WINS_W);
+        let bh = nh + OPP_GAP + WINS_H;
+        let bx0 = cx - bh / 2;
+        let y0 = (H - bw) / 2 + if right { ROT_SHIFT } else { -ROT_SHIFT };
+        let b = [bx0 - 5, bx0 + bh + 5, y0 - 6, y0 + bw + 6];
+        fill(d, b, BLACK);
+        let (name_x, wins_cx) = if right {
+            (bx0, bx0 + nh + OPP_GAP + 4)
+        } else {
+            (bx0 + WINS_H + OPP_GAP, bx0 + 4)
+        };
+        let mut o = d.img_obj(name_x, y0 + (bw - nw) / 2, img, pal);
+        o.swap = true;
+        o.fx = !right;
+        o.fy = right;
+        o.w = nh;
+        o.h = nw;
+        d.push(&o.clip(b[0], b[1], b[2], b[3]));
+        if wins_on {
+            let base = d.tiles(b"WINS", win_c);
+            let o = rot_text(d, right, wins_cx, WINS_W, 0, base, 4);
+            let o = clip_along(o, right, -1000, upto);
+            d.push(&o.clip(b[0], b[1], b[2], b[3]));
+        }
     }
 }

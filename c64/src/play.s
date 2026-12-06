@@ -501,7 +501,8 @@ irq_ack:
 .segment "CODE"
 .endif
 
-.proc play_main
+.segment "BOOTCODE"           ; solo all'avvio (unpack.s), libera spazio in MAIN
+.proc play_init
     lda #1
     sta opt_level
     sta opt_free
@@ -520,6 +521,12 @@ irq_ack:
     sta ctl_paddle
     sta credits
     sta screen_clear
+    rts
+.endproc
+.segment "CODE"
+
+.proc play_main
+    jsr play_init
 .if .defined(ENDTEST)
     jsr endtest_voice           ; build per le schermate del finale (sopra)
 .elseif .defined(OVERTEST)
@@ -750,18 +757,18 @@ skip:
 .ifdef NTSC
     bit tv_late                 ; partito in ritardo: i colpi restano dove sono per un frame
     bmi :+
-.ifdef BACKDROPS
-    ; con lo sfondo acceso, dopo un passo pesante della musica o warp_early, i colpi aspettano un
-    ; frame (tv_late = $80 così anche LaserCheck sa che next_shots è stato rimandato)
-    lda bg_on
-    beq @shots_go
+    ; su NTSC in partita, dopo un passo pesante della musica o warp_early, i colpi aspettano un
+    ; frame (tv_late = $80 così anche LaserCheck sa che next_shots è stato rimandato); fuori dalla
+    ; partita next_shots gira sempre per rimettere i glifi 2x prima del GAME OVER
+    lda state
+    cmp #ST_PLAY
+    bne @shots_go
     lda #(TV_BUDGET - (13600)) / TV_LCYC
     jsr frame_after
     bcc @shots_go
     ror tv_late                 ; (C = 1 -> bit 7 = 1)
     bmi :+
 @shots_go:
-.endif
 .endif
     jsr next_shots              ; NEXT: colpi del BLASTER (caratteri), anche loro nel vblank
 .ifdef NTSC
@@ -1083,6 +1090,7 @@ yes:
     rts
 .endproc
 
+.segment "BOOTCODE"           ; solo all'avvio, finché ST_BOOT non passa al titolo o al menu
 .proc boot_scene
     jsr coin_and_start
     bcs done
@@ -1092,6 +1100,7 @@ yes:
 done:
     rts
 .endproc
+.segment "CODE"
 
 ; Titolo: dall'auto-test, e anche dopo la classifica, il GAME OVER e il menu. Prima si prepara a
 ; schermo spento (strisce, logo), poi il titolo con la pallina (e NEXT, in NEXT).

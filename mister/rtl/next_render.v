@@ -19,6 +19,10 @@ module next_render (
     input  wire        snapshot,
     input  wire [9:0]  hc,
     input  wire [9:0]  vc,
+    // coordinate di schermo non scosse: per la fascia HUD in alto (riserve e barra mosse speciali),
+    // che resta ferma mentre il campo trema
+    input  wire [9:0]  hud_hc,
+    input  wire [9:0]  hud_vc,
 
     // partita NEXT
     input  wire        nxt,
@@ -302,6 +306,9 @@ localparam integer WARP_SUNK = W / 2;
 
 wire [9:0] x = hc;
 wire [9:0] y = vc;
+wire [9:0] hx_u = hud_hc;
+wire [9:0] hy_u = hud_vc;
+wire       in_field = x < W && y < H;
 
 // inclinazione di TWIST dalla velocità della racchetta (motion), a gradini da -3 a 3
 function signed [2:0] twist_tilt(input signed [31:0] m);
@@ -1413,7 +1420,7 @@ always @(*) begin
     kq = 12'sd0;
     ka = 12'sd0;
     kr = 12'sd0;
-    hb_p = x >= W / 2;
+    hb_p = hx_u >= W / 2;
     mv_code = label_move == 2'd2;
     mv_dx = x - label_x - (NX_P1_W + 9) - (label_mx ? NX_MAX_W + 9 : 0);
     mv_dy = y - label_top;
@@ -1444,12 +1451,12 @@ always @(*) begin
     wsz = 2'd0;
     kin[0] = 1'b0;
     kin[1] = 1'b0;
-    // barre nella banda in alto: la sinistra da BAR_X, la destra speculare
-    bq_x = hb_p ? (W - 1 - BAR_X) - x : x - BAR_X;
-    bq_y = y - (BAR_Y - 2);
+    // barre nella banda in alto (coordinate fisse HUD): la sinistra da BAR_X, la destra speculare
+    bq_x = hb_p ? (W - 1 - BAR_X) - hx_u : hx_u - BAR_X;
+    bq_y = hy_u - (BAR_Y - 2);
     bq_lvl = mtr[hb_p];
     mv_on = move_lit({2'd0, mv_code}, mv_dx, mv_dy);
-    bq = bar_px(bq_x, bq_y, bq_lvl);
+    bq = (hx_u < W && hy_u < H) ? bar_px(bq_x, bq_y, bq_lvl) : 2'd0;
 
     // pixel delle racchette in partita: le due stanno ciascuna nella sua metà dello schermo, quindi una
     // sola chiamata a kind_px (quella del lato del pixel), più quella dell'ombra portata (la forma 1
@@ -1532,38 +1539,40 @@ always @(*) begin
 
     if (nxt) begin
         // --------------------------------------------------------------- partita
-        // riserve in alto: tre posti per lato, il selezionato in negativo con una freccetta, il bonus
-        // armato nel suo posto che lampeggia (spento: grigio scuro) con la racchetta grigia, a
-        // (tick / 16) % 2 come armed_blink di pong_top. I posti non si toccano (4 pixel tra l'uno e
-        // l'altro): il lato e il posto vengono dal pixel e se ne disegna uno solo (rv_on e rv_col),
-        // messo al suo turno nel giro dei lati qui sotto
-        rv_p = x >= W / 2;
-        rv_k = !rv_p ? (x >= 6 + CAP + 2) + (x >= 6 + 2 * (CAP + 4) - 2)
-                     : (x < W - 6 - CAP - (CAP + 4) + CAP + 2) + (x < W - 6 - CAP - 2 * (CAP + 4) + CAP + 2);
+        // riserve in alto (coordinate fisse HUD): tre posti per lato, il selezionato in negativo con una
+        // freccetta, il bonus armato nel suo posto che lampeggia (spento: grigio scuro) con la racchetta
+        // grigia, a (tick / 16) % 2 come armed_blink di pong_top. I posti non si toccano (4 pixel tra
+        // l'uno e l'altro): il lato e il posto vengono dal pixel e se ne disegna uno solo (rv_on e
+        // rv_col), messo al suo turno nel giro dei lati qui sotto
+        rv_p = hx_u >= W / 2;
+        rv_k = !rv_p ? (hx_u >= 6 + CAP + 2) + (hx_u >= 6 + 2 * (CAP + 4) - 2)
+                     : (hx_u < W - 6 - CAP - (CAP + 4) + CAP + 2) + (hx_u < W - 6 - CAP - 2 * (CAP + 4) + CAP + 2);
         sx = !rv_p ? 6 + rv_k * (CAP + 4) : W - 6 - CAP - rv_k * (CAP + 4);
         rv_b = rs[3 * rv_p + rv_k];
         rv_sel = rsel[3 * rv_p + rv_k];
         rv_dim = rarm[3 * rv_p + rv_k] && !tick[4];
-        if (rv_b != B_NONE) begin
-            if (cap_px(x, y, sx, 4, rv_b, rv_sel)) begin
-                rv_on = 1'b1;
-                // i bonus rari (SUPER e BULLET) in giallo
-                rv_col = rv_dim ? DIM : (rv_b == B_SUPER || rv_b == B_BULLET) ? ACCENT : WHITE;
+        if (hx_u < W && hy_u < H) begin
+            if (rv_b != B_NONE) begin
+                if (cap_px(hx_u, hy_u, sx, 4, rv_b, rv_sel)) begin
+                    rv_on = 1'b1;
+                    // i bonus rari (SUPER e BULLET) in giallo
+                    rv_col = rv_dim ? DIM : (rv_b == B_SUPER || rv_b == B_BULLET) ? ACCENT : WHITE;
+                end
+                // in negativo: dentro il riquadro pieno, l'icona resta nera
+                if (rv_sel && hx_u - sx < CAP && hy_u - 4 < CAP && !cap_px(hx_u, hy_u, sx, 4, rv_b, 1'b1)) begin
+                    rv_on = 1'b1;
+                    rv_col = BLACK;
+                end
+                if (rv_sel && hy_u >= 4 + CAP + 2 && hy_u < 4 + CAP + 5 &&
+                    hx_u >= sx + CAP / 2 - (4 + CAP + 4 - hy_u) && hx_u <= sx + CAP / 2 + (4 + CAP + 4 - hy_u)) begin
+                    rv_on = 1'b1;
+                    rv_col = ACCENT;
+                end
+            end else if (hx_u - sx < CAP && hy_u - 4 < CAP && ((hx_u - sx) == 0 || (hy_u - 4) == 0 || (hx_u - sx) == CAP - 1 || (hy_u - 4) == CAP - 1) &&
+                         hx_u[0] == hy_u[0]) begin
+                rv_on = 1'b1;                                      // posto vuoto: bordo a puntini
+                rv_col = GRAY;
             end
-            // in negativo: dentro il riquadro pieno, l'icona resta nera
-            if (rv_sel && x - sx < CAP && y - 4 < CAP && !cap_px(x, y, sx, 4, rv_b, 1'b1)) begin
-                rv_on = 1'b1;
-                rv_col = BLACK;
-            end
-            if (rv_sel && y >= 4 + CAP + 2 && y < 4 + CAP + 5 &&
-                x >= sx + CAP / 2 - (4 + CAP + 4 - y) && x <= sx + CAP / 2 + (4 + CAP + 4 - y)) begin
-                rv_on = 1'b1;
-                rv_col = ACCENT;
-            end
-        end else if (x - sx < CAP && y - 4 < CAP && ((x - sx) == 0 || (y - 4) == 0 || (x - sx) == CAP - 1 || (y - 4) == CAP - 1) &&
-                     x[0] == y[0]) begin
-            rv_on = 1'b1;                                      // posto vuoto: bordo a puntini
-            rv_col = GRAY;
         end
         // pixel delle due racchette (rettangolo di pong_render più i segni del tipo): servono ai
         // segni qui sotto e alla scritta, che ci passa sotto
@@ -1761,7 +1770,7 @@ always @(*) begin
         end
 
         // STEER: segni sui bordi alto e basso dove finisce la guida (3/4 del campo)
-        if (steer_on && (y < 6 || y >= H - 6) &&
+        if (in_field && steer_on && (y < 6 || y >= H - 6) &&
             (steer_side ? x - (W / 4 - 1) < 2 : x - (W - W / 4 - 1) < 2)) begin
             on = 1'b1;
             col = ACCENT;
@@ -1899,12 +1908,16 @@ reg        sh_lb1 [0:511];
 reg        sh_up = 1'b0;
 wire [9:0] sh_rx = (x >= W / 2) ? x - 10'd1 : x + 10'd1;
 always @(posedge clk) begin
-    if (y[0]) begin
-        sh_lb1[x[8:0]] <= sh_occ;
-        sh_up <= sh_lb0[sh_rx[8:0]] && y != 10'd0;
+    if (in_field) begin
+        if (y[0]) begin
+            sh_lb1[x[8:0]] <= sh_occ;
+            sh_up <= sh_lb0[sh_rx[8:0]] && y != 10'd0;
+        end else begin
+            sh_lb0[x[8:0]] <= sh_occ;
+            sh_up <= sh_lb1[sh_rx[8:0]] && y != 10'd0;
+        end
     end else begin
-        sh_lb0[x[8:0]] <= sh_occ;
-        sh_up <= sh_lb1[sh_rx[8:0]] && y != 10'd0;
+        sh_up <= 1'b0;
     end
 end
 
@@ -1929,7 +1942,7 @@ always @(posedge clk) begin
     rgb <= pal(col);
     opaque <= on;
     label <= lb;
-    halo <= (bon && bblur != 2'd0 && cgm <= {2'd0, bblur}) ? cgm[1:0] : 2'd0;
+    halo <= (in_field && bon && bblur != 2'd0 && cgm <= {2'd0, bblur}) ? cgm[1:0] : 2'd0;
 end
 
 endmodule

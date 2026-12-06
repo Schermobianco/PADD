@@ -75,6 +75,8 @@ pub struct Game {
     /// tribune e vetro nelle partite con lo sfondo dell'avversario (menu STANDS & GLASS): le navi
     /// tribuna col pubblico sotto il campo, il bordo della lastra, i riflessi e la luce della palla
     pub stands: bool,
+    /// scossa del campo sui colpi forti (mosse MAX, SMASH) e al punto segnato (menu VIDEO)
+    pub screen_shake: bool,
     /// GAME TYPE dell'ultima scelta nel menu: "classic", "evo" o "next" (di default NEXT, la
     /// scalata contro le CPU)
     pub game_type: String,
@@ -121,6 +123,7 @@ impl Default for Game {
             background: 75,
             laser_field: true,
             stands: true,
+            screen_shake: true,
             game_type: "next".into(),
             players: "two".into(),
             training: false,
@@ -490,6 +493,7 @@ pub struct NextPaddles {
     pub blaster_band: f64,
     pub blaster_slow_seconds: f64,
     pub blaster_stun_seconds: f64,
+    pub blaster_guard_seconds: f64,
     pub blaster_dash: bool,
     pub rush_height: f64,
     pub rush_dash: f64,
@@ -522,6 +526,7 @@ impl Default for NextPaddles {
             blaster_band: t.blaster_band,
             blaster_slow_seconds: t.blaster_slow_seconds,
             blaster_stun_seconds: t.blaster_stun_seconds,
+            blaster_guard_seconds: t.blaster_guard_seconds,
             blaster_dash: t.blaster_dash,
             rush_height: t.rush_height,
             rush_dash: t.rush_dash,
@@ -555,6 +560,7 @@ impl NextPaddles {
             blaster_band: self.blaster_band,
             blaster_slow_seconds: self.blaster_slow_seconds,
             blaster_stun_seconds: self.blaster_stun_seconds,
+            blaster_guard_seconds: self.blaster_guard_seconds,
             blaster_dash: self.blaster_dash,
             rush_height: self.rush_height,
             rush_dash: self.rush_dash,
@@ -758,11 +764,12 @@ const OLD_MUSIC_KEYS: [&str; 3] = ["music", "sid_sound", "match_music"];
 /// 4.0.0-beta.19 c'era l'opzione SUPER MOVES).
 const OLD_NEXT_KEYS: [&str; 1] = ["super_moves"];
 
-/// Il tiro dell'HAMMER e la durata del rallentamento del laser del BLASTER di prima della
-/// 4.8.0-beta.2: un file che ha ancora questi valori (scritti dal gioco, mai cambiati a mano) prende
-/// quelli nuovi del core, come le altre versioni.
+/// Il tiro dell'HAMMER e la durata del rallentamento e dello stordimento del laser del BLASTER di
+/// prima della 4.8.0-beta.2 e della 4.9.0-beta.2: un file che ha ancora questi valori (scritti dal
+/// gioco, mai cambiati a mano) prende quelli nuovi del core, come le altre versioni.
 const OLD_HAMMER_MULTIPLIER: f64 = 1.25;
 const OLD_BLASTER_SLOW_SECONDS: f64 = 2.0;
+const OLD_BLASTER_STUN_SECONDS: f64 = 1.0;
 
 /// Il file ha ancora solo le chiavi vecchie della musica e una di loro la spegneva.
 fn old_music_off(data: &Value) -> bool {
@@ -802,6 +809,9 @@ pub fn load(path: &Path) -> Config {
                 }
                 if (paddles.blaster_slow_seconds - OLD_BLASTER_SLOW_SECONDS).abs() < 1e-9 {
                     paddles.blaster_slow_seconds = NextPaddles::default().blaster_slow_seconds;
+                }
+                if (paddles.blaster_stun_seconds - OLD_BLASTER_STUN_SECONDS).abs() < 1e-9 {
+                    paddles.blaster_stun_seconds = NextPaddles::default().blaster_stun_seconds;
                 }
                 add_missing(path, &text, &cfg);
                 cfg
@@ -922,6 +932,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "background", cfg.game.background);
     set(&mut data, "game", "laser_field", cfg.game.laser_field);
     set(&mut data, "game", "stands", cfg.game.stands);
+    set(&mut data, "game", "screen_shake", cfg.game.screen_shake);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());
     set(&mut data, "game", "players", cfg.game.players.as_str());
     set(&mut data, "game", "training", cfg.game.training);
@@ -1225,10 +1236,15 @@ mod tests {
         assert_eq!(t.next.paddles.hammer_multiplier, PaddleTuning::default().hammer_multiplier);
         fs::write(&path, r#"{"next": {"paddles": {"hammer_multiplier": 1.3}}}"#).unwrap();
         assert_eq!(load(&path).tuning().next.paddles.hammer_multiplier, 1.3);
-        // lo stesso per il rallentamento del laser del BLASTER
-        fs::write(&path, r#"{"next": {"paddles": {"blaster_slow_seconds": 2.0}}}"#).unwrap();
+        // lo stesso per il rallentamento e lo stordimento del laser del BLASTER
+        fs::write(&path, r#"{"next": {"paddles": {"blaster_slow_seconds": 2.0, "blaster_stun_seconds": 1.0}}}"#).unwrap();
         let t = load(&path).tuning();
         assert_eq!(t.next.paddles.blaster_slow_seconds, PaddleTuning::default().blaster_slow_seconds);
+        assert_eq!(t.next.paddles.blaster_stun_seconds, PaddleTuning::default().blaster_stun_seconds);
+        assert_eq!(t.next.paddles.blaster_guard_seconds, PaddleTuning::default().blaster_guard_seconds);
+        // uno stordimento scelto a mano resta
+        fs::write(&path, r#"{"next": {"paddles": {"blaster_stun_seconds": 0.75}}}"#).unwrap();
+        assert_eq!(load(&path).tuning().next.paddles.blaster_stun_seconds, 0.75);
         let _ = fs::remove_file(path);
     }
 

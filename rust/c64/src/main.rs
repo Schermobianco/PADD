@@ -8532,6 +8532,8 @@ fn compare_next(m: &Machine, n: &paddws_core::Next, shot_speed: i32, f: &mut imp
         f(&format!("caricatore[{i}]"), pl.ammo as i64, u8_at("nx_ammo", o));
         f(&format!("pausa colpi[{i}]"), pl.gap as i64, u16_at("nx_gap", o));
         f(&format!("ricarica[{i}]"), pl.reload as i64, u16_at("nx_reload", o));
+        f(&format!("rallentamento laser[{i}]"), pl.laser_slow as i64, u8_at("nx_lslow", o));
+        f(&format!("immunità laser[{i}]"), pl.laser_guard as i64, u8_at("nx_lslow", o + 1));
         f(&format!("muro[{i}]"), pl.barrier as i64, u8_at("nx_barrier", o));
         for (k, shot) in pl.shots.iter().enumerate() {
             let slot = (i * pl.shots.len() + k) as u16;

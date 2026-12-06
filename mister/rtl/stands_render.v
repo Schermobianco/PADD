@@ -1,39 +1,41 @@
 // Tribune del core MiSTer (STANDS & GLASS, come rust/game/src/stands.rs): nelle partite con lo sfondo
-// dell'avversario, lungo il bordo in basso, due navi tribuna col pubblico sotto il vetro del campo.
-// Paraurti a strisce, ponte di comando, luci di bordo nel colore dell'avversario, razzi di manovra che
-// le tengono in posizione, pubblico che a ogni punto fa la ola dal lato di chi ha segnato, flash.
-// In stile Neo Geo: colori pieni, nessuna trasparenza.
+// dell'avversario, lungo il bordo in basso, due navi tribuna uguali (22 righe, 3 file di pubblico)
+// sotto il vetro del campo. Paraurti a strisce, ponte di comando, luci di bordo, movimento sfasato
+// su tutti gli assi (su/giù ±2, destra/sinistra ±1, avvicinamento 3D larghezza ±4 e profondità ±1),
+// razzi correttivi vivi (angoli, frontali, retrorazzi dorsali, motori posteriori), entrata dal basso
+// con frenata frontale a inizio partita, ola e flash dei fotografi da 1 frame (sparsi, più fitti al
+// match point, raffica al punto decisivo). In stile Neo Geo: colori pieni, nessuna trasparenza.
 //
 // Lo stesso conto di `Now::pixel` in stands.rs, a numeri interi e per pixel, sul campo di 320 pixel:
-// il colore dipende solo dal frame (contatori qui sotto, dall'accensione), dall'ultimo punto e dalla
-// posizione. Nessuna memoria: le navi sono geometria, il pubblico viene da un mescolamento a 16 bit
-// (`mix16`) del suo posto. Lo stato del frame si aggiorna alla riga 261 (fuori dallo schermo); il colore
-// arriva due cicli dopo hc, nei tre cicli del pixel come gli altri renderer: nel primo ciclo il colore
-// della cosa che copre il pixel (pubblico già alla sua luminosità), nel secondo la luminosità `fade`.
+// nessuna memoria e nessun DSP. Lo stato del frame si aggiorna su `tick` (riga 261, fuori dallo
+// schermo); `hc` e `vc` possono essere già spostati dalla scossa del campo.
 
 `timescale 1ns / 1ps
 
 module stands_render (
     input  wire        clk,            // 20 MHz
-    input  wire        ce_pix,
+    input  wire        tick,           // impulso a inizio riga 261 (`snapshot` di pong_top)
     input  wire [8:0]  hc,
     input  wire [8:0]  vc,
     input  wire        on,             // tribune accese (opzione, sfondo acceso, partita o fine partita)
     input  wire [23:0] acc,            // colore dell'avversario
     input  wire [4:0]  fade,           // luminosità in sedicesimi (16 piena)
+    input  wire [6:0]  intro_f,        // frame dall'inizio 0-0 (0..127; 127 = già in posizione)
+    input  wire        match_point,    // uno dei due a un punto dalla vittoria (flash più fitti)
     input  wire        point,          // un punto (impulso), segnato da sinistra se point_left
     input  wire        point_left,
+    input  wire        point_final,    // il punto appena segnato è quello decisivo (raffica)
     output reg         px_on = 1'b0,
     output reg  [23:0] px_rgb = 24'd0
 );
 
 // ------------------------------------------------------------------ costanti (campo di 320 pixel)
 localparam [7:0] WAVE_FRAMES = 8'd150, BURST_FRAMES = 8'd78;
-// navi: estremità sinistra, larghezza, profondità, file, metà, mezza larghezza del ponte, razzi verso
-// il campo (layout() in stands.rs con wa = 320)
-localparam integer X0 = 10,  W0 = 135, H0 = 22, ROWS0 = 3, MID0 = 68, P0A = 30,  P0B = 105;
-localparam integer X1 = 177, W1 = 133, H1 = 26, ROWS1 = 4, MID1 = 67, P1A = 29,  P1B = 104;
-localparam integer BW = 14;
+// navi uguali: estremità sinistra, larghezza di base (133), profondità di base (22), 3 file di pubblico,
+// razzi frontali al 22% e 78% di 133 (29 e 104)
+localparam signed [10:0] X0 = 11'sd10, X1 = 11'sd177, W_BASE = 11'sd133, H_BASE = 11'sd22;
+localparam signed [10:0] P_A = 11'sd29, P_B = 11'sd104, BW = 11'sd14;
+localparam [2:0] ROWS = 3'd3;
 
 function [15:0] mix16(input [15:0] x);
     reg [15:0] h;
@@ -58,7 +60,7 @@ endfunction
 function [23:0] sc(input [23:0] c, input [4:0] k);
     sc = {sc8(c[23:16], k), sc8(c[15:8], k), sc8(c[7:0], k)};
 endfunction
-// primo pixel di uno sbuffo: c * 37 / 64 + 80 (il colore dell'avversario schiarito)
+// colore schiarito del cuore della fiamma: c * 37 / 64 + 80
 function [7:0] core8(input [7:0] c);
     reg [13:0] p;
     begin
@@ -67,22 +69,63 @@ function [7:0] core8(input [7:0] c);
     end
 endfunction
 
-// fasi a 64 passi
-function signed [1:0] bob_of(input [5:0] p);
-    bob_of = (p >= 6'd5 && p <= 6'd27) ? 2'sd1 : (p >= 6'd37 && p <= 6'd59) ? -2'sd1 : 2'sd0;
+// fasi a 64 passi: onda ±2 (bob e profondità 3D), onda ±1 (sway) e finestre dei razzi correttivi
+function signed [2:0] wave2(input [5:0] p);
+    wave2 = (p >= 6'd8 && p <= 6'd24) ? 3'sd2 :
+            ((p >= 6'd3 && p <= 6'd7) || (p >= 6'd25 && p <= 6'd29)) ? 3'sd1 :
+            (p >= 6'd40 && p <= 6'd56) ? -3'sd2 :
+            ((p >= 6'd35 && p <= 6'd39) || (p >= 6'd57 && p <= 6'd61)) ? -3'sd1 : 3'sd0;
 endfunction
-function signed [1:0] sway_of(input [5:0] p);
-    sway_of = (p >= 6'd4 && p <= 6'd28) ? 2'sd1 : (p >= 6'd36 && p <= 6'd60) ? -2'sd1 : 2'sd0;
+function signed [1:0] sway1(input [5:0] p);
+    sway1 = (p >= 6'd4 && p <= 6'd28) ? 2'sd1 : (p >= 6'd36 && p <= 6'd60) ? -2'sd1 : 2'sd0;
 endfunction
-function going_pos(input [5:0] p);
-    going_pos = p >= 6'd2 && p <= 6'd13;
+function push_from_pos(input [5:0] p);
+    push_from_pos = p >= 6'd12 && p <= 6'd28;
 endfunction
-function going_neg(input [5:0] p);
-    going_neg = p >= 6'd34 && p <= 6'd45;
+function push_from_neg(input [5:0] p);
+    push_from_neg = p >= 6'd44 && p <= 6'd60;
 endfunction
 function [4:0] glow16(input [5:0] p);
     glow16 = (p <= 6'd3 || p >= 6'd61) ? 5'd16 : (p == 6'd4 || p == 6'd60) ? 5'd12 :
              (p == 6'd5 || p == 6'd6 || p == 6'd58 || p == 6'd59) ? 5'd10 : 5'd8;
+endfunction
+
+// entrata a inizio partita (`ENTER_DY` in stands.rs): scostamento verticale da t = intro_f - start
+function signed [6:0] enter_dy_of(input signed [7:0] t);
+    begin
+        if (t < 8'sd0)
+            enter_dy_of = 7'sd40;
+        else if (t >= 8'sd60)
+            enter_dy_of = 7'sd0;
+        else case (t[5:0])
+            6'd0:  enter_dy_of = 7'sd38;  6'd1:  enter_dy_of = 7'sd36;
+            6'd2:  enter_dy_of = 7'sd34;  6'd3:  enter_dy_of = 7'sd32;
+            6'd4:  enter_dy_of = 7'sd30;  6'd5:  enter_dy_of = 7'sd28;
+            6'd6:  enter_dy_of = 7'sd26;  6'd7:  enter_dy_of = 7'sd24;
+            6'd8:  enter_dy_of = 7'sd22;  6'd9:  enter_dy_of = 7'sd20;
+            6'd10: enter_dy_of = 7'sd18;  6'd11: enter_dy_of = 7'sd16;
+            6'd12: enter_dy_of = 7'sd15;  6'd13: enter_dy_of = 7'sd13;
+            6'd14: enter_dy_of = 7'sd12;  6'd15: enter_dy_of = 7'sd10;
+            6'd16: enter_dy_of = 7'sd9;   6'd17: enter_dy_of = 7'sd8;
+            6'd18: enter_dy_of = 7'sd7;   6'd19: enter_dy_of = 7'sd6;
+            6'd20: enter_dy_of = 7'sd5;   6'd21: enter_dy_of = 7'sd4;
+            6'd22: enter_dy_of = 7'sd3;   6'd23: enter_dy_of = 7'sd2;
+            6'd24: enter_dy_of = 7'sd1;   6'd25: enter_dy_of = 7'sd1;
+            6'd26: enter_dy_of = 7'sd0;   6'd27: enter_dy_of = 7'sd0;
+            6'd28: enter_dy_of = -7'sd1;  6'd29: enter_dy_of = -7'sd1;
+            6'd30: enter_dy_of = -7'sd1;  6'd31: enter_dy_of = -7'sd2;
+            6'd32: enter_dy_of = -7'sd2;  6'd33: enter_dy_of = -7'sd2;
+            6'd34: enter_dy_of = -7'sd2;  6'd35: enter_dy_of = -7'sd2;
+            6'd36: enter_dy_of = -7'sd2;  6'd37: enter_dy_of = -7'sd1;
+            6'd38: enter_dy_of = -7'sd1;  6'd39: enter_dy_of = -7'sd1;
+            6'd40: enter_dy_of = -7'sd1;  6'd41: enter_dy_of = -7'sd1;
+            6'd42: enter_dy_of = 7'sd0;   6'd43: enter_dy_of = 7'sd0;
+            6'd44: enter_dy_of = 7'sd0;   6'd45: enter_dy_of = 7'sd0;
+            6'd46: enter_dy_of = 7'sd1;   6'd47: enter_dy_of = 7'sd1;
+            6'd48: enter_dy_of = 7'sd1;   6'd49: enter_dy_of = 7'sd1;
+            default: enter_dy_of = 7'sd0;
+        endcase
+    end
 endfunction
 
 // colori (gli stessi di stands.rs)
@@ -118,29 +161,22 @@ endfunction
 
 // ------------------------------------------------------------------ contatori dei frame
 // f conta i frame dall'accensione: qui solo i pezzi che servono (Now::new in stands.rs)
-wire        tick = ce_pix && hc == 9'd0 && vc == 9'd261;
-reg  [15:0] f16 = 16'd0;                     // f, 16 bit bassi
-reg  [1:0]  c3 = 2'd0, d3 = 2'd0;            // f % 3, (f / 3) % 3
-reg  [2:0]  c5 = 3'd0;  reg p5 = 1'b0;       // f % 5, (f / 5) & 1
-reg  [2:0]  c6 = 3'd0;  reg [15:0] w6 = 16'd0;   // f % 6, f / 6
+reg  [15:0] f16 = 16'd0;
 reg  [5:0]  c36 = 6'd0; reg [4:0] c31 = 5'd0;    // f % 36, (f / 36) % 31
 reg  [5:0]  c54 = 6'd0; reg [1:0] c4 = 2'd0;     // f % 54, (f / 54) % 4
 reg  [6:0]  nav0 = 7'd0, nav1 = 7'd31;           // (f + nav_off) % 96
 reg  [6:0]  bea0 = 7'd72, bea1 = 7'd23;          // (f + beacon_off) % 81
-reg  [15:0] ab0 = 16'd41722, ab1 = 16'd13559;    // f * 124 + bob_off
-reg  [15:0] as0 = 16'd5393,  as1 = 16'd23052;    // f * 76 + sway_off
-reg  [15:0] a228 = 16'd0, a87 = 16'd0;           // f * 228, f * 87
-reg         had_point = 1'b0, from_left = 1'b0;
+// sali e scendi e destra e sinistra con frequenze diverse fra le due navi: mai in fase né a specchio
+reg  [15:0] ab0 = 16'd41722, ab1 = 16'd13559;    // f * 131 / 107 + bob_off
+reg  [15:0] as0 = 16'd5393,  as1 = 16'd23052;    // f * 79 / 67 + sway_off
+// avanti e indietro uguale per le due navi (stessa misura in ogni frame): az1 segue az0
+reg  [15:0] az0 = 16'd9103,  az1 = 16'd9103;     // f * 59 + depth_off
+reg  [15:0] a317 = 16'd0, a733 = 16'd0, a87 = 16'd0;
+reg         had_point = 1'b0, from_left = 1'b0, final_pt = 1'b0;
 reg  [7:0]  df = 8'd0;                           // frame dall'ultimo punto (fermo a 255)
 always @(posedge clk) begin
     if (tick) begin
         f16 <= f16 + 16'd1;
-        c3 <= (c3 == 2'd2) ? 2'd0 : c3 + 2'd1;
-        if (c3 == 2'd2) d3 <= (d3 == 2'd2) ? 2'd0 : d3 + 2'd1;
-        c5 <= (c5 == 3'd4) ? 3'd0 : c5 + 3'd1;
-        if (c5 == 3'd4) p5 <= !p5;
-        c6 <= (c6 == 3'd5) ? 3'd0 : c6 + 3'd1;
-        if (c6 == 3'd5) w6 <= w6 + 16'd1;
         c36 <= (c36 == 6'd35) ? 6'd0 : c36 + 6'd1;
         if (c36 == 6'd35) c31 <= (c31 == 5'd30) ? 5'd0 : c31 + 5'd1;
         c54 <= (c54 == 6'd53) ? 6'd0 : c54 + 6'd1;
@@ -149,85 +185,158 @@ always @(posedge clk) begin
         nav1 <= (nav1 == 7'd95) ? 7'd0 : nav1 + 7'd1;
         bea0 <= (bea0 == 7'd80) ? 7'd0 : bea0 + 7'd1;
         bea1 <= (bea1 == 7'd80) ? 7'd0 : bea1 + 7'd1;
-        ab0 <= ab0 + 16'd124;  ab1 <= ab1 + 16'd124;
-        as0 <= as0 + 16'd76;   as1 <= as1 + 16'd76;
-        a228 <= a228 + 16'd228;
+        ab0 <= ab0 + 16'd131;  ab1 <= ab1 + 16'd107;
+        as0 <= as0 + 16'd79;   as1 <= as1 + 16'd67;
+        az0 <= az0 + 16'd59;   az1 <= az1 + 16'd59;
+        a317 <= a317 + 16'd317;
+        a733 <= a733 + 16'd733;
         a87 <= a87 + 16'd87;
         if (df != 8'd255) df <= df + 8'd1;
     end
     if (point) begin
         had_point <= 1'b1;
         from_left <= point_left;
+        final_pt <= point_final;
         df <= 8'd0;
     end
 end
 
 // ------------------------------------------------------------------ stato del frame
-// (un ciclo dopo il frame, dai contatori nuovi)
+// (un ciclo dopo `tick`, dai contatori nuovi)
 reg tick_q = 1'b0;
 always @(posedge clk) tick_q <= tick;
 
-reg         wave = 1'b0, burst = 1'b0;
+reg         wave = 1'b0;
 reg  [7:0]  wdf = 8'd0;
 reg         wleft = 1'b0;
+reg  [15:0] flash_thr = 16'd180;
 reg  signed [10:0] x0_0 = X0, x0_1 = X1;
-reg  signed [1:0]  bob0 = 2'sd0, bob1 = 2'sd0;
-reg  [5:0]  fire0 = 6'd0, fire1 = 6'd0;      // razzi accesi: angoli a sinistra (riga 1, h-5), a destra, verso il campo
-reg  [5:0]  len4_0 = 6'd0, len4_1 = 6'd0;    // sbuffo lungo 4 (se no 3)
+reg  signed [10:0] w_0 = W_BASE, w_1 = W_BASE;
+reg  signed [10:0] h_0 = H_BASE, h_1 = H_BASE;
+reg  signed [2:0]  z_0 = 3'sd0, z_1 = 3'sd0;
+reg  signed [7:0]  dy_0 = 8'sd0, dy_1 = 8'sd0;
+reg  [4:0]  kship_0 = 5'd16, kship_1 = 5'd16;
+reg  [5:0]  fire0 = 6'd0, fire1 = 6'd0;
+reg  [5:0]  hot0 = 6'd0, hot1 = 6'd0;
+reg  [23:0] plen0 = 24'd0, plen1 = 24'd0;        // 4 bit per razzo (lunghezza 2..9)
+reg         braking0 = 1'b0, braking1 = 1'b0;
+reg         aft0 = 1'b0, aft1 = 1'b0, aft_hot0 = 1'b0, aft_hot1 = 1'b0;
+reg         ret0 = 1'b0, ret1 = 1'b0, ret_hot0 = 1'b0, ret_hot1 = 1'b0;
 reg         strobe0 = 1'b0, strobe1 = 1'b0, beacon0 = 1'b0, beacon1 = 1'b0;
 reg  [4:0]  alive = 5'd0;
 reg  [1:0]  lit = 2'd0;
 reg  [15:0] flash_mix = 16'd0, glow_base = 16'd0;
-reg  [23:0] acc6 = 24'd0, acc8 = 24'd0, acc10 = 24'd0, acc13 = 24'd0, acc14 = 24'd0, acc_core = 24'd0,
-            acc_half = 24'd0;
+reg  [23:0] acc6 = 24'd0, acc7 = 24'd0, acc8 = 24'd0, acc10 = 24'd0, acc11 = 24'd0,
+            acc13 = 24'd0, acc14 = 24'd0, acc_core = 24'd0, acc_half = 24'd0;
 
-// razzo `pod` (0-5) della nave `s`: acceso (già a scatti)
-function fire_of(input s, input [2:0] pod, input [5:0] pb, input [5:0] ps, input bst,
-                 input [15:0] f, input [15:0] a, input [1:0] d);
+// stato dei 6 razzi di una nave (`{hot, fire, len[3:0]}` = 6 bit)
+function [5:0] pod_state(input s, input [2:0] pod, input [5:0] pb, input [5:0] ps, input [5:0] pz,
+                         input brk, input btail, input bst, input [15:0] f, input [15:0] a3, input [15:0] a7);
     reg [3:0]  pid;
-    reg        drift, settle, shake;
-    reg [15:0] sv;
-    reg [3:0]  m3;
+    reg [15:0] hf, sv, mv;
+    reg        drift, settle, micro, shake, fbrk, ftail, on, ht;
+    reg [3:0]  ln;
     begin
         pid = {s, 3'd0} - {s, 1'b0} + {1'b0, pod};   // s * 6 + pod
-        drift = (pod <= 3'd1) ? going_neg(ps) : (pod <= 3'd3) ? going_pos(ps) : going_neg(pb);
-        sv = a + pid * 16'd10923;
-        settle = sv < 16'd2390;
-        shake = bst && mix16(f ^ {1'b0, pid, 11'd0}) < 16'd19661;
-        m3 = {2'd0, d} + pid;
-        fire_of = (drift || settle || shake) && (m3 % 4'd3 != 4'd0);
+        hf = mix16(f ^ {1'b0, pid, 11'd0} ^ {s, 15'd0});
+        drift = (pod <= 3'd1) ? (push_from_neg(ps) || push_from_neg(pz)) :
+                (pod <= 3'd3) ? (push_from_pos(ps) || push_from_neg(pz)) :
+                                (push_from_neg(pb) || push_from_pos(pz));
+        sv = a3 + pid * 16'd10923;
+        settle = sv < 16'd4600;
+        mv = a7 + pid * 16'd13681;
+        micro = mv < 16'd1600;
+        shake = bst && mix16(f ^ {1'b0, pid, 11'd0}) < 16'd22000;
+        fbrk = (pod >= 3'd4) && brk;
+        ftail = (pod >= 3'd4) && btail;
+        on = fbrk || ((ftail || drift || settle || micro || shake) && (hf[1:0] != 2'd0));
+        ln = fbrk ? (4'd6 + {2'd0, hf[1:0]}) :
+             ftail ? (4'd4 + {3'd0, hf[2]}) :
+             (drift || shake) ? (4'd2 + {2'd0, hf[3:2]}) :
+                                (4'd2 + {3'd0, hf[2]});
+        ht = fbrk || hf[4];
+        pod_state = {ht, on, ln};
     end
 endfunction
 
-wire wave_n = had_point && df < WAVE_FRAMES;
-wire burst_n = had_point && df < BURST_FRAMES;
+wire        wave_n = had_point && df < WAVE_FRAMES;
+wire        burst_n = had_point && df < BURST_FRAMES;
+wire        final_n = final_pt && wave_n;
+wire        bst_any = burst_n || final_n;
+wire signed [7:0] et0 = $signed({1'b0, intro_f}) - 8'sd18;
+wire signed [7:0] et1 = $signed({1'b0, intro_f}) - 8'sd34;
+wire        ris0 = et0 >= 8'sd0 && et0 < 8'sd20,  ris1 = et1 >= 8'sd0 && et1 < 8'sd20;
+wire        brk0 = et0 >= 8'sd20 && et0 < 8'sd44, brk1 = et1 >= 8'sd20 && et1 < 8'sd44;
+wire        btl0 = et0 >= 8'sd44 && et0 < 8'sd52, btl1 = et1 >= 8'sd44 && et1 < 8'sd52;
+wire signed [2:0] zn0 = wave2(az0[15:10]), zn1 = wave2(az1[15:10]);
+wire signed [2:0] bn0 = wave2(ab0[15:10]), bn1 = wave2(ab1[15:10]);
+wire signed [1:0] sn0 = sway1(as0[15:10]), sn1 = sway1(as1[15:10]);
+wire signed [6:0] edy0 = enter_dy_of(et0), edy1 = enter_dy_of(et1);
+wire [4:0]  kz0 = 5'd16 + {{2{zn0[2]}}, zn0};
+wire [4:0]  kz1 = 5'd16 + {{2{zn1[2]}}, zn1};
+wire [9:0]  km0 = {5'd0, fade} * {5'd0, kz0};
+wire [9:0]  km1 = {5'd0, fade} * {5'd0, kz1};
+wire [15:0] haft0 = mix16(f16 ^ 16'h3C5A), haft1 = mix16(f16 ^ 16'h7C5A);
+wire [15:0] hret0 = mix16(f16 ^ 16'h6B91), hret1 = mix16(f16 ^ 16'h4B91);
+wire        am0 = a733 < 16'd1500, am1 = (a733 + 16'd29113) < 16'd1500;
+wire        rm0 = (a733 + 16'd7777) < 16'd1100, rm1 = (a733 + 16'd27084) < 16'd1100;
+wire        aw0 = ris0 || push_from_pos(ab0[15:10]) || push_from_neg(az0[15:10]) || (bst_any && haft0[0]) || am0;
+wire        aw1 = ris1 || push_from_pos(ab1[15:10]) || push_from_neg(az1[15:10]) || (bst_any && haft1[0]) || am1;
+wire        rw0 = push_from_pos(az0[15:10]) || (bst_any && hret0[1:0] == 2'd0) || rm0;
+wire        rw1 = push_from_pos(az1[15:10]) || (bst_any && hret1[1:0] == 2'd0) || rm1;
+
+reg [5:0] ps0_v, ps1_v;
 integer pi;
 always @(posedge clk) if (tick_q) begin
     wave <= wave_n;
-    burst <= burst_n;
     wdf <= df;
     wleft <= from_left;
-    x0_0 <= X0 + sway_of(as0[15:10]);
-    x0_1 <= X1 + sway_of(as1[15:10]);
-    bob0 <= bob_of(ab0[15:10]);
-    bob1 <= bob_of(ab1[15:10]);
+    flash_thr <= final_n ? 16'd6400 : burst_n ? 16'd2600 : match_point ? 16'd1100 : 16'd180;
+    z_0 <= zn0;
+    z_1 <= zn1;
+    x0_0 <= X0 + {{9{sn0[1]}}, sn0} - {{8{zn0[2]}}, zn0};
+    x0_1 <= X1 + {{9{sn1[1]}}, sn1} - {{8{zn1[2]}}, zn1};
+    w_0 <= W_BASE + ({{8{zn0[2]}}, zn0} <<< 1);
+    w_1 <= W_BASE + ({{8{zn1[2]}}, zn1} <<< 1);
+    h_0 <= H_BASE + ((zn0 >= 3'sd2) ? 11'sd1 : (zn0 <= -3'sd2) ? -11'sd1 : 11'sd0);
+    h_1 <= H_BASE + ((zn1 >= 3'sd2) ? 11'sd1 : (zn1 <= -3'sd2) ? -11'sd1 : 11'sd0);
+    dy_0 <= {{5{bn0[2]}}, bn0} + {edy0[6], edy0};
+    dy_1 <= {{5{bn1[2]}}, bn1} + {edy1[6], edy1};
+    kship_0 <= km0[8:4];
+    kship_1 <= km1[8:4];
+    braking0 <= brk0;
+    braking1 <= brk1;
     for (pi = 0; pi < 6; pi = pi + 1) begin
-        fire0[pi] <= fire_of(1'b0, pi[2:0], ab0[15:10], as0[15:10], burst_n, f16, a228, d3);
-        fire1[pi] <= fire_of(1'b1, pi[2:0], ab1[15:10], as1[15:10], burst_n, f16, a228, d3);
-        len4_0[pi] <= p5 ^ pi[0];
-        len4_1[pi] <= p5 ^ pi[0];          // (6 + pi) & 1 = pi & 1
+        ps0_v = pod_state(1'b0, pi[2:0], ab0[15:10], as0[15:10], az0[15:10], brk0, btl0, bst_any, f16, a317, a733);
+        ps1_v = pod_state(1'b1, pi[2:0], ab1[15:10], as1[15:10], az1[15:10], brk1, btl1, bst_any, f16, a317, a733);
+        hot0[pi] <= ps0_v[5];
+        fire0[pi] <= ps0_v[4];
+        plen0[4 * pi +: 4] <= ps0_v[3:0];
+        hot1[pi] <= ps1_v[5];
+        fire1[pi] <= ps1_v[4];
+        plen1[4 * pi +: 4] <= ps1_v[3:0];
     end
+    aft0 <= ris0 || (aw0 && haft0[1:0] != 2'd0);
+    aft1 <= ris1 || (aw1 && haft1[1:0] != 2'd0);
+    aft_hot0 <= ris0 || haft0[4];
+    aft_hot1 <= ris1 || haft1[4];
+    ret0 <= rw0 && hret0[1:0] != 2'd0;
+    ret1 <= rw1 && hret1[1:0] != 2'd0;
+    ret_hot0 <= hret0[4];
+    ret_hot1 <= hret1[4];
     strobe0 <= nav0 < 7'd4 || (nav0 >= 7'd11 && nav0 < 7'd15);
     strobe1 <= nav1 < 7'd4 || (nav1 >= 7'd11 && nav1 < 7'd15);
     beacon0 <= bea0 < 7'd27;
     beacon1 <= bea1 < 7'd27;
     alive <= c31;
     lit <= c4;
-    flash_mix <= mix16(w6);
+    flash_mix <= mix16(f16);
     glow_base <= a87;
     acc6 <= sc(acc, 5'd6);
+    acc7 <= sc(acc, 5'd7);
     acc8 <= sc(acc, 5'd8);
     acc10 <= sc(acc, 5'd10);
+    acc11 <= sc(acc, 5'd11);
     acc13 <= sc(acc, 5'd13);
     acc14 <= sc(acc, 5'd14);
     acc_half <= {1'b0, acc[23:17], 1'b0, acc[15:9], 1'b0, acc[7:1]};
@@ -239,16 +348,25 @@ wire        s1 = hc >= 9'd160;                                  // nave di destr
 wire signed [10:0] x = {2'd0, hc};
 wire signed [10:0] y = {2'd0, vc};
 wire signed [10:0] x0 = s1 ? x0_1 : x0_0;
-wire signed [10:0] bob = s1 ? {{9{bob1[1]}}, bob1} : {{9{bob0[1]}}, bob0};
-wire signed [10:0] W = s1 ? W1 : W0;
-wire signed [10:0] H = s1 ? H1 : H0;
-wire signed [10:0] MID = s1 ? MID1 : MID0;
-wire [2:0]  ROWS = s1 ? ROWS1 : ROWS0;
-wire signed [10:0] v = 11'sd239 - y + bob;
+wire signed [10:0] W = s1 ? w_1 : w_0;
+wire signed [10:0] H = s1 ? h_1 : h_0;
+wire signed [10:0] Z = s1 ? {{8{z_1[2]}}, z_1} : {{8{z_0[2]}}, z_0};
+wire signed [10:0] DY = s1 ? {{3{dy_1[7]}}, dy_1} : {{3{dy_0[7]}}, dy_0};
+wire [4:0]  k_ship = s1 ? kship_1 : kship_0;
+wire signed [10:0] MID = (W + 11'sd1) >>> 1;
+wire signed [10:0] PODA = P_A;
+wire signed [10:0] PODB = P_B + (Z <<< 1);
+wire signed [10:0] v = 11'sd239 - y + DY;
 wire signed [10:0] rel = x - x0;
-wire        near = v >= -11'sd2 && v <= H + 11'sd10 && rel >= -11'sd10 && rel <= W + 11'sd9;
+wire        near = k_ship != 5'd0 && v >= -11'sd2 && v <= H + 11'sd13 && rel >= -11'sd10 && rel <= W + 11'sd9;
 wire [5:0]  fire = s1 ? fire1 : fire0;
-wire [5:0]  len4 = s1 ? len4_1 : len4_0;
+wire [5:0]  hot = s1 ? hot1 : hot0;
+wire [23:0] plen_bus = s1 ? plen1 : plen0;
+wire        braking = s1 ? braking1 : braking0;
+wire        aft_fire = s1 ? aft1 : aft0;
+wire        aft_hot = s1 ? aft_hot1 : aft_hot0;
+wire        ret_fire = s1 ? ret1 : ret0;
+wire        ret_hot = s1 ? ret_hot1 : ret_hot0;
 wire        strobe = s1 ? strobe1 : strobe0;
 wire        beacon = s1 ? beacon1 : beacon0;
 wire        even = !(hc[0] ^ vc[0]);
@@ -259,30 +377,29 @@ endfunction
 wire signed [10:0] ch_v = chamf(v, H);
 wire        in_row = v >= -11'sd2 && v <= H && rel >= ch_v && rel <= W - 11'sd1 - ch_v;
 
-// --- pubblico e flash (crowd): la fila j (0 la più vicina al campo) con la riga v nelle sue 5
+// --- pubblico e flash da 1 frame (crowd): 3 file ancorate a rel_b = rel - Z (n costante per fila)
 reg         c_hit;
 reg  [23:0] c_rgb;
 reg  [4:0]  c_kk;
-reg  signed [10:0] vb, dv, inset, q, sx, o;
+reg  signed [10:0] vb, dv, inset, rel_b, q, sx, o;
 reg  signed [19:0] q171;
-reg  [2:0]  jrow;
+reg  [1:0]  jrow;
 reg         jok;
 reg  [7:0]  n;
 integer     jj;
-// una persona: valida, id, mescolamento
 function [16:0] person(input s, input [1:0] r, input signed [10:0] k, input [7:0] nn,
-                       input signed [10:0] ins, input signed [10:0] ww);
+                       input signed [10:0] ins);
     reg [15:0] id, h1;
     reg signed [10:0] st;
     begin
         id = {5'd0, s, r, k[7:0]};
         h1 = mix16(mix16(id));
-        st = ((ins + k * 11'sd3) <<< 1) - ww;
+        st = ((ins + k * 11'sd3) <<< 1) - W_BASE;
         person = {k >= 0 && k < $signed({3'd0, nn}) && (st >= 11'sd6 || st <= -11'sd6) && h1 >= 16'd13107, h1};
     end
 endfunction
-reg  [16:0] pa, pb;              // posto A (questo) e B (quello dopo)
-reg  [15:0] ida, idb;
+reg  [16:0] pa, pb;
+reg  [15:0] ida, idb, fha, fhb;
 reg  signed [10:0] dxa, dxb, hxa, hxb, upa, upb;
 reg  [1:0]  rr;
 function signed [10:0] up_of(input [15:0] h1, input signed [10:0] px, input wv, input wl,
@@ -304,37 +421,44 @@ function [23:0] shirt_of(input fans, input [15:0] h1, input [23:0] a, input [23:
 endfunction
 always @* begin
     c_hit = 1'b0; c_rgb = 24'd0; c_kk = 5'd16;
-    // la fila della riga v
-    jok = 1'b0; jrow = 3'd0; vb = 11'sd0;
-    for (jj = 0; jj < 4; jj = jj + 1)
-        if (jj < ROWS && v - (H - 11'sd6 - jj * 5) >= 0 && v - (H - 11'sd6 - jj * 5) <= 11'sd4) begin
-            jok = 1'b1; jrow = jj[2:0]; vb = H - 11'sd6 - jj * 5;
+    jok = 1'b0; jrow = 2'd0; vb = 11'sd0;
+    for (jj = 0; jj < 3; jj = jj + 1)
+        if (v - (H - 11'sd6 - jj * 5) >= 0 && v - (H - 11'sd6 - jj * 5) <= 11'sd4) begin
+            jok = 1'b1; jrow = jj[1:0]; vb = H - 11'sd6 - jj * 5;
         end
     dv = v - vb;
-    inset = 11'sd7 + {7'd0, jrow, 1'b0};
-    q = rel - inset + 11'sd3;
+    inset = 11'sd7 + {8'd0, jrow, 1'b0};
+    rel_b = rel - Z;
+    q = rel_b - inset + 11'sd3;
     q171 = q * 20'sd171;                     // q / 3 per q fino a 300
     sx = q171[19:9] - 11'sd1;
     o = q - (sx + 11'sd1) * 11'sd3;
-    n = (W - (inset <<< 1) + 11'sd1) / 11'sd3;
-    rr = ROWS - 3'd1 - jrow;
-    pa = person(s1, rr, sx, n, inset, W);
-    pb = person(s1, rr, sx + 11'sd1, n, inset, W);
+    // posti per fila su W_BASE = 133: (133 - 2*inset + 1) / 3 = 40, 38, 37 (nessuna divisione)
+    n = (jrow == 2'd0) ? 8'd40 : (jrow == 2'd1) ? 8'd38 : 8'd37;
+    rr = 2'd2 - jrow;
+    pa = person(s1, rr, sx, n, inset);
+    pb = person(s1, rr, sx + 11'sd1, n, inset);
     ida = {5'd0, s1, rr, sx[7:0]};
     idb = {5'd0, s1, rr, sx[7:0] + 8'd1};
+    fha = mix16(ida ^ flash_mix);
+    fhb = mix16(idb ^ flash_mix);
     dxa = o; dxb = o - 11'sd3;
     hxa = {10'd0, pa[9]}; hxb = {10'd0, pb[9]};
-    upa = up_of(pa[15:0], x0 + inset + sx * 11'sd3, wave, wleft, wdf, alive);
-    upb = up_of(pb[15:0], x0 + inset + (sx + 11'sd1) * 11'sd3, wave, wleft, wdf, alive);
+    upa = up_of(pa[15:0], x0 + Z + inset + sx * 11'sd3, wave, wleft, wdf, alive);
+    upb = up_of(pb[15:0], x0 + Z + inset + (sx + 11'sd1) * 11'sd3, wave, wleft, wdf, alive);
     if (near && jok && q >= 0) begin
-        // flash: prima il posto dopo, poi questo
-        if (pb[16] && mix16(idb ^ flash_mix) < (burst ? 16'd3000 : 16'd94) &&
-            ((dxb == hxb && dv == 11'sd1) || ((dxb - hxb == 1 || hxb - dxb == 1) && dv == 11'sd1) ||
-             (dxb == hxb && (dv == 0 || dv == 11'sd2)))) begin
+        // flash da 1 frame: centro bianco; la metà più intensa anche croce grigia
+        if (pb[16] && fhb < flash_thr &&
+            ((dxb == hxb && dv == 11'sd1) ||
+             (fhb < {1'b0, flash_thr[15:1]} &&
+              (((dxb - hxb == 1 || hxb - dxb == 1) && dv == 11'sd1) ||
+               (dxb == hxb && (dv == 0 || dv == 11'sd2)))))) begin
             c_hit = 1'b1; c_rgb = (dxb == hxb && dv == 11'sd1) ? WHITE : FLASH_GRAY;
-        end else if (pa[16] && mix16(ida ^ flash_mix) < (burst ? 16'd3000 : 16'd94) &&
-            ((dxa == hxa && dv == 11'sd1) || ((dxa - hxa == 1 || hxa - dxa == 1) && dv == 11'sd1) ||
-             (dxa == hxa && (dv == 0 || dv == 11'sd2)))) begin
+        end else if (pa[16] && fha < flash_thr &&
+            ((dxa == hxa && dv == 11'sd1) ||
+             (fha < {1'b0, flash_thr[15:1]} &&
+              (((dxa - hxa == 1 || hxa - dxa == 1) && dv == 11'sd1) ||
+               (dxa == hxa && (dv == 0 || dv == 11'sd2)))))) begin
             c_hit = 1'b1; c_rgb = (dxa == hxa && dv == 11'sd1) ? WHITE : FLASH_GRAY;
         // il pubblico: maglia, testa, braccia alzate
         end else if (pb[16] && ((dv == upb && (dxb == 0 || dxb == 1)) || (dv == upb + 1 && dxb == hxb) ||
@@ -353,33 +477,76 @@ always @* begin
     end
 end
 
-// --- razzi: verso il campo (5 poi 4), poi gli angoli (3, 2, 1, 0)
+// --- fari rossi, retrorazzi dorsali, motori posteriori, razzi verso il campo (5, 4) e angoli (3..0)
 reg         r_hit;
 reg  [23:0] r_rgb;
-reg  signed [10:0] px, pv, e, dd, i, ox, oy, nz, plen;
+reg  signed [10:0] px, pv, e, dd, i, ox, oy, nz, plen, rx, adx, rdx, rdv, rad2;
 integer     kk;
-// pixel `ii` (da 1) di uno sbuffo lungo 4 (`l4`) o 3, come Now::puff
-function [23:0] puff_rgb(input signed [10:0] ii, input l4, input [23:0] core, input [23:0] a6,
-                         input [23:0] a8, input [23:0] a10, input [23:0] a13, input [23:0] a14);
-    puff_rgb = (ii == 1) ? core : (ii == 2) ? (l4 ? a14 : a13) : (ii == 3) ? (l4 ? a10 : a8) : a6;
+function [23:0] puff_rgb(input signed [10:0] ii, input signed [10:0] ln, input ht,
+                         input [23:0] core, input [23:0] a6, input [23:0] a8,
+                         input [23:0] a10, input [23:0] a13, input [23:0] a14);
+    begin
+        if (ii == 11'sd1) puff_rgb = ht ? WHITE : core;
+        else if (ii == 11'sd2) puff_rgb = (ht && ln >= 11'sd5) ? core : (ln >= 11'sd4) ? a14 : a13;
+        else if (ii == ln) puff_rgb = a6;
+        else if (ii == ln - 11'sd1) puff_rgb = ht ? a10 : a8;
+        else puff_rgb = ht ? a13 : a10;
+    end
 endfunction
 always @* begin
     r_hit = 1'b0; r_rgb = 24'd0;
-    for (kk = 0; kk < 6; kk = kk + 1) begin
-        // dall'ultimo al primo: il primo che copre vince, come i return di stands.rs
+    // fari rossi sugli spigoli (stessa priorità di stands.rs: prima dei razzi)
+    if (beacon && v == H - 11'sd4 && (rel == 11'sd7 || rel == W - 11'sd8)) begin
+        r_hit = 1'b1; r_rgb = RED;
+    end
+    // retrorazzi dorsali ai lati del ponte di comando (destro poi sinistro)
+    for (kk = 0; kk < 2; kk = kk + 1) begin
         if (!r_hit) begin
-            case (kk)
-                0: px = s1 ? P1B : P0B;   // razzo 5
-                1: px = s1 ? P1A : P0A;   // razzo 4
-                default: px = 11'sd0;
-            endcase
+            rx = (kk == 0) ? (MID + BW + 11'sd3) : (MID - BW - 11'sd4);
+            rdx = (rel >= rx) ? (rel - rx) : (rx - rel);
+            rdv = (v >= H - 11'sd1) ? (v - (H - 11'sd1)) : ((H - 11'sd1) - v);
+            if (ret_fire && rdx == 11'sd0 && rdv == 11'sd0) begin
+                r_hit = 1'b1; r_rgb = ret_hot ? WHITE : acc_core;
+            end else if (ret_fire && rdx + rdv == 11'sd1) begin
+                r_hit = 1'b1; r_rgb = ret_hot ? acc_core : acc13;
+            end else if (ret_fire && even && rdx + rdv == 11'sd2) begin
+                r_hit = 1'b1; r_rgb = acc7;
+            end else if (v == H - 11'sd1 && rel == rx) begin
+                r_hit = 1'b1; r_rgb = NOZZLE;
+            end
+        end
+    end
+    // motori principali posteriori lungo il bordo in basso
+    if (!r_hit && aft_fire && v >= -11'sd2 && v <= 11'sd3) begin
+        for (kk = 0; kk < 2; kk = kk + 1) begin
+            if (!r_hit) begin
+                px = (kk == 0) ? PODA : PODB;
+                adx = (rel >= px) ? (rel - px) : (px - rel);
+                if (v <= 11'sd0 && adx <= 11'sd1) begin
+                    r_hit = 1'b1; r_rgb = aft_hot ? WHITE : acc_core;
+                end else if (v == 11'sd1 && adx <= 11'sd1) begin
+                    r_hit = 1'b1; r_rgb = aft_hot ? acc_core : acc13;
+                end else if (v == 11'sd2 && adx == 11'sd0) begin
+                    r_hit = 1'b1; r_rgb = aft_hot ? acc11 : acc8;
+                end else if (even && v <= 11'sd3 && adx <= 11'sd3 && adx + v <= 11'sd4) begin
+                    r_hit = 1'b1; r_rgb = aft_hot ? acc8 : acc6;
+                end
+            end
+        end
+    end
+    // razzi verso il campo (5 poi 4), poi gli angoli (3, 2, 1, 0)
+    for (kk = 0; kk < 6; kk = kk + 1) begin
+        if (!r_hit) begin
+            plen = {7'd0, plen_bus[4 * (5 - kk) +: 4]};
             if (kk < 2) begin
-                plen = len4[5 - kk] ? 11'sd4 : 11'sd3;
-                ox = rel - px; oy = v - H - 11'sd4;   // (alone: raggio al quadrato fino a 5)
+                px = (kk == 0) ? PODB : PODA;
+                ox = rel - px;
+                oy = v - H - (braking ? 11'sd5 : 11'sd4);
+                rad2 = braking ? 11'sd8 : hot[5 - kk] ? 11'sd5 : 11'sd2;
                 if (fire[5 - kk] && rel == px && v > H + 11'sd2 && v <= H + 11'sd2 + plen) begin
-                    r_hit = 1'b1; r_rgb = puff_rgb(v - H - 11'sd2, len4[5 - kk], acc_core, acc6, acc8, acc10, acc13, acc14);
-                end else if (fire[5 - kk] && even && ox >= -11'sd2 && ox <= 11'sd2 && oy >= -11'sd2 && oy <= 11'sd2 && ox * ox + oy * oy <= 11'sd5) begin
-                    r_hit = 1'b1; r_rgb = acc6;
+                    r_hit = 1'b1; r_rgb = puff_rgb(v - H - 11'sd2, plen, hot[5 - kk], acc_core, acc6, acc8, acc10, acc13, acc14);
+                end else if (fire[5 - kk] && even && ox >= -11'sd3 && ox <= 11'sd3 && oy >= -11'sd3 && oy <= 11'sd3 && ox * ox + oy * oy <= rad2) begin
+                    r_hit = 1'b1; r_rgb = braking ? acc8 : acc6;
                 end else if (v == H + 11'sd1 && rel == px) begin
                     r_hit = 1'b1; r_rgb = POD;
                 end else if (v == H + 11'sd1 && rel == px + 11'sd1) begin
@@ -388,17 +555,17 @@ always @* begin
                     r_hit = 1'b1; r_rgb = NOZZLE;
                 end
             end else begin
-                // angoli: kk 2 -> razzo 3 (destra, h-5), 3 -> 2 (destra, 1), 4 -> 1 (sinistra, h-5), 5 -> 0
                 pv = (kk == 2 || kk == 4) ? H - 11'sd5 : 11'sd1;
                 e = (kk <= 3) ? W - 11'sd1 : 11'sd0;
                 dd = (kk <= 3) ? -11'sd1 : 11'sd1;
                 nz = e - (dd <<< 1);
                 i = (nz - rel) * dd;
-                plen = len4[5 - kk] ? 11'sd4 : 11'sd3;
-                ox = rel - (e - (dd <<< 2)); oy = v - pv;
+                ox = rel - (e - (dd <<< 2));
+                oy = v - pv;
+                rad2 = hot[5 - kk] ? 11'sd5 : 11'sd2;
                 if (fire[5 - kk] && v == pv && i >= 1 && i <= plen) begin
-                    r_hit = 1'b1; r_rgb = puff_rgb(i, len4[5 - kk], acc_core, acc6, acc8, acc10, acc13, acc14);
-                end else if (fire[5 - kk] && even && ox >= -11'sd2 && ox <= 11'sd2 && oy >= -11'sd2 && oy <= 11'sd2 && ox * ox + oy * oy <= 11'sd5) begin
+                    r_hit = 1'b1; r_rgb = puff_rgb(i, plen, hot[5 - kk], acc_core, acc6, acc8, acc10, acc13, acc14);
+                end else if (fire[5 - kk] && even && ox >= -11'sd2 && ox <= 11'sd2 && oy >= -11'sd2 && oy <= 11'sd2 && ox * ox + oy * oy <= rad2) begin
                     r_hit = 1'b1; r_rgb = acc6;
                 end else if (rel == e - dd && v == pv) begin
                     r_hit = 1'b1; r_rgb = POD;
@@ -427,11 +594,8 @@ always @* begin
     gx = rel - 11'sd9;
     g171 = gx * 20'sd171;                    // gx / 6 = g171 >> 10
     cc = v - H - 11'sd1;
-    // fari rossi sugli spigoli
-    if (beacon && v == H - 11'sd4 && (rel == 11'sd7 || rel == W - 11'sd8))
-        n_rgb = RED;
     // luci di posizione: verde a destra (prima), rossa a sinistra
-    else if (rel == W - 11'sd3 && v == H - 11'sd3)
+    if (rel == W - 11'sd3 && v == H - 11'sd3)
         n_rgb = strobe ? WHITE : GREEN;
     else if (strobe && ((rel == W - 11'sd3 && (v == H - 11'sd2 || v == H - 11'sd4)) ||
                         (v == H - 11'sd3 && (rel == W - 11'sd2 || rel == W - 11'sd4))))
@@ -464,11 +628,11 @@ always @* begin
         n_rgb = RAIL_DIM;
     else begin
         n_hit = 1'b0;
-        // ponti e parapetti
-        for (j2 = 3; j2 >= 0; j2 = j2 - 1) begin
+        // ponti e parapetti (3 file)
+        for (j2 = 2; j2 >= 0; j2 = j2 - 1) begin
             jin = 11'sd6 + j2 * 2;
             jv0 = H - 11'sd7 - j2 * 5;
-            if (j2 < ROWS && rel >= jin && rel <= W - 11'sd1 - jin) begin
+            if (rel >= jin && rel <= W - 11'sd1 - jin) begin
                 if (v >= jv0 - 11'sd1 && v <= jv0 + 11'sd2) begin n_hit = 1'b1; n_rgb = DECK; end
                 if (v == jv0 + 11'sd3) begin n_hit = 1'b1; n_rgb = RAIL; end
             end
@@ -480,11 +644,13 @@ end
 // ------------------------------------------------------------------ uscita: due cicli dopo hc
 reg        on1 = 1'b0;
 reg [23:0] rgb1 = 24'd0;
+reg [4:0]  ks1 = 5'd0;
 always @(posedge clk) begin
     on1 <= on && near && hc < 9'd320 && vc < 9'd240 && (c_hit || r_hit || n_hit);
     rgb1 <= c_hit ? sc(c_rgb, c_kk) : r_hit ? r_rgb : n_rgb;
+    ks1 <= k_ship;
     px_on <= on1;
-    px_rgb <= sc(rgb1, fade);
+    px_rgb <= sc(rgb1, ks1);
 end
 
 endmodule

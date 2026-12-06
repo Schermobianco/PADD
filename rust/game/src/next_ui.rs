@@ -156,11 +156,10 @@ const SPECIAL_HIT_SECONDS: f64 = 1.0;
 /// Quadrato che si allarga sul colpo speciale e dove RISING STRIKE s'impenna.
 const BURST_SECONDS: f64 = 0.3;
 /// Colpo di una mossa speciale, sulla racchetta di chi l'ha fatto: rinculo e onda d'urto (con la MAX
-/// anche le immagini della racchetta), lampo nei primi `KICK_FLASH_SECONDS` e scossa dello schermo
-/// della MAX per `KICK_SHAKE_SECONDS`.
+/// anche le immagini della racchetta) e lampo nei primi `KICK_FLASH_SECONDS`. La scossa del campo
+/// sulla MAX la gestisce `Play` insieme a SMASH e punti (`screen_shake`).
 const KICK_SECONDS: f64 = 0.3;
 const KICK_FLASH_SECONDS: f64 = 0.07;
-const KICK_SHAKE_SECONDS: f64 = 0.15;
 
 /// RUSH, il pilota agitato che non sta fermo: la nave è ferma e ogni tanto fa un tic, un pixel
 /// arcade in avanti per due frame, a volte due di fila, a intervalli irregolari (circa uno al
@@ -261,6 +260,65 @@ pub const PICK_KEYS: [(KeyCode, KeyCode, KeyCode); 2] = [
 
 /// Tasti NEXT in partita per giocatore: (seleziona, attiva).
 pub const BONUS_KEYS: [(KeyCode, KeyCode); 2] = [(KeyCode::F, KeyCode::C), (KeyCode::Period, KeyCode::Minus)];
+
+/// Avanzamento (0..=30) della materializzazione a righe della palla nuova al centro prima della
+/// battuta (come il TELEPORT, in circa 0,3 s = 72 tick a 240 Hz): `None` quando la palla è già
+/// intera o in gioco. Stessa formula di `pong_top.v` (`(elapsed * 7) >> 4`).
+pub fn serve_scan_level(game: &Match) -> Option<i32> {
+    if !game.serving() {
+        return None;
+    }
+    let total = game.params.serve_ticks;
+    let elapsed = total.saturating_sub(game.serve_timer);
+    let lvl = if total >= 72 {
+        ((elapsed * 7) >> 4).min(32) as i32
+    } else {
+        (elapsed * 32 / total.max(1)).min(32) as i32
+    };
+    (lvl < 31).then_some(lvl)
+}
+
+/// Palla che si materializza riga per riga come la racchetta del TELEPORT (`paddle_ui::scan_row`):
+/// le righe in luce (`1`) tremolano di ±1 pixel arcade nel colore `glow`, quelle piene (`2`)
+/// prendono `color` (con il rilievo di NEXT se `relief`).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_scan_ball(
+    r: &Renderer,
+    (x, y): (f32, f32),
+    size: f32,
+    u: f32,
+    color: Color,
+    glow: Color,
+    level: i32,
+    jitter: bool,
+    relief: bool,
+    rightward: bool,
+) {
+    let (x0, y0) = (x - size / 2.0, r.screen_y(y) - size / 2.0);
+    let rows = (size / u).round().max(1.0) as i32;
+    let row_h = size / rows as f32;
+    let shade = Color::new(color.r * 212.0 / 255.0, color.g * 214.0 / 255.0, color.b * 224.0 / 255.0, color.a);
+    let back_x = if rightward { x0 } else { x0 + size - u };
+    for v in 0..rows {
+        let st = paddle_ui::scan_row(v, level, true);
+        if st == 0 {
+            continue;
+        }
+        let ry = y0 + v as f32 * row_h;
+        if st == 1 {
+            let dx = if ((v & 1) == 1) ^ jitter { u } else { -u };
+            draw_rectangle(x0 + dx, ry, size, row_h, glow);
+        } else {
+            draw_rectangle(x0, ry, size, row_h, color);
+            if relief {
+                draw_rectangle(back_x, ry, u, row_h, shade);
+                if v == rows - 1 {
+                    draw_rectangle(x0, ry, size, row_h, shade);
+                }
+            }
+        }
+    }
+}
 
 /// La palla quadrata di lato `size` centrata in (x, y) (coordinate del core) con il rilievo delle
 /// racchette (`paddle_ui`): ombra portata grigio scuro 1 pixel in basso e 1 dietro rispetto al
@@ -1434,6 +1492,16 @@ impl NextFx {
             draw_rectangle(lx - u, r.world_h - 6.0 * u, 2.0 * u, 6.0 * u, accent);
         }
 
+        // capsule in volo: stanno nel campo (e tremano con lui; le riserve e le barre in alto no)
+        let cap_size = to_f32(game.params.capsule_half) * 2.0;
+        let cap_blink = (game.tick / 32).is_multiple_of(2);
+        for c in n.capsules.iter().flatten() {
+            let inverted = c.bonus == Bonus::Super && cap_blink;
+            let base = if c.bonus.rare() { accent } else { white };
+            let color = slowed_color(base, owner.is_some(), white, gray);
+            draw_capsule(c.bonus, to_f32(c.x) + shake, r.screen_y(to_f32(c.y)), cap_size, u, inverted, color);
+        }
+
         self.draw_trail(app, game, shake);
         if ball {
             self.draw_ball(app, game, pos[2], shake);
@@ -1495,11 +1563,10 @@ impl NextFx {
     }
 
     /// La palla in (x, y) (coordinate del core, già interpolate), con le righe dello STRAIGHT SHOT e
-    /// l'alone di SLOW (niente quando lampeggia al servizio o GHOST la nasconde).
+    /// l'alone di SLOW (prima della battuta si materializza a righe; niente quando GHOST la nasconde).
     fn draw_ball(&self, app: &App, game: &Match, (x, y): (f32, f32), shake: f32) {
         let Some(n) = &game.next else { return };
-        let serve_blink = game.serving() && (game.serve_timer * 8 / paddws_core::TICK_HZ) % 2 == 1;
-        if serve_blink || n.ball_hidden(&game.params, game.tick) {
+        if n.ball_hidden(&game.params, game.tick) {
             return;
         }
         let r = &app.renderer;
@@ -1510,6 +1577,11 @@ impl NextFx {
         let blink = (game.tick / 16).is_multiple_of(2);
         let ball = &game.ball;
         let d = to_f32(ball.radius) * 2.0;
+        if let Some(level) = serve_scan_level(game) {
+            let jitter = (game.tick / 32).is_multiple_of(2);
+            draw_scan_ball(r, (x + shake, y), d, u, white, accent, level, jitter, true, ball.vx > 0);
+            return;
+        }
         let comet = n.super_flight == Some(SuperAnim::Comet);
         // la palla del SUPER e delle mosse speciali in volo (e la testa della cometa) ha il colore
         // di accento
@@ -1754,16 +1826,8 @@ impl NextFx {
         r.art_centered(art, 1.0, x, h * MORPH_NAME_Y, rotation, crate::render::ArtPart::Whole, &paint);
     }
 
-    /// Scossa orizzontale dello schermo dopo il colpo di una mossa MAX (si somma a quella del SUPER).
-    pub fn kick_shake(&self, u: f32) -> f32 {
-        self.kick
-            .iter()
-            .flatten()
-            .find(|&&(_, level, t)| level >= MAX_SPECIAL_LEVEL && t < KICK_SHAKE_SECONDS)
-            .map_or(0.0, |&(_, _, t)| if ((t * 30.0) as u32).is_multiple_of(2) { 1.5 * u } else { -1.5 * u })
-    }
-
-    /// Riserve in alto, barre delle mosse speciali e capsule in volo (le scritte: `draw_labels`).
+    /// Riserve in alto e barre delle mosse speciali (fisse a schermo, non tremano con il campo;
+    /// le capsule in volo stanno in `draw_field`, le scritte in `draw_labels`).
     pub fn draw_hud(&self, app: &App, game: &Match) {
         let Some(n) = &game.next else { return };
         let r = &app.renderer;
@@ -1775,7 +1839,6 @@ impl NextFx {
         let size = to_f32(game.params.capsule_half) * 2.0;
         // le capsule rare (SUPER e BULLET) hanno il colore di accento
         let capsule_color = |b: Bonus| if b.rare() { accent } else { white };
-        let slow = bullet_time(game).is_some();
         // lampeggio del bonus e della mossa armati, con il ritmo e nella fase della racchetta grigia
         // (`draw_pad`): spento quando la racchetta è grigia
         let lit = !(game.tick / 16).is_multiple_of(2);
@@ -1845,13 +1908,6 @@ impl NextFx {
                     (white, gray, accent),
                 );
             }
-        }
-
-        let blink = (game.tick / 32).is_multiple_of(2);
-        for c in n.capsules.iter().flatten() {
-            let inverted = c.bonus == Bonus::Super && blink; // il SUPER si riconosce da lontano
-            let color = slowed_color(capsule_color(c.bonus), slow, white, gray); // rallentano anche loro
-            draw_capsule(c.bonus, to_f32(c.x), r.screen_y(to_f32(c.y)), size, u, inverted, color);
         }
     }
 

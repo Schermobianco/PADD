@@ -26,7 +26,7 @@ opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comin
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
 c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT e le
-sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD e STANDS & GLASS, schermo
+sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD e STANDS & GLASS, SCREEN SHAKE, schermo
 intero, punteggi) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
@@ -89,7 +89,7 @@ Le astronavi, come compaiono nella schermata THE END del finale:
 | **TITAN** | più alta (1,2) | più lenta (0,8) |
 | **HAMMER** | i tiri partono più veloci (×1,4); con lo scatto che intercetta la palla i due boost si moltiplicano (×1,5 × 1,4 = ×2,1) | lenta (0,75) |
 | **TWIST** | passa alla palla tre quarti della sua velocità verticale, fino a circa 60 gradi: colpendo in movimento si dà angolo; si inclina con la velocità | — |
-| **BLASTER** | un po' più alta (1,1) e spara due fasci laser verdi dai cannoni alari: caricatore di 6 colpi, mostrato dal verde dell'astronave, che si spegne dall'alto a ogni colpo (si ricarica 3 s dopo il primo colpo); tenendo premuto il tasto i colpi vicini diventano un raggio continuo. I colpi raccolgono le capsule, anche quelle dirette all'avversario, e se prendono la racchetta avversaria la rallentano per 3 s: il primo secondo a un quarto della velocità, poi a metà (intanto la racchetta lampeggia di verde) | niente scatto in avanti: spara con quel tasto |
+| **BLASTER** | un po' più alta (1,1) e spara due fasci laser verdi dai cannoni alari: caricatore di 6 colpi, mostrato dal verde dell'astronave, che si spegne dall'alto a ogni colpo (si ricarica 3 s dopo il primo colpo); tenendo premuto il tasto i colpi vicini diventano un raggio continuo. I colpi raccolgono le capsule, anche quelle dirette all'avversario, e se prendono la racchetta avversaria la rallentano per 3 s: mezzo secondo a un quarto della velocità, poi a metà per 2,5 s (intanto la racchetta lampeggia di verde); finito il rallentamento ci sono 3 s di immunità allo stordimento, in cui un nuovo colpo (come un colpo mentre è già rallentata) rallenta solo a metà senza stordire di nuovo | niente scatto in avanti: spara con quel tasto |
 | **RUSH** | scatto in avanti più lungo (×1,5), che prende la palla più spesso; dalla posizione avanzata i tiri partono più veloci (×1,15, anche lo scatto che intercetta la palla) e più vicini all'avversario; la racchetta avanzata è anche più rapida (×1,15) | più corta (0,85) |
 | **GUARDIAN** | un muro a 5 settori dietro la racchetta, uno per partita: ogni palla mancata rimbalza sul settore all'altezza della palla, che poi sparisce | più corta (0,8) |
 
@@ -174,9 +174,13 @@ mosse restano bianchi. Spento, il campo resta bianco come sempre. Sul C64 c'è i
 penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla volta, poi il lampo.
 
 Sul PC e nel browser con **STANDS & GLASS** acceso, sul MiSTer con *Stands & glass* nell'OSD (e uno
-sfondo), il campo è una lastra di vetro nello spazio: mezzeria, racchette, palla e punteggi ci si
-riflettono, scuri e a retino. Sotto, lungo il bordo in basso, galleggiano due navi tribuna col
-pubblico, tenute in posizione da piccoli razzi di manovra; a ogni punto il pubblico esulta con un boato e fa la ola dal lato di chi ha segnato.
+sfondo), il campo è una lastra di vetro nello spazio: a inizio partita, alla fine del conto alla
+rovescia, un riflesso di luce diagonale lo attraversa una volta, e mezzeria, racchette, palla e
+punteggi ci si riflettono, tenui e a retino. Sotto, lungo il bordo in basso, nella scalata, nelle
+sfide, nelle partite online e nella demo di NEXT galleggiano due navi tribuna col pubblico, tenute
+in posizione da piccoli razzi di manovra; a ogni punto il pubblico esulta con un boato e fa la ola
+dal lato di chi ha segnato. Le partite NEXT a due giocatori fuori dalla scalata hanno lo sfondo, la
+musica, il campo al laser di un avversario a caso e il vetro, senza le tribune né il loro boato.
 Sul C64 le tribune non ci sono, ma nelle partite NEXT il pubblico si sente: a ogni punto un boato
 con gli applausi, sull'unico SID.
 

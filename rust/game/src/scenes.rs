@@ -594,12 +594,10 @@ impl Scene {
                 // l'allenamento finisce come le altre partite, con il GAME OVER
                 (Some(_), None) => Some(Song::GameOver),
                 (Some(_), Some(_)) if s.training => Some(Song::GameOver),
-                // OMEGA perso: niente continue, GAME OVER subito
-                (Some(_), Some(_)) if s.omega() && s.over_texts().0 == Some("game_over") => Some(Song::GameOver),
                 (None, Some((level, _))) if *level == OMEGA_LEVEL => Some(Song::Omega(s.omega_form())),
                 (None, Some((level, _))) => Some(Song::Theme(RUNGS[*level].kind)),
-                // la sfida della CHALLENGE tra due giocatori: il tema di un avversario a caso
-                (None, None) if s.duel.is_some() || s.online.is_some() => Some(Song::Theme(s.theme)),
+                // sfida della CHALLENGE, partita online o NEXT a due fuori dalla scalata: il tema di un avversario a caso
+                (None, None) if s.duel.is_some() || s.online.is_some() || s.fx.is_some() => Some(Song::Theme(s.theme)),
                 _ => None,
             },
             Scene::Demo(_) => None,
@@ -869,6 +867,8 @@ enum Item {
     LaserField,
     /// solo in NEXT: tribune e vetro nelle partite con lo sfondo dell'avversario
     Stands,
+    /// scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti (menu VIDEO)
+    ScreenShake,
     Fullscreen,
     Crt,
     /// apre la pagina CRT EFFECTS
@@ -1041,7 +1041,7 @@ impl Menu {
                 if app.next {
                     items.extend([Item::Background, Item::LaserField, Item::Stands]);
                 }
-                items.extend([Item::Fullscreen, Item::Scores, Item::Back]);
+                items.extend([Item::ScreenShake, Item::Fullscreen, Item::Scores, Item::Back]);
                 return items;
             }
             Page::Crt => {
@@ -1252,6 +1252,7 @@ impl Menu {
             },
             Item::LaserField => format!("LASER FIELD : {}", on_off(app.cfg.game.laser_field)),
             Item::Stands => format!("STANDS & GLASS : {}", on_off(app.cfg.game.stands)),
+            Item::ScreenShake => format!("SCREEN SHAKE : {}", on_off(app.cfg.game.screen_shake)),
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
             Item::CrtSettings => "CRT EFFECTS".into(),
@@ -1366,6 +1367,10 @@ impl Menu {
             }
             Item::Stands => {
                 app.cfg.game.stands = !app.cfg.game.stands;
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
+            Item::ScreenShake => {
+                app.cfg.game.screen_shake = !app.cfg.game.screen_shake;
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Fullscreen => app.toggle_fullscreen(),
@@ -1797,6 +1802,28 @@ mod menu_tests {
         m.select(99);
         assert_eq!(m.selected, 4);
     }
+
+    /// Passaggio di luce sul vetro: 42 frame (0,70 s) alla fine del conto alla rovescia, a 320 pixel
+    /// identico al core MiSTer (`-96 + 24 * k`) e a fine corsa fuori campo su qualunque larghezza.
+    #[test]
+    fn the_glass_sheen_sweeps_across_the_field_before_go() {
+        assert_eq!(glass_sheen_at(SHEEN_START_FRAME - 1, 320.0), None);
+        assert_eq!(glass_sheen_at(SHEEN_END_FRAME, 320.0), None);
+        for k in 0..(SHEEN_END_FRAME - SHEEN_START_FRAME) {
+            assert_eq!(glass_sheen_at(SHEEN_START_FRAME + k, 320.0), Some((-96 + 24 * k) as f32));
+        }
+        // a inizio e fine corsa nessun pixel del campo è nella fascia (d in [0, 90))
+        for wa in [320.0, 400.0] {
+            let start = glass_sheen_at(SHEEN_START_FRAME, wa).unwrap();
+            let mid = glass_sheen_at(SHEEN_START_FRAME + 21, wa).unwrap();
+            let end = glass_sheen_at(SHEEN_END_FRAME - 1, wa).unwrap();
+            assert!(0.0 - start >= 90.0, "wa={wa} start={start}");
+            let center_u = wa + 120.0; // (wa/2, 120) -> 2*(wa/2) + 120
+            assert!((0.0..90.0).contains(&(center_u - mid)), "wa={wa} mid={mid}");
+            let max_u = 2.0 * (wa - 1.0) + 239.0;
+            assert!(max_u - end < 0.0, "wa={wa} end={end}");
+        }
+    }
 }
 
 // ---------------------------------------------------------------------- partita
@@ -1889,15 +1916,15 @@ pub struct Play {
     duel: Option<usize>,
     /// secondi dall'ultimo colpo dell'HAMMER (la sua rete vibra subito dopo)
     hammer_net: f64,
-    /// tema della sfida della CHALLENGE tra due giocatori: quello di un avversario, a caso (dal seme
-    /// della partita, che il core usa per altro: la partita non cambia); sfondo e campo al laser
-    /// della sfida sono i suoi
+    /// tema delle partite NEXT senza avversario fisso (sfida, online, NEXT a due fuori dalla scalata):
+    /// quello di un avversario a caso (dal seme della partita, che il core usa per altro: la partita
+    /// non cambia); musica, sfondo e campo al laser sono i suoi
     theme: PaddleKind,
-    /// sfondo dell'avversario nella scalata contro la CPU, o del tema nella sfida (`backdrop`), anche
-    /// con BACKGROUND a 0 (così si accende subito se lo si cambia dal menu)
+    /// sfondo dell'avversario nella scalata contro la CPU, o del tema a caso nelle altre partite NEXT
+    /// (`backdrop`), anche con BACKGROUND a 0 (così si accende subito se lo si cambia dal menu)
     backdrop: Option<Backdrop>,
-    /// tribune e vetro (`stands`), con lo sfondo (anche con STANDS & GLASS spento, per accenderle
-    /// subito dal menu)
+    /// tribune (`stands`), dove ci sono (scalata, sfida, online, demo NEXT; non nelle partite NEXT a
+    /// due fuori dalla scalata), anche con STANDS & GLASS spento per accenderle subito dal menu
     stands: Option<Stands>,
     /// scintille della penna del campo al laser (`laser`)
     sparks: laser::Sparks,
@@ -1905,6 +1932,95 @@ pub struct Play {
     omega_seen: u8,
     /// partita online: l'altro giocatore è collegato (`Play::online`)
     online: Option<Online>,
+    /// scossa del campo (frame rimasti a 60 Hz, 0..=8): su colpi MAX, SMASH e punti
+    field_shake: f64,
+    /// crepa nel vetro sul colpo di una mossa MAX (una per volta, sparisce in 30 frame = 0,5 s)
+    crack: Option<GlassCrack>,
+}
+
+/// Scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti, in pixel arcade (x, y),
+/// indicizzata per `rem - 1` (rem da 8 a 1: parte a ±2 px e cala a ±1 px). Stessa tabella di
+/// `pong_top.v`.
+const SHAKE_OFF: [(i32, i32); 8] = [
+    (-1, 0),
+    (1, 0),
+    (-1, 1),
+    (1, -1),
+    (-1, 1),
+    (2, -1),
+    (-2, -1),
+    (2, 1),
+];
+
+/// Crepa bianca a raggiera sul vetro al colpo di una mossa MAX: bitmap 25x25 in pixel arcade
+/// (bit `ux` acceso per colonna `0..=24`, centro in `(12, 12)`, raggio ~10-12 px), uguale a
+/// `crack_row` di `mister/rtl/pong_top.v`.
+const CRACK_ROWS: [u32; 25] = [
+    0x0000800, 0x0000800, 0x0081000, 0x0041000, 0x0021010,
+    0x0090820, 0x00688C0, 0x0019100, 0x0005200, 0x0005200,
+    0x0003400, 0x0003C30, 0x031FFCC, 0x04E3C00, 0x0006600,
+    0x0004100, 0x0008180, 0x0018240, 0x0020220, 0x0020210,
+    0x0040408, 0x0080400, 0x0000400, 0x0000800, 0x0000000,
+];
+const CRACK_FRAMES: f32 = 30.0;
+
+#[derive(Clone, Copy)]
+struct GlassCrack {
+    /// centro della crepa in pixel arcade (x da sinistra, y dall'alto)
+    cx: i32,
+    cy: i32,
+    /// specchiata in orizzontale (colpo della racchetta destra)
+    flip: bool,
+    /// età in frame a 60 Hz (0..30)
+    age: f32,
+}
+
+impl GlassCrack {
+    /// Vero se il pixel arcade `(px, py)` della crepa è visibile a questa età: nei primi 12 frame
+    /// tutta piena, poi i rami esterni passano a retino a scacchi e spariscono prima del centro.
+    fn pixel_at(self, px: i32, py: i32) -> bool {
+        let age = self.age.floor() as i32;
+        if !(0..30).contains(&age) {
+            return false;
+        }
+        let (dx, dy) = (px - self.cx, py - self.cy);
+        if dx.abs() > 12 || dy.abs() > 12 {
+            return false;
+        }
+        let ux = if self.flip { 12 - dx } else { 12 + dx } as u32;
+        let uy = (12 + dy) as usize;
+        if (CRACK_ROWS[uy] >> ux) & 1 == 0 {
+            return false;
+        }
+        let r = dx.abs().max(dy.abs());
+        let chk = ((px ^ py) & 1) != 0;
+        if age < 12 {
+            true
+        } else if age < 18 {
+            r <= 9 || chk
+        } else if age < 24 {
+            r <= 6 || (r <= 9 && chk)
+        } else if age < 27 {
+            r <= 3 || (r <= 6 && chk)
+        } else {
+            r <= 3 && chk
+        }
+    }
+
+    fn draw(self, u: f32, wa: i32, color: Color) {
+        for dy in -12..=12 {
+            let py = self.cy + dy;
+            if !(0..240).contains(&py) {
+                continue;
+            }
+            for dx in -12..=12 {
+                let px = self.cx + dx;
+                if (0..wa).contains(&px) && self.pixel_at(px, py) {
+                    draw_rectangle(px as f32 * u, py as f32 * u, u, u, color);
+                }
+            }
+        }
+    }
 }
 
 /// Partita online: la sessione che tiene uguali le due partite (`paddws_net`), i punti per vincere
@@ -1924,6 +2040,24 @@ const ONLINE_WAIT_SHOWN: f64 = 0.5;
 fn lerp_color(a: Color, b: Color, t: f32) -> Color {
     let t = t.clamp(0.0, 1.0);
     Color::new(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+}
+
+/// Passaggio di luce sul vetro a inizio partita NEXT: frame d'inizio e fine nel conto alla rovescia
+/// (42 frame = 0,70 s a 60 Hz, a campo al laser già disegnato e prima del via; stessi numeri di
+/// `SHEEN_START`/`SHEEN_END` in `mister/rtl/pong_top.v`).
+const SHEEN_START_FRAME: i32 = 138;
+const SHEEN_END_FRAME: i32 = 180;
+
+/// Posizione `pos` della fascia di luce sul vetro (`d = 2*x + y - pos`) al frame `frame` del conto
+/// alla rovescia (60 Hz), per un campo largo `wa` pixel arcade. A 320 pixel è `-96 + 24 * k`, uguale
+/// al core MiSTer (`pong_top.v`).
+fn glass_sheen_at(frame: i32, wa: f32) -> Option<f32> {
+    if !(SHEEN_START_FRAME..SHEEN_END_FRAME).contains(&frame) {
+        return None;
+    }
+    let k = frame - SHEEN_START_FRAME;
+    let span = 2.0 * wa.round() + 344.0;
+    Some(-96.0 + (span * k as f32 / (SHEEN_END_FRAME - SHEEN_START_FRAME - 1) as f32).round())
 }
 
 /// Seme della prossima partita.
@@ -1953,7 +2087,11 @@ impl Play {
             .then(|| Cpu::new(&app.params, app.cfg.game.difficulty, Side::Right, app.seed))
             .into_iter()
             .collect();
-        Self::with_match(app, game, cpus)
+        let mut play = Self::with_match(app, game, cpus);
+        // NEXT a due fuori dalla scalata: sfondo e campo al laser del tema a caso che suona, vetro se
+        // STANDS & GLASS è acceso, ma senza tribune né il loro boato (`stands` resta None)
+        play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
+        play
     }
 
     /// Partita già creata, con i giocatori comandati dal computer.
@@ -1989,6 +2127,8 @@ impl Play {
             sparks: laser::Sparks::new(app.seed ^ 0x1A5E_2F1E),
             omega_seen: 0,
             online: None,
+            field_shake: 0.0,
+            crack: None,
         };
         play.pad_draw_x = [to_f32(play.game.paddles[0].x), to_f32(play.game.paddles[1].x)];
         play.previous = play.snapshot();
@@ -2526,6 +2666,17 @@ impl Play {
         // il lampo del punto si spegne anche a partita finita: quello del punto decisivo, se si
         // fermasse qui, coprirebbe di bianco tutto il GAME OVER (e YOU WIN)
         self.flash = (self.flash - dt).max(0.0);
+        // la scossa dei colpi forti/punti scorre solo fuori dal lampo bianco (così sul punto si
+        // vede intera subito dopo i 3 frame di lampo) e anche a partita appena finita
+        if self.flash <= 0.0 && self.field_shake > 0.0 {
+            self.field_shake = (self.field_shake - dt * 60.0).max(0.0);
+        }
+        if let Some(c) = &mut self.crack {
+            c.age += (dt * 60.0) as f32;
+            if c.age >= CRACK_FRAMES {
+                self.crack = None;
+            }
+        }
         self.net_receive(app, dt);
         // sfondo e scintille del laser vanno avanti sempre, anche in pausa e a partita finita
         let u = app.renderer.world_h / 240.0;
@@ -2687,6 +2838,7 @@ impl Play {
                 fx.before_tick(&self.game);
             }
             let homes = self.game.paddles.each_ref().map(|pad| pad.at_home());
+            let armed_before = self.game.next.as_ref().map(|n| [n.players[0].armed, n.players[1].armed]);
             let before = self.game.score;
             let events = match &mut self.online {
                 Some(o) => {
@@ -2715,6 +2867,60 @@ impl Play {
             }
             if let Some(fx) = &mut self.fx {
                 fx.after_tick(&self.game, events, app.scale());
+            }
+            // colpi della racchetta: scossa del campo (MAX, SMASH), crepa nel vetro (MAX), scintille
+            // proporzionali alla forza (normale, scatto/Lv.1, raffica MAX/SMASH/SUPER)
+            let hit_any = events.has(Event::Hit)
+                || events.has(Event::Boost)
+                || events.has(Event::Super)
+                || events.has(Event::SpecialHit);
+            if hit_any {
+                let hitter = usize::from(self.game.ball.vx < 0);
+                let is_wall_1p = self.game.players == 1 && hitter == 1;
+                let smash_hit = events.has(Event::Boost)
+                    && armed_before.is_some_and(|a| a[hitter] == Some(Bonus::Smash));
+                let special_lvl = if events.has(Event::SpecialHit) {
+                    self.game.next.as_ref().map_or(0, |n| n.special_level)
+                } else {
+                    0
+                };
+                let max_hit = special_lvl >= paddws_core::MAX_SPECIAL_LEVEL;
+                if max_hit {
+                    self.field_shake = self.field_shake.max(8.0);
+                    if self.glass_on(app) {
+                        let h = app.renderer.world_h;
+                        let u = h / 240.0;
+                        let wa = (app.renderer.world_w / u).floor() as i32;
+                        let pad = &self.game.paddles[hitter];
+                        let face_x = to_f32(if hitter == 0 { pad.right() } else { pad.left() });
+                        let cx = (face_x / u).round().clamp(6.0, (wa - 7).max(6) as f32) as i32;
+                        let cy = ((h - to_f32(self.game.ball.y)) / u).round().clamp(6.0, 233.0) as i32;
+                        self.crack = Some(GlassCrack { cx, cy, flip: hitter == 1, age: 0.0 });
+                    }
+                } else if smash_hit {
+                    self.field_shake = self.field_shake.max(6.0);
+                }
+                if !is_wall_1p {
+                    let strength = if max_hit || smash_hit || events.has(Event::Super) {
+                        laser::HitStrength::Max
+                    } else if events.has(Event::Boost) || special_lvl > 0 {
+                        laser::HitStrength::Strong
+                    } else {
+                        laser::HitStrength::Normal
+                    };
+                    let h = app.renderer.world_h;
+                    let u = h / 240.0;
+                    let pad = &self.game.paddles[hitter];
+                    let face_x = to_f32(if hitter == 0 { pad.right() } else { pad.left() });
+                    let iy = h - to_f32(self.game.ball.y);
+                    let dir = if hitter == 0 { 1.0 } else { -1.0 };
+                    let spark_col = if self.fx.is_some() && strength != laser::HitStrength::Normal {
+                        App::color(app.cfg.colors.accent)
+                    } else {
+                        App::color(app.cfg.colors.lgray)
+                    };
+                    self.sparks.burst(vec2(face_x, iy), dir, strength, u, spark_col);
+                }
             }
             for event in events.iter() {
                 // la demo suona solo con i suoni dell'attract
@@ -2747,12 +2953,15 @@ impl Play {
                 }
                 if event == Event::Score {
                     self.flash = FLASH_TIME;
+                    self.field_shake = self.field_shake.max(8.0);
+                    let target = self.target(app);
+                    let decisive = !self.demo && self.game.players == 2 && self.game.score.iter().any(|&sc| sc >= target);
                     // la ola parte dal lato di chi ha segnato, e il pubblico esulta (non nella demo)
                     if let Some(s) = &mut self.stands {
-                        s.point(self.game.score[0] > before[0]);
+                        s.point(self.game.score[0] > before[0], decisive);
                     }
-                    // il pubblico esulta anche nella demo, se l'attract ha i suoni
-                    if (!self.demo || app.cfg.game.attract_sound) && self.glass_on(app) {
+                    // il pubblico esulta anche nella demo, se l'attract ha i suoni (solo con le tribune)
+                    if (!self.demo || app.cfg.game.attract_sound) && self.stands_on(app) {
                         app.sid_music.crowd();
                     }
                     if self.game.players == 1 {
@@ -2871,10 +3080,16 @@ impl Play {
         let p = &self.game.params;
         let (w, h) = (r.world_w, r.world_h);
         let (invert, shake) = NextFx::hit_stop(&self.game, h / 240.0);
-        let shake = shake + self.fx.as_ref().map_or(0.0, |fx| fx.kick_shake(h / 240.0));
         if invert {
             r.fill(white); // hit-stop del SUPER: un istante a schermo invertito
             return;
+        }
+        // scossa del campo (colpi MAX, SMASH, punto): sposta sfondo, tribune, riflesso nel vetro,
+        // campo, racchette, palla, capsule, crepa, scintille e punteggi; l'HUD in alto resta fermo
+        let u = h / 240.0;
+        let cam_shake = if app.cfg.game.screen_shake { self.field_shake_offset(u) } else { Vec2::ZERO };
+        if cam_shake != Vec2::ZERO {
+            r.set_shake(cam_shake);
         }
 
         // nel bullet time tutto diventa grigio e sfocato tranne la racchetta di chi l'ha attivato,
@@ -2905,7 +3120,13 @@ impl Play {
         let glass = self.glass_on(app);
         let glass_k = if bullet.is_some() { 0.5 } else { 1.0 } * (1.0 - field_off.map_or(0.0, attract::net_off));
         if let (true, Some(s), Some(b)) = (glass, &self.stands, &self.backdrop) {
-            s.draw(w, h, self.backdrop_accent(app, b.theme()), glass_k);
+            let intro_f = if self.demo || self.game.score != [0, 0] || self.countdown <= 0.0 {
+                127
+            } else {
+                (((COUNTDOWN_TIME - self.countdown).max(0.0) * 60.0).floor() as u32).min(127)
+            };
+            let match_point = !self.demo && self.game_over.is_none() && self.tempo(app).0;
+            s.draw(w, h, self.backdrop_accent(app, b.theme()), glass_k, intro_f, match_point);
         }
         // mezzeria e punteggi: nel colore dell'avversario con LASER FIELD (grigi nel bullet time),
         // composti dalla penna laser nel conto alla rovescia, con il lampo finale
@@ -2922,7 +3143,6 @@ impl Play {
         let pause_hint = self.pause_hint(app);
         let pos = self.positions(s);
         let ball = &self.game.ball;
-        let blink_off = self.game.serving() && (self.game.serve_timer * 8 / TICK_HZ) % 2 == 1;
         // YOU WIN e CPU WINS non hanno il riquadro nero: la palla ferma al centro, rimasta dopo l'ultimo
         // punto, non deve restare sotto la scritta (quella che salta è la palla dell'animazione)
         let over_no_box = over.is_some() && self.over_texts().0.is_none();
@@ -2966,9 +3186,25 @@ impl Play {
                     );
                 }
             }
-            if !blink_off && self.fx.is_none() && !over_no_box {
+            if self.fx.is_none() && !over_no_box {
                 let d = to_f32(ball.radius) * 2.0;
-                r.rect_centered(pos[2].0, pos[2].1, d, d, white);
+                if let Some(level) = next_ui::serve_scan_level(&self.game) {
+                    let jitter = (self.game.tick / 32).is_multiple_of(2);
+                    next_ui::draw_scan_ball(
+                        r,
+                        pos[2],
+                        d,
+                        u,
+                        white,
+                        App::color(colors.lgray),
+                        level,
+                        jitter,
+                        false,
+                        ball.vx > 0,
+                    );
+                } else {
+                    r.rect_centered(pos[2].0, pos[2].1, d, d, white);
+                }
             }
             // GAME OVER: spenta la mezzeria se ne va la palla e le racchette si accorciano fino a sparire
             if let Some(t) = field_off.filter(|_| !ghost) {
@@ -3060,8 +3296,12 @@ impl Play {
             r.end_ghost();
         }
         objects(false);
-        // penna laser e scintille (le scintille finiscono di spegnersi anche dopo il via)
-        let u = h / 240.0;
+        // crepa bianca a raggiera sul vetro (colpo MAX, con vetro acceso; una per volta)
+        if glass && !blurred && bullet.is_none() && let Some(crack) = self.crack {
+            let wa = (w / u).floor() as i32;
+            crack.draw(u, wa, white);
+        }
+        // penna laser e scintille (della penna e degli impatti)
         // (la penna nel colore dell'avversario anche quando il campo resta bianco, come con ARCADE)
         let ink = match self.pen_accent(app) {
             Some(c) if bullet.is_none() => lerp_color(c, WHITE, laser_e.map_or(0.0, laser::flash) * 0.7),
@@ -3070,6 +3310,10 @@ impl Play {
         self.sparks.draw(u, ink);
         if let Some(p) = laser_e.and_then(|e| laser::pen(e, w, h, &self.score_spots(app))) {
             laser::draw_head(p, u, ink);
+        }
+        // l'HUD fisso (riserve, barre delle mosse, punteggio arcade) resta fermo mentre il campo trema
+        if cam_shake != Vec2::ZERO {
+            r.set_shake(Vec2::ZERO);
         }
         if let Some(fx) = &self.fx {
             fx.draw_hud(app, &self.game);
@@ -3125,6 +3369,10 @@ impl Play {
                 }
             }
         }
+        // passaggio di luce sul vetro a inizio partita NEXT (solo se il vetro c'è, non nel bullet time)
+        if glass && !blurred && bullet.is_none() && let Some(pos) = self.glass_sheen_pos(w / (h / 240.0)) {
+            r.draw_glass_sheen(pos);
+        }
         // online: la partita è ferma perché i comandi dell'altro non arrivano
         if self.online.as_ref().is_some_and(|o| o.stalled_for > ONLINE_WAIT_SHOWN) {
             let (t1, font) = (r.text_1x(), &app.assets.font_text);
@@ -3154,8 +3402,11 @@ impl Play {
             let me = pos[self.solo as usize];
             let ball = (vec2(me.0, r.screen_y(me.1)), to_f32(self.game.ball.radius) * 2.0);
             let (winner_color, accent) = (App::color(winner_color), App::color(colors.accent));
-            let perfect = (&app.assets.titles.perfect, &crate::titles::paint(colors));
-            attract::draw_game_over_anim(&app.attract, perfect, r, title, winner, winner_color, accent, t, ball);
+            let paint = crate::titles::paint(colors);
+            let perfect = (&app.assets.titles.perfect, &paint);
+            let opponent = self.over_opponent(app, &paint);
+            let opp_ref = opponent.as_ref().map(|(a, p)| (*a, p));
+            attract::draw_game_over_anim(&app.attract, perfect, opp_ref, r, title, winner, winner_color, accent, t, ball);
             if t >= attract::extras_at(title) {
                 self.draw_duel_wins(app);
             }
@@ -3190,24 +3441,43 @@ impl Play {
         (*level != OMEGA_LEVEL).then(|| RUNGS[*level].kind)
     }
 
-    /// Tribune e vetro accesi: STANDS & GLASS nel menu, una partita con lo sfondo dell'avversario e
-    /// BACKGROUND non spento.
+    /// Vetro acceso (riflesso degli oggetti e passaggio di luce a inizio partita): STANDS & GLASS
+    /// nel menu, una partita con lo sfondo e BACKGROUND non spento. Separato dalle tribune (`stands_on`),
+    /// così le partite NEXT a due fuori dalla scalata hanno vetro e sfondo senza tribune.
     fn glass_on(&self, app: &App) -> bool {
-        self.stands.is_some() && app.cfg.game.stands && app.cfg.game.background > 0
+        self.backdrop.is_some() && app.cfg.game.stands && app.cfg.game.background > 0
+    }
+
+    /// Tribune accese (e il loro boato): dove ci sono le tribune (`self.stands`) e il vetro è acceso.
+    fn stands_on(&self, app: &App) -> bool {
+        self.stands.is_some() && self.glass_on(app)
+    }
+
+    /// Posizione della fascia di luce sul vetro (`d = 2*x + y - pos`) in questa partita, se il
+    /// passaggio iniziale è in corso: solo a inizio partita NEXT, 0-0, alla fine del conto alla
+    /// rovescia (frame 138-179, 0,70 s, a campo al laser già disegnato e prima del via).
+    fn glass_sheen_pos(&self, wa: f32) -> Option<f32> {
+        if self.demo || self.fx.is_none() || self.game_over.is_some() || self.countdown <= 0.0 || self.game.score != [0, 0] {
+            return None;
+        }
+        let elapsed = (COUNTDOWN_TIME - self.countdown).max(0.0);
+        let frame = (elapsed * 60.0).floor() as i32;
+        glass_sheen_at(frame, wa)
     }
 
     /// Di chi è lo sfondo (e il colore del campo al laser): dell'avversario della scalata contro la
-    /// CPU (anche OMEGA e l'allenamento), come la sua rete; nelle sfide tra due giocatori quello
-    /// dell'avversario a caso di cui suona il tema (`theme`); nella demo di NEXT e della scalata
-    /// quello della racchetta di destra (`demo_kind`).
+    /// CPU (anche OMEGA e l'allenamento), come la sua rete; nelle sfide, online e nelle partite NEXT
+    /// a due fuori dalla scalata quello dell'avversario a caso di cui suona il tema (`theme`); nella
+    /// demo di NEXT e della scalata quello della racchetta di destra (`demo_kind`).
     fn backdrop_theme(&self) -> Option<Theme> {
         if self.demo {
             return self.demo_kind.map(Theme::Kind);
         }
         match self.net_kind() {
             Some(kind) => Some(Theme::Kind(kind)),
-            None if (self.duel.is_some() || self.online.is_some()) && !self.demo => Some(Theme::Kind(self.theme)),
-            None => (self.omega() && !self.demo && self.duel.is_none()).then_some(Theme::Omega),
+            None if self.omega() && self.duel.is_none() => Some(Theme::Omega),
+            None if self.duel.is_some() || self.online.is_some() || self.fx.is_some() => Some(Theme::Kind(self.theme)),
+            None => None,
         }
     }
 
@@ -3415,20 +3685,36 @@ impl Play {
         }
     }
 
-    /// Scritte della fine partita: (titolo, chi ha vinto). Solo chi ha vinto: YOU WIN, o CPU WINS a
-    /// un livello perso della CHALLENGE (il GAME OVER viene dopo, se il CONTINUE scade); vinta senza
-    /// punti dell'avversario, PERFECT al posto di YOU WIN, o di GAME OVER sopra chi ha vinto.
+    /// Scritte della fine partita: (titolo, chi ha vinto). Solo chi ha vinto: YOU WIN, o l'avversario
+    /// che vince un livello della scalata di NEXT contro la CPU (OMEGA compreso, come `over_solo` sul
+    /// MiSTer; il GAME OVER viene dopo se il CONTINUE scade, o il finale normale dopo OMEGA); vinta
+    /// senza punti dell'avversario, PERFECT al posto di YOU WIN, o di GAME OVER sopra chi ha vinto.
     fn over_texts(&self) -> (Option<&'static str>, Option<&'static str>) {
         let winner = self.winner();
-        // contro OMEGA non ci sono continue: GAME OVER subito
-        let lost_level =
-            self.challenge.is_some() && !self.training && !self.omega() && self.duel.is_none() && winner == Some("cpu_wins");
+        let lost_level = self.challenge.is_some() && !self.training && self.duel.is_none() && winner == Some("cpu_wins");
         match (winner, self.perfect()) {
             (Some("you_win"), true) => (None, Some("perfect")),
             (Some("you_win"), false) => (None, winner),
             (_, true) => (Some("perfect"), winner),
             _ if lost_level => (None, winner),
             _ => (Some("game_over"), winner),
+        }
+    }
+
+    /// Grafica e colori del nome dell'avversario quando la CPU vince un livello della scalata di NEXT
+    /// (OMEGA compreso; esclusi allenamento, sfida tra due e partite fuori dalla scalata).
+    fn over_opponent<'a>(&self, app: &'a App, paint: &crate::render::ArtPaint) -> Option<(&'a crate::render::PixelArt, crate::render::ArtPaint)> {
+        let (level, _) = self.challenge.filter(|_| !self.training && self.duel.is_none())?;
+        if self.over_texts() != (None, Some("cpu_wins")) {
+            return None;
+        }
+        if level == OMEGA_LEVEL {
+            Some((
+                &app.assets.titles.omega,
+                crate::titles::tint_red(paint, crate::next_ui::omega_color(app)),
+            ))
+        } else {
+            Some((app.assets.titles.name(RUNGS[level].kind), *paint))
         }
     }
 
@@ -3542,6 +3828,54 @@ impl Play {
     /// Secondi dall'inizio del conto alla rovescia, mentre c'è: il GUARDIAN costruisce il muro.
     fn wall_build(&self) -> Option<f32> {
         (self.countdown > 0.0).then_some((COUNTDOWN_TIME - self.countdown) as f32)
+    }
+
+    /// Spostamento della telecamera del campo per la scossa in corso (unità del campo).
+    fn field_shake_offset(&self, u: f32) -> Vec2 {
+        if self.field_shake <= 0.0 {
+            return Vec2::ZERO;
+        }
+        let rem = (self.field_shake.ceil() as usize).clamp(1, SHAKE_OFF.len());
+        let (dx, dy) = SHAKE_OFF[rem - 1];
+        vec2(dx as f32 * u, dy as f32 * u)
+    }
+
+    /// Per la verifica automatica: fa partire scossa, crepa nel vetro e scintille d'impatto.
+    pub fn show_impact_demo(&mut self, app: &App, side: usize, strength: laser::HitStrength, crack: bool, shake: f64) {
+        let h = app.renderer.world_h;
+        let u = h / 240.0;
+        let wa = (app.renderer.world_w / u).floor() as i32;
+        let pad = &self.game.paddles[side];
+        let face_x = to_f32(if side == 0 { pad.right() } else { pad.left() });
+        let iy = h - to_f32(self.game.ball.y);
+        let dir = if side == 0 { 1.0 } else { -1.0 };
+        let col = if self.fx.is_some() && strength != laser::HitStrength::Normal {
+            App::color(app.cfg.colors.accent)
+        } else {
+            App::color(app.cfg.colors.lgray)
+        };
+        self.sparks.burst(vec2(face_x, iy), dir, strength, u, col);
+        self.field_shake = shake;
+        if crack {
+            let cx = (face_x / u).round().clamp(6.0, (wa - 7).max(6) as f32) as i32;
+            let cy = (iy / u).round().clamp(6.0, 233.0) as i32;
+            self.crack = Some(GlassCrack { cx, cy, flip: side == 1, age: 0.0 });
+        }
+    }
+
+    /// Per la verifica automatica: fa partire la ola e i flash delle tribune.
+    pub fn trigger_stands_point(&mut self, left: bool, decisive: bool) {
+        if let Some(s) = &mut self.stands {
+            s.point(left, decisive);
+        }
+    }
+
+    /// Per la verifica automatica: palla al centro ferma in attesa di battuta con `serve_timer` dato.
+    pub fn set_serve_timer(&mut self, ticks: u32) {
+        self.game.serve_timer = ticks;
+        self.game.ball.x = self.game.params.width / 2;
+        self.game.ball.y = self.game.params.height / 2;
+        self.previous = self.snapshot();
     }
 
     /// Per la verifica automatica e il benchmark: niente conto alla rovescia.

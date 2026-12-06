@@ -219,6 +219,11 @@ pub fn params_inc() -> String {
             "all'inizio del rallentamento, racchetta stordita (un quarto della velocità)",
         ),
         (
+            "P_BLASTER_GUARD",
+            p.blaster_guard_ticks as i32,
+            "immunità allo stordimento dopo la fine di un rallentamento del laser",
+        ),
+        (
             "P_BARRIER_X",
             p.guardian_barrier_x,
             "GUARDIAN: x della barriera (lato sinistro)",

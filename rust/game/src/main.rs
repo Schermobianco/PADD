@@ -631,6 +631,19 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.run = None;
         Scene::Story(story::Intro::at(page, frames - 30, &app.assets.story.spec))
     }
+    // livello perso della scalata contro l'avversario `level` (0..6 o OMEGA_LEVEL = 7): nome + WINS
+    fn challenge_lost_at(app: &mut App, level: usize) -> Scene {
+        if level == paddws_core::challenge::OMEGA_LEVEL {
+            omega_run(app);
+        } else {
+            challenge(app, level);
+        }
+        let mut play = Play::challenge(app);
+        play.skip_countdown();
+        play.set_scores([2, 7], 0);
+        play.show_game_over();
+        Scene::Game(Box::new(play))
+    }
     // fine partita con questi punti a `at` secondi dall'inizio, dopo i 30 frame del ciclo (`cpu`:
     // contro la CPU)
     fn over_at(app: &mut App, score: [u16; 2], cpu: bool, at: f64) -> Scene {
@@ -743,7 +756,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.set_egg(true);
         scene
     }
-    let shots: [(&str, MakeScene); 168] = [
+    let shots: [(&str, MakeScene); 178] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -854,7 +867,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             Scene::Continue(challenge_ui::Continue::new(app))
         }),
         ("8_challenge_lost", |app| {
-            // livello perso: solo CPU WINS, si può ancora continuare
+            // livello perso: nome dell'avversario + WINS, si può ancora continuare
             challenge(app, 2);
             let mut play = Play::challenge(app);
             play.skip_countdown();
@@ -862,6 +875,15 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             play.show_game_over();
             Scene::Game(Box::new(play))
         }),
+        // tutti gli otto avversari della scalata (OMEGA compreso) quando vincono un livello
+        ("8_lost_1_arcade", |app| challenge_lost_at(app, 0)),
+        ("8_lost_2_twist", |app| challenge_lost_at(app, 1)),
+        ("8_lost_3_hammer", |app| challenge_lost_at(app, 2)),
+        ("8_lost_4_titan", |app| challenge_lost_at(app, 3)),
+        ("8_lost_5_blaster", |app| challenge_lost_at(app, 4)),
+        ("8_lost_6_rush", |app| challenge_lost_at(app, 5)),
+        ("8_lost_7_guardian", |app| challenge_lost_at(app, 6)),
+        ("8_lost_8_omega", |app| challenge_lost_at(app, paddws_core::challenge::OMEGA_LEVEL)),
         ("8_challenge_continue_over", |app| {
             // CONTINUE scaduto: GAME OVER, poi iniziali o classifica
             challenge(app, 4);
@@ -1314,6 +1336,20 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             j.show(paddws_core::challenge::LEVELS + 1, 30.0);
             Scene::Jukebox(j)
         }),
+        // passaggio di luce sul vetro a inizio partita NEXT (metà corsa, frame 159)
+        ("8_glass_sheen", |app| laser_at(app, 6, 2.65)),
+        // partita NEXT a due fuori dalla scalata: sfondo a caso, campo al laser, vetro e niente tribune
+        ("8_next_free_2p", |app| {
+            app.run = None;
+            (app.players, app.cpu, app.evo, app.next) = (2, false, false, true);
+            app.paddles = [Some(K::Blaster), Some(K::Guardian)];
+            let mut play = Play::new(app);
+            play.skip_countdown();
+            play.fill_kinds_demo();
+            app.next = false;
+            app.paddles = [None; 2];
+            Scene::Game(Box::new(play))
+        }),
         // classifica con OMEGA battuto (ALL+): per ultima, perché cambia la classifica in memoria
         ("e_scores_omega", |app| {
             app.run = None;
@@ -1331,9 +1367,17 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             Scene::Scores(challenge_ui::Scores::at(rank, 6.0))
         }),
     ];
+    // filtro opzionale sui nomi delle schermate (es. PADDWS_TOUR_FILTER=8_glass_sheen,8_next_free_2p)
+    let filter: Vec<String> = std::env::var("PADDWS_TOUR_FILTER")
+        .ok()
+        .map(|s| s.split(',').filter(|p| !p.is_empty()).map(str::to_string).collect())
+        .unwrap_or_default();
     // le schermate che accendono il touch o il gamepad non cambiano le altre
     let touch = app.touch;
     for (name, make) in shots {
+        if !filter.is_empty() && !filter.iter().any(|p| name.starts_with(p)) {
+            continue;
+        }
         (app.touch, app.pad_used, app.next) = (touch, false, false);
         app.set_egg(false);
         let mut scene = make(app);
@@ -1365,6 +1409,161 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         get_screen_data().export_png(&path.to_string_lossy());
         println!("{}", path.display());
         next_frame().await;
+    }
+    // sequenza di fotogrammi del passaggio di luce sul vetro (per montare una GIF di verifica)
+    if std::env::var_os("PADDWS_SHEEN_FRAMES").is_some() {
+        (app.touch, app.pad_used, app.next) = (touch, false, false);
+        app.set_egg(false);
+        challenge(app, 6);
+        let mut play = Play::challenge(app);
+        play.set_countdown_elapsed(134.0 / 60.0);
+        let mut scene = Scene::Game(Box::new(play));
+        app.sid_music.set_scope(false);
+        app.set_music(None);
+        for step in 0..27 {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("sheen_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            for _ in 0..2 {
+                scene.update(app, 1.0 / 60.0);
+            }
+        }
+    }
+    // sequenza di fotogrammi degli effetti grafici 4.9.0-beta.2 (per montare le GIF di verifica)
+    if std::env::var_os("PADDWS_FX_FRAMES").is_some() {
+        // 1) Colpo MAX: screen shake + crepa bianca sul vetro + esplosione di 16 scintille
+        (app.touch, app.pad_used, app.next) = (touch, false, false);
+        app.set_egg(false);
+        challenge(app, 6);
+        let mut play = Play::challenge(app);
+        play.skip_countdown();
+        play.fill_challenge_demo();
+        play.show_impact_demo(app, 0, crate::laser::HitStrength::Max, true, 8.0 / 60.0);
+        let mut scene = Scene::Game(Box::new(play));
+        app.sid_music.set_scope(false);
+        app.set_music(None);
+        for step in 0..32 {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("fx_max_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            scene.update(app, 1.0 / 60.0);
+        }
+        // 2) Scintille proporzionali alla forza: prima colpo normale (4), poi forte (9), poi MAX (16)
+        challenge(app, 2);
+        let mut play = Play::challenge(app);
+        play.skip_countdown();
+        play.fill_challenge_demo();
+        play.show_impact_demo(app, 0, crate::laser::HitStrength::Normal, false, 0.0);
+        let mut scene = Scene::Game(Box::new(play));
+        for step in 0..36 {
+            if step == 12
+                && let Scene::Game(p) = &mut scene
+            {
+                p.show_impact_demo(app, 0, crate::laser::HitStrength::Strong, false, 0.0);
+            }
+            if step == 24
+                && let Scene::Game(p) = &mut scene
+            {
+                p.show_impact_demo(app, 0, crate::laser::HitStrength::Max, false, 0.0);
+            }
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("fx_sparks_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            scene.update(app, 1.0 / 60.0);
+        }
+        // 3) Materializzazione della palla alla battuta
+        challenge(app, 5);
+        let mut play = Play::challenge(app);
+        play.skip_countdown();
+        play.set_serve_timer(118);
+        let mut scene = Scene::Game(Box::new(play));
+        for step in 0..26 {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("fx_serve_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            scene.update(app, 1.0 / 60.0);
+        }
+        // 4) Entrata sfalsata delle due tribune uguali + frenata con fiamme lunghe
+        challenge(app, 6);
+        let mut play = Play::challenge(app);
+        play.set_countdown_elapsed(14.0 / 60.0);
+        let mut scene = Scene::Game(Box::new(play));
+        for step in 0..46 {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("fx_stands_in_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            for _ in 0..2 {
+                scene.update(app, 1.0 / 60.0);
+            }
+        }
+        // 5) Stazionamento tribune: 3D, ondulazione sfasata, propulsori correttivi su tutti gli assi
+        challenge(app, 6);
+        let mut play = Play::challenge(app);
+        play.skip_countdown();
+        play.set_scores([3, 2], 0);
+        let mut scene = Scene::Game(Box::new(play));
+        for step in 0..50 {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("fx_stands_3d_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            for _ in 0..3 {
+                scene.update(app, 1.0 / 60.0);
+            }
+        }
+        // 6) Flash fotografici al match point (4-3 su 5) e raffica sul punto decisivo
+        challenge(app, 6);
+        let mut play = Play::challenge(app);
+        play.skip_countdown();
+        play.set_scores([4, 3], 0);
+        let mut scene = Scene::Game(Box::new(play));
+        for step in 0..48 {
+            if step == 20
+                && let Scene::Game(p) = &mut scene
+            {
+                p.trigger_stands_point(true, true);
+            }
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            scene.draw(app);
+            app.renderer.end(app.cfg.game.white_level);
+            let path = dir.join(format!("fx_flashes_{step:02}{suffix}.png"));
+            get_screen_data().export_png(&path.to_string_lossy());
+            println!("{}", path.display());
+            next_frame().await;
+            for _ in 0..2 {
+                scene.update(app, 1.0 / 60.0);
+            }
+        }
     }
     app.set_music(None);
 }

@@ -92,7 +92,8 @@ nx_kind:   .res 8
 nx_ammo:   .res 8
 nx_gap:    .res 8               ; pausa prima del colpo successivo (16 bit)
 nx_reload: .res 8               ; ricarica del caricatore (16 bit)
-nx_lslow:  .res 8               ; rallentamento lieve da colpo laser del BLASTER (1 byte per lato)
+nx_lslow:  .res 8               ; rallentamento da colpo laser del BLASTER (1 byte per lato)
+nx_lguard = nx_lslow + 1        ; nel secondo byte: immunità allo stordimento dopo il rallentamento
 nx_atap:   .res 8               ; ARCADE: finestra doppio clic su USE a riserva vuota (1 byte)
 nx_barrier: .res 8              ; GUARDIAN: settori del muro in piedi, bit 0 = settore 0
 nx_morph:  .res 1               ; OMEGA: lato (0 o 4) che cambia forma a ogni punto subito ($FF nessuno)
@@ -143,7 +144,8 @@ s_w = m_p + 4
 s_n = m_p + 8
 
 .assert P_BULLET_RAMP < 255 .and P_BULLET_SHIFT > 0 .and P_BULLET_RSHIFT > 0, error, "BULLET: timer in un byte"
-.assert P_BLASTER_SLOW < 256, error, "rallentamento del laser del BLASTER in un byte"
+.assert P_BLASTER_SLOW < 256 .and P_BLASTER_GUARD < 256, error, "rallentamento e immunità del laser in un byte"
+.assert P_BLASTER_STUN < P_BLASTER_SLOW .and P_BLASTER_GUARD > 0, error, "durate del laser non nulle"
 .assert P_ARCADE_TAP < 256, error, "finestra doppio clic ARCADE in un byte"
 .assert P_BULLET_CUT < $10000 .and P_SUPER_CUT <= P_BULLET_CUT, error, "capsule: estrazione a 16 bit"
 
@@ -184,6 +186,7 @@ pl:
     sta nx_cool,x
     sta nx_cool+1,x
     sta nx_lslow,x
+    sta nx_lguard,x
     sta nx_atap,x
     lda cfg_kinds,x
     sta nx_kind,x
@@ -912,9 +915,18 @@ loop:
     dec16_sat {nx_cool,x}
     dec16_sat {nx_gap,x}
     lda nx_lslow,x
-    beq :+
+    beq check_lguard
     dec nx_lslow,x
-:   lda nx_atap,x
+    bne lguard_done
+    lda #P_BLASTER_GUARD
+    sta nx_lguard,x
+    bne lguard_done             ; (P_BLASTER_GUARD > 0)
+check_lguard:
+    lda nx_lguard,x
+    beq lguard_done
+    dec nx_lguard,x
+lguard_done:
+    lda nx_atap,x
     beq :+
     dec nx_atap,x
 :   lda nx_reload,x
@@ -1865,10 +1877,23 @@ height:
     jsr abs_nt
     cmp32 ms_band, n_t
     bmi edge
-    ; colpito l'avversario: rallentamento lieve della sua racchetta
+    ; colpito l'avversario: stordimento + metà velocità solo se non è già rallentata né immune;
+    ; altrimenti solo la parte a metà velocità (senza allungare un eventuale stordimento in corso)
+    lda nx_lslow,x
+    ora nx_lguard,x
+    beq full_hit
+    lda #0
+    sta nx_lguard,x
+    lda nx_lslow,x
+    cmp #P_BLASTER_SLOW - P_BLASTER_STUN
+    bcs stop
+    lda #P_BLASTER_SLOW - P_BLASTER_STUN
+    bne set_slow                ; (sempre)
+full_hit:
     lda #P_BLASTER_SLOW
+set_slow:
     sta nx_lslow,x
-    jmp stop
+    bne stop                    ; (sempre)
 edge:
     lda shot_x+3,y
     bmi stop
@@ -2624,6 +2649,8 @@ g_bounds: .byte <(P_GUARDIAN_B1 >> 16), <(P_GUARDIAN_B2 >> 16), <(P_GUARDIAN_B3 
 :   lda #0
     sta nx_lslow
     sta nx_lslow+4
+    sta nx_lguard
+    sta nx_lguard+4
     sta nx_atap
     sta nx_atap+4
 .endproc

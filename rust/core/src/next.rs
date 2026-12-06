@@ -304,8 +304,11 @@ pub struct NextPlayer {
     pub ammo: u8,
     pub gap: u32,
     pub reload: u32,
-    /// BLASTER avversario: tick residui di rallentamento lieve (-25%) dopo essere stati colpiti dal laser
+    /// BLASTER avversario: tick residui di rallentamento dopo essere stati colpiti dal laser
+    /// (prima stordimento a un quarto, poi metà velocità) e di immunità allo stordimento dopo la
+    /// fine del rallentamento
     pub laser_slow: u32,
+    pub laser_guard: u32,
     /// ARCADE: finestra residua per il doppio clic su USE a riserva vuota (chiama una capsula)
     pub arcade_tap: u32,
     /// GUARDIAN: settori del muro ancora in piedi, un bit per settore (`GUARDIAN_SECTORS`)
@@ -336,6 +339,7 @@ impl NextPlayer {
             gap: 0,
             reload: 0,
             laser_slow: 0,
+            laser_guard: 0,
             arcade_tap: 0,
             barrier: 0,
             meter: 0,
@@ -1153,7 +1157,14 @@ impl Match {
         for pl in &mut n.players {
             pl.cooldown = pl.cooldown.saturating_sub(1);
             pl.gap = pl.gap.saturating_sub(1);
-            pl.laser_slow = pl.laser_slow.saturating_sub(1);
+            if pl.laser_slow > 0 {
+                pl.laser_slow -= 1;
+                if pl.laser_slow == 0 {
+                    pl.laser_guard = p.blaster_guard_ticks;
+                }
+            } else {
+                pl.laser_guard = pl.laser_guard.saturating_sub(1);
+            }
             pl.arcade_tap = pl.arcade_tap.saturating_sub(1);
             // BLASTER: finita la ricarica il caricatore torna pieno
             if pl.reload > 0 {
@@ -1245,8 +1256,8 @@ impl Match {
         }
 
         // BLASTER: il colpo attraversa la palla, raccoglie la prima capsula che tocca (con la
-        // riserva piena la distrugge) e si ferma sulla racchetta avversaria (rallentandola
-        // leggermente) o fuori dal campo
+        // riserva piena la distrugge) e si ferma sulla racchetta avversaria (rallentandola) o fuori
+        // dal campo
         let mut hit_opp = [false; 2];
         for side in Side::BOTH {
             // BULLET: rallentano i colpi dell'avversario di chi l'ha attivato
@@ -1285,9 +1296,21 @@ impl Match {
                 }
             }
         }
+        // colpo sulla racchetta: stordimento + metà velocità solo se non è già rallentata né nella
+        // finestra di immunità; altrimenti solo la parte a metà velocità (senza allungare un
+        // eventuale stordimento in corso)
+        let half_slow = p.blaster_slow_ticks - p.blaster_stun_ticks;
         for (s, hit) in hit_opp.into_iter().enumerate() {
             if hit {
-                n.players[s].laser_slow = p.blaster_slow_ticks;
+                let pl = &mut n.players[s];
+                if pl.laser_slow > 0 || pl.laser_guard > 0 {
+                    pl.laser_slow = pl.laser_slow.max(half_slow);
+                } else {
+                    pl.laser_slow = p.blaster_slow_ticks;
+                }
+                if pl.laser_slow > 0 {
+                    pl.laser_guard = 0;
+                }
             }
         }
     }
@@ -1422,6 +1445,7 @@ impl Match {
             }
             for pl in &mut n.players {
                 pl.laser_slow = 0;
+                pl.laser_guard = 0;
                 pl.arcade_tap = 0;
             }
             if n.super_moves {

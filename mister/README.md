@@ -61,8 +61,9 @@ sbloccato arrivando al finale; *Secret* è OMEGA, e finché non è sbloccato non
 jukebox (*Jukebox*, nascosto finché non è sbloccato; con *On* il core mostra solo il jukebox),
 Free Play, la difficoltà e il salvataggio della classifica. Il resto è in quattro pagine:
 *Graphics* (luminosità del bianco, punteggi dritti o rivolti ai giocatori per il tavolo, sfondo
-dell'avversario nella scalata di NEXT, *Background* 25-100% o *Off*, campo al laser, *Laser
-field*, e tribune col riflesso nel vetro, *Stands & glass*), *Audio* (volumi di musica ed effetti, suoni dell'attract, SID 8580 o 6581), *Controls*
+dell'avversario in NEXT, *Background* 25-100% o *Off*, campo al laser, *Laser
+field*, tribune con riflesso, passaggio di luce e crepa sul vetro, *Stands & glass*, e scossa sui
+colpi forti, *Screen shake*), *Audio* (volumi di musica ed effetti, suoni dell'attract, SID 8580 o 6581), *Controls*
 (joystick, paddle o spinner, e la velocità dello spinner) e *Video* (proporzioni e scandoubler).
 Scanline e filtri sono quelli del MiSTer.
 

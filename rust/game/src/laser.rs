@@ -68,6 +68,20 @@ struct Spark {
     life: f32,
     age: f32,
     white: bool,
+    /// colore proprio delle scintille d'impatto (stile Neo Geo a colori pieni, niente trasparenze);
+    /// None = scintilla della penna laser (usa il colore del campo)
+    solid: Option<Color>,
+}
+
+/// Forza di un colpo della racchetta per le scintille all'impatto (stessi 3 livelli del MiSTer).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HitStrength {
+    /// colpo normale (poche scintille)
+    Normal = 0,
+    /// scatto che intercetta, area boost EVO o mossa speciale di livello 1
+    Strong = 1,
+    /// mossa MAX, SMASH o SUPER (raffica)
+    Max = 2,
 }
 
 /// Scintille lasciate dalla penna, con il loro generatore casuale (xorshift).
@@ -104,18 +118,71 @@ impl Sparks {
                     let (a, v) = (self.next() * std::f32::consts::TAU, (20.0 + self.next() * 70.0) * u);
                     let life = SPARK_LIFE.0 + self.next() * SPARK_LIFE.1;
                     let white = self.next() < 0.5;
-                    self.list.push(Spark { pos: p, vel: vec2(a.cos() * v, a.sin() * v - 15.0 * u), life, age: 0.0, white });
+                    self.list.push(Spark {
+                        pos: p,
+                        vel: vec2(a.cos() * v, a.sin() * v - 15.0 * u),
+                        life,
+                        age: 0.0,
+                        white,
+                        solid: None,
+                    });
                 }
             }
         }
     }
 
-    /// Le scintille, metà nel colore del campo e metà bianche, che si spengono con l'età.
+    /// Raffica di scintille all'impatto della palla sulla racchetta (`at` in coordinate di disegno,
+    /// `dir` +1 verso destra / -1 verso sinistra, `u` lato di un pixel arcade): poche sul colpo
+    /// normale, di più allo scatto, una raffica su MAX/SMASH/SUPER. Stile Neo Geo a colori pieni.
+    pub fn burst(&mut self, at: Vec2, dir: f32, strength: HitStrength, u: f32, accent: Color) {
+        let (count, v_min, v_span, life_min, life_span) = match strength {
+            HitStrength::Normal => (4usize, 36.0, 44.0, 8.0 / 60.0, 5.0 / 60.0),
+            HitStrength::Strong => (9, 54.0, 62.0, 12.0 / 60.0, 6.0 / 60.0),
+            HitStrength::Max => (16, 72.0, 88.0, 15.0 / 60.0, 8.0 / 60.0),
+        };
+        for _ in 0..count {
+            // cono aperto davanti alla faccia della racchetta (circa ±65°)
+            let angle = (self.next() * 2.0 - 1.0) * 1.15;
+            let speed = (v_min + self.next() * v_span) * u;
+            let vel = vec2(dir * angle.cos() * speed, angle.sin() * speed - 12.0 * u);
+            let life = life_min + self.next() * life_span;
+            let white = self.next() < 0.45;
+            let jitter = vec2((self.next() - 0.5) * 2.0 * u, (self.next() - 0.5) * 4.0 * u);
+            self.list.push(Spark {
+                pos: at + jitter,
+                vel,
+                life,
+                age: 0.0,
+                white,
+                solid: Some(accent),
+            });
+        }
+    }
+
+    /// Le scintille: quelle della penna sfumano, quelle dei colpi restano a colori pieni in stile
+    /// Neo Geo (bianco -> colore -> grigio spento negli ultimi frame).
     pub fn draw(&self, u: f32, color: Color) {
         for s in &self.list {
-            let mut c = if s.white { WHITE } else { color };
-            c.a = 1.0 - s.age / s.life;
-            draw_rectangle(s.pos.x.round(), s.pos.y.round(), u, u, c);
+            if let Some(accent) = s.solid {
+                let frac = s.age / s.life.max(1e-4);
+                let c = if frac < 0.25 && s.white {
+                    WHITE
+                } else if frac < 0.72 {
+                    if s.white { WHITE } else { accent }
+                } else {
+                    // ultimi frame: tono spento pieno (niente trasparenza)
+                    Color::new(accent.r * 0.45, accent.g * 0.45, accent.b * 0.45, 1.0)
+                };
+                // all'inizio dei colpi forti un trattino di 2 pixel nel verso del volo
+                let w = if frac < 0.22 && s.vel.x.abs() > 80.0 * u { 2.0 * u } else { u };
+                let x = (s.pos.x / u).round() * u;
+                let y = (s.pos.y / u).round() * u;
+                draw_rectangle(x, y, w, u, c);
+            } else {
+                let mut c = if s.white { WHITE } else { color };
+                c.a = 1.0 - s.age / s.life;
+                draw_rectangle(s.pos.x.round(), s.pos.y.round(), u, u, c);
+            }
         }
     }
 }

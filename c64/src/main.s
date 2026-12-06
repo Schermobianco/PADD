@@ -46,6 +46,9 @@ start:
     sta $01
     jsr title_unpack            ; prima di tutto: il segmento INIT diventa spazio delle variabili
     jsr hi_load                 ; classifica dalla cartuccia (anche hi_load è in INIT)
+    jmp boot_go
+.segment "BOOTCODE"           ; solo all'avvio (copiato da title_unpack), libera spazio in MAIN
+boot_go:
     jsr clear_vars
 .ifdef HITEST
     ; prova della classifica nella flash, per VICE (-Define HITEST=n): n salvataggi, ognuno con il
@@ -75,6 +78,7 @@ start:
     jsr sid_init
     cli
     jmp play_main
+.segment "CODE"
 
 ; Sfondo (bgeng.s, bg.s): righe fra il 90% del frame e l'interrupt. I cancelli del
 ; pianificatore contano da lì, così il piano finisce entro il 90% del frame (si può dare con

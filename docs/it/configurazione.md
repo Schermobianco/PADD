@@ -46,9 +46,10 @@ proporzioni diverse compaiono le bande nere (`game.keep_aspect`) invece della de
 | `game.effects_volume` | `100` | volume degli effetti e delle voci in percento (menu **EFFECTS VOLUME**) |
 | `game.white_level` | `100` | luminosità del bianco in percento (menu: 100, 87, 75, 62), tutta l'immagine in proporzione |
 | `game.zoom` | `100` | spessore della pallina e delle racchette in percento, urti compresi (menu **ZOOM**: 100, 125, 150, 175, 200), per gli schermi piccoli; altezza delle racchette e campo restano gli stessi |
-| `game.background` | `75` | intensità degli sfondi degli avversari nella scalata di NEXT, in percento (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = nessuno sfondo |
-| `game.stands` | `true` | tribune e vetro nelle partite con lo sfondo (menu **STANDS & GLASS**): le navi tribuna col pubblico sotto il campo, il riflesso nel vetro e il boato a ogni punto |
-| `game.laser_field` | `true` | campo al laser nella scalata di NEXT (menu **LASER FIELD**): mezzeria e punteggi nel colore dell'avversario, composti da una penna laser durante il conto alla rovescia; con `false` restano bianchi |
+| `game.background` | `75` | intensità degli sfondi degli avversari nelle partite NEXT, in percento (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = nessuno sfondo |
+| `game.stands` | `true` | tribune e vetro nelle partite NEXT con lo sfondo (menu **STANDS & GLASS**): il riflesso degli oggetti, il passaggio di luce sul vetro a inizio partita e la crepa al colpo MAX, e (nella scalata, sfide, online e demo) le navi tribuna col pubblico sotto il campo, i flash fotografici e il boato a ogni punto |
+| `game.laser_field` | `true` | campo al laser nelle partite NEXT (menu **LASER FIELD**): mezzeria e punteggi nel colore dell'avversario (o del tema a caso), composti da una penna laser durante il conto alla rovescia; con `false` restano bianchi |
+| `game.screen_shake` | `true` | scossa dello schermo sui colpi forti: mosse speciali MAX, punti e SMASH (menu **SCREEN SHAKE** nella pagina **VIDEO**); la fascia HUD in alto e il punteggio arcade restano fermi |
 | `game.scores_upright` | `true` | punteggi dritti in alto (menu **SCORES: UPRIGHT**); con `false` rivolti ai giocatori seduti ai lati di un tavolo (**FACING**) |
 | `colors.accent` | `[255, 210, 37]` | colore di accento (il giallo dell'attract): la voce scelta del menu; solo in NEXT: titolo del menu, titolo e cursore della scelta, scritta del bonus attivato, freccetta della riserva, portali di TELEPORT, volante e segni del limite di STEER, capsula e palla del SUPER, capsula del BULLET e bordo della racchetta di chi lo ha armato |
 | `mouse.spinner` | `false` | il mouse come spinner del giocatore di sinistra (menu **MOUSE SPINNER**); con gli encoder del cabinato non conta |

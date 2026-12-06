@@ -145,6 +145,8 @@ pub struct Dl<'a> {
     pub clip: [i32; 4],
     /// spostamento in x degli oggetti che seguono (con il loro ritaglio)
     pub dx: i32,
+    /// spostamento in y degli oggetti che seguono (con il loro ritaglio)
+    pub dy: i32,
 }
 
 impl<'a> Dl<'a> {
@@ -158,6 +160,7 @@ impl<'a> Dl<'a> {
             class: CLASS_A,
             clip: [0, 320, 0, 240],
             dx: 0,
+            dy: 0,
         }
     }
 
@@ -172,10 +175,11 @@ impl<'a> Dl<'a> {
     pub fn push(&mut self, o: &Obj) {
         // ritaglio e spostamento della lista, senza copiare l'oggetto
         let c = self.clip;
-        let dx = self.dx;
+        let (dx, dy) = (self.dx, self.dy);
         let x = o.x + dx;
-        let ya = o.y.max(o.clip[2]).max(c[2]).max(0);
-        let yb = (o.y + o.h).min(o.clip[3]).min(c[3]).min(240);
+        let y = o.y + dy;
+        let ya = y.max(o.clip[2].max(c[2]) + dy).max(0);
+        let yb = (y + o.h).min(o.clip[3].min(c[3]) + dy).min(240);
         let cx0 = (o.clip[0].max(c[0]) + dx).max(0);
         let cx1 = (o.clip[1].min(c[1]) + dx).min(320);
         if ya >= yb || cx0 >= cx1 || o.w <= 0 || self.n >= map::MAX_OBJ {
@@ -183,7 +187,7 @@ impl<'a> Dl<'a> {
         }
         let words = [
             ya as u32 | (yb as u32) << 9,
-            (x as u32 & 0x7FF) | (o.y as u32 & 0x7FF) << 11 | (o.w as u32 & 0x3FF) << 22,
+            (x as u32 & 0x7FF) | (y as u32 & 0x7FF) << 11 | (o.w as u32 & 0x3FF) << 22,
             (o.h as u32 & 0x3FF)
                 | (o.fx as u32) << 10
                 | (o.fy as u32) << 11

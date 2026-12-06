@@ -30,19 +30,20 @@ pub struct Laser {
     pub ink: u8,
 }
 
-/// Il campo al laser, se c'è: opzione accesa, scalata (anche la sfida tra due), partita o sua fine.
+/// Il campo al laser, se c'è: opzione accesa, partita NEXT (scalata, sfida tra due o NEXT fuori
+/// dalla scalata), partita o sua fine.
 #[inline(never)]
 pub fn state(r: &Regs, nxt: bool) -> Option<Laser> {
     let ch = r.w[2];
     let on = field(r.w[46], 16, 1) != 0;
     let (active, duel) = (field(ch, 16, 1) != 0, field(ch, 17, 1) != 0);
-    if !on || !active || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
+    if !on || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
         return None;
     }
     // il colore del personaggio (i ritratti: PORTRAIT + 8 k, ruolo 5 = accento); OMEGA è il k = 7, nella
-    // sfida quello del tema che suona (uis[46] bit 29-31). Con l'easter egg il giallo dello scambio, che
-    // diventa rosso
-    let k = if duel {
+    // sfida e in NEXT fuori dalla scalata quello del tema che suona (uis[46] bit 29-31). Con l'easter
+    // egg il giallo dello scambio, che diventa rosso
+    let k = if !active || duel {
         field(r.w[46], 29, 3) as u8
     } else if field(r.w[45], 9, 1) != 0 {
         7
@@ -114,4 +115,136 @@ pub fn draw(l: &Laser, spots: &[[(i32, i32); 2]; 2], d: &mut Dl) {
         d.rect(px - 1, py - 1, 3, 3, pal::WHITE);
     }
     d.class = class;
+}
+
+/// Uno scoppio di scintille da impatto della palla su una racchetta (solo stato compatto; le posizioni
+/// delle singole scintille si calcolano a ogni frame dal seme e dall'età, come `laser::draw`).
+#[derive(Clone, Copy, Default)]
+struct ImpactBurst {
+    /// 0 = spento, 1..=max_life = frame dall'impatto
+    age: u8,
+    x: i16,
+    y: i16,
+    /// +1 verso destra, -1 verso sinistra
+    dir: i8,
+    /// 0 normale (4), 1 forte (9), 2 massimo (16)
+    tier: u8,
+    seed: u16,
+}
+
+/// Scintille d'impatto sui colpi di racchetta (uis[48]): due slot per non tagliare colpi ravvicinati,
+/// zero allocazioni, colori solidi in stile Neo Geo (bianco, giallo/accento, grigio, scuro).
+pub struct ImpactSparks {
+    last_seq: u8,
+    synced: bool,
+    slot: u8,
+    bursts: [ImpactBurst; 2],
+}
+
+impl Default for ImpactSparks {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ImpactSparks {
+    pub const fn new() -> Self {
+        let empty = ImpactBurst { age: 0, x: 0, y: 0, dir: 1, tier: 0, seed: 0 };
+        Self { last_seq: 0, synced: false, slot: 0, bursts: [empty; 2] }
+    }
+
+    /// Azzera gli scoppi e sincronizza il contatore (fuori partita, per non esplodere al rientro).
+    pub fn reset(&mut self, r: &Regs) {
+        self.last_seq = (r.w[48] & 0xF) as u8;
+        self.synced = true;
+        for b in &mut self.bursts {
+            b.age = 0;
+        }
+    }
+
+    /// Avanza gli scoppi attivi, controlla eventuali nuovi impatti in `uis[48]` e disegna in classe B.
+    #[inline(never)]
+    pub fn update_and_draw(&mut self, r: &Regs, nxt: bool, d: &mut Dl) {
+        let w = r.w[48];
+        let seq = (w & 0xF) as u8;
+        for b in &mut self.bursts {
+            if b.age != 0 {
+                let max_life: u8 = match b.tier { 0 => 14, 1 => 20, _ => 26 };
+                if b.age >= max_life {
+                    b.age = 0;
+                } else {
+                    b.age += 1;
+                }
+            }
+        }
+        if !self.synced {
+            self.last_seq = seq;
+            self.synced = true;
+        } else if seq != self.last_seq {
+            self.last_seq = seq;
+            let x = ((w >> 4) & 0x1FF) as i16;
+            let y = ((w >> 13) & 0xFF) as i16;
+            let dir = if (w >> 21) & 1 != 0 { 1i8 } else { -1i8 };
+            let tier = ((w >> 22) & 3) as u8;
+            let s = self.slot as usize & 1;
+            self.slot = (self.slot + 1) & 1;
+            self.bursts[s] = ImpactBurst {
+                age: 1,
+                x,
+                y,
+                dir,
+                tier,
+                seed: ((r.frame as u16) << 4) ^ (seq as u16) ^ ((y as u16) << 3),
+            };
+        }
+        let accent = if nxt { pal::ACCENT } else { pal::WHITE };
+        let class = d.class;
+        d.class = CLASS_B;
+        for b in &self.bursts {
+            if b.age == 0 {
+                continue;
+            }
+            let age = b.age as i32;
+            let (count, max_life, vx_base, vy_span): (u32, i32, i32, i32) = match b.tier {
+                0 => (4, 14, 4, 6),
+                1 => (9, 20, 7, 10),
+                _ => (16, 26, 10, 14),
+            };
+            for i in 0..count {
+                let h = hash((b.seed as u32).wrapping_mul(31) ^ i.wrapping_mul(17) ^ (b.tier as u32).wrapping_mul(131));
+                let life = (max_life - 5 + (h & 7) as i32).min(max_life);
+                if age > life {
+                    continue;
+                }
+                let vx = b.dir as i32 * (vx_base + ((h >> 3) & 7) as i32);
+                let vy = ((((h >> 6) & 31) as i32 * (2 * vy_span + 1)) >> 5) - vy_span - 2;
+                let px = b.x as i32 + ((vx * age) >> 2);
+                let py = b.y as i32 + ((vy * age) >> 2) + (age * age) / 14;
+                if !(0..320).contains(&px) || !(0..240).contains(&py) {
+                    continue;
+                }
+                let rem = life - age;
+                // negli ultimi 3 frame la scintilla lampeggia a frame alterni prima di spegnersi
+                if rem <= 2 && ((age + i as i32) & 1) != 0 {
+                    continue;
+                }
+                let col = if age * 3 <= life {
+                    pal::WHITE
+                } else if age * 4 <= life * 3 {
+                    if b.tier >= 2 || (h & 512) != 0 { accent } else { pal::GRAY }
+                } else if rem <= 3 {
+                    pal::DIM
+                } else {
+                    pal::GRAY
+                };
+                if b.tier >= 1 && age <= 4 && (h & 256) != 0 {
+                    let sx = if b.dir > 0 { px - 1 } else { px };
+                    d.rect(sx, py, 2, 1, col);
+                } else {
+                    d.rect(px, py, 1, 1, col);
+                }
+            }
+        }
+        d.class = class;
+    }
 }

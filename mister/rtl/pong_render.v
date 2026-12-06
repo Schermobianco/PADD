@@ -38,6 +38,11 @@ module pong_render (
     input  wire        ball_accent,     // NEXT: palla del SUPER in volo nel colore di accento
     input  wire        ball_relief,     // NEXT: palla in rilievo (ombra portata, retro e fondo in ombra)
     input  wire        ball_right,      // verso della palla: l'ombra va dietro
+    // materializzazione della palla alla battuta (come serve_scan_level / draw_scan_ball di next_ui.rs):
+    // 0-30 in corso a righe, 31-32 palla piena; fase del tremolio e colore d'accento sulle righe in luce
+    input  wire [5:0]  ball_scan_lvl,
+    input  wire        ball_scan_jit,
+    input  wire        ball_scan_acc,
     input  wire [1:0]  pad_hide,        // NEXT: racchetta disegnata da next_render (SUPER, TELEPORT, TWIST)
     input  wire [1:0]  pad_gray,        // NEXT: racchetta con un bonus armato (lampeggia) o rallentata dal BULLET
     input  wire        field_gray,      // NEXT: bullet time, palla e linea centrale grigie
@@ -115,6 +120,8 @@ reg               on [0:4];
 reg signed [11:0] r2 [0:4];             // r1 + 1 (fine esclusiva, per l'alone)
 
 reg       flash_q, ball_accent_q, field_gray_q, relief_q, right_q;
+reg [5:0] ball_scan_lvl_q = 6'd32;
+reg       ball_scan_jit_q = 1'b0, ball_scan_acc_q = 1'b0;
 reg [1:0] blur_q, blur_pads_q;
 
 wire signed [31:0] pad_hw = P_PAD_WIDTH >>> 1;
@@ -145,6 +152,9 @@ always @(posedge clk) begin
         ball_accent_q <= ball_accent;
         relief_q <= ball_relief;
         right_q <= ball_right;
+        ball_scan_lvl_q <= ball_scan_lvl;
+        ball_scan_jit_q <= ball_scan_jit;
+        ball_scan_acc_q <= ball_scan_acc;
         field_gray_q <= field_gray;
         blur_q <= blur;
         blur_pads_q <= blur_pads;
@@ -249,14 +259,16 @@ function [1:0] net_px(input signed [11:0] rx, input [7:0] yy);
     end
 endfunction
 // GUARDIAN: angoli del campo nell'accento del GUARDIAN (azzurro, come i suoi ritratti), 14 pixel per lato, spessi 2
-wire corner_px = net_kind == NK_GUARDIAN &&
+wire in_field = hc < W && vc < H;
+wire corner_px = in_field && net_kind == NK_GUARDIAN &&
                  ((hc < 14 || hc >= W - 14) && (vc < 2 || vc >= H - 2) ||
                   (hc < 2 || hc >= W - 2) && (vc < 14 || vc >= H - 14));
 
 // ------------------------------------------------------------------ pixel
 
 wire signed [11:0] x = {3'd0, hc};
-wire signed [5:0]  line_off = dash_off[6 * vc[7:3] +: 6];
+wire [4:0]         dash_idx = (vc < H) ? vc[7:3] : 5'd0;
+wire signed [5:0]  line_off = dash_off[6 * dash_idx +: 6];
 wire signed [11:0] y = {3'd0, vc};
 
 function in_rect(input integer i, input signed [11:0] px, input signed [11:0] py);
@@ -269,8 +281,8 @@ reg        line_px, net_acc;
 reg [1:0]  net_q;
 always @(*) begin
     net_q = net_px(x - (W / 2 + line_off), y[7:0]);
-    line_px = net_q == 2'd1 && !(ov_off && y < $signed({4'd0, net_cut})) && y < $signed({4'd0, net_end_q});
-    net_acc = (net_q == 2'd2 || corner_px) && !(ov_off && y < $signed({4'd0, net_cut})) && y < $signed({4'd0, net_end_q});
+    line_px = in_field && net_q == 2'd1 && !(ov_off && y < $signed({4'd0, net_cut})) && y < $signed({4'd0, net_end_q});
+    net_acc = in_field && (net_q == 2'd2 || corner_px) && !(ov_off && y < $signed({4'd0, net_cut})) && y < $signed({4'd0, net_end_q});
 end
 
 // ------------------------------------------------- alone del bullet time
@@ -325,25 +337,44 @@ always @(*) begin
     hg = min4(min4(hg_ball, hg_line), min4(hg_p0, hg_p1));
 end
 always @(posedge clk)
-    halo_q <= (blur_q != 2'd0 && hg <= {2'd0, blur_q}) ? hg[1:0] : 2'd0;
+    halo_q <= (in_field && blur_q != 2'd0 && hg <= {2'd0, blur_q}) ? hg[1:0] : 2'd0;
+
+// materializzazione a righe della palla prima della battuta (stessa formula di warp_row / scan_row
+// all'arrivo: ogni riga ha la sua soglia sparsa, entra in luce tremando di +/-1 px e poi si fissa)
+function [1:0] ball_scan_row(input [2:0] v, input [5:0] lvl);
+    reg [2:0] m;
+    reg [5:0] th;
+    begin
+        m = v * 3'd5;
+        th = ({3'd0, m} * 6'd11) >> 2;
+        th = 6'd22 - th;
+        ball_scan_row = (lvl >= th + 6'd8) ? 2'd2 : (lvl >= th) ? 2'd1 : 2'd0;
+    end
+endfunction
 
 // GAME OVER: racchette (e aree boost) che si accorciano di pad_cut righe per capo, palla spenta
 function pad_in(input integer i, input signed [11:0] px, input signed [11:0] py);
     pad_in = in_rect(i, px, py) &&
              !(ov_off && (py < r0[i] + $signed({6'd0, pad_cut}) || py > r1[i] - $signed({6'd0, pad_cut})));
 endfunction
-wire ball_in = in_rect(4, x, y) && !(ov_off && field_ball_off) && !hide_q;
+wire       ball_scanning = ball_scan_lvl_q < 6'd31;
+wire signed [11:0] ball_v_s = y - r0[4];
+wire [1:0] ball_st = !ball_scanning ? 2'd2 : ball_scan_row(ball_v_s[2:0], ball_scan_lvl_q);
+wire signed [11:0] ball_jx = (ball_st == 2'd1) ? ((ball_v_s[0] ^ ball_scan_jit_q) ? 12'sd1 : -12'sd1) : 12'sd0;
+wire       ball_in = on[4] && y >= r0[4] && y <= r1[4] && ball_st != 2'd0 &&
+                     x >= c0[4] + ball_jx && x < c1[4] + ball_jx && !(ov_off && field_ball_off) && !hide_q;
 // rilievo: colonna del retro e fila di fondo della palla in ombra; ombra portata 1 pixel in basso e 1
-// dietro (fuori dalla palla)
-wire ball_shade = relief_q && (y == r1[4] || x == (right_q ? c0[4] : c1[4] - 12'sd1));
-wire ball_shadow = relief_q && !(ov_off && field_ball_off) && !hide_q &&
+// dietro (fuori dalla palla, spenta mentre la palla si materializza)
+wire ball_shade = relief_q && !ball_scanning && (y == r1[4] || x == (right_q ? c0[4] : c1[4] - 12'sd1));
+wire ball_shadow = relief_q && !ball_scanning && !(ov_off && field_ball_off) && !hide_q &&
                    in_rect(4, right_q ? x + 12'sd1 : x - 12'sd1, y - 12'sd1);
 
 always @(posedge clk) begin
     if (flash_q)
         rgb <= WHITE;
     else if (ball_in)
-        rgb <= ball_shade ? (ball_accent_q ? ACCENT_SH : field_gray_q ? GRAY_SH : WHITE_SH)
+        rgb <= (ball_st == 2'd1) ? (ball_scan_acc_q ? ACCENT : GRAY) :
+               ball_shade ? (ball_accent_q ? ACCENT_SH : field_gray_q ? GRAY_SH : WHITE_SH)
                           : (ball_accent_q ? ACCENT : field_gray_q ? GRAY : WHITE);
     else if (pad_in(2, x, y) || pad_in(3, x, y))
         rgb <= GRAY;

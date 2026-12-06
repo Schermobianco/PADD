@@ -19,7 +19,8 @@
 //! - 8 + 2 i, 9 + 2 i: posto i della classifica: [17:0] iniziali, [21:18] livello; [27:0] punti in BCD
 //! - 28: [2:0] e [5:3] cursori delle racchette, [7:6] racchette confermate, [9:8] modalità della demo,
 //!   [10] in due, [11] NEXT, [14:12] chi ha vinto, [15] da solo, [16] PERFECT, [17] giocatore a
-//!   destra, [19:18] conto alla rovescia, [21:20] palle rimaste, [22] bullet time
+//!   destra, [19:18] conto alla rovescia, [21:20] palle rimaste, [22] bullet time,
+//!   [27:24] scossa del campo in x (4 bit con segno), [31:28] scossa del campo in y (4 bit con segno)
 //! - 29: punteggi (sinistro nei bit bassi); 30: record del singolo
 //! - 31-36: x disegnata e y delle racchette sinistra e destra, altezze (Q16.16, come pong_render)
 //! - 37: scritta del bonus o della mossa (label_* di pong_top); 38, 39: punti e premio del finale
@@ -34,6 +35,8 @@
 //!   musica (passo dell'OSD, 0 = 100%)
 //! - 47: schermo VS: [8:0] bonus e [11:9] racchetta del giocatore della scalata; bonus dei due nella
 //!   sfida, [20:12] il sinistro e [29:21] il destro (3 bit per bonus, il primo nei bit bassi)
+//! - 48: scintille d'impatto: [3:0] contatore, [12:4] x (0..319), [20:13] y (0..239),
+//!   [21] verso destra, [23:22] forza (0 normale, 1 boost/mossa Lv.1, 2 MAX/SMASH/SUPER)
 
 use crate::{Port, map};
 

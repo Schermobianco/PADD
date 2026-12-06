@@ -140,7 +140,7 @@ impl Ui {
     pub const fn new() -> Self {
         Self {
             seq: 0,
-            game: game::GameState { glint_ph: 0 },
+            game: game::GameState::new(),
             ship_pal: None,
             win: win::Win::new(),
             bg: bg::Bg::new(),
@@ -237,6 +237,7 @@ impl Ui {
         // scritte sopra il campo (e lo stato che va avanti a ogni frame)
         game::draw(r, game_state, d);
         d.dx = 0;
+        d.dy = 0;
         challenge::hud(r, d);
         if matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
             // OMEGA: il nome della forma nuova (la CPU sta dalla parte opposta del campione)

@@ -70,6 +70,7 @@ module pong_top #(
     input  wire [2:0]  bg_level,       // sfondi degli avversari: intensità in quarti (4 = 100%, 0 = nessuno)
     input  wire        laser_field,    // campo al laser nella scalata di NEXT contro la CPU
     input  wire        stands_on,      // tribune e vetro nelle partite con lo sfondo (OSD Stands & glass)
+    input  wire        screen_shake,   // scossa dello schermo sui colpi forti (OSD Screen shake)
     input  wire [3:0]  music_vol,      // volume della musica: passo dell'OSD, 0 = 100% .. 10 = 0% (nessuna canzone)
     input  wire [3:0]  fx_vol,         // volume degli effetti e delle voci, come music_vol
     input  wire        sid_6581,       // filtro del SID: 0 8580, 1 6581
@@ -1660,18 +1661,122 @@ always @(posedge clk) begin
     else if (frame_start && flash_count != 2'd0) flash_count <= flash_count - 2'd1;
 end
 
-// palla che lampeggia in attesa della battuta (come nel gioco desktop: 8 cambi al secondo);
-// in NEXT la palla fantasma si vede solo a lampi e la cometa la disegna next_render
-wire [31:0] blink_phase = (serve_timer * 32'd2185) >> 16;     // serve_timer / 30
+// rilevamento del colpo SMASH sul singolo tick (il core emette BoostHit e scarica il bonus armato 1):
+// memorizza il bonus armato prima di ogni tick e alza smash_hit_f se BoostHit parte da SMASH
+reg [3:0] armed_pre [0:1];
+reg       smash_hit_f = 1'b0;
+initial begin
+    armed_pre[0] = 4'd8;
+    armed_pre[1] = 4'd8;
+end
+always @(posedge clk) begin
+    if (match_reset || frame_start) begin
+        smash_hit_f <= 1'b0;
+    end else begin
+        if (step) begin
+            armed_pre[0] <= player0[19:16];
+            armed_pre[1] <= player1[19:16];
+        end
+        if (busy_q && !busy && nxt && tick_events[2] &&
+            ((ball_vx < 0 ? armed_pre[1] : armed_pre[0]) == 4'd1))
+            smash_hit_f <= 1'b1;
+    end
+end
+
+// materializzazione a righe della palla prima della battuta (come serve_scan_level di next_ui.rs):
+// invisibile durante il conto alla rovescia (serve_timer >= 120), entra riga per riga in ~0,3 s
+// (level = elapsed * 7 >> 4), poi resta ferma e piena fino al lancio; in NEXT la palla fantasma si
+// vede solo a lampi e la cometa la disegna next_render
+localparam [31:0] SERVE_PAUSE_TICKS = 32'd120;
+wire [31:0] serve_elapsed = (serve_timer >= SERVE_PAUSE_TICKS) ? 32'd0 : (SERVE_PAUSE_TICKS - serve_timer);
+wire [31:0] serve_scaled = ((serve_elapsed << 3) - serve_elapsed) >> 4;
+wire [5:0]  ball_scan_lvl = (serve_timer == 32'd0) ? 6'd32 :
+                            (serve_scaled >= 32'd32) ? 6'd32 : serve_scaled[5:0];
 // (il firmware calcola Next::ball_hidden: il modulo del tick in HDL sforava il clock di sistema)
 wire ghost_hidden = nxt && ghost_hide;
 wire comet = nxt && next_flags[2] && next_flags[4:3] == 2'd2;
-wire ball_visible = (serve_timer == 32'd0 || !blink_phase[0]) && !ghost_hidden && !comet;
+wire ball_visible = !ghost_hidden && !comet;
 
 // NEXT: hit-stop del SUPER (schermo invertito, poi scossa), racchette armate o che ruotano
 wire [15:0] freeze = next_flags[31:16];
 wire hit_flash = nxt && freeze != 16'd0 && freeze * 3 > P_HITSTOP_TICKS * 2;
-wire signed [9:0] shake = (nxt && freeze != 16'd0) ? (freeze[3] ? -10'sd2 : 10'sd2) : 10'sd0;
+wire in_play_shk = mode == M_GAME || mode == M_GAME_OVER || mode == M_DEMO;
+
+// scossa del campo sui colpi forti (MAX = 8 frame, punto = 8 frame dopo il lampo bianco, SMASH = 6 frame):
+// tabella di offset 2D decrescente (1-2 pixel, come SHAKE_OFF di scenes.rs); la fascia HUD in alto e il
+// punteggio arcade restano fermi
+reg [3:0] shk_rem = 4'd0;
+always @(posedge clk) begin
+    if (match_reset || !in_play_shk) begin
+        shk_rem <= 4'd0;
+    end else begin
+        if (frame_start && shk_rem != 4'd0 && flash_count == 2'd0)
+            shk_rem <= shk_rem - 4'd1;
+        if (sound_trigger) begin
+            if (sound_events[3] || (sup && sound_events[12] && super0[13]))
+                shk_rem <= 4'd8;
+            else if (smash_hit_f && shk_rem < 4'd6)
+                shk_rem <= 4'd6;
+        end
+    end
+end
+function signed [3:0] shk_dx_of(input [3:0] r);
+    case (r)
+        4'd8: shk_dx_of =  4'sd2;
+        4'd7: shk_dx_of = -4'sd2;
+        4'd6: shk_dx_of =  4'sd2;
+        4'd5: shk_dx_of = -4'sd1;
+        4'd4: shk_dx_of =  4'sd1;
+        4'd3: shk_dx_of = -4'sd1;
+        4'd2: shk_dx_of =  4'sd1;
+        4'd1: shk_dx_of = -4'sd1;
+        default: shk_dx_of = 4'sd0;
+    endcase
+endfunction
+function signed [3:0] shk_dy_of(input [3:0] r);
+    case (r)
+        4'd8: shk_dy_of =  4'sd1;
+        4'd7: shk_dy_of = -4'sd1;
+        4'd6: shk_dy_of = -4'sd1;
+        4'd5: shk_dy_of =  4'sd1;
+        4'd4: shk_dy_of = -4'sd1;
+        4'd3: shk_dy_of =  4'sd1;
+        default: shk_dy_of = 4'sd0;
+    endcase
+endfunction
+wire signed [3:0] imp_dx = (in_play_shk && screen_shake && shk_rem != 4'd0 && flash_count == 2'd0) ? shk_dx_of(shk_rem) : 4'sd0;
+wire signed [3:0] imp_dy = (in_play_shk && screen_shake && shk_rem != 4'd0 && flash_count == 2'd0) ? shk_dy_of(shk_rem) : 4'sd0;
+wire signed [3:0] hit_dx = (in_play_shk && nxt && freeze != 16'd0) ? (freeze[3] ? 4'sd2 : -4'sd2) : 4'sd0;
+wire signed [3:0] shk_x = (hit_dx != 4'sd0) ? hit_dx : imp_dx;
+wire signed [3:0] shk_y = (hit_dx != 4'sd0) ? 4'sd0 : imp_dy;
+wire signed [10:0] fx_s = $signed({2'b0, hc}) - {{7{shk_x[3]}}, shk_x};
+wire signed [10:0] fy_s = $signed({2'b0, vc}) - {{7{shk_y[3]}}, shk_y};
+wire        f_oob = fx_s < 11'sd0 || fx_s >= 11'sd320 || fy_s < 11'sd0 || fy_s >= 11'sd240;
+wire [8:0]  f_hc = f_oob ? 9'd350 : fx_s[8:0];
+wire [8:0]  f_vc = f_oob ? 9'd245 : fy_s[8:0];
+wire [8:0]  bg_hc = f_oob ? 9'd320 : fx_s[8:0];
+wire [8:0]  bg_vc = f_oob ? 9'd0 : fy_s[8:0];
+
+// scintille d'impatto per il firmware (uis[48]): ogni colpo di racchetta (escluso il muro del singolo)
+// avanza imp_seq con posizione, direzione e forza (0 normale, 1 boost/mossa Lv.1, 2 MAX/SMASH/SUPER)
+reg [3:0] imp_seq = 4'd0;
+reg [8:0] imp_x = 9'd0;
+reg [7:0] imp_y = 8'd0;
+reg       imp_dir = 1'b0;
+reg [1:0] imp_tier = 2'd0;
+wire [7:0] ball_y_scr = (ball_y < 0) ? 8'd239 : (ball_y[23:16] >= 8'd240) ? 8'd0 : (8'd239 - ball_y[23:16]);
+wire       imp_hit = (sound_events[1] || sound_events[2] || sound_events[6] || (sup && sound_events[12])) &&
+                     (two || ball_vx > 0);
+always @(posedge clk) begin
+    if (sound_trigger && imp_hit) begin
+        imp_seq <= imp_seq + 4'd1;
+        imp_x <= ball_x[24:16];
+        imp_y <= ball_y_scr;
+        imp_dir <= ball_vx > 0;
+        imp_tier <= ((sup && sound_events[12] && super0[13]) || sound_events[6] || smash_hit_f) ? 2'd2 :
+                    (sound_events[2] || (sup && sound_events[12])) ? 2'd1 : 2'd0;
+    end
+end
 wire [1:0] pad_spin = {nxt && player1[19:16] == 4'd5 && player1[15:14] == 2'd0,
                        nxt && player0[19:16] == 4'd5 && player0[15:14] == 2'd0};
 wire armed_blink = !logic_tick[4];                             // (tick / 16) % 2 == 0
@@ -2064,7 +2169,6 @@ wire [23:0] game_rgb, ui_full, next_rgb;
 wire        next_opaque, game_bg;
 wire        next_label, game_ball;              // la scritta del bonus di NEXT e la palla che le passa sopra
 wire [1:0]  next_halo;
-wire [8:0]  game_hc = hc + shake[8:0];                    // scossa dell'hit-stop
 // GAME OVER: in due chi ha vinto, contro la CPU dal punto di vista del giocatore (in CHALLENGE
 // anche a destra): 1 P1 WINS, 2 P2 WINS, 3 YOU WIN, 4 CPU WINS, 5 PERFECT. PERFECT quando vince un
 // giocatore (non la CPU) senza punti dell'avversario: al posto di YOU WIN, o di GAME OVER sopra chi
@@ -2113,7 +2217,7 @@ reg  [2:0] theme_roll = 3'd0, theme_any = 3'd0;
 // demo di NEXT e della scalata: come una partita contro la racchetta di destra (sfondo, tribune, campo
 // al laser nel suo colore), il cui tipo sta in theme_any (preso all'inizio della demo, più sotto)
 wire        demo_next = mode == M_DEMO && demo_kind >= DEMO_NEXT;
-wire        laser_on = laser_field && nxt && ((ch_active && (mode == M_GAME || mode == M_GAME_OVER)) || demo_next);
+wire        laser_on = laser_field && nxt && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
 function [23:0] kind_accent(input [2:0] k);
     case (k)
         3'd0: kind_accent = 24'hFFD21E;   // ARCADE
@@ -2129,8 +2233,8 @@ endfunction
 wire [10:0] laser_f = mframe;
 wire        laser_counting = laser_on && counting;
 // (ARCADE: il suo giallo sul campo è troppo, la mezzeria resta bianca; la penna dei punteggi no)
-wire [2:0]  laser_kind = (duel || demo_next) ? theme_any : rung_kind(ch_level);
-wire [23:0] laser_rgb = egg ? 24'hFFD225 : (omega_lvl && !duel && !demo_next) ? 24'hE040FF :
+wire [2:0]  laser_kind = (!ch_active || duel || demo_next) ? theme_any : rung_kind(ch_level);
+wire [23:0] laser_rgb = egg ? 24'hFFD225 : (ch_active && omega_lvl && !duel && !demo_next) ? 24'hE040FF :
                         (laser_kind == 3'd0) ? 24'hFFFFFF : kind_accent(laser_kind);
 wire        laser_flash = laser_counting && laser_f >= 11'd129 && laser_f < 11'd142;
 // righe della mezzeria già disegnate: niente prima del frame 15, tutte dal frame 82
@@ -2142,7 +2246,7 @@ wire [23:0] net_rgb = !laser_on ? 24'hFFFFFF : laser_flash ? 24'hFFFFFF : laser_
 // il campo; le scritte di classe C dello schermo a oggetti (punteggi, crediti della demo) ci entrano
 // sotto palla e racchette
 pong_render render (
-    .clk(clk), .snapshot(snapshot), .hc(game_hc), .vc(vc),
+    .clk(clk), .snapshot(snapshot), .hc(f_hc), .vc(f_vc),
     .evo(evo), .flash(flash_count != 2'd0 || hit_flash),
     .ball_x(ball_x), .ball_y(ball_y), .ball_r(ball_r), .ball_visible(ball_visible),
     .pad0_x(show0_x), .pad0_y(pad0_y), .pad1_x(show1_x), .pad1_y(pad1_y),
@@ -2153,6 +2257,7 @@ pong_render render (
     .net_rgb(net_rgb), .net_end(laser_net_end),
     .ball_accent(nxt && (next_flags[2] || next_flags[10:9] != 2'd0)),
     .ball_relief(nxt && (mode == M_GAME || mode == M_GAME_OVER || mode == M_DEMO)), .ball_right(ball_vx > 0),
+    .ball_scan_lvl(ball_scan_lvl), .ball_scan_jit(!logic_tick[5]), .ball_scan_acc(nxt),
     .pad_hide(pad_spin | warp_hide | typed_kind), .pad_gray(pad_gray), .dash_off(dash_off), .field_gray(bul_on),
     .blur(bul_blur), .blur_pads(bul_cold),
     .ui_c(ui_idx != 8'd0 && ui_class == 2'd2), .ui_c_rgb(ui_rgb),
@@ -2170,7 +2275,8 @@ wire signed [31:0] draw1_motion = tp_hold[1] ? 32'sd0 : pad1_motion;
 
 next_render next_draw (
     .clk(clk), .snapshot(snapshot),
-    .hc({1'b0, game_hc}), .vc({1'b0, vc}),
+    .hc({1'b0, f_hc}), .vc({1'b0, f_vc}),
+    .hud_hc({1'b0, hc}), .hud_vc({1'b0, vc}),
     .nxt(nxt && (mode == M_GAME || mode == M_GAME_OVER || mode == M_DEMO)), .upright(upright),
     .ball_x(ball_x), .ball_y(ball_y), .ball_r(ball_r), .ball_boost(ball_boost), .ball_vx(ball_vx),
     .kick0({kick_max[0], kick_rise[0], kick_t[0]}), .kick1({kick_max[1], kick_rise[1], kick_t[1]}),
@@ -2243,7 +2349,7 @@ wire   ui_on_b = ui_idx != 8'd0 && ui_class == 2'd1;
 wire        bg_px, bg_active;
 wire [23:0] bg_rgb;
 bg_render backdrop (
-    .clk(clk), .clk_cpu(clk_cpu), .ce_pix(ce_pix), .hc(hc), .vc(vc),
+    .clk(clk), .clk_cpu(clk_cpu), .ce_pix(ce_pix), .hc(bg_hc), .vc(bg_vc),
     .cpu_wr(ui_wr), .cpu_addr(ui_addr), .cpu_wdata(ui_wdata), .ui_front(ui_status[0]), .stall(bg_stall),
     .active(bg_active), .px_on(bg_px), .px_rgb(bg_rgb)
 );
@@ -2392,7 +2498,10 @@ always @(posedge clk) flash_q <= flash_count != 2'd0 || hit_flash;
 // scrive alla fine del pixel (ce_pix) e si legge all'inizio, 4 righe prima (la riga dopo nel giro).
 wire        st_px;
 wire [23:0] st_rgb;
+// vetro acceso dove c'è lo sfondo; tribune e boato solo nella scalata (sfida compresa) e nella demo
+// NEXT, non nelle partite NEXT fuori dalla scalata
 wire        glass_on = stands_on && bg_active && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
+wire        stands_show = glass_on && (ch_active || demo_next);
 wire        obj_on = (next_opaque && !over_off) || !game_bg;
 wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb;
 wire [2:0]  vm5 = vc % 9'd5;
@@ -2427,6 +2536,105 @@ function [7:0] glass_add(input [7:0] under, input [2:0] obj);
 endfunction
 wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_q[8:6]), glass_add(glass_under[15:8], ghost_q[5:3]),
                          glass_add(glass_under[7:0], ghost_q[2:0])};
+
+// Crepa sul vetro al colpo di mossa MAX (come GlassCrack / CRACK_ROWS di scenes.rs): piccola crepa
+// bianca radiale (25x25, raggio ~12 px) nel punto dell'impatto, sparisce in 30 frame (~0,5 s) dai
+// rami esterni verso il centro con retino a scacchiera; una sola alla volta, solo con il vetro acceso.
+reg        crack_on = 1'b0, crack_flip = 1'b0;
+reg [8:0]  crack_x = 9'd160;
+reg [7:0]  crack_y = 8'd120;
+reg [4:0]  crack_age = 5'd0;
+always @(posedge clk) begin
+    if (match_reset || !in_play_shk) begin
+        crack_on <= 1'b0;
+        crack_age <= 5'd0;
+    end else begin
+        if (frame_start && crack_on) begin
+            if (crack_age >= 5'd29) crack_on <= 1'b0;
+            else crack_age <= crack_age + 5'd1;
+        end
+        if (sound_trigger && sup && sound_events[12] && super0[13] && glass_on) begin
+            crack_on <= 1'b1;
+            crack_age <= 5'd0;
+            crack_flip <= ball_vx < 0;
+            crack_x <= ball_x[24:16];
+            crack_y <= ball_y_scr;
+        end
+    end
+end
+function [24:0] crack_row(input [4:0] uy);
+    case (uy)
+        5'd0:  crack_row = 25'h0000800;
+        5'd1:  crack_row = 25'h0000800;
+        5'd2:  crack_row = 25'h0081000;
+        5'd3:  crack_row = 25'h0041000;
+        5'd4:  crack_row = 25'h0021010;
+        5'd5:  crack_row = 25'h0090820;
+        5'd6:  crack_row = 25'h00688C0;
+        5'd7:  crack_row = 25'h0019100;
+        5'd8:  crack_row = 25'h0005200;
+        5'd9:  crack_row = 25'h0005200;
+        5'd10: crack_row = 25'h0003400;
+        5'd11: crack_row = 25'h0003C30;
+        5'd12: crack_row = 25'h031FFCC;
+        5'd13: crack_row = 25'h04E3C00;
+        5'd14: crack_row = 25'h0006600;
+        5'd15: crack_row = 25'h0004100;
+        5'd16: crack_row = 25'h0008180;
+        5'd17: crack_row = 25'h0018240;
+        5'd18: crack_row = 25'h0020220;
+        5'd19: crack_row = 25'h0020210;
+        5'd20: crack_row = 25'h0040408;
+        5'd21: crack_row = 25'h0080400;
+        5'd22: crack_row = 25'h0000400;
+        5'd23: crack_row = 25'h0000800;
+        default: crack_row = 25'h0000000;
+    endcase
+endfunction
+function [4:0] crack_reach_of(input [4:0] rem);
+    case (rem)
+        5'd0:  crack_reach_of = 5'd0;
+        5'd1:  crack_reach_of = 5'd1;
+        5'd2:  crack_reach_of = 5'd2;
+        5'd3:  crack_reach_of = 5'd3;
+        5'd4:  crack_reach_of = 5'd4;
+        5'd5:  crack_reach_of = 5'd5;
+        5'd6:  crack_reach_of = 5'd6;
+        5'd7:  crack_reach_of = 5'd7;
+        5'd8:  crack_reach_of = 5'd8;
+        5'd9:  crack_reach_of = 5'd10;
+        5'd10: crack_reach_of = 5'd11;
+        5'd11: crack_reach_of = 5'd12;
+        5'd12: crack_reach_of = 5'd13;
+        5'd13: crack_reach_of = 5'd14;
+        5'd14: crack_reach_of = 5'd15;
+        5'd15: crack_reach_of = 5'd16;
+        5'd16: crack_reach_of = 5'd17;
+        5'd17: crack_reach_of = 5'd18;
+        default: crack_reach_of = 5'd20;
+    endcase
+endfunction
+wire signed [10:0] cr_dx = $signed({2'b0, f_hc}) - $signed({2'b0, crack_x});
+wire signed [10:0] cr_dy = $signed({2'b0, f_vc}) - $signed({3'b0, crack_y});
+wire signed [10:0] cr_ux_s = cr_dx + 11'sd12;
+wire signed [10:0] cr_uy_s = cr_dy + 11'sd12;
+wire        cr_in = crack_on && glass_on && !f_oob &&
+                    cr_ux_s >= 11'sd0 && cr_ux_s < 11'sd25 &&
+                    cr_uy_s >= 11'sd0 && cr_uy_s < 11'sd25;
+wire [4:0]  cr_ux = crack_flip ? (5'd24 - cr_ux_s[4:0]) : cr_ux_s[4:0];
+wire [24:0] cr_bits = crack_row(cr_uy_s[4:0]);
+wire [4:0]  cr_adx = cr_dx[10] ? (~cr_dx[4:0] + 5'd1) : cr_dx[4:0];
+wire [4:0]  cr_ady = cr_dy[10] ? (~cr_dy[4:0] + 5'd1) : cr_dy[4:0];
+wire [5:0]  cr_dist = {1'b0, cr_adx} + {1'b0, cr_ady};
+wire [4:0]  cr_rem = 5'd30 - crack_age;
+wire [4:0]  cr_reach = (cr_rem > 5'd18) ? 5'd24 : crack_reach_of(cr_rem);
+wire        cr_vis = (cr_rem > 5'd18) ||
+                     (cr_dist <= {1'b0, cr_reach}) ||
+                     (cr_dist <= {1'b0, cr_reach} + 6'd3 && (f_hc[0] ^ f_vc[0]));
+reg         crack_px_q = 1'b0;
+always @(posedge clk)
+    crack_px_q <= cr_in && cr_bits[cr_ux] && cr_vis;
+
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
 // lo sfondo fuori dalla partita: nel JUKEBOX, nella storia dell'attract e nella scheda dell'avversario
@@ -2440,6 +2648,7 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  // (A sopra tutto tranne il lampo, B sopra le aggiunte di NEXT, C dentro pong_render)
                  (ui_on_a && !flash_q) ? ui_rgb :
                  ui_on_b ? ui_rgb :
+                 (crack_px_q && !flash_q && !over_off) ? 24'hFFFFFF :
                  (next_opaque && !(next_label && game_ball) && !flash_q && !over_off) ? next_rgb :
                  (game_bg && next_halo != 2'd0) ? halo_rgb :
                  // il riflesso degli oggetti e le tribune, sotto il vetro
@@ -2448,7 +2657,50 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  // lo sfondo dell'avversario dove il campo è nero
                  (game_bg && bg_show) ? bg_rgb : game_rgb;
 // easter egg: giallo e rosso scambiati sull'uscita, dopo la scelta del renderer
-egg_swap swap (.on(egg), .rgb_in(rgb_mix), .rgb_out(rgb));
+wire [23:0] rgb_swap;
+egg_swap swap (.on(egg), .rgb_in(rgb_mix), .rgb_out(rgb_swap));
+
+// Passaggio di luce sul vetro a inizio partita NEXT (stile Neo Geo, come `SHEEN_FRAGMENT` in
+// rust/game/src/render.rs): una fascia diagonale larga (30 px con bordi a retino e cuore più chiaro)
+// e una sottile parallela (8 px) attraversano il campo una volta alla fine del conto alla rovescia
+// (frame 138-179, 0,70 s a 60 Hz, a campo al laser già disegnato e prima del via), sommandosi con
+// saturazione a quello che c'è sotto. Applicato dopo egg_swap così i colori della tavolozza restano
+// esatti per lo scambio e la luce resta bianco-azzurra.
+localparam [10:0] SHEEN_START = 11'd138, SHEEN_END = 11'd180;
+reg               sheen_on = 1'b0;
+reg signed [11:0] sheen_pos = -12'sd96;
+wire [10:0]       sheen_k = mframe - SHEEN_START;
+always @(posedge clk) begin
+    if (snapshot) begin
+        sheen_on <= mode == M_GAME && nxt && glass_on && !bul_on &&
+                    score0 == 16'd0 && score1 == 16'd0 &&
+                    mframe >= SHEEN_START && mframe < SHEEN_END;
+        sheen_pos <= -12'sd96 + $signed({2'b00, sheen_k[5:0], 4'd0}) + $signed({3'b000, sheen_k[5:0], 3'd0});
+    end
+end
+wire signed [11:0] sheen_u = $signed({2'b00, hc, 1'b0}) + $signed({3'b000, vc});
+wire signed [11:0] sheen_d = sheen_u - sheen_pos;
+wire               sheen_chk = hc[0] ^ vc[0];
+wire [1:0]         sheen_lvl = (!sheen_on || flash_q || hc >= 9'd320 || vc >= 9'd240) ? 2'd0 :
+                               (sheen_d >= 12'sd24 && sheen_d < 12'sd36) ? 2'd2 :
+                               ((sheen_d >= 12'sd16 && sheen_d < 12'sd24) || (sheen_d >= 12'sd36 && sheen_d < 12'sd44)) ? (sheen_chk ? 2'd2 : 2'd1) :
+                               ((sheen_d >= 12'sd8  && sheen_d < 12'sd16) || (sheen_d >= 12'sd44 && sheen_d < 12'sd52) ||
+                                (sheen_d >= 12'sd78 && sheen_d < 12'sd86)) ? 2'd1 :
+                               ((sheen_d >= 12'sd0  && sheen_d < 12'sd8)  || (sheen_d >= 12'sd52 && sheen_d < 12'sd60) ||
+                                (sheen_d >= 12'sd74 && sheen_d < 12'sd78) || (sheen_d >= 12'sd86 && sheen_d < 12'sd90)) ? (sheen_chk ? 2'd1 : 2'd0) : 2'd0;
+function [7:0] sat_add8(input [7:0] a, input [7:0] b);
+    reg [8:0] s;
+    begin
+        s = {1'b0, a} + {1'b0, b};
+        sat_add8 = s[8] ? 8'hFF : s[7:0];
+    end
+endfunction
+wire [7:0] sheen_r = (sheen_lvl == 2'd2) ? 8'd56 : (sheen_lvl == 2'd1) ? 8'd32 : 8'd0;
+wire [7:0] sheen_g = (sheen_lvl == 2'd2) ? 8'd68 : (sheen_lvl == 2'd1) ? 8'd40 : 8'd0;
+wire [7:0] sheen_b = (sheen_lvl == 2'd2) ? 8'd84 : (sheen_lvl == 2'd1) ? 8'd52 : 8'd0;
+assign rgb = (sheen_lvl != 2'd0) ?
+    {sat_add8(rgb_swap[23:16], sheen_r), sat_add8(rgb_swap[15:8], sheen_g), sat_add8(rgb_swap[7:0], sheen_b)} :
+    rgb_swap;
 
 // -------------------------------------------------------------------- audio
 
@@ -2490,9 +2742,9 @@ wire sfx_slow = bul_on && game_sound && (mode == M_GAME || mode == M_DEMO) && !s
 // (`attract_mute`) toglie invece tutto l'audio dell'attract e della demo (musica ed effetti, non
 // gettone e Start): le due si sommano
 wire       music_off = music_vol >= 4'd10;
-// La sfida della CHALLENGE tra due giocatori suona il tema di un avversario a caso, preso all'inizio
-// della partita da un contatore che gira da 0 a 6 a ogni ciclo (come il seme del gioco Rust, la
-// partita non cambia); le partite fuori dalla CHALLENGE restano senza musica.
+// La sfida della CHALLENGE tra due giocatori e le partite NEXT fuori dalla scalata suonano il tema
+// di un avversario a caso, preso all'inizio della partita da un contatore che gira da 0 a 6 a ogni
+// ciclo (come il seme del gioco Rust, la partita non cambia); Classic ed EVO restano senza musica.
 // Contro OMEGA la sezione OMEGA0 + forma, con la forma dai punti del giocatore (omega_form del core:
 // uno per forma, poi resta il GUARDIAN): cambia alla trasformazione.
 reg  [4:0] theme_song = SID_SONG_THEME0;
@@ -2501,8 +2753,8 @@ always @(posedge clk) begin
     theme_roll <= (theme_roll == 3'd6) ? 3'd0 : theme_roll + 3'd1;
     // nella demo il tipo della racchetta di destra (sfondo e colori della demo di NEXT e della scalata)
     if (match_reset) theme_any <= (mode == M_DEMO) ? match_kinds[5:3] : theme_roll;
-    theme_song <= (omega_lvl && !duel) ? SID_SONG_OMEGA0 + {2'd0, omega_form} :
-                  SID_SONG_THEME0 + {2'd0, duel ? theme_any : rung_kind(ch_level)};
+    theme_song <= (ch_active && omega_lvl && !duel) ? SID_SONG_OMEGA0 + {2'd0, omega_form} :
+                  SID_SONG_THEME0 + {2'd0, (!ch_active || duel) ? theme_any : rung_kind(ch_level)};
 end
 // musica dinamica (come la musica del gioco Rust): al match point, quando uno dei due è a un punto
 // dalla vittoria, la canzone accelera fino alla fine della partita; nel bullet time rallenta
@@ -2513,7 +2765,7 @@ always @(posedge clk) music_fast <= mode == M_GAME && two &&
 // del continue come sirena
 wire [4:0] sid_song = ch_join || music_off ? 5'd0 :
                       jb_on ? jb_song :
-                      mode == M_GAME ? (ch_active ? theme_song : 5'd0) :
+                      mode == M_GAME ? ((ch_active || nxt) ? theme_song : 5'd0) :
                       mode == M_GAME_OVER ? (ch_active && !train ? 5'd0 : SID_SONG_GAME_OVER) :
                       mode == M_INTRO && omega_warn ? SID_SONG_CONTINUE :
                       mode == M_INTRO || mode == M_CHALLENGER ? SID_SONG_INTRO :
@@ -2629,16 +2881,22 @@ always @(posedge clk) begin
 end
 // un punto, anche nelle demo di NEXT e della scala (come il PC: ola e boato)
 wire        st_point = (mode == M_GAME || demo_next) && (score0 > st_s0 || score1 > st_s1);
-wire [23:0] st_acc = egg ? 24'hFFD225 : (omega_lvl && !duel && !demo_next) ? kind_accent(omega_kind) : kind_accent(laser_kind);
+wire        st_point_final = mode == M_GAME && two && (score0 >= points_to_win || score1 >= points_to_win);
+wire        st_match_point = music_fast && mode == M_GAME;
+wire [6:0]  st_intro_f = (mode == M_GAME && counting && score0 == 16'd0 && score1 == 16'd0)
+                         ? ((mframe < 11'd127) ? mframe[6:0] : 7'd127) : 7'd127;
+wire [23:0] st_acc = egg ? 24'hFFD225 : (ch_active && omega_lvl && !duel && !demo_next) ? kind_accent(omega_kind) : kind_accent(laser_kind);
 stands_render stands (
-    .clk(clk), .ce_pix(ce_pix), .hc(hc), .vc(vc),
-    .on(glass_on), .acc(st_acc), .fade(st_fade), .point(st_point), .point_left(score0 > st_s0),
+    .clk(clk), .tick(snapshot), .hc(f_hc), .vc(f_vc),
+    .on(stands_show), .acc(st_acc), .fade(st_fade),
+    .intro_f(st_intro_f), .match_point(st_match_point),
+    .point(st_point), .point_left(score0 > st_s0), .point_final(st_point_final),
     .px_on(st_px), .px_rgb(st_rgb)
 );
 
 // boato del pubblico a ogni punto con le tribune accese (secondo SID, pong_sid), nella demo solo con
 // i suoni dell'attract
-assign crowd_go = st_point && glass_on && !(attract_mute && mode == M_DEMO);
+assign crowd_go = st_point && stands_show && !(attract_mute && mode == M_DEMO);
 
 reg  [2:0]  omega_kind_q = 3'd0;
 reg  [7:0]  morph_age = 8'hFF;
@@ -2746,8 +3004,8 @@ always @(posedge clk) begin
             // scelta di bonus e racchetta, HOW TO PLAY
             uis[7] <= {3'd0, control, pick_paddle, pick_lock, pick_cpu, pick_ready, 4'd0, pick_mask[1],
                        pick_mask[0], pick_cur[1], pick_cur[0]};
-            // partita, demo e fine partita (le scritte sopra il campo)
-            uis[28] <= {8'd0, bul_on, lives, countdown, ch_cpu_left, over_perfect, over_solo, over_winner, nxt,
+            // partita, demo e fine partita (le scritte sopra il campo); [27:24] shk_x, [31:28] shk_y
+            uis[28] <= {shk_y, shk_x, 1'b0, bul_on, lives, countdown, ch_cpu_left, over_perfect, over_solo, over_winner, nxt,
                         two, demo_kind, kind_chosen, kind_cur[1], kind_cur[0]};
             uis[29] <= {score1, score0};
             uis[30] <= {16'd0, best};
@@ -2774,6 +3032,8 @@ always @(posedge clk) begin
             uis[46] <= {theme_any, bg_hit_left, bg_hit_row, bg_hits, laser_field, bg_level, music_vol, shat_f};
             // schermo VS: racchetta e bonus del giocatore della scalata, bonus dei due nella sfida
             uis[47] <= {2'd0, loadout_of(pick_mask[1]), loadout_of(pick_mask[0]), ch_kind, ch_lo};
+            // scintille d'impatto: [3:0] contatore, [12:4] x, [20:13] y, [21] verso destra, [23:22] forza
+            uis[48] <= {8'd0, imp_tier, imp_dir, imp_y, imp_x, imp_seq};
             for (ui_k = 0; ui_k < 10; ui_k = ui_k + 1) begin
                 uis[8 + 2 * ui_k] <= {10'd0, tb_level[ui_k], tb_name[ui_k]};
                 uis[9 + 2 * ui_k] <= {4'd0, tb_bcd[ui_k]};

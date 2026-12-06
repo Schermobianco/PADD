@@ -815,6 +815,45 @@ const HOP_FIRST: f64 = 14.0;
 const HOP: f64 = 6.0;
 const HOP_PRESS: f64 = 3.0;
 
+/// Avversario della scalata che vince un livello (grafica del nome + WINS sotto): parte al frame
+/// `OPP_AT` (come CPU WINS), lampeggia bianco per `OPP_FLASH` frame (4 bianco, 4 a colori, 4 bianco),
+/// poi da `OPP_WINS_AT` scrive `WINS` una lettera ogni `OPP_WINS_STEP` frame con il cursore.
+const OPP_AT: i32 = 12;
+const OPP_FLASH: i32 = 12;
+const OPP_WINS_AT: i32 = OPP_AT + OPP_FLASH;
+const OPP_WINS_STEP: i32 = 5;
+const OPP_GAP: i32 = 5;
+const WINS_W: i32 = 31;
+const WINS_H: i32 = 7;
+
+/// Posizioni in pixel arcade (320x240) di nome dell'avversario (largo `nw`, alto `nh`), scritta
+/// `WINS` (31x7) sotto e riquadro che li contiene (margini 6 px ai lati, 5 sopra e sotto): non si
+/// disegna, lo sfondo è trasparente come in YOU WIN, ma dà l'ingombro (il test lo tiene nel campo).
+/// Restituisce `(box_x, box_y, box_w, box_h, name_x, name_y, wins_x, wins_y)`.
+pub(crate) fn opponent_wins_layout(nw: i32, nh: i32) -> (i32, i32, i32, i32, i32, i32, i32, i32) {
+    let content_h = nh + OPP_GAP + WINS_H;
+    let name_y = (240 - content_h) / 2;
+    let wins_y = name_y + nh + OPP_GAP;
+    let name_x = (320 - nw) / 2;
+    let wins_x = (320 - WINS_W) / 2;
+    let box_w = nw.max(WINS_W) + 12;
+    let box_h = content_h + 10;
+    let box_x = (320 - box_w) / 2;
+    let box_y = name_y - 5;
+    (box_x, box_y, box_w, box_h, name_x, name_y, wins_x, wins_y)
+}
+
+/// Lampo bianco d'entrata del nome dell'avversario (frame `12..15` e `20..23`, come la presentazione).
+fn opponent_flash_white(age: i32) -> bool {
+    let t = age - OPP_AT;
+    (0..4).contains(&t) || (8..OPP_FLASH).contains(&t)
+}
+
+/// Numero di lettere di `WINS` (1..=4) visibili al frame `age` (>= `OPP_WINS_AT`).
+fn opponent_wins_shown(age: i32) -> usize {
+    (((age - OPP_WINS_AT) / OPP_WINS_STEP) + 1).clamp(1, 4) as usize
+}
+
 /// GAME OVER senza campo da spegnere (il continue scaduto della CHALLENGE): secondi da aggiungere al
 /// tempo di `draw_game_over_anim` perché la scritta parta subito, come CPU WINS.
 pub const TYPE_LEAD: f64 = (TYPE_AT - 12.0) * FRAME;
@@ -885,11 +924,15 @@ pub fn draw_crt_close(r: &Renderer, t: f64, total: f64) {
 /// - YOU WIN, senza riquadro (sfondo trasparente, si vede la partita): la palla, larga `ball`, parte
 ///   da `from` (la racchetta di chi ha vinto, coordinate di disegno) e salta da una lettera
 ///   all'altra accendendole, poi la scritta lampeggia;
-/// - CPU WINS (livello perso della CHALLENGE) si scrive con il cursore, subito.
+/// - nome dell'avversario + WINS (livello perso della scalata di NEXT contro la CPU, OMEGA compreso):
+///   al frame 12 la grafica del nome (`opponent`) compare centrata con due lampi bianchi d'entrata,
+///   poi al frame 24 `WINS` si scrive sotto lettera per lettera con il cursore;
+/// - CPU WINS (fuori dalla scalata: allenamento, CLASSIC, EVO) si scrive con il cursore.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_game_over_anim(
     art: &AttractArt,
     (perfect_art, paint): (&PixelArt, &ArtPaint),
+    opponent: Option<(&PixelArt, &ArtPaint)>,
     r: &Renderer,
     title: Option<&str>,
     winner: Option<&str>,
@@ -908,6 +951,30 @@ pub fn draw_game_over_anim(
     let lx = centered_x(o.label, ls);
     let perfect = title == Some("perfect") || (title.is_none() && winner == Some("perfect"));
     let hop = title.is_none() && winner == Some("you_win");
+    if let (true, Some((opp_art, opp_paint))) = (title.is_none() && winner == Some("cpu_wins"), opponent) {
+        let age = (f.floor() as i32).max(0);
+        if age < OPP_AT {
+            return;
+        }
+        let (nw, nh) = (opp_art.w as i32, opp_art.h as i32);
+        let (_, _, _, _, nx, ny, wx, wy) = opponent_wins_layout(nw, nh);
+        let p = if opponent_flash_white(age) { titles::solid(white) } else { *opp_paint };
+        let c = view.to_world(nx as f32 + opp_art.w / 2.0, ny as f32 + opp_art.h / 2.0);
+        r.art_centered(opp_art, 1.0, c.x, c.y, 0.0, ArtPart::Whole, &p);
+        if age >= OPP_WINS_AT {
+            let bm = art.bm("cpu_wins");
+            let spans = letters(bm);
+            let wins_spans = &spans[3..];
+            let w_off = wins_spans[0].0;
+            let shown = opponent_wins_shown(age).min(wins_spans.len());
+            let upto = wins_spans[shown - 1].1 - w_off;
+            view.bitmap_part(bm, wx as f32, wy as f32, 1.0, winner_color, Rect::new(w_off, 0.0, upto, bm.height()));
+            if shown < wins_spans.len() || (age & 16) != 0 {
+                view.rect(wx as f32 + upto + 2.0, wy as f32, 4.0, WINS_H as f32, white);
+            }
+        }
+        return;
+    }
     if let (true, Some(pa)) = (perfect, o.art) {
         // timbro: grande nei primi frame, centrato dove si poserà, poi il riquadro trema e si
         // accende il bordo
@@ -1128,5 +1195,39 @@ mod tests {
         assert!(n.line.start > last_letter_starts && n.line.start < last_letter_starts + n.letter_frames);
         // il blocco delle lettere è centrato sul logo
         assert_eq!(n.x + (3 * n.pitch + NEXT_LETTER_W) / 2, n.line.x);
+    }
+
+    #[test]
+    fn opponent_wins_layout_fits_all_eight_names_and_timings_match() {
+        // dimensioni reali di assets/titles/titles.json: tutti i 7 avversari + OMEGA
+        let sizes = [
+            (58, 15),
+            (44, 26),
+            (80, 16),
+            (46, 20),
+            (86, 14),
+            (50, 14),
+            (77, 14),
+            (80, 33),
+        ];
+        for (nw, nh) in sizes {
+            let (bx, by, bw, bh, nx, ny, wx, wy) = opponent_wins_layout(nw, nh);
+            assert!(bx >= 0 && bx + bw <= 320 && by >= 80 && by + bh <= 160);
+            assert_eq!(nx, (320 - nw) / 2);
+            assert_eq!(wx, 144);
+            assert_eq!(wy, ny + nh + OPP_GAP);
+            // il cursore dopo WINS (wx + 31 + 2 .. +4 = 177..181) resta sempre dentro il riquadro
+            assert!(wx + WINS_W + 2 + 4 <= bx + bw);
+        }
+        // animazione d'entrata: lampi bianchi 12..15 e 20..23, poi WINS una lettera ogni 5 frame
+        assert!(opponent_flash_white(12) && opponent_flash_white(15));
+        assert!(!opponent_flash_white(16) && !opponent_flash_white(19));
+        assert!(opponent_flash_white(20) && opponent_flash_white(23));
+        assert!(!opponent_flash_white(24));
+        assert_eq!(opponent_wins_shown(24), 1);
+        assert_eq!(opponent_wins_shown(29), 2);
+        assert_eq!(opponent_wins_shown(34), 3);
+        assert_eq!(opponent_wins_shown(39), 4);
+        assert_eq!(opponent_wins_shown(100), 4);
     }
 }

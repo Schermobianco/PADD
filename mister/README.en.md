@@ -58,9 +58,10 @@ Classic and EVO), the training opponent (*Opponent*, only in NEXT and after unlo
 reaching the ending; *Secret* is OMEGA, and until it is unlocked it changes nothing), the jukebox
 (*Jukebox*, hidden until unlocked; with *On* the core shows only the jukebox), Free Play,
 difficulty and high-score saving. The rest is in four pages: *Graphics* (white level, scores
-upright or facing the players for a table, the opponent's background in the NEXT ladder,
-*Background* 25-100% or *Off*, the laser field, *Laser field*, and the stands with the reflection in
-the glass, *Stands & glass*), *Audio* (music and effects
+upright or facing the players for a table, the opponent's background in NEXT,
+*Background* 25-100% or *Off*, the laser field, *Laser field*, the stands with the reflection,
+initial light sweep and crack on the glass, *Stands & glass*, and screen shake on strong hits,
+*Screen shake*), *Audio* (music and effects
 volume, attract sounds, SID 8580 or 6581), *Controls* (joystick, paddle or spinner, and spinner
 speed) and *Video* (aspect ratio and scandoubler). Scanlines and filters are the MiSTer's own.
 

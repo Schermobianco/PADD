@@ -935,8 +935,8 @@ fn unplug(f: i32, p: &mut dyn Port) {
 }
 
 /// Il tema dello sfondo: l'avversario della scalata contro la CPU (0-6 come `PaddleKind`, 7 OMEGA), nella
-/// sfida tra due quello del tema che suona (`theme_any` di pong_top, uis[46] bit 29-31), in partita e a
-/// fine partita; None altrove.
+/// sfida tra due e nelle partite NEXT fuori dalla scalata quello del tema che suona (`theme_any` di
+/// pong_top, uis[46] bit 29-31), in partita e a fine partita; None altrove.
 fn theme_of(r: &Regs) -> Option<u8> {
     // JUKEBOX: l'avversario del brano (i temi nell'ordine della scala), OMEGA; niente per il finale
     if field(r.w[45], 8, 1) != 0 {
@@ -959,10 +959,10 @@ fn theme_of(r: &Regs) -> Option<u8> {
     }
     let (active, duel) = (field(ch, 16, 1) != 0, field(ch, 17, 1) != 0);
     let nxt = field(r.w[28], 11, 1) != 0;
-    if !active || !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
+    if !nxt || !matches!(r.mode, regs::M_GAME | regs::M_GAME_OVER) {
         return None;
     }
-    Some(if duel {
+    Some(if !active || duel {
         field(r.w[46], 29, 3) as u8
     } else if field(r.w[45], 9, 1) != 0 {
         OMEGA
