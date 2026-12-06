@@ -5,7 +5,7 @@
 use crate::assets::game::{BONUS_NAMES, CAP, KIND_TAGS};
 use crate::assets::{IMG_CAP_FRAME, IMG_ICON, IMG_NAME, IMG_PICK_NET, portraits};
 use crate::cast::{
-    Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, centered, frame, line, name_art, name_x, paddle,
+    Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, centered, flip_for_side, frame, line, name_art, name_x, paddle,
     paddle_boost, portrait,
 };
 use crate::dl::{CLASS_A, Dl, code, text_w};
@@ -224,7 +224,7 @@ fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
         let fixed = p.lock >> side & 1 != 0;
         // tutti i personaggi finiscono sulla stessa riga: scendono fino a ART_BASE
         let drop = portraits::ART_BASE - portraits::ART_BOTTOM[kind as usize];
-        cast.big(d, kind as usize, PORTRAIT_X[side], PORTRAIT_Y + drop, side == 1);
+        cast.big(d, kind as usize, PORTRAIT_X[side], PORTRAIT_Y + drop, flip_for_side(kind as usize, side));
         let mid = PORTRAIT_X[side] + PORTRAIT_W / 2;
         let head: &[u8] = match side {
             0 => b"P1",

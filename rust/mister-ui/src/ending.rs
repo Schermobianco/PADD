@@ -5,15 +5,17 @@
 //! dei titoli) e i fuochi d'artificio
 //! restano in hardware (ending_render): qui arrivano dai registri.
 
+use crate::arcade::{self, BANDS_FIRE_BIG, BANDS_TITLE};
 use crate::assets::ending as e;
 use crate::assets::game::{KIND_H, KIND_NAMES, SIN_Q8};
 use crate::assets::{portraits, ships};
 use crate::cast::{OMEGA, centered, mid_portrait, paddle_warp};
-use crate::dl::{CLASS_A, Dl, Kind, Obj, text_w};
-use crate::pal::{CYAN, GRAY, OMEGA_Q, PADS, RED, SHIP, WHITE, YELLOW};
+use crate::dl::{CLASS_A, Dl, Kind, Obj, code, text_w};
+use crate::pal::{BLACK, CYAN, GRAY, OMEGA_Q, PADS, RED, SHIP, WHITE, YELLOW, arc};
 use crate::regs::{Omega, Regs, field};
 
 const P_PARADE: u32 = 1;
+const P_SCORE: u32 = 2;
 const P_CHAMPION: u32 = 3;
 const P_CREDITS: u32 = 4;
 const P_THE_END: u32 = 5;
@@ -216,6 +218,55 @@ fn entry(part: u32, y: i32, scroll: i32) -> u32 {
     if d < h { e::MAP[(base + d) as usize] } else { 0 }
 }
 
+/// Schermata FINAL SCORE del finale (stile Neo Geo): pilastri laterali a scacchiera rosso scuro
+/// con filetto oro, targa rossa, SCORE e CHAMPION BONUS con tratteggio guida e grande riquadro blu
+/// TOTAL ad angoli tagliati con cifre 2x a fasce fuoco-oro e due scintille.
+#[inline(never)]
+fn draw_final_score(d: &mut Dl, pf: i32, stage: u32, disp: [u32; 3]) {
+    d.rect(0, 0, 320, 240, BLACK);
+    arcade::init_gram(d);
+
+    // pilastri laterali a scacchiera rosso scuro con filetto oro
+    let lt = arcade::checker_lt(d, 216, 0);
+    arcade::checker_rect(d, 8, 12, 10, 216, arc::PLAQUE_RED, arc::PILLAR_DARK, lt);
+    d.rect(19, 12, 1, 216, arc::GOLD);
+    d.rect(300, 12, 1, 216, arc::GOLD);
+    arcade::checker_rect(d, 302, 12, 10, 216, arc::PLAQUE_RED, arc::PILLAR_DARK, lt);
+
+    // targa rossa smussata del titolo
+    arcade::plaque(d, 48, 14, 224, 32, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
+    arcade::text_banded(d, b"FINAL SCORE", 160, 23, 1, 0, Some(BLACK), BANDS_TITLE);
+
+    // riga SCORE con tratteggio guida
+    arcade::text_solid(d, b"SCORE", 42, 68, 0, -1, Some(arc::SHADOW_DARK), WHITE);
+    arcade::dotted_line(d, 90, 214, 71, arc::SHADOW_DARK);
+    let sd = dec7(disp[0]);
+    arcade::codes_banded(d, &sd, 277, 68, 0, 1, Some(arc::SHADOW_DARK), &[(0, 8, WHITE)]);
+
+    // riga CHAMPION BONUS con tratteggio guida e valore in ciano
+    if stage >= 1 {
+        arcade::text_solid(d, b"CHAMPION BONUS", 42, 90, 0, -1, Some(arc::SHADOW_GOLD), arc::GOLD);
+        arcade::dotted_line(d, 162, 214, 93, arc::GOLD_DARK);
+        let mut bd = dec7(disp[1]);
+        bd[0] = code(b'+');
+        arcade::codes_banded(d, &bd, 277, 90, 0, 1, Some(arc::BONUS_CYAN_SH), &[(0, 8, arc::BONUS_CYAN)]);
+    }
+
+    // grande riquadro blu ad angoli tagliati con TOTAL e cifre 2x a fasce fuoco-oro
+    if stage >= 2 {
+        arcade::corners_white(d, 35, 115, 250, 102);
+        arcade::plaque(d, 38, 118, 244, 96, arc::GOLD, arc::TOTAL_BORDER, arc::TOTAL_BG);
+        d.rect(74, 138, 44, 1, arc::GOLD);
+        arcade::text_solid(d, b"TOTAL", 160, 134, 0, 0, Some(arc::BONUS_CYAN_SH), arc::TOTAL_CYAN);
+        d.rect(202, 138, 44, 1, arc::GOLD);
+        let td = dec7(disp[2]);
+        arcade::codes_banded(d, &td, 160, 162, 1, 0, Some(arc::SHADOW_GOLD), BANDS_FIRE_BIG);
+        let small = ((pf / 40) & 1) != 0;
+        arcade::sparkle(d, 62, 169, small);
+        arcade::sparkle(d, 257, 169, small);
+    }
+}
+
 fn dec7(v: u32) -> [u8; 7] {
     let mut d = [0u8; 7];
     let mut n = v;
@@ -245,6 +296,11 @@ pub fn draw(r: &Regs, om: &Omega, d: &mut Dl) {
         return;
     }
     d.class = CLASS_A;
+
+    if part == P_SCORE {
+        draw_final_score(d, pf, stage, disp);
+        return;
+    }
 
     if part == P_CHAMPION {
         draw_champion_warp(d, pf, winner);

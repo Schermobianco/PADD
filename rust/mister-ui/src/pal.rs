@@ -64,6 +64,128 @@ pub const PORTRAIT: u8 = 120;
 /// Illustrazione isometrica dell'astronave vincitrice su THE END (15 colori, caricati da `Ui::poll`
 /// sopra i primi 15 indici di PORTRAIT — non usati su THE END — e ripristinati all'uscita).
 pub const SHIP: u8 = PORTRAIT;
+
+/// Tavolozza delle schermate arcade (`HIGH SCORES`, `LEVEL CLEAR`, `FINAL SCORE`): caricata da
+/// `Ui::poll` sopra gli indici di `PORTRAIT` (64 posti liberi, nessun ritratto in queste schermate)
+/// e ripristinata all'uscita. Gli indici raggruppati per `GRAM` a 2 bpp (+1, +2, +3) sono contigui.
+pub mod arc {
+    use super::PORTRAIT;
+
+    pub const BASE: u8 = PORTRAIT;
+
+    // gruppo 2 bpp: corona (G_CROWN: 1=GOLD, 2=ORANGE, 3=CREAM)
+    pub const G_CROWN: u8 = BASE;
+    pub const GOLD: u8 = BASE + 1;
+    pub const ORANGE: u8 = BASE + 2;
+    pub const CREAM: u8 = BASE + 3;
+
+    // gruppo 2 bpp: scintilla (G_SPARK: 1=SPARK_GOLD, 2=SPARK_WHITE; 0 è trasparente, quindi
+    // l'indice BASE + 4 ospita TWIST_FG, come RED/TL_GOLD e PURPLE/TL_WHITE sopra)
+    pub const G_SPARK: u8 = BASE + 4;
+    pub const TWIST_FG: u8 = BASE + 4;
+    pub const SPARK_GOLD: u8 = BASE + 5;
+    pub const SPARK_WHITE: u8 = BASE + 6;
+
+    // gruppo 2 bpp: angolare rosso con puntino (G_CORNER: 1=CORNER_RED, 2=GOLD)
+    pub const G_CORNER: u8 = BASE + 7;
+    pub const CORNER_RED: u8 = BASE + 8;
+    pub const CORNER_GOLD: u8 = BASE + 9;
+
+    // gruppi 2 bpp: angolo smussato 4x4 della targa (1=outer GOLD, 2=inner)
+    pub const G_PLQ_RED: u8 = BASE + 10;
+    pub const PLQ_GOLD: u8 = BASE + 11;
+    pub const GOLD_DARK: u8 = BASE + 12;
+    pub const G_PLQ_BLU: u8 = BASE + 13;
+    pub const PLQ_GOLD2: u8 = BASE + 14;
+    pub const TOTAL_BORDER: u8 = BASE + 15;
+
+    // colori singoli
+    pub const PLAQUE_RED: u8 = BASE + 16;
+    pub const PILLAR_DARK: u8 = BASE + 17;
+    pub const SHADOW_GOLD: u8 = BASE + 18;
+    pub const SHADOW_DARK: u8 = BASE + 19;
+    pub const GOLD_HI: u8 = BASE + 20;
+    pub const GOLD_MID: u8 = BASE + 21;
+    pub const GOLD_LO: u8 = BASE + 22;
+    pub const SILVER_HI: u8 = BASE + 23;
+    pub const SILVER_MID: u8 = BASE + 24;
+    pub const SILVER_LO: u8 = BASE + 25;
+    pub const GRAY_DIM: u8 = BASE + 26;
+    pub const ZEBRA_BG: u8 = BASE + 27;
+    pub const HL_BG: u8 = BASE + 28;
+    pub const RIBBON_BG: u8 = BASE + 29;
+    pub const PERFECT_BG: u8 = BASE + 30;
+    pub const TOTAL_BG: u8 = BASE + 31;
+    pub const TOTAL_CYAN: u8 = BASE + 32;
+    pub const BONUS_CYAN: u8 = BASE + 33;
+    pub const BONUS_CYAN_SH: u8 = BASE + 34;
+
+    // colori avversari per badge e nastri (quelli non già sopra)
+    pub const ARCADE_BG: u8 = BASE + 35;
+    pub const TWIST_BG: u8 = BASE + 36;
+    pub const HAMMER_FG: u8 = BASE + 37;
+    pub const HAMMER_BG: u8 = BASE + 38;
+    pub const TITAN_BG: u8 = BASE + 39;
+    pub const BLASTER_FG: u8 = BASE + 40;
+    pub const BLASTER_BG: u8 = BASE + 41;
+    pub const RUSH_BG: u8 = BASE + 42;
+    pub const GUARDIAN_FG: u8 = BASE + 43;
+    pub const GUARDIAN_BG: u8 = BASE + 44;
+    pub const OMEGA_FG: u8 = BASE + 45;
+    pub const OMEGA_BG: u8 = BASE + 46;
+
+    /// Colori RGB a 24 bit da `BASE` in poi (`0xFFD225` è scambiato da `egg_swap` nell'easter egg RED).
+    pub const COLORS: [u32; 47] = [
+        0x000000, // BASE (0)
+        0xFFD225, // GOLD
+        0xFF8820, // ORANGE
+        0xFFFFD2, // CREAM
+        0x9C5CE8, // G_SPARK (0 trasparente) / TWIST_FG
+        0xFFD225, // SPARK_GOLD
+        0xFFFFFF, // SPARK_WHITE
+        0x000000, // G_CORNER
+        0xE02424, // CORNER_RED
+        0xFFD225, // CORNER_GOLD
+        0x000000, // G_PLQ_RED
+        0xFFD225, // PLQ_GOLD
+        0x966900, // GOLD_DARK
+        0x000000, // G_PLQ_BLU
+        0xFFD225, // PLQ_GOLD2
+        0x48B8FF, // TOTAL_BORDER
+        0x740E0E, // PLAQUE_RED
+        0x380808, // PILLAR_DARK
+        0x482404, // SHADOW_GOLD
+        0x40444C, // SHADOW_DARK
+        0xFFE03A, // GOLD_HI
+        0xF2A418, // GOLD_MID
+        0xBE6810, // GOLD_LO
+        0xCCD4E0, // SILVER_HI
+        0x8A94A4, // SILVER_MID
+        0x586070, // SILVER_LO
+        0x80848C, // GRAY_DIM
+        0x10121A, // ZEBRA_BG
+        0x5C2A00, // HL_BG
+        0x101624, // RIBBON_BG
+        0x2C1A04, // PERFECT_BG
+        0x0A1224, // TOTAL_BG
+        0xA8ECFF, // TOTAL_CYAN
+        0x38ECEC, // BONUS_CYAN / RUSH_FG
+        0x124278, // BONUS_CYAN_SH
+        0x6E5008, // ARCADE_BG
+        0x3A1A68, // TWIST_BG
+        0xEB3030, // HAMMER_FG
+        0x741010, // HAMMER_BG
+        0x743408, // TITAN_BG
+        0x48E060, // BLASTER_FG
+        0x146824, // BLASTER_BG
+        0x106870, // RUSH_BG
+        0x5280FF, // GUARDIAN_FG
+        0x1A3084, // GUARDIAN_BG
+        0xFF48DC, // OMEGA_FG
+        0x701454, // OMEGA_BG
+    ];
+    const _: () = assert!((BASE as usize) + COLORS.len() <= super::PADS as usize);
+}
 /// Racchette dei personaggi fuori dalla partita (assets::pads, 8 bit per pixel: il colore è la base più
 /// il valore del pixel, da 1 a `pads::PAL.len()`): PADS con il corpo bianco, PADS_OMEGA con quello di
 /// OMEGA (rosso, viola con l'easter egg). I colori li scrive `Ui`.

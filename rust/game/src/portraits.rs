@@ -173,6 +173,20 @@ impl Portraits {
     }
 }
 
+/// Vero se il ritratto originale di `kind` (`None`: OMEGA) guarda verso sinistra.
+/// I personaggi frontali o rivolti a destra restituiscono `false` (restano come oggi).
+/// Deve restare allineata a `cast::faces_left` nel firmware del MiSTer (`rust/mister-ui/src/cast.rs`).
+pub const fn faces_left(kind: Option<PaddleKind>) -> bool {
+    matches!(kind, Some(PaddleKind::Arcade | PaddleKind::Hammer | PaddleKind::Twist))
+}
+
+/// Vero se il ritratto grande di `kind` (`None`: OMEGA) sul lato `side` (`0` = sinistra,
+/// `1` = destra) va specchiato in orizzontale per guardare verso il centro dello schermo:
+/// `(lato == destra) XOR (il ritratto originale guarda a sinistra)`.
+pub const fn flip_for_side(kind: Option<PaddleKind>, side: usize) -> bool {
+    (side == 1) ^ faces_left(kind)
+}
+
 /// Pixel dello sfondo: quelli di ruolo 0 (nero) collegati a un bordo dell'immagine.
 fn background(index: &[u8], w: usize, h: usize) -> Vec<bool> {
     let mut outside = vec![false; w * h];
@@ -327,6 +341,29 @@ mod tests {
             assert_eq!(rgba.len(), w * h * 4);
             // sfondo nero trasparente negli angoli
             assert_eq!(rgba[3], 0);
+        }
+    }
+
+    #[test]
+    fn portrait_flip_rule_faces_center_on_both_sides() {
+        let expected: [(Option<PaddleKind>, bool); PaddleKind::COUNT + 1] = [
+            (Some(PaddleKind::Arcade), true),
+            (Some(PaddleKind::Titan), false),
+            (Some(PaddleKind::Hammer), true),
+            (Some(PaddleKind::Twist), true),
+            (Some(PaddleKind::Blaster), false),
+            (Some(PaddleKind::Rush), false),
+            (Some(PaddleKind::Guardian), false),
+            (None, false),
+        ];
+        for (who, left) in expected {
+            assert_eq!(faces_left(who), left, "{who:?}");
+            // sul lato sinistro (0) dopo l'eventuale specchio deve guardare a destra (verso il centro)
+            assert_eq!(flip_for_side(who, 0), left, "{who:?} a sinistra");
+            assert!(!(faces_left(who) ^ flip_for_side(who, 0)), "{who:?} a sinistra guarda fuori");
+            // sul lato destro (1) dopo l'eventuale specchio deve guardare a sinistra (verso il centro)
+            assert_eq!(flip_for_side(who, 1), !left, "{who:?} a destra");
+            assert!(faces_left(who) ^ flip_for_side(who, 1), "{who:?} a destra guarda fuori");
         }
     }
 }

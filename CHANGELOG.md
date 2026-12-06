@@ -140,6 +140,23 @@ crea il commit e il tag `vX.Y.Z`.
     MiSTer.
 
 ### Cambiato
+- PC, web e MiSTer: **nuove schermate arcade** in stile Neo Geo (320x240, colori pieni, fasce
+  orizzontali e ombre a un pixel, stessa grafica su PC/web e sul firmware del MiSTer senza modifiche
+  all'RTL):
+  - **HIGH SCORES**: targa rossa smussata con bordo oro e titolo a fasce, angolari rossi esterni,
+    otto righe a strisce alterne con tratteggio guida e badge del livello nel colore dell'avversario
+    raggiunto (ARCADE giallo, TWIST viola, HAMMER rosso, TITAN arancio, BLASTER verde, RUSH ciano,
+    GUARDIAN blu, ALL oro, OMEGA/ALL+ magenta) con barretta laterale; corona e cifre a fasce oro sul
+    primo posto, argento sul secondo; il posto appena inserito spicca su una fascia giallo-arancio
+    con estremità a scacchiera, stelline lampeggianti e riflesso diagonale; `INSERT COIN` / `PRESS
+    START` in basso fra due filetti oro.
+  - **LEVEL CLEAR** (e **CHAMPION!** / **OMEGA CLEAR!**): targa rossa smussata con bordo oro e
+    sottolineatura nel colore dell'avversario di quel livello, nastro scuro `WIN BONUS` con barrette
+    laterali nel colore dell'avversario, nastro dorato `PERFECT` con due scintille esterne (solo
+    quando il bonus è presente) e `SCORE` centrato con cifre 2x a fasce oro.
+  - **FINAL SCORE**: pilastri laterali a scacchiera rosso scuro con filetto oro, targa rossa del
+    titolo, `SCORE` e `CHAMPION BONUS` (in ciano) con tratteggio guida, e grande riquadro blu ad
+    angoli tagliati per `TOTAL` con cifre 2x a fasce fuoco-oro e due scintille laterali.
 - PC, web e MiSTer: nella scalata di NEXT contro la CPU, quando l'avversario vince un livello
   (tutti e sette gli avversari e OMEGA), al posto di **CPU WINS** compare al centro **il nome
   grafico dell'avversario** (con i suoi colori e due brevi lampi bianchi d'entrata) seguito da
@@ -280,6 +297,11 @@ crea il commit e il tag `vX.Y.Z`.
   salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
+- PC, web e MiSTer: nella **schermata VS** (scalata, sfida tra due giocatori e OMEGA) e nella
+  **scelta del personaggio** i ritratti grandi guardano sempre verso il centro dello schermo e verso
+  l'avversario: i personaggi rivolti a sinistra nell'immagine originale (HAMMER, TWIST e ARCADE) si
+  specchiano sul lato sinistro e restano dritti sul lato destro, così anche il martello di HAMMER
+  punta verso il centro; BLASTER, RUSH, TITAN, GUARDIAN e OMEGA restano invariati.
 - MiSTer: nel **JUKEBOX** gli oscilloscopi delle tre voci restavano piatti (dalla 4.8.0-beta.1, con il
   secondo SID): il filtro, che serve a turno i due chip, riscriveva le onde anche nel passaggio del
   secondo, muto nel JUKEBOX, e l'oscilloscopio vedeva solo quelle. Ora prende quelle del primo.

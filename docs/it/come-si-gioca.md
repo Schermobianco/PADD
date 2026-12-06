@@ -191,9 +191,11 @@ con gli applausi, sull'unico SID.
   Play) e riprovare lo stesso livello, con i punti da zero.
 - **Classifica**: i 10 migliori con le iniziali; a schermo, anche nell'attract, si vedono i primi 8,
   e un 9° o 10° posto appena fatto compare nell'ultima riga con il suo numero. Si accende con una
-  palla che scende fra le righe e i punti che contano; il posto appena inserito ha le racchette ai
-  lati e un riflesso giallo (sul C64 e sul MiSTer le cifre girano e si fermano una alla volta).
-  Sul PC si salva in
+  palla che scende fra le righe e i punti che contano (sul C64 e sul MiSTer le cifre girano e si
+  fermano una alla volta); su PC, web e MiSTer il primo posto ha la corona oro, ogni livello ha un
+  badge nel colore dell'avversario raggiunto e il posto appena inserito spicca su una fascia
+  giallo-arancio a scacchiera con stelline e riflesso (sul C64 ha le racchette ai lati e il riflesso
+  giallo). Sul PC si salva in
   `padd_scores.json` accanto alla configurazione, nel browser nel `localStorage`, sul C64 nella
   flash della cartuccia; sul MiSTer nella SD (`PaddWS.nvm`, da solo con l'OSD *Autosave scores*
   o con *Save settings*), se il core è avviato dal `.mra`.

@@ -12,6 +12,7 @@
 
 #[rustfmt::skip] // generato da tools/gen_mister_ui.py così com'è
 pub mod assets;
+mod arcade;
 mod attract;
 mod bg;
 mod cast;
@@ -116,12 +117,21 @@ pub mod map {
     pub const BG_PX8: u32 = 0x2997;
 }
 
+/// Tavolozza caricata negli indici `pal::PORTRAIT` (120..183): i ritratti normali, l'astronave
+/// di `THE END` (`pal::SHIP`) oppure la tavolozza delle schermate arcade (`pal::arc`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PalBank {
+    Portraits,
+    Ship(usize),
+    Arcade,
+}
+
 /// Stato del disegno delle schermate (in .bss nel firmware).
 pub struct Ui {
     seq: u32,
     game: game::GameState,
-    /// illustrazione isometrica caricata in `pal::SHIP` (durante `THE END`), None = ritratti attivi
-    ship_pal: Option<usize>,
+    /// tavolozza attualmente caricata in `pal::PORTRAIT`
+    pal_bank: PalBank,
     /// finestra della DDR3: ritratti grandi e medi e astronavi copiati
     win: win::Win,
     /// sfondo degli avversari
@@ -141,7 +151,7 @@ impl Ui {
         Self {
             seq: 0,
             game: game::GameState::new(),
-            ship_pal: None,
+            pal_bank: PalBank::Portraits,
             win: win::Win::new(),
             bg: bg::Bg::new(),
             pick: pick::PickFx::new(),
@@ -192,23 +202,41 @@ impl Ui {
             return true;
         }
         let r = Regs::read(p);
-        // illustrazione isometrica della nave vincitrice su THE END: carica i 15 colori in pal::SHIP
-        // (i primi 15 di PORTRAIT, liberi su THE END) e ripristina i ritratti all'uscita
+        // tavolozza condivisa in pal::PORTRAIT (120..183): nave su THE END, palette arcade su
+        // HIGH SCORES / LEVEL CLEAR / FINAL SCORE, oppure i ritratti dei personaggi
         let om_peek = regs::Omega::new(&r);
-        let want_ship = (r.mode == regs::M_ENDING
-            && !(om_peek.won && om_peek.shatter < omega::UNPLUG)
-            && regs::field(r.w[41], 11, 3) == 5)
-            .then(|| regs::field(r.w[47], 9, 3).min(6) as usize);
-        if self.ship_pal != want_ship {
-            self.ship_pal = want_ship;
-            if let Some(k) = want_ship {
-                for (j, &c) in assets::ships::PAL[k].iter().enumerate() {
-                    p.write(map::PAL + pal::SHIP as u32 + 1 + j as u32, c);
+        let in_ending = r.mode == regs::M_ENDING && !(om_peek.won && om_peek.shatter < omega::UNPLUG);
+        let end_part = regs::field(r.w[41], 11, 3);
+        let want_bank = if in_ending && end_part == 5 {
+            PalBank::Ship(regs::field(r.w[47], 9, 3).min(6) as usize)
+        } else if r.mode == regs::M_SCORES
+            || r.mode == regs::M_CLEAR
+            || (in_ending && end_part == 2)
+        {
+            PalBank::Arcade
+        } else {
+            PalBank::Portraits
+        };
+        if self.pal_bank != want_bank {
+            let prev = self.pal_bank;
+            self.pal_bank = want_bank;
+            match want_bank {
+                PalBank::Ship(k) => {
+                    for (j, &c) in assets::ships::PAL[k].iter().enumerate() {
+                        p.write(map::PAL + pal::SHIP as u32 + 1 + j as u32, c);
+                    }
                 }
-            } else {
-                for k in 0..2 {
-                    for (j, &c) in assets::portraits::PAL[k].iter().enumerate() {
-                        p.write(map::PAL + pal::PORTRAIT as u32 + 8 * k as u32 + 1 + j as u32, c);
+                PalBank::Arcade => {
+                    for (j, &c) in pal::arc::COLORS.iter().enumerate() {
+                        p.write(map::PAL + pal::arc::BASE as u32 + j as u32, c);
+                    }
+                }
+                PalBank::Portraits => {
+                    let count = if matches!(prev, PalBank::Ship(_)) { 2 } else { 8 };
+                    for k in 0..count {
+                        for (j, &c) in assets::portraits::PAL[k].iter().enumerate() {
+                            p.write(map::PAL + pal::PORTRAIT as u32 + 8 * k as u32 + 1 + j as u32, c);
+                        }
                     }
                 }
             }

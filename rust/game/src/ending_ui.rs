@@ -19,6 +19,7 @@ use paddws_core::challenge::{LEVELS, RUNGS, SCORE_LEVEL_OMEGA, Score};
 use paddws_core::fixed::to_f32;
 use paddws_core::{Event, PaddleKind, Rng};
 
+use crate::arcade_ui as ui;
 use crate::challenge_ui::{self, T1};
 use crate::input;
 use crate::next_ui::unit;
@@ -582,7 +583,7 @@ impl Ending {
                 }
             }
             Part::Parade => self.draw_parade(app, at, white, yellow),
-            Part::Score => self.draw_score(app, at, white, yellow),
+            Part::Score => self.draw_score(app, at),
             Part::Champion => {
                 // 1. linee velocità dell'iperspazio durante carica e scatto (sotto i fuochi)
                 draw_warp_speed_lines(app, at, self.winner, white, yellow);
@@ -651,32 +652,66 @@ impl Ending {
         }
     }
 
-    /// SCORE che sale, il premio del campione, poi il totale.
-    fn draw_score(&self, app: &App, at: f64, white: Color, yellow: Color) {
-        text(app, "FINAL SCORE", T1, 140.0, yellow);
+    /// SCORE che sale, il premio del campione, poi il totale nel grande riquadro blu a fasce fuoco-oro.
+    fn draw_score(&self, app: &App, at: f64) {
+        // pilastri laterali a scacchiera rosso scuro con filetto oro
+        ui::checker_rect(app, 8, 12, 10, 216, ui::PLAQUE_RED, ui::PILLAR_DARK);
+        ui::rect(app, 19, 12, 1, 216, ui::GOLD);
+        ui::rect(app, 300, 12, 1, 216, ui::GOLD);
+        ui::checker_rect(app, 302, 12, 10, 216, ui::PLAQUE_RED, ui::PILLAR_DARK);
+        // targa rossa smussata del titolo
+        ui::plaque(app, 48, 14, 224, 32, ui::GOLD, ui::GOLD_DARK, ui::PLAQUE_RED);
+        ui::text_banded(app, "FINAL SCORE", 160, 23, 2, 0, Some(BLACK), ui::BANDS_TITLE);
+        // riga SCORE con tratteggio guida
         let k = (at / SCORE_COUNT).min(1.0);
-        let row = |label: &str, value: String, size: f32, y: f32, color: Color| {
-            let sc = app.scale();
-            let (r, font) = (&app.renderer, &app.assets.font_text);
-            // in colonna: le voci allineate a sinistra, i punti a destra
-            let (cx, edge) = (r.world_w / 2.0, 180.0 * sc);
-            let half = |s: &str| r.text_width(s, font, size * sc) / 2.0;
-            r.text_centered(label, font, size * sc, cx - edge + half(label), y * sc, 0.0, color);
-            r.text_centered(&value, font, size * sc, cx + edge - half(&value), y * sc, 0.0, color);
-        };
-        row("SCORE", format!("{:07}", (self.score as f64 * k) as u32), T1, 200.0, white);
+        ui::text_solid(app, "SCORE", 42, 68, 1, -1, Some(ui::SHADOW_DARK), WHITE);
+        ui::dotted_line(app, 90, 214, 71, 2, 4, ui::SHADOW_DARK);
+        ui::text_solid(
+            app,
+            &format!("{:07}", (self.score as f64 * k) as u32),
+            277,
+            68,
+            1,
+            1,
+            Some(ui::SHADOW_DARK),
+            WHITE,
+        );
+        // riga CHAMPION BONUS con tratteggio guida e valore in ciano
         if at >= SCORE_COUNT {
             let b = ((at - SCORE_COUNT) / BONUS_COUNT).min(1.0);
-            row(
-                "CHAMPION BONUS",
-                format!("+{:06}", (self.bonus as f64 * b) as u32),
-                T1,
-                232.0,
-                yellow,
+            ui::text_solid(app, "CHAMPION BONUS", 42, 90, 1, -1, Some(ui::SHADOW_GOLD), ui::GOLD);
+            ui::dotted_line(app, 162, 214, 93, 2, 4, ui::GOLD_DARK);
+            ui::text_solid(
+                app,
+                &format!("+{:06}", (self.bonus as f64 * b) as u32),
+                277,
+                90,
+                1,
+                1,
+                Some(ui::BONUS_CYAN_SH),
+                ui::BONUS_CYAN,
             );
         }
+        // grande riquadro blu ad angoli tagliati con TOTAL e numero 2x a fasce fuoco-oro
         if at >= TOTAL_AT {
-            row("TOTAL", format!("{:07}", self.total), T1, 290.0, white);
+            ui::corners(app, 35, 115, 250, 102, 9, WHITE, None);
+            ui::plaque(app, 38, 118, 244, 96, ui::GOLD, ui::TOTAL_BORDER, ui::TOTAL_BG);
+            ui::rect(app, 74, 138, 44, 1, ui::GOLD);
+            ui::text_solid(app, "TOTAL", 160, 134, 1, 0, Some(ui::BONUS_CYAN_SH), ui::TOTAL_CYAN);
+            ui::rect(app, 202, 138, 44, 1, ui::GOLD);
+            ui::text_banded(
+                app,
+                &format!("{:07}", self.total),
+                160,
+                162,
+                2,
+                0,
+                Some(ui::SHADOW_GOLD),
+                ui::BANDS_FIRE_BIG,
+            );
+            let small = (((at - TOTAL_AT).max(0.0) * 1.5) as i32) & 1 != 0;
+            ui::sparkle(app, 62, 169, small);
+            ui::sparkle(app, 257, 169, small);
         }
     }
 

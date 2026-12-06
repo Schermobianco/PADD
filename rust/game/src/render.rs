@@ -950,6 +950,110 @@ impl Renderer {
         }
     }
 
+    /// Testo del font a pixel a scala intera `times` (1 o 2 pixel arcade per pixel del font) con
+    /// ombra sfalsata di `(1, 1)` pixel arcade e bande orizzontali di colore `(r0, r1, color)`
+    /// sulle righe `0..8` della cella 8x8. `align`: `-1` sinistra su `x`, `0` centrato su `x`,
+    /// `+1` destra su `x`; `top_y` è il bordo alto della cella 8x8 in coordinate di disegno.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_pixel_banded(
+        &self,
+        text: &str,
+        font: &GameFont,
+        times: u32,
+        x: f32,
+        top_y: f32,
+        align: i8,
+        shadow: Option<Color>,
+        bands: &[(u8, u8, Color)],
+    ) {
+        let Some(pixel) = &font.pixel else { return };
+        let Some((l, _, r, _)) = pixel.ink(text) else { return };
+        let u = self.unit_times(times as f32);
+        let u1 = self.unit_times(1.0);
+        let left_x = match align {
+            0 => x - (l + r) / 2.0 * u.x,
+            1 => x - r * u.x,
+            _ => x,
+        };
+        let origin = self.snap(vec2(left_x, top_y + 8.0 * u.y));
+        if let Some(sh) = shadow {
+            let sh_origin = vec2(origin.x + u1.x, origin.y + u1.y);
+            self.pixel_glyphs(text, pixel, u, sh_origin, 0.0, sh);
+        }
+        for &(r0, r1, color) in bands {
+            let (b0, b1) = (r0 as f32, r1 as f32);
+            for (g, pen) in pixel.layout(text).filter(|(g, _)| g.src.w > 0.0) {
+                let gy0 = 8.0 + g.top;
+                let gy1 = gy0 + g.src.h;
+                let a = gy0.max(b0);
+                let b = gy1.min(b1);
+                if b <= a {
+                    continue;
+                }
+                draw_texture_ex(
+                    &pixel.texture,
+                    origin.x + (pen + g.left) * u.x,
+                    origin.y + (a - 8.0) * u.y,
+                    color,
+                    DrawTextureParams {
+                        dest_size: Some(vec2(g.src.w * u.x, (b - a) * u.y)),
+                        source: Some(Rect::new(g.src.x, g.src.y + (a - gy0), g.src.w, b - a)),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+
+    /// Riflesso diagonale (banda larga `band_w` pixel del font che si sposta di `+1` px per riga)
+    /// su un testo del font a pixel a scala 1x allineato a sinistra in `(x, top_y)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_pixel_glint(
+        &self,
+        text: &str,
+        font: &GameFont,
+        x: f32,
+        top_y: f32,
+        band_x: f32,
+        band_w: f32,
+        color: Color,
+    ) {
+        let Some(pixel) = &font.pixel else { return };
+        let u = self.unit_times(1.0);
+        let origin = self.snap(vec2(x, top_y + 8.0 * u.y));
+        for dy in 0..8 {
+            let r0 = dy as f32;
+            let r1 = r0 + 1.0;
+            let bx0 = band_x + r0;
+            let bx1 = bx0 + band_w;
+            for (g, pen) in pixel.layout(text).filter(|(g, _)| g.src.w > 0.0) {
+                let gy0 = 8.0 + g.top;
+                let gy1 = gy0 + g.src.h;
+                if r0 < gy0 || r1 > gy1 {
+                    continue;
+                }
+                let gx0 = pen + g.left;
+                let gx1 = gx0 + g.src.w;
+                let cx0 = gx0.max(bx0);
+                let cx1 = gx1.min(bx1);
+                if cx1 <= cx0 {
+                    continue;
+                }
+                draw_texture_ex(
+                    &pixel.texture,
+                    origin.x + cx0 * u.x,
+                    origin.y + (r0 - 8.0) * u.y,
+                    color,
+                    DrawTextureParams {
+                        dest_size: Some(vec2((cx1 - cx0) * u.x, u.y)),
+                        source: Some(Rect::new(g.src.x + (cx0 - gx0), g.src.y + (r0 - gy0), cx1 - cx0, 1.0)),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+
     /// Glifi del font a pixel con l'origine (inizio della linea di base) in `origin`, ruotati
     /// attorno all'origine.
     fn pixel_glyphs(&self, text: &str, font: &PixelFont, u: Vec2, origin: Vec2, rotation: f32, color: Color) {

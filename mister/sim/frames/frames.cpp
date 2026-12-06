@@ -355,8 +355,11 @@ int main(int argc, char** argv) {
     // "nextfree": partita NEXT a due fuori dalla scalata (sfondo a caso, vetro, niente tribune);
     // "effetti": entrata tribune + stazionamento, materializzazione palla, colpo MAX (shake+crepa+scintille),
     // flash al match point e sul punto decisivo;
-    // "vince": livello della scalata (PONG_LEVEL, 2 = HAMMER, 7 = OMEGA) perso contro la CPU: nome grafico + WINS
-    const bool sheen_test = arg == "sheen", nf_test = arg == "nextfree", ef_test = arg == "effetti", vince_test = arg == "vince";
+    // "vince": livello della scalata (PONG_LEVEL, 2 = HAMMER, 7 = OMEGA) perso contro la CPU: nome grafico + WINS;
+    // "schermate": cattura diretta delle tre nuove schermate arcade (HIGH SCORES, LEVEL CLEAR, FINAL SCORE);
+    // "vsorient": cattura diretta degli schermi VS con HAMMER, BLASTER, RUSH e TWIST sui due lati
+    const bool sheen_test = arg == "sheen", nf_test = arg == "nextfree", ef_test = arg == "effetti",
+               vince_test = arg == "vince", sch_test = arg == "schermate", vs_orient_test = arg == "vsorient";
     const char* lv_env = std::getenv("PONG_LEVEL");
     const int card_level = lv_env ? std::atoi(lv_env) : (sheen_test || ef_test ? 6 : vince_test ? 2 : 0);
     int card_end = -1;   // "card": frame in cui finisce la scheda
@@ -366,7 +369,7 @@ int main(int argc, char** argv) {
     const int es_kind = es_env ? std::atoi(es_env) : 0;
     const char* dn_env = std::getenv("PONG_DEMO");
     const int dn_type = dn_env ? std::atoi(dn_env) : 2;
-    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test;
+    const bool direct_test = es_test || up_test || dn_test || card_test || sheen_test || nf_test || ef_test || vince_test || sch_test || vs_orient_test;
     int dn_at = -1, up_end = -1;   // "demonext": inizio della demo; "unplug": inizio del finale dopo la spina
     const bool nv_test = arg == "nvram";
     int howto_phase = 0, howto_from = 2;          // "howto": 0 joystick, 1 spinner, 2 paddle; inizio del giro
@@ -385,7 +388,7 @@ int main(int argc, char** argv) {
     const int coin_at = (egg_test || story_test || direct_test) ? -1 : skip_attract ? 10 : 620,
               start_at = (egg_test || ds_test || story_test || direct_test) ? -1 : skip_attract ? 30 : next_test ? 1100 : demo_test ? -1 : 1600;
     int last = omega_test ? 9000 : jb_test ? 900 : (mute_test || countdown_only) ? 1660 : (win_test || music_test) ? 4000 : (warp_test || steer_test || ghost_test || kinds_test || ch_test || sup_test || chal_test || bul_test || end_test || train_test || wins_test || ds_test) ? 6000
-             : demo_test ? 9400 : story_test ? 1140 : es_test ? 470 : up_test ? 600 : dn_test ? 1260 : card_test ? 360 : ef_test ? 260 : (sheen_test || nf_test || vince_test) ? 120 : nv_test ? 60 : egg_test ? 3000 : howto_test ? 400 : next_test ? 3720 : (paddle_test || spin_test) ? start_at + 380 : 2900;
+             : demo_test ? 9400 : story_test ? 1140 : es_test ? 470 : up_test ? 600 : dn_test ? 1260 : card_test ? 360 : ef_test ? 260 : (sheen_test || nf_test || vince_test || sch_test || vs_orient_test) ? 120 : nv_test ? 60 : egg_test ? 3000 : howto_test ? 400 : next_test ? 3720 : (paddle_test || spin_test) ? start_at + 380 : 2900;
     if (!requested.empty()) {
         wanted = requested;
         last = *requested.rbegin();
@@ -401,7 +404,7 @@ int main(int argc, char** argv) {
     // libera contro la CPU il tipo 2 (solo qui: l'OSD non ce l'ha); in NEXT i giocatori non contano
     const bool ladder = ch_test || chal_test || end_test || egg_test || train_test || wins_test || ds_test;
     top.players_mode = (ladder || next_test || mute_test || win_test || nf_test) ? 0 : 1;
-    top.game_type = (ladder || es_test || up_test || card_test || sheen_test || ef_test || vince_test) ? 3 : dn_test ? dn_type : (next_test || howto_test || nf_test) ? 2 : 0;
+    top.game_type = (ladder || es_test || up_test || card_test || sheen_test || ef_test || vince_test || sch_test || vs_orient_test) ? 3 : dn_test ? dn_type : (next_test || howto_test || nf_test) ? 2 : 0;
     top.train_level = train_test ? train_level : 0;
     top.free_play = 0;
     top.difficulty = (omega_test || up_test) ? 2 : 1;      // OMEGA solo a HARD o EXPERT
@@ -1882,6 +1885,150 @@ int main(int argc, char** argv) {
                     } else if (mf >= 51) {
                         break;
                     }
+                }
+            }
+            if (sch_test) {
+                auto& e = *r;
+                // 1) HIGH SCORES senza riga nuova (attract, INSERT COIN)
+                if (frames == 25) {
+                    e.pong_top__DOT__mode = 12;
+                    e.pong_top__DOT__mframe = 260;
+                    e.pong_top__DOT__credits = 0;
+                }
+                if (frames == 28) {
+                    end_shot = true;
+                    end_name = "sch_scores_attract";
+                    // 2) inserisce un record al 3° posto (16500) via M_INITIALS scaduto -> M_SCORES evidenziato
+                    e.pong_top__DOT__ch_active = 0;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__ch_best_r = 16500;
+                    e.pong_top__DOT__ch_pos = 0;
+                    e.pong_top__DOT__ch_letter = 0;
+                    e.pong_top__DOT__mode = 11;
+                    e.pong_top__DOT__mframe = 1800;
+                }
+                if (frames == 31 && e.pong_top__DOT__mode == 12) {
+                    e.pong_top__DOT__mframe = 260;
+                    e.pong_top__DOT__credits = 1;
+                }
+                if (frames == 34) {
+                    end_shot = true;
+                    end_name = "sch_scores_hl";
+                    // 3) LEVEL 4 CLEAR (TITAN) con PERFECT: M_INTRO -> M_GAME 5-0 -> M_GAME_OVER -> M_CLEAR
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__train = 0;
+                    e.pong_top__DOT__ch_side = 0;
+                    e.pong_top__DOT__ch_level = 3;
+                    e.pong_top__DOT__ch_kind = 0;
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__ch_score = 8750;
+                    e.pong_top__DOT__mode = 8;
+                    e.pong_top__DOT__mframe = 310;
+                    sheen_jumped = 0;
+                }
+                if (frames >= 36 && frames < 60 && e.pong_top__DOT__mode == 5) {
+                    if (sheen_jumped == 0) {
+                        sheen_jumped = 1;
+                        e.pong_top__DOT__mframe = 179;
+                    } else if (sheen_jumped == 1 && e.pong_top__DOT__mframe >= 183) {
+                        sheen_jumped = 2;
+                        set_score(r, 0, 5);
+                        set_score(r, 1, 0);
+                    }
+                }
+                if (frames >= 36 && frames < 60 && sheen_jumped == 2 && e.pong_top__DOT__mode == 6) {
+                    sheen_jumped = 3;
+                    e.pong_top__DOT__mframe = 179;
+                }
+                if (frames >= 36 && frames < 60 && sheen_jumped == 3 && e.pong_top__DOT__mode == 9 && e.pong_top__DOT__mframe >= 3) {
+                    end_shot = true;
+                    end_name = "sch_clear_titan";
+                    sheen_jumped = 4;
+                    // 4) OMEGA CLEAR! con PERFECT
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__train = 0;
+                    e.pong_top__DOT__ch_side = 0;
+                    e.pong_top__DOT__ch_level = 7;
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__ch_score = 486210;
+                    e.pong_top__DOT__mode = 8;
+                    e.pong_top__DOT__mframe = 310;
+                }
+                if (sheen_jumped >= 4 && sheen_jumped < 8 && e.pong_top__DOT__mode == 5) {
+                    if (sheen_jumped == 4) {
+                        sheen_jumped = 5;
+                        e.pong_top__DOT__mframe = 179;
+                    } else if (sheen_jumped == 5 && e.pong_top__DOT__mframe >= 183) {
+                        sheen_jumped = 6;
+                        set_score(r, 0, 7);
+                        set_score(r, 1, 0);
+                    }
+                }
+                if (sheen_jumped == 6 && e.pong_top__DOT__mode == 6) {
+                    sheen_jumped = 7;
+                    e.pong_top__DOT__mframe = 179;
+                }
+                if (sheen_jumped == 7 && e.pong_top__DOT__mode == 9 && e.pong_top__DOT__mframe >= 3) {
+                    end_shot = true;
+                    end_name = "sch_clear_omega";
+                    sheen_jumped = 8;
+                    // 5) FINAL SCORE: entra in M_ENDING, poi al frame dopo salta a part=2, pf=300
+                    e.pong_top__DOT__omega_won = 0;
+                    e.pong_top__DOT__end_score = 1234560;
+                    e.pong_top__DOT__end_bonus = 7000;
+                    e.pong_top__DOT__mode = 15;
+                    e.pong_top__DOT__mframe = 10;
+                } else if (sheen_jumped == 8 && e.pong_top__DOT__mode == 15) {
+                    sheen_jumped = 9;
+                    e.pong_top__DOT__ending_draw__DOT__part = 2;
+                    e.pong_top__DOT__ending_draw__DOT__pf = 300;
+                } else if (sheen_jumped >= 9 && sheen_jumped < 13) {
+                    sheen_jumped++;
+                } else if (sheen_jumped == 13) {
+                    end_shot = true;
+                    end_name = "sch_final_score";
+                    sheen_jumped = 14;
+                } else if (sheen_jumped >= 14) {
+                    break;
+                }
+            }
+            if (vs_orient_test) {
+                auto& e = *r;
+                if (frames == 25) {
+                    // 1) VS: HAMMER (2) a sinistra contro RUSH (livello 5) a destra
+                    e.pong_top__DOT__ch_active = 1;
+                    e.pong_top__DOT__duel = 0;
+                    e.pong_top__DOT__train = 0;
+                    e.pong_top__DOT__ch_side = 0;
+                    e.pong_top__DOT__ch_kind = 2;
+                    e.pong_top__DOT__ch_level = 5;
+                    e.pong_top__DOT__ch_card = 0;
+                    e.pong_top__DOT__omega_warn = 0;
+                    e.pong_top__DOT__mode = 8;
+                    e.pong_top__DOT__mframe = 140;
+                } else if (frames == 29) {
+                    end_shot = true;
+                    end_name = "vs_hammer_left";
+                    // 2) VS: BLASTER (4) a sinistra contro HAMMER (livello 2) a destra
+                    e.pong_top__DOT__ch_kind = 4;
+                    e.pong_top__DOT__ch_level = 2;
+                    e.pong_top__DOT__mframe = 140;
+                } else if (frames == 33) {
+                    end_shot = true;
+                    end_name = "vs_hammer_right";
+                    // 3) VS: TWIST (3) a sinistra contro BLASTER (livello 4) a destra
+                    e.pong_top__DOT__ch_kind = 3;
+                    e.pong_top__DOT__ch_level = 4;
+                    e.pong_top__DOT__mframe = 140;
+                } else if (frames == 37) {
+                    end_shot = true;
+                    end_name = "vs_twist_blaster";
+                } else if (frames >= 38) {
+                    break;
                 }
             }
             // "jukebox": sblocco forzato, poi i brani con giù e lo stop con A

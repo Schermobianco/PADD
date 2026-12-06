@@ -4,9 +4,10 @@
 //! Nel renderer di prima le celle del font (`put`, `digits7`) si decidevano per ultime e stavano sopra
 //! a tutto il resto della schermata: qui si disegnano dopo le altre cose.
 
+use crate::arcade::{self, BANDS_CLEAR, BANDS_FIRST, BANDS_GOLD_BIG, BANDS_HL, BANDS_PERFECT, BANDS_SCORE_LBL, BANDS_SECOND, BANDS_TITLE};
 use crate::assets::{IMG_CHALLENGER, IMG_SCORE};
 use crate::dl::{CLASS_A, Dl, code, letters, text_w};
-use crate::pal::{ACCENT, BAND, BLACK, DIM, GRAY, TL, TL_HI, TRAIL1, TRAIL2, TRAIL3, WHITE};
+use crate::pal::{ACCENT, BAND, BLACK, DIM, GRAY, TL, TL_HI, TRAIL1, TRAIL2, TRAIL3, WHITE, arc};
 use crate::regs::{self, Regs, field};
 
 const W: i32 = 320;
@@ -123,70 +124,7 @@ pub fn screen(r: &Regs, d: &mut Dl) {
     d.class = CLASS_A;
     d.rect(0, 0, W, 240, BLACK);
     match r.mode {
-        regs::M_CLEAR => {
-            let lv = ch.level as u8;
-            if ch.level == 7 {
-                omega_clear(d, &ch);
-                return;
-            }
-            if ch.level == 6 {
-                centered(d, b"CHAMPION!", 44, ACCENT);
-                centered(d, b"YOU BEAT EVERY PADDLE", 72, WHITE);
-            } else {
-                let s = [
-                    b'L',
-                    b'E',
-                    b'V',
-                    b'E',
-                    b'L',
-                    b' ',
-                    b'1' + lv,
-                    b' ',
-                    b'C',
-                    b'L',
-                    b'E',
-                    b'A',
-                    b'R',
-                ];
-                centered(d, &s, 44, ACCENT);
-            }
-            d.text(80, 100, b"WIN BONUS", WHITE, 0);
-            if ch.perfect {
-                d.text(80, 120, b"PERFECT", ACCENT, 0);
-            }
-            d.text(80, 150, b"SCORE", WHITE, 0);
-            centered(d, b"PRESS START", 200, GRAY);
-            // celle: +n000, +[1]n000, punti
-            d.cells(
-                176,
-                100,
-                &[(code(b'+'), WHITE), (lv + 1, WHITE), (0, WHITE), (0, WHITE), (0, WHITE)],
-            );
-            if ch.perfect {
-                let p = 2 * lv + 2;
-                if ch.level >= 4 {
-                    d.cells(
-                        176,
-                        120,
-                        &[
-                            (code(b'+'), ACCENT),
-                            (1, ACCENT),
-                            (p - 10, ACCENT),
-                            (0, ACCENT),
-                            (0, ACCENT),
-                            (0, ACCENT),
-                        ],
-                    );
-                } else {
-                    d.cells(
-                        176,
-                        120,
-                        &[(code(b'+'), ACCENT), (p, ACCENT), (0, ACCENT), (0, ACCENT), (0, ACCENT)],
-                    );
-                }
-            }
-            digits(d, 184, 150, dec7(ch.score), WHITE);
-        }
+        regs::M_CLEAR => clear(r, &ch, coin, d),
         regs::M_CONT => {
             if ch.cont_over {
                 game_over_close(d, age);
@@ -301,82 +239,81 @@ fn game_over_close(d: &mut Dl, age: i32) {
     }
 }
 
-/// Classifica animata: la palla scende rimbalzando e accende le righe, le cifre girano e si fermano
-/// da sinistra; poi le racchette ai lati del posto nuovo e il riflesso sulle sue lettere.
+/// Classifica animata (stile Neo Geo): targa rossa smussata, angolari rossi, otto righe zebrate
+/// accese al passaggio della palla con cifre che girano e si fermano da sinistra; primo posto oro
+/// con corona, secondo argento, riga nuova in fascia giallo-arancio a scacchiera con stelline e
+/// riflesso diagonale, badge livello nel colore dell'avversario raggiunto.
 #[inline(never)]
 fn scores(r: &Regs, ch: &Ch, age: i32, coin: bool, d: &mut Dl) {
-    const TB_X: i32 = (W - 183) / 2;
-    const TB_Y0: i32 = 40;
-    const TB_STEP: i32 = 20;
+    const ROW_X0: i32 = 40;
+    const ROW_Y0: i32 = 51;
+    const ROW_STEP: i32 = 19;
     const SC_MARK: i32 = 190;
     const SC_DONE: i32 = 8 + 7 * 6;
+
+    arcade::init_gram(d);
+    arcade::plaque(d, 42, 8, 236, 30, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
+    arcade::text_banded(d, b"HIGH SCORES", 160, 16, 1, 0, Some(BLACK), BANDS_TITLE);
+    arcade::corners_red(d, 10, 44, 300, 164);
+
     let ball_y = |f: i32| 30 + f + (f >> 2);
     let ball_x = |f: i32| {
         let p = (f & 127) << 2;
-        32 + if p & 256 != 0 { !p & 255 } else { p & 255 }
+        24 + if p & 256 != 0 { !p & 255 } else { p & 255 }
     };
     let hl = ch.highlight;
-    let hl_row = if hl >= 8 { 7 } else { hl as i32 };
-    centered(d, b"HIGH SCORES", 14, ACCENT);
-    if ball_y(age) < 206 {
-        for sk in (0..4).rev() {
-            let k = if age >= 2 * sk { age - 2 * sk } else { 0 };
-            let c = [WHITE, TRAIL1, TRAIL2, TRAIL3][sk as usize];
-            d.rect(ball_x(k), ball_y(k), 4, 4, c);
-        }
-    }
-    if hl < 10 && age >= SC_MARK {
-        let k = age - SC_MARK;
-        let pl = (3 * k - 4).min(TB_X - 14);
-        let pr = (320 - 3 * k).max(TB_X + 183 + 10);
-        let y = TB_Y0 - 4 + TB_STEP * hl_row;
-        d.rect(pl, y, 4, 15, ACCENT);
-        d.rect(pr, y, 4, 15, ACCENT);
-    }
-    if ball_y(age) >= 206 && r.blink < 30 {
-        centered(d, if coin { b"INSERT COIN" } else { b"PRESS START" }, 226, GRAY);
-    }
+    let spark_small = (r.frame / 40) & 1 != 0;
+    let hl_lt = if hl < 10 {
+        Some(arcade::checker_lt(d, 13, 0))
+    } else {
+        None
+    };
+
     for row in 0..8 {
         let ri = if row == 7 && (hl == 8 || hl == 9) {
             hl as usize
         } else {
             row as usize
         };
-        let row_y = TB_Y0 + TB_STEP * row;
+        let row_y = ROW_Y0 + ROW_STEP * row;
         let lit = ball_y(age) - row_y - 3;
-        let rc = if lit < 0 {
-            DIM
-        } else if lit < SC_DONE {
-            GRAY
-        } else if hl as usize == ri {
-            ACCENT
-        } else {
-            WHITE
-        };
-        let lc = if lit < 0 {
-            DIM
-        } else if lit < SC_DONE {
-            GRAY
-        } else if hl as usize == ri {
-            ACCENT
-        } else {
-            GRAY
-        };
+        let new = hl as usize == ri;
+
+        // striscia di sfondo: fascia evidenziata per il posto nuovo, zebrata sulle righe pari
+        if new && lit >= 0 {
+            d.rect(14, row_y - 4, 292, 1, arc::GOLD);
+            d.rect(14, row_y + 10, 292, 1, arc::GOLD);
+            d.rect(14, row_y - 3, 292, 13, arc::HL_BG);
+            if let Some(lt) = hl_lt {
+                arcade::checker_rect(d, 14, row_y - 3, 14, 13, arc::ORANGE, arc::HL_BG, lt);
+                arcade::checker_rect(d, 292, row_y - 3, 14, 13, arc::ORANGE, arc::HL_BG, lt);
+            }
+            arcade::sparkle(d, 21, row_y + 3, spark_small);
+            arcade::sparkle(d, 299, row_y + 3, spark_small);
+        } else if row & 1 == 0 {
+            d.rect(18, row_y - 3, 284, 13, arc::ZEBRA_BG);
+        }
+
+        // corona del primo posto
+        if ri == 0 && lit >= 0 {
+            arcade::crown(d, 32, row_y + 1);
+        }
+
         let name = field(r.w[8 + 2 * ri], 0, 18);
         let level = field(r.w[8 + 2 * ri], 18, 4);
         let bcd = bcd7(r.w[9 + 2 * ri] & 0x0FFF_FFFF);
         let sp = code(b' ');
-        // una riga di 24 celle da TB_X: posto (2), iniziali (da 4), punti (da 10), livello (da 20: ALL
-        // per la scala finita, ALL+ con OMEGA battuto)
-        let mut cells = [(sp, rc); 24];
+
+        // 17 celle da ROW_X0=40: rank (0..2), spazi (2..4), iniziali (4..7), spazi (7..10), punti (10..17)
+        let mut raw = [sp; 17];
         if ri == 9 {
-            cells[0] = (1, rc);
-            cells[1] = (0, rc);
+            raw[0] = 1;
+            raw[1] = 0;
         } else {
-            cells[1] = (ri as u8 + 1, rc);
+            raw[1] = ri as u8 + 1;
         }
         for j in 0..3 {
-            cells[4 + j] = (field(name, 6 * j as u32, 6) as u8, rc);
+            raw[4 + j] = field(name, 6 * j as u32, 6) as u8;
         }
         for j in 0..7 {
             let mut t = ch.roll as i32 + 3 * j as i32;
@@ -387,41 +324,103 @@ fn scores(r: &Regs, ch: &Ch, age: i32, coin: bool, d: &mut Dl) {
             } else {
                 t
             };
-            let v = if lit < 0 {
+            raw[10 + j] = if lit < 0 {
                 0
             } else if lit >= 8 + 6 * j as i32 {
                 bcd[j]
             } else {
                 t as u8
             };
-            cells[10 + j] = (v, rc);
         }
-        if level > 7 {
-            cells[20] = (10, lc);
-            cells[21] = (21, lc);
-            cells[22] = (21, lc);
-            if level > 8 {
-                cells[23] = (code(b'+'), lc);
-            }
-        } else {
-            cells[20] = (21, lc);
-            cells[21] = (code(b'V'), lc);
-            cells[22] = (level as u8, lc);
-        }
-        let base = d.codes(&cells);
-        let o = d.text_obj(TB_X, row_y, base, 24, 0);
-        d.push(&o);
-        // riflesso: banda in diagonale larga 12 (x - riga in [s, s + 12)) sulle lettere del posto nuovo
-        if hl as usize == ri && age >= SC_MARK + 20 && r.blink < 30 {
-            let wb: [(u8, u8); 24] = core::array::from_fn(|k| (cells[k].0, WHITE));
-            let base = d.codes(&wb);
-            let s = TB_X - 20 + (r.blink << 3);
-            for dy in 0..8 {
-                let o = d
-                    .text_obj(TB_X, row_y, base, 24, 0)
-                    .clip(s + dy, s + dy + 12, row_y + dy, row_y + dy + 1);
+
+        // testo delle 17 celle (rank + iniziali + punteggio)
+        if lit < 0 {
+            let cells: [(u8, u8); 17] = core::array::from_fn(|k| (raw[k], DIM));
+            d.cells(ROW_X0, row_y, &cells);
+        } else if lit < SC_DONE {
+            let cells: [(u8, u8); 17] = core::array::from_fn(|k| {
+                (raw[k], if k < 2 { arc::GRAY_DIM } else { arc::SILVER_HI })
+            });
+            d.cells(ROW_X0, row_y, &cells);
+        } else if new {
+            // ombra nera + bande highlight (rank bianco, name+score oro-arancio)
+            let sh: [(u8, u8); 17] = core::array::from_fn(|k| (raw[k], BLACK));
+            d.cells(ROW_X0 + 1, row_y + 1, &sh);
+            for &(r0, r1, col) in BANDS_HL {
+                let bcells: [(u8, u8); 17] =
+                    core::array::from_fn(|k| (raw[k], if k < 2 { WHITE } else { col }));
+                let base = d.codes(&bcells);
+                let o = d.text_obj(ROW_X0, row_y, base, 17, 0).clip(0, 320, row_y + r0, row_y + r1);
                 d.push(&o);
             }
+            // riflesso diagonale bianco sulle lettere del posto nuovo
+            if age >= SC_MARK && r.blink < 30 {
+                let wb: [(u8, u8); 17] = core::array::from_fn(|k| (raw[k], WHITE));
+                let base = d.codes(&wb);
+                let s = ROW_X0 - 20 + (r.blink << 3);
+                for dy in 0..8 {
+                    let o = d
+                        .text_obj(ROW_X0, row_y, base, 17, 0)
+                        .clip(s + dy, s + dy + 12, row_y + dy, row_y + dy + 1);
+                    d.push(&o);
+                }
+            }
+        } else if ri == 0 {
+            arcade::codes_banded(d, &raw, ROW_X0, row_y, 0, -1, Some(arc::SHADOW_GOLD), BANDS_FIRST);
+        } else if ri == 1 {
+            arcade::codes_banded(d, &raw, ROW_X0, row_y, 0, -1, Some(arc::SHADOW_DARK), BANDS_SECOND);
+        } else {
+            let cells: [(u8, u8); 17] =
+                core::array::from_fn(|k| (raw[k], if k < 2 { arc::GRAY_DIM } else { WHITE }));
+            d.cells(ROW_X0, row_y, &cells);
+        }
+
+        // tratteggio guida e badge del livello (nel colore dell'avversario raggiunto)
+        let (lbl, lbl_len): ([u8; 4], usize) = if level > 8 {
+            ([10, 21, 21, code(b'+')], 4)
+        } else if level > 7 {
+            ([10, 21, 21, sp], 3)
+        } else {
+            ([21, code(b'V'), level as u8, sp], 3)
+        };
+        let lx = if lbl_len == 4 { 248 } else { 252 };
+        if lit < 0 {
+            let mut lc = [(sp, DIM); 4];
+            for j in 0..lbl_len {
+                lc[j] = (lbl[j], DIM);
+            }
+            d.cells(lx, row_y, &lc[..lbl_len]);
+        } else {
+            arcade::dotted_line(d, 192, 231, row_y + 3, if new { arc::GOLD } else { arc::SHADOW_DARK });
+            let (bfg, bbg) = arcade::badge_colors(level);
+            d.rect(240, row_y - 2, 4, 11, bfg);
+            d.rect(246, row_y - 2, 36, 11, bbg);
+            let tcol = if new && lit >= SC_DONE { WHITE } else { bfg };
+            let mut sh = [(sp, BLACK); 4];
+            let mut fg = [(sp, tcol); 4];
+            for j in 0..lbl_len {
+                sh[j] = (lbl[j], BLACK);
+                fg[j] = (lbl[j], tcol);
+            }
+            d.cells(lx + 1, row_y + 1, &sh[..lbl_len]);
+            d.cells(lx, row_y, &fg[..lbl_len]);
+        }
+    }
+
+    // la palla con scia finché non ha passato tutte le righe
+    if ball_y(age) < 206 {
+        for sk in (0..4).rev() {
+            let k = if age >= 2 * sk { age - 2 * sk } else { 0 };
+            let c = [WHITE, TRAIL1, TRAIL2, TRAIL3][sk as usize];
+            d.rect(ball_x(k), ball_y(k), 4, 4, c);
+        }
+    } else {
+        // prompt in basso con due filetti oro ai lati
+        d.rect(32, 220, 64, 1, arc::GOLD_DARK);
+        d.rect(224, 220, 64, 1, arc::GOLD_DARK);
+        if r.blink < 30 {
+            let prompt: &[u8] = if coin { b"INSERT COIN" } else { b"PRESS START" };
+            arcade::text_banded(d, prompt, 160, 217, 0, 0, None, BANDS_TITLE);
         }
     }
 }
@@ -480,41 +479,82 @@ pub fn wins(ch: &Ch, d: &mut Dl) {
     d.cells(x, y, &cells);
 }
 
-/// OMEGA battuto (Clear di challenge_ui.rs): OMEGA CLEAR!, i premi di Score::omega_bonus (50.000 e,
-/// senza punti di OMEGA, 16.000 della partita perfetta come un ottavo livello) e il punteggio.
+/// Livello superato (tutti i 7 livelli della scala, `CHAMPION!` al 7° e `OMEGA CLEAR!` dopo OMEGA):
+/// targa rossa smussata con sottolineatura del colore dell'avversario, nastro scuro `WIN BONUS`,
+/// nastro oro `PERFECT` con scintille (se presente), `SCORE` grande 2x a fasce oro e `PRESS START`.
 #[inline(never)]
-fn omega_clear(d: &mut Dl, ch: &Ch) {
-    centered(d, b"OMEGA CLEAR!", 44, ACCENT);
-    centered(d, b"YOU BEAT THEM ALL", 72, WHITE);
-    d.text(80, 100, b"WIN BONUS", WHITE, 0);
-    d.cells(
-        168,
-        100,
-        &[
-            (code(b'+'), WHITE),
-            (5, WHITE),
-            (0, WHITE),
-            (0, WHITE),
-            (0, WHITE),
-            (0, WHITE),
-        ],
-    );
-    if ch.perfect {
-        d.text(80, 120, b"PERFECT", ACCENT, 0);
-        d.cells(
-            168,
-            120,
-            &[
-                (code(b'+'), ACCENT),
-                (1, ACCENT),
-                (6, ACCENT),
-                (0, ACCENT),
-                (0, ACCENT),
-                (0, ACCENT),
-            ],
-        );
+fn clear(r: &Regs, ch: &Ch, coin: bool, d: &mut Dl) {
+    arcade::init_gram(d);
+    let lv = ch.level as u8;
+    let omega = ch.level == 7;
+    let last = ch.level >= 6;
+    let (opp_fg, opp_bg) = arcade::stage_colors(ch.level);
+
+    // suggerimento in alto a destra (o sinistra) per l'ingresso del secondo giocatore
+    if ch.active && !ch.train && !last && r.blink < 30 {
+        let p2: &[u8] = match (ch.side, coin) {
+            (false, true) => b"P2 INSERT COIN",
+            (false, false) => b"P2 PRESS START",
+            (true, true) => b"P1 INSERT COIN",
+            (true, false) => b"P1 PRESS START",
+        };
+        let x = if ch.side { 8 } else { W - 8 - text_w(p2) };
+        d.text(x, 6, p2, arc::GRAY_DIM, 0);
     }
-    d.text(80, 150, b"SCORE", WHITE, 0);
-    digits(d, 184, 150, dec7(ch.score), WHITE);
-    centered(d, b"PRESS START", 200, GRAY);
+
+    // targa rossa smussata con sottolineatura nel colore dell'avversario
+    arcade::plaque(d, 34, 24, 252, 34, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
+    d.rect(48, 52, 224, 1, opp_fg);
+    if omega {
+        arcade::text_banded(d, b"OMEGA CLEAR!", 160, 32, 1, 0, Some(BLACK), BANDS_CLEAR);
+        arcade::text_solid(d, b"YOU BEAT THEM ALL", 160, 62, 0, 0, Some(arc::SHADOW_DARK), WHITE);
+    } else if last {
+        arcade::text_banded(d, b"CHAMPION!", 160, 32, 1, 0, Some(BLACK), BANDS_CLEAR);
+        arcade::text_solid(d, b"YOU BEAT EVERY PADDLE", 160, 62, 0, 0, Some(arc::SHADOW_DARK), WHITE);
+    } else {
+        let title = [b'L', b'E', b'V', b'E', b'L', b' ', b'1' + lv, b' ', b'C', b'L', b'E', b'A', b'R'];
+        arcade::text_banded(d, &title, 160, 32, 1, 0, Some(BLACK), BANDS_CLEAR);
+    }
+
+    // nastro scuro WIN BONUS con barrette laterali nel colore dell'avversario
+    arcade::ribbon(d, 44, 74, 232, 22, opp_bg, arc::RIBBON_BG, opp_fg);
+    arcade::text_solid(d, b"WIN BONUS", 58, 82, 0, -1, Some(BLACK), WHITE);
+    let plus = code(b'+');
+    if omega {
+        let win = [plus, 5, 0, 0, 0, 0];
+        arcade::codes_banded(d, &win, 262, 82, 0, 1, Some(BLACK), &[(0, 8, opp_fg)]);
+    } else {
+        let win = [plus, lv + 1, 0, 0, 0];
+        arcade::codes_banded(d, &win, 262, 82, 0, 1, Some(BLACK), &[(0, 8, opp_fg)]);
+    }
+
+    // nastro oro PERFECT con due scintille esterne (solo quando il bonus è presente)
+    if ch.perfect {
+        arcade::gold_ribbon(d, 38, 104, 244, 24);
+        arcade::text_banded(d, b"PERFECT", 56, 113, 0, -1, Some(arc::SHADOW_GOLD), BANDS_PERFECT);
+        if omega {
+            let perf = [plus, 1, 6, 0, 0, 0];
+            arcade::codes_banded(d, &perf, 264, 113, 0, 1, Some(arc::SHADOW_GOLD), BANDS_TITLE);
+        } else {
+            let p = 2 * lv + 2;
+            if ch.level >= 4 {
+                let perf = [plus, 1, p - 10, 0, 0, 0];
+                arcade::codes_banded(d, &perf, 264, 113, 0, 1, Some(arc::SHADOW_GOLD), BANDS_TITLE);
+            } else {
+                let perf = [plus, p, 0, 0, 0];
+                arcade::codes_banded(d, &perf, 264, 113, 0, 1, Some(arc::SHADOW_GOLD), BANDS_TITLE);
+            }
+        }
+        let small = (r.frame / 40) & 1 != 0;
+        arcade::sparkle(d, 28, 116, small);
+        arcade::sparkle(d, 291, 116, small);
+    }
+
+    // totale SCORE con cifre 2x a fasce oro
+    let score_y = if ch.perfect { 144 } else { 128 };
+    arcade::text_banded(d, b"SCORE", 160, score_y, 0, 0, Some(arc::SHADOW_DARK), BANDS_SCORE_LBL);
+    d.rect(96, score_y + 11, 128, 1, arc::GOLD_DARK);
+    let sd = dec7(ch.score);
+    arcade::codes_banded(d, &sd, 160, score_y + 18, 1, 0, Some(arc::SHADOW_GOLD), BANDS_GOLD_BIG);
+    arcade::text_banded(d, b"PRESS START", 160, 214, 0, 0, None, BANDS_TITLE);
 }

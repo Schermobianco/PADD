@@ -26,6 +26,21 @@ pub const HALF_X: [i32; 2] = [80, 240];
 /// OMEGA nelle tabelle dei ritratti (dopo i sette tipi)
 pub const OMEGA: usize = 7;
 
+/// Vero se il ritratto originale del personaggio `k` (nell'ordine di `PaddleKind`: 0 ARCADE,
+/// 1 TITAN, 2 HAMMER, 3 TWIST, 4 BLASTER, 5 RUSH, 6 GUARDIAN; 7 = OMEGA) guarda verso sinistra.
+/// I personaggi frontali o rivolti a destra restituiscono `false`.
+/// Deve restare allineata a `portraits::faces_left` in `rust/game/src/portraits.rs`.
+pub const fn faces_left(k: usize) -> bool {
+    matches!(k, 0 | 2 | 3)
+}
+
+/// Vero se il ritratto grande del personaggio `k` sul lato `side` (`0` = sinistra, `1` = destra)
+/// va specchiato in orizzontale per guardare verso il centro dello schermo:
+/// `(lato == destra) XOR (il ritratto originale guarda a sinistra)`.
+pub const fn flip_for_side(k: usize, side: usize) -> bool {
+    (side == 1) ^ faces_left(k)
+}
+
 /// Centro verticale della riga di caratteri `row`.
 pub const fn line(row: i32) -> i32 {
     TOP + row * 8 + 4
@@ -66,7 +81,7 @@ impl Cast {
         Self { rows: None }
     }
 
-    /// Ritratto grande del personaggio `k` con l'angolo in (x, y); `mirror` lo gira verso sinistra.
+    /// Ritratto grande del personaggio `k` con l'angolo in (x, y); `mirror` lo specchia in orizzontale.
     #[inline(never)]
     pub fn big(&mut self, d: &mut Dl, k: usize, x: i32, y: i32, mirror: bool) {
         let lt = match self.rows {
@@ -163,4 +178,30 @@ fn pad_image(d: &mut Dl, set: &[(Img, i32, i32); 7], kind: u32, cx: i32, cy: i32
     let mut o = d.img_obj(x, cy - (KIND_H[kind as usize] >> 1) + r0, img, base);
     o.fx = !right;
     d.push(&o);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn portrait_flip_rule_faces_center_on_both_sides() {
+        let expected: [(usize, bool); 8] = [
+            (0, true),  // ARCADE
+            (1, false), // TITAN
+            (2, true),  // HAMMER
+            (3, true),  // TWIST
+            (4, false), // BLASTER
+            (5, false), // RUSH
+            (6, false), // GUARDIAN
+            (OMEGA, false),
+        ];
+        for (k, left) in expected {
+            assert_eq!(faces_left(k), left);
+            assert_eq!(flip_for_side(k, 0), left);
+            assert!(!(faces_left(k) ^ flip_for_side(k, 0)));
+            assert_eq!(flip_for_side(k, 1), !left);
+            assert!(faces_left(k) ^ flip_for_side(k, 1));
+        }
+    }
 }

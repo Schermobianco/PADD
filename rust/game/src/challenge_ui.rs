@@ -26,6 +26,7 @@ use paddws_core::challenge::{
 use paddws_core::fixed::to_f32;
 use paddws_core::{Event, PaddleKind, Side};
 
+use crate::arcade_ui as ui;
 use crate::attract::Attract;
 use crate::encoder::Action;
 use crate::gamepad::Control;
@@ -50,30 +51,24 @@ const CLEAR_SECONDS: f64 = 4.0;
 const CONTINUE_SECONDS: f64 = 10.0;
 const INITIALS_SECONDS: f64 = 30.0;
 const SCORES_SECONDS: f64 = 8.0;
-/// Classifica animata (`Scores::draw`): la palla parte da `SCORES_BALL_Y` sopra la prima riga e
-/// scende di `SCORES_BALL_VY` unità al secondo rimbalzando fra i bordi (`SCORES_BALL_VX` larghezze
-/// al secondo); ogni riga che tocca si accende e i suoi punti contano da zero in `SCORES_COUNT`
-/// secondi. Da `SCORES_MARK` due racchette arrivano dai bordi ai lati del posto appena inserito (in
-/// `SCORES_MARK_IN`) e un riflesso lo attraversa in `SCORES_GLINT` secondi, ogni `SCORES_GLINT_PERIOD`.
-const SCORES_BALL_Y: f32 = 60.0;
-const SCORES_BALL_VY: f32 = 140.0;
+/// Classifica animata (`Scores::draw`, in pixel arcade 320x240): la palla parte da `SCORES_BALL_Y`
+/// sopra la prima riga e scende di `SCORES_BALL_VY` pixel arcade al secondo rimbalzando fra i
+/// bordi (`SCORES_BALL_VX` larghezze al secondo); ogni riga che tocca si accende e i suoi punti
+/// contano da zero in `SCORES_COUNT` secondi. Da `SCORES_MARK` un riflesso diagonale attraversa
+/// il posto appena inserito in `SCORES_GLINT` secondi, ogni `SCORES_GLINT_PERIOD`.
+const SCORES_BALL_Y: f32 = 30.0;
+const SCORES_BALL_VY: f32 = 70.0;
 const SCORES_BALL_VX: f32 = 0.9;
 const SCORES_COUNT: f64 = 0.7;
 const SCORES_MARK: f64 = 3.2;
-const SCORES_MARK_IN: f64 = 0.6;
 const SCORES_GLINT: f64 = 0.5;
 const SCORES_GLINT_PERIOD: f64 = 1.6;
-/// prima riga della classifica (centro) e passo, in unità
-const SCORES_ROW_Y: f32 = 110.0;
-const SCORES_ROW_STEP: f32 = 36.0;
+/// prima riga della classifica e passo, in pixel arcade (320x240)
+const SCORES_ROW_Y: i32 = 51;
+const SCORES_ROW_STEP: i32 = 19;
 /// Righe della classifica a schermo (la tabella ne tiene `TABLE_SIZE`): un posto nuovo più in
 /// basso prende il posto dell'ultima.
 const SCORES_ROWS: usize = 8;
-/// Centri delle colonne (posto, iniziali, punti, livello) dal centro dello schermo, in unità a 480
-/// righe: con le scritte a 1x restano almeno due caratteri fra una colonna e l'altra.
-const SCORES_COLS: [f32; 4] = [-165.0, -90.0, 20.0, 145.0];
-/// Dal centro dello schermo al lato esterno delle racchette del posto nuovo, in unità.
-const SCORES_REACH: f32 = 215.0;
 const CHALLENGER_SECONDS: f64 = 3.0;
 /// Nuovo sfidante (unità a 480 righe dal centro): bande lampeggianti (alte `CHALLENGER_BAND_H`), centro
 /// della targa disegnata, riga dello sfidante sotto.
@@ -1042,7 +1037,7 @@ impl<'a> Stage<'a> {
                 let corner = at(start + (end - start) * ease, VS_PORTRAIT_Y + app.assets.portraits.art_drop(who));
                 let params = DrawTextureParams {
                     dest_size: Some(vec2(PORTRAIT_W, PORTRAIT_H) * u),
-                    flip_x: side == 1,
+                    flip_x: crate::portraits::flip_for_side(who, side),
                     ..Default::default()
                 };
                 let texture = if self.omega && side != me {
@@ -1335,15 +1330,10 @@ impl Clear {
     }
 
     pub fn draw(&self, app: &App) {
-        let colors = &app.cfg.colors;
-        let (white, gray, accent) = (
-            App::color(colors.white),
-            App::color(colors.lgray),
-            App::color(colors.accent),
-        );
         app.renderer.fill(BLACK);
         let last = self.last();
         let omega = self.level == OMEGA_LEVEL;
+        let (opp_fg, opp_bg) = ui::stage_colors(self.level);
         let title = if omega {
             "OMEGA CLEAR!".to_string()
         } else if last {
@@ -1351,19 +1341,35 @@ impl Clear {
         } else {
             format!("LEVEL {} CLEAR", self.level + 1)
         };
-        text(app, &title, T1, 140.0, accent);
+        // targa rossa smussata con bordo oro e sottolineatura nel colore dell'avversario
+        ui::plaque(app, 34, 24, 252, 34, ui::GOLD, ui::GOLD_DARK, ui::PLAQUE_RED);
+        ui::rect(app, 48, 52, 224, 1, opp_fg);
+        ui::text_banded(app, &title, 160, 32, 2, 0, Some(BLACK), ui::BANDS_CLEAR);
         if omega {
-            text(app, "YOU BEAT THEM ALL", T1, 172.0, white);
+            ui::text_solid(app, "YOU BEAT THEM ALL", 160, 62, 1, 0, Some(ui::SHADOW_DARK), WHITE);
         } else if last {
-            text(app, "YOU BEAT EVERY PADDLE", T1, 172.0, white);
+            ui::text_solid(app, "YOU BEAT EVERY PADDLE", 160, 62, 1, 0, Some(ui::SHADOW_DARK), WHITE);
         }
-        text(app, &format!("WIN BONUS  +{}", self.win), T1, 232.0, white);
+        // nastro scuro WIN BONUS con barrette laterali nel colore dell'avversario
+        ui::ribbon(app, 44, 74, 232, 22, opp_bg, ui::RIBBON_BG, opp_fg);
+        ui::text_solid(app, "WIN BONUS", 58, 82, 1, -1, Some(BLACK), WHITE);
+        ui::text_solid(app, &format!("+{}", self.win), 262, 82, 1, 1, Some(BLACK), opp_fg);
+        // nastro oro PERFECT con due scintille esterne (solo quando il bonus è presente)
         if self.perfect > 0 {
-            text(app, &format!("PERFECT  +{}", self.perfect), T1, 264.0, accent);
+            ui::gold_ribbon(app, 38, 104, 244, 24);
+            ui::text_banded(app, "PERFECT", 56, 113, 1, -1, Some(ui::SHADOW_GOLD), ui::BANDS_PERFECT);
+            ui::text_banded(app, &format!("+{}", self.perfect), 264, 113, 1, 1, Some(ui::SHADOW_GOLD), ui::BANDS_TITLE);
+            let small = (((CLEAR_SECONDS - self.left).max(0.0) * 1.5) as i32) & 1 != 0;
+            ui::sparkle(app, 28, 116, small);
+            ui::sparkle(app, 291, 116, small);
         }
+        // totale SCORE con cifre 2x a fasce oro
         let score = app.run.as_ref().map_or(0, |r| r.score);
-        text(app, &format!("SCORE {}", pad(score)), T1, 324.0, white);
-        text(app, "PRESS START", T1, 430.0, gray);
+        let score_y = if self.perfect > 0 { 144 } else { 128 };
+        ui::text_banded(app, "SCORE", 160, score_y, 1, 0, Some(ui::SHADOW_DARK), ui::BANDS_SCORE_LBL);
+        ui::rect(app, 96, score_y + 11, 128, 1, ui::GOLD_DARK);
+        ui::text_banded(app, &pad(score), 160, score_y + 18, 2, 0, Some(ui::SHADOW_GOLD), ui::BANDS_GOLD_BIG);
+        ui::text_banded(app, "PRESS START", 160, 214, 1, 0, None, ui::BANDS_TITLE);
         if let Some(run) = app.run.as_ref().filter(|_| !last) {
             draw_join_hint(app, run.side.opponent());
         }
@@ -1888,25 +1894,18 @@ impl Scores {
         })
     }
 
-    /// Classifica animata (vedi `SCORES_BALL_Y` e seguenti): righe spente finché la palla non le
-    /// tocca, punti che contano, poi il posto nuovo con le racchette ai lati e il riflesso.
+    /// Classifica animata (stile Neo Geo a 320x240): targa rossa smussata, otto righe zebrate
+    /// accese al passaggio della palla con punti che contano, primo posto con corona oro, secondo
+    /// in argento, riga appena entrata in fascia giallo-arancio a scacchiera con stelline e riflesso.
     pub fn draw(&self, app: &App) {
-        let colors = &app.cfg.colors;
-        let (white, gray, accent) = (
-            App::color(colors.white),
-            App::color(colors.lgray),
-            App::color(colors.accent),
-        );
-        let dim = Color::from_rgba(0x3A, 0x3A, 0x3A, 255);
         app.renderer.fill(BLACK);
-        text(app, "HIGH SCORES", T1, 64.0, accent);
+        // targa del titolo e angolari rossi esterni del quadro
+        ui::plaque(app, 42, 8, 236, 30, ui::GOLD, ui::GOLD_DARK, ui::PLAQUE_RED);
+        ui::text_banded(app, "HIGH SCORES", 160, 16, 2, 0, Some(BLACK), ui::BANDS_TITLE);
+        ui::corners(app, 10, 44, 300, 164, 8, ui::CORNER_RED, Some(ui::GOLD));
+
         let t = SCORES_SECONDS - self.left;
-        let sc = scale(app);
-        let r = &app.renderer;
-        let font = &app.assets.font_text;
-        let w = r.world_w;
         let ball_y = |t: f64| SCORES_BALL_Y + SCORES_BALL_VY * t as f32;
-        let w2 = w / 2.0;
         // posti a schermo: i primi `SCORES_ROWS`, con il posto nuovo al posto dell'ultimo se è più giù
         let shown: Vec<usize> = (0..SCORES_ROWS.min(TABLE_SIZE))
             .map(|k| match self.highlight {
@@ -1915,86 +1914,117 @@ impl Scores {
             })
             .collect();
         let rows = shown.len();
-        // posto nuovo: racchette in arrivo (0..1) e riflesso (posizione 0..1 sulla riga, se c'è)
-        let mark = (t - SCORES_MARK).max(0.0);
-        let glint = (mark > SCORES_MARK_IN)
-            .then(|| ((mark - SCORES_MARK_IN) % SCORES_GLINT_PERIOD) / SCORES_GLINT)
+        let spark_small = ((t * 1.5) as i32) & 1 != 0;
+        let glint = (t >= SCORES_MARK)
+            .then(|| ((t - SCORES_MARK) % SCORES_GLINT_PERIOD) / SCORES_GLINT)
             .filter(|&g| g < 1.0);
+
         for (k, &i) in shown.iter().enumerate() {
             let e = &app.scores.entries[i];
-            let row_y = SCORES_ROW_Y + k as f32 * SCORES_ROW_STEP;
-            let y = row_y * sc;
-            // secondi da quando la palla ha toccato la riga
-            let lit = t - ((row_y - SCORES_BALL_Y) / SCORES_BALL_VY) as f64;
+            let row_y = SCORES_ROW_Y + k as i32 * SCORES_ROW_STEP;
+            let lit = t - ((row_y as f32 - SCORES_BALL_Y) / SCORES_BALL_VY) as f64;
             let counted = (lit / SCORES_COUNT).clamp(0.0, 1.0);
-            let shown = (e.score as f64 * (1.0 - (1.0 - counted).powi(3))) as u32;
+            let pts = (e.score as f64 * (1.0 - (1.0 - counted).powi(3))) as u32;
             let new = Some(i) == self.highlight;
-            let color = if lit < 0.0 {
-                dim
-            } else if counted < 1.0 {
-                gray
-            } else if new {
-                accent
-            } else {
-                white
-            };
-            let level = level_label(e.level);
-            let name = String::from_utf8_lossy(&e.name).to_string();
-            for (s, x) in [
-                (format!("{}", i + 1), SCORES_COLS[0]),
-                (name, SCORES_COLS[1]),
-                (pad(shown), SCORES_COLS[2]),
-                (level, SCORES_COLS[3]),
-            ] {
-                let (size, cx) = (T1 * sc, w2 + x * sc);
-                r.text_centered(&s, font, size, cx, y, 0.0, color);
-                // riflesso: le lettere sotto la banda che attraversa la riga diventano bianche
-                if let (true, Some(g)) = (new, glint) {
-                    let band = w2 + SCORES_REACH * sc * (2.0 * g as f32 - 1.0);
-                    for (ch, ink) in s.chars().zip(r.ink_boxes(&s, font, size)) {
-                        if let Some((x0, x1)) = ink
-                            && cx + x1 > band - 14.0 * sc
-                            && cx + x0 < band + 14.0 * sc
-                        {
-                            r.text_centered(&ch.to_string(), font, size, cx + (x0 + x1) / 2.0, y, 0.0, white);
-                        }
-                    }
-                }
+
+            // striscia di sfondo: fascia evidenziata per il posto nuovo, zebrata sulle righe pari
+            if new && lit >= 0.0 {
+                ui::rect(app, 14, row_y - 4, 292, 1, ui::GOLD);
+                ui::rect(app, 14, row_y + 10, 292, 1, ui::GOLD);
+                ui::rect(app, 14, row_y - 3, 292, 13, ui::HL_BG);
+                ui::checker_rect(app, 14, row_y - 3, 14, 13, ui::ORANGE, ui::HL_BG);
+                ui::checker_rect(app, 292, row_y - 3, 14, 13, ui::ORANGE, ui::HL_BG);
+                ui::sparkle(app, 21, row_y + 3, spark_small);
+                ui::sparkle(app, 299, row_y + 3, spark_small);
+            } else if k % 2 == 0 {
+                ui::rect(app, 18, row_y - 3, 284, 13, ui::ZEBRA_BG);
             }
-            // racchette ai lati del posto nuovo, dai bordi dello schermo
-            if new && mark > 0.0 {
-                let p = 1.0 - (1.0 - (mark / SCORES_MARK_IN).min(1.0) as f32).powi(3);
-                let (pw, ph) = (8.0 * sc, 30.0 * sc);
-                let reach = SCORES_REACH * sc;
-                let left = -pw + p * (w2 - reach + pw);
-                let right = w - p * (w2 - reach);
-                draw_rectangle(left, y - ph / 2.0, pw, ph, accent);
-                draw_rectangle(right - pw, y - ph / 2.0, pw, ph, accent);
+
+            // corona del primo posto
+            if i == 0 && lit >= 0.0 {
+                ui::crown(app, 32, row_y + 1);
+            }
+
+            let rank_s = format!("{:>2}", i + 1);
+            let name_s = String::from_utf8_lossy(&e.name).to_string();
+            let score_s = pad(pts);
+            let level_s = level_label(e.level);
+
+            // colonne allineate a griglia 8 px da x=40: rank (40), name (72), score (120)
+            if lit < 0.0 {
+                ui::text_solid(app, &rank_s, 40, row_y, 1, -1, None, ui::DIM);
+                ui::text_solid(app, &name_s, 72, row_y, 1, -1, None, ui::DIM);
+                ui::text_solid(app, &score_s, 120, row_y, 1, -1, None, ui::DIM);
+                ui::text_solid(app, &level_s, 264, row_y, 1, 0, None, ui::DIM);
+            } else if counted < 1.0 {
+                ui::text_solid(app, &rank_s, 40, row_y, 1, -1, None, ui::GRAY_DIM);
+                ui::text_solid(app, &name_s, 72, row_y, 1, -1, None, ui::SILVER_HI);
+                ui::text_solid(app, &score_s, 120, row_y, 1, -1, None, ui::SILVER_HI);
+            } else if new {
+                ui::text_solid(app, &rank_s, 40, row_y, 1, -1, Some(BLACK), WHITE);
+                ui::text_banded(app, &name_s, 72, row_y, 1, -1, Some(BLACK), ui::BANDS_HL);
+                ui::text_banded(app, &score_s, 120, row_y, 1, -1, Some(BLACK), ui::BANDS_HL);
+                if let Some(g) = glint {
+                    let line = format!("{rank_s}  {name_s}   {score_s}");
+                    let band_x = -20.0 + g as f32 * 180.0;
+                    ui::text_glint(app, &line, 40, row_y, band_x, 12.0, WHITE);
+                }
+            } else if i == 0 {
+                ui::text_banded(app, &rank_s, 40, row_y, 1, -1, Some(ui::SHADOW_GOLD), ui::BANDS_FIRST);
+                ui::text_banded(app, &name_s, 72, row_y, 1, -1, Some(ui::SHADOW_GOLD), ui::BANDS_FIRST);
+                ui::text_banded(app, &score_s, 120, row_y, 1, -1, Some(ui::SHADOW_GOLD), ui::BANDS_FIRST);
+            } else if i == 1 {
+                ui::text_banded(app, &rank_s, 40, row_y, 1, -1, Some(ui::SHADOW_DARK), ui::BANDS_SECOND);
+                ui::text_banded(app, &name_s, 72, row_y, 1, -1, Some(ui::SHADOW_DARK), ui::BANDS_SECOND);
+                ui::text_banded(app, &score_s, 120, row_y, 1, -1, Some(ui::SHADOW_DARK), ui::BANDS_SECOND);
+            } else {
+                ui::text_solid(app, &rank_s, 40, row_y, 1, -1, None, ui::GRAY_DIM);
+                ui::text_solid(app, &name_s, 72, row_y, 1, -1, None, WHITE);
+                ui::text_solid(app, &score_s, 120, row_y, 1, -1, None, WHITE);
+            }
+
+            // tratteggio guida e badge nel colore dell'avversario raggiunto
+            if lit >= 0.0 {
+                let dash_col = if new { ui::GOLD } else { ui::SHADOW_DARK };
+                ui::dotted_line(app, 192, 231, row_y + 3, 2, 4, dash_col);
+                let (bfg, bbg) = ui::badge_colors(e.level);
+                ui::rect(app, 240, row_y - 2, 4, 11, bfg);
+                ui::rect(app, 246, row_y - 2, 36, 11, bbg);
+                let lbl_col = if new && counted >= 1.0 { WHITE } else { bfg };
+                ui::text_solid(app, &level_s, 264, row_y, 1, 0, Some(BLACK), lbl_col);
             }
         }
+
         // la palla, con una scia, finché non ha passato l'ultima riga
-        let bottom = SCORES_ROW_Y + rows as f32 * SCORES_ROW_STEP;
-        if ball_y(t) < bottom + 20.0 {
-            let (x0, x1) = (w2 - (SCORES_REACH + 12.0) * sc, w2 + (SCORES_REACH + 12.0) * sc);
+        let bottom = (SCORES_ROW_Y + rows as i32 * SCORES_ROW_STEP) as f32;
+        if ball_y(t) < bottom + 6.0 {
+            let (x0, x1) = (24.0f32, 292.0f32);
             let span = x1 - x0;
             let ball_x = |t: f64| {
-                let p = (t as f32 * SCORES_BALL_VX * w) % (2.0 * span);
+                let p = (t as f32 * SCORES_BALL_VX * 320.0) % (2.0 * span);
                 x0 + if p < span { p } else { 2.0 * span - p }
             };
-            let size = 8.0 * sc;
+            let u = unit(app);
             for (k, v) in [(3, 0x30), (2, 0x5E), (1, 0x9A), (0, 0xFF)] {
                 let tk = (t - k as f64 * 0.03).max(0.0);
                 let c = Color::from_rgba(v, v, v, 255);
-                draw_rectangle(ball_x(tk) - size / 2.0, ball_y(tk) * sc - size / 2.0, size, size, c);
+                let p = paddle_ui::at(app, ball_x(tk) - 2.0, ball_y(tk) - 2.0);
+                draw_rectangle(p.x, p.y, 4.0 * u, 4.0 * u, c);
             }
         }
-        let prompt = if app.cfg.game.free_play || app.credits > 0 {
-            "PRESS START"
-        } else {
-            "INSERT COIN"
-        };
-        if ball_y(t) >= bottom + 20.0 && (get_time() * 2.0) as i64 % 2 == 0 {
-            text(app, prompt, T1, r.world_h / sc - 25.0, gray);
+
+        // prompt in basso con due filetti oro ai lati
+        if ball_y(t) >= bottom + 6.0 {
+            ui::rect(app, 32, 220, 64, 1, ui::GOLD_DARK);
+            ui::rect(app, 224, 220, 64, 1, ui::GOLD_DARK);
+            if (get_time() * 2.0) as i64 % 2 == 0 {
+                let prompt = if app.cfg.game.free_play || app.credits > 0 {
+                    "PRESS START"
+                } else {
+                    "INSERT COIN"
+                };
+                ui::text_banded(app, prompt, 160, 217, 1, 0, None, ui::BANDS_TITLE);
+            }
         }
     }
 }

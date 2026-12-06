@@ -2,6 +2,7 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod arcade_ui;
 mod attract;
 mod backdrop;
 mod challenge_ui;
@@ -756,7 +757,21 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         app.set_egg(true);
         scene
     }
-    let shots: [(&str, MakeScene); 178] = [
+    fn vs_ladder(app: &mut App, mine: K, level: usize) -> Scene {
+        challenge(app, level);
+        app.paddles = [Some(mine), None];
+        let mut intro = challenge_ui::Intro::new(app);
+        intro.skip_to(3.0);
+        Scene::Intro(intro)
+    }
+    fn pick_kinds(app: &mut App, kinds: [K; 2]) -> Scene {
+        app.players = 2;
+        app.next = true;
+        let mut pick = PaddlePick::new(app);
+        pick.demo_kinds(kinds);
+        Scene::Paddles(pick)
+    }
+    let shots: [(&str, MakeScene); 190] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -840,6 +855,11 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             intro.skip_to(3.0);
             Scene::Intro(intro)
         }),
+        // schermate VS per verificare l'orientamento dei ritratti su entrambi i lati
+        ("8_vs_hammer_left", |app| vs_ladder(app, K::Hammer, 5)),
+        ("8_vs_hammer_right", |app| vs_ladder(app, K::Blaster, 2)),
+        ("8_vs_blaster_right", |app| vs_ladder(app, K::Twist, 4)),
+        ("8_vs_arcade_twist", |app| vs_ladder(app, K::Arcade, 1)),
         // allenamento contro il TITAN: presentazione e partita
         ("8_training_intro", |app| {
             challenge(app, 0);
@@ -859,6 +879,22 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         ("8_challenge_clear", |app| {
             challenge(app, 3);
             Scene::Clear(challenge_ui::Clear::new(app, 0))
+        }),
+        ("8_clear_arcade", |app| {
+            challenge(app, 0);
+            Scene::Clear(challenge_ui::Clear::new(app, 0))
+        }),
+        ("8_clear_twist", |app| {
+            challenge(app, 1);
+            Scene::Clear(challenge_ui::Clear::new(app, 0))
+        }),
+        ("8_clear_titan_noperf", |app| {
+            challenge(app, 3);
+            Scene::Clear(challenge_ui::Clear::new(app, 2))
+        }),
+        ("8_clear_omega_noperf", |app| {
+            omega_run(app);
+            Scene::Clear(challenge_ui::Clear::new(app, 2))
         }),
         ("8_challenge_continue", |app| {
             challenge(app, 4);
@@ -917,6 +953,14 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             app.cfg.game.free_play = false;
             app.credits = 0;
             attract_at(app, false, 150)
+        }),
+        ("8_scores_attract", |app| {
+            app.run = None;
+            app.cpu = false;
+            app.next = false;
+            app.cfg.game.free_play = false;
+            app.credits = 0;
+            Scene::Scores(challenge_ui::Scores::at(None, 6.0))
         }),
         // NEXT: le prime lettere a righe sfalsate, la riga che si allarga, il titolo finito
         ("0_next_in", |app| {
@@ -1031,6 +1075,9 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             pick.demo();
             Scene::Paddles(pick)
         }),
+        // scelta del personaggio con HAMMER su ciascun lato (verifica orientamento ritratti)
+        ("6_pick_hammer_left", |app| pick_kinds(app, [K::Hammer, K::Blaster])),
+        ("6_pick_hammer_right", |app| pick_kinds(app, [K::Twist, K::Hammer])),
         ("7_next_kinds_blaster_guardian", |app| {
             kinds(app, [K::Blaster, K::Guardian])
         }),
@@ -1365,6 +1412,25 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
                 level: paddws_core::challenge::LEVELS as u8 + 1,
             });
             Scene::Scores(challenge_ui::Scores::at(rank, 6.0))
+        }),
+        // classifica di prova con una riga per avversario (ALL+ e LV7..LV1) per controllare tutti i badge
+        ("e_scores_palette", |app| {
+            app.run = None;
+            app.cfg.game.jukebox = false;
+            let rows = [
+                (*b"OMG", 900_000, paddws_core::challenge::SCORE_LEVEL_OMEGA),
+                (*b"GRD", 800_000, 7),
+                (*b"RSH", 700_000, 6),
+                (*b"BLS", 600_000, 5),
+                (*b"TTN", 500_000, 4),
+                (*b"HMR", 400_000, 3),
+                (*b"TWS", 300_000, 2),
+                (*b"ARC", 200_000, 1),
+            ];
+            for (slot, (name, score, level)) in app.scores.entries.iter_mut().zip(rows) {
+                *slot = paddws_core::challenge::Entry { name, score, level };
+            }
+            Scene::Scores(challenge_ui::Scores::at(None, 6.0))
         }),
     ];
     // filtro opzionale sui nomi delle schermate (es. PADDWS_TOUR_FILTER=8_glass_sheen,8_next_free_2p)

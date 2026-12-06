@@ -1243,9 +1243,14 @@ impl PaddlePick {
 
     /// Per la verifica automatica: P1 sul BLASTER, P2 ha già scelto il GUARDIAN.
     pub fn demo(&mut self) {
+        self.demo_kinds([PaddleKind::Blaster, PaddleKind::Guardian]);
+    }
+
+    /// Per la verifica automatica: posiziona i cursori sui due personaggi dati (P2 confermato).
+    pub fn demo_kinds(&mut self, kinds: [PaddleKind; 2]) {
         self.cpu = false;
         self.fixed = None;
-        self.cursor = [PaddleKind::Blaster as usize, PaddleKind::Guardian as usize];
+        self.cursor = kinds.map(|k| k as usize);
         self.chosen = [false, true];
     }
 
@@ -1443,12 +1448,12 @@ impl PaddlePick {
         // astronavi tagliava la scena senza dire niente)
         for side in 0..2 {
             let kind = PaddleKind::ALL[self.cursor[side]];
-            // ritratto grande, il personaggio intero; quello di destra guarda il centro
+            // ritratto grande, il personaggio intero, rivolto verso il centro dello schermo;
             // tutti i personaggi finiscono sulla stessa riga: scendono fino a `art_base`
             let corner = at(app, PORTRAIT_X[side], PORTRAIT_Y + portraits.art_drop(Some(kind)));
             draw_texture_ex(portraits.big(kind), corner.x, corner.y, WHITE, DrawTextureParams {
                 dest_size: Some(vec2(PORTRAIT_W, PORTRAIT_H) * u),
-                flip_x: side == 1,
+                flip_x: crate::portraits::flip_for_side(Some(kind), side),
                 ..Default::default()
             });
             let mid = PORTRAIT_X[side] + PORTRAIT_W / 2.0;

@@ -193,9 +193,11 @@ every point, on the single SID.
   try the same level again, with the score reset.
 - **High-score table**: the top 10 with initials; the screen, also in the attract mode, shows the
   first 8, and a 9th or 10th place just made appears on the last row with its number. It lights up with a
-  ball coming down between the rows and the scores counting up; the entry just added gets paddles
-  at its sides and a yellow glint (on the C64 and the MiSTer the digits roll and stop one at a
-  time). On PC it is saved
+  ball coming down between the rows and the scores counting up (on the C64 and the MiSTer the digits
+  roll and stop one at a time); on PC, web and MiSTer first place wears a gold crown, each level has
+  a badge in the colour of the opponent reached, and the entry just added stands out on a
+  yellow-orange banner with chequered ends, sparkles and a diagonal glint (on the C64 it gets paddles
+  at its sides and a yellow glint). On PC it is saved
   in `padd_scores.json` next to the configuration, in the browser in `localStorage`, on the C64 in
   the cartridge flash; on the MiSTer on the SD card (`PaddWS.nvm`, automatically with the OSD
   option *Autosave scores* or with *Save settings*), if the core is started from the `.mra`.

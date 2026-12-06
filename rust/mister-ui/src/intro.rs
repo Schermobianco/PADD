@@ -15,7 +15,7 @@
 
 use crate::assets::game::KIND_TAGS;
 use crate::assets::{IMG_ICON, IMG_NAME, IMG_NAME_OMEGA, IMG_VS1, IMG_VS2, IMG_VS3, portraits};
-use crate::cast::{Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, line, name_x, paddle, plain_paddle};
+use crate::cast::{Cast, HALF_X, OMEGA, PADDLE_X, PORTRAIT_W, PORTRAIT_X, TOP, flip_for_side, line, name_x, paddle, plain_paddle};
 use crate::challenge::Ch;
 use crate::dl::{CLASS_A, Dl, Obj, code, text_w};
 use crate::pal::{ACCENT, BLACK, DIM, GRAY, TL, TL_GOLD, TL_GOLD_GLINT, TL_OMEGA, TL_WHITE, WHITE};
@@ -266,7 +266,7 @@ fn vs(r: &Regs, d: &mut Dl, st: &Stage, f: i32) {
             let who = if st.omega && side != me { OMEGA } else { kinds[side] as usize };
             // tutti i personaggi finiscono sulla stessa riga: scendono fino a ART_BASE
             let drop = portraits::ART_BASE - portraits::ART_BOTTOM[who];
-            cast.big(d, who, x + k.0, VS_PORTRAIT_Y + drop + k.1, side == 1);
+            cast.big(d, who, x + k.0, VS_PORTRAIT_Y + drop + k.1, flip_for_side(who, side));
         }
     }
     // VS dorato (assets/titles/vs.png): si stampa a 3x, poi 2x, si posa a 1x; ogni tanto una banda di
