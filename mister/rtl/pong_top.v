@@ -212,12 +212,19 @@ video_timing timing (
     .hblank(hb), .vblank(vb), .hsync(hs), .vsync(vs)
 );
 
-// il colore del pixel esce dal renderer un ciclo dopo: sync e blank vanno ritardati uguale
+// il colore del pixel esce dal renderer due cicli dopo (uno nei renderer, uno nel registro dopo
+// `rgb_mix`, che spezza il percorso verso scambio dei colori, luce e gamma): sync e blank vanno
+// ritardati uguale. Un pixel dura tre cicli, quindi il campionamento a ce_pix resta dopo.
+reg hb_q, vb_q, hs_q, vs_q;
 always @(posedge clk) begin
-    hblank <= hb;
-    vblank <= vb;
-    hsync <= hs;
-    vsync <= vs;
+    hb_q <= hb;
+    vb_q <= vb;
+    hs_q <= hs;
+    vs_q <= vs;
+    hblank <= hb_q;
+    vblank <= vb_q;
+    hsync <= hs_q;
+    vsync <= vs_q;
 end
 
 wire frame_start = ce_pix && hc == 9'd0 && vc == 9'd240;   // inizio del vblank
@@ -2611,7 +2618,9 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  (game_bg && bg_show) ? bg_rgb : game_rgb;
 // easter egg: giallo e rosso scambiati sull'uscita, dopo la scelta del renderer
 wire [23:0] rgb_swap;
-egg_swap swap (.on(egg), .rgb_in(rgb_mix), .rgb_out(rgb_swap));
+reg  [23:0] rgb_mix_q;
+always @(posedge clk) rgb_mix_q <= rgb_mix;
+egg_swap swap (.on(egg), .rgb_in(rgb_mix_q), .rgb_out(rgb_swap));
 
 // Passaggio di luce sul vetro a inizio partita NEXT (stile Neo Geo, come `SHEEN_FRAGMENT` in
 // rust/game/src/render.rs): una fascia diagonale larga (30 px con bordi a retino e cuore più chiaro)
