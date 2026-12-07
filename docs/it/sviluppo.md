@@ -86,7 +86,7 @@ L'elenco delle stanze pubbliche è un servizio HTTP allo stesso nome, in `/rooms
 Il collegamento è in [`rust/web/net.js`](../../rust/web/net.js), previsione e correzione dei comandi
 nel crate [`rust/net`](../../rust/net/).
 
-Online è su GitHub Pages, <https://schermobianco.github.io/PaddWS/>, dal ramo `gh-pages`:
+Online è su GitHub Pages, <https://schermobianco.github.io/PADD/>, dal ramo `gh-pages`:
 `build_onforge.bat -Publish` ci mette, dopo la release, il contenuto dello zip web
 ([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), lanciabile anche da solo).
 

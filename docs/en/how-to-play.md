@@ -405,7 +405,7 @@ CPU the whole screen belongs to the player; with two players each has their own 
 
 The first tap goes full screen (Android, iPad) and the screen stays on; on iPhone, full screen is
 obtained by installing the game as an app. The
-[install.html](https://schermobianco.github.io/PaddWS/install.html) page has an **INSTALL** button
+[install.html](https://schermobianco.github.io/PADD/install.html) page has an **INSTALL** button
 (Chrome, Edge, Android) and explains the steps on iPhone and iPad (*Share → Add to Home Screen*);
 the browser menu works too (*Install app*). Once opened, the game also starts offline. When online
 it always gets the latest version. Audio starts at

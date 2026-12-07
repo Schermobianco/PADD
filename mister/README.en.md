@@ -32,7 +32,7 @@ of `/media/fat/downloader.ini`, then run update_all as usual. Each new version r
 
 ```ini
 [Schermobianco/PaddWS]
-db_url = https://raw.githubusercontent.com/Schermobianco/PaddWS/db/db.json.zip
+db_url = https://raw.githubusercontent.com/Schermobianco/PADD/db/db.json.zip
 ```
 
 ## High scores on the SD card

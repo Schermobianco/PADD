@@ -18,13 +18,13 @@ lavora.
 
 ## Prima di cominciare
 
-- Per un errore o un comportamento strano si apre una [issue](https://github.com/Schermobianco/PaddWS/issues/new/choose)
+- Per un errore o un comportamento strano si apre una [issue](https://github.com/Schermobianco/PADD/issues/new/choose)
   con il modulo apposito: versione, piattaforma, e i passi per riprodurlo.
 - Per una funzione nuova o una modifica alle regole di gioco conviene aprire prima una issue o una
   discussione: le regole valgono per cinque versioni insieme (vedi sotto), quindi anche un piccolo
   cambiamento ha un costo.
 - La versione Python (`python/`) è congelata: si accettano solo correzioni.
-- Le domande e le idee vanno nelle [Discussions](https://github.com/Schermobianco/PaddWS/discussions).
+- Le domande e le idee vanno nelle [Discussions](https://github.com/Schermobianco/PADD/discussions).
 
 ## La regola principale: una partita sola
 

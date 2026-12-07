@@ -18,12 +18,12 @@ is done.
 
 ## Before you start
 
-- For a bug or some odd behaviour, open an [issue](https://github.com/Schermobianco/PaddWS/issues/new/choose)
+- For a bug or some odd behaviour, open an [issue](https://github.com/Schermobianco/PADD/issues/new/choose)
   with the bug report form: version, platform and the steps to reproduce it.
 - For a new feature or a change to the game rules, open an issue or a discussion first: the rules
   apply to five versions at once (see below), so even a small change has a cost.
 - The Python version (`python/`) is frozen: only fixes are accepted.
-- Questions and ideas go to [Discussions](https://github.com/Schermobianco/PaddWS/discussions).
+- Questions and ideas go to [Discussions](https://github.com/Schermobianco/PADD/discussions).
 
 ## The main rule: one single game
 

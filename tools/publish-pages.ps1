@@ -1,4 +1,4 @@
-# Pubblica la versione web su GitHub Pages (https://schermobianco.github.io/PaddWS/): il contenuto
+# Pubblica la versione web su GitHub Pages (https://schermobianco.github.io/PADD/): il contenuto
 # di dist\padd-X.Y.Z-web.zip diventa un commit nuovo del ramo gh-pages, figlio del precedente, e
 # si invia. Il commit si costruisce con un indice temporaneo: il ramo attuale e i file di lavoro non
 # cambiano. La prima volta attiva anche Pages sul ramo gh-pages. Lo chiama build_onforge.bat -Publish dopo

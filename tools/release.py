@@ -27,7 +27,7 @@ CARGO_TOML = ROOT / "rust" / "Cargo.toml"
 CARGO_LOCK = ROOT / "rust" / "Cargo.lock"
 RUST_CRATES = ("paddws", "paddws-core", "paddws-trace", "paddws-c64", "paddws-mister-fw", "paddws-mister-ui", "paddws-sid", "paddws-net")
 CHANGELOG = ROOT / "CHANGELOG.md"
-REPO_URL = "https://github.com/Schermobianco/PaddWS"
+REPO_URL = "https://github.com/Schermobianco/PADD"
 UNRELEASED = "## [Non rilasciato]"
 
 VERSION = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?"

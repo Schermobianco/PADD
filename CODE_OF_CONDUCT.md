@@ -57,7 +57,7 @@ as an appointed representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the
 community leaders responsible for enforcement privately, through the **Report a vulnerability**
-form in the [Security tab](https://github.com/Schermobianco/PaddWS/security) of the repository
+form in the [Security tab](https://github.com/Schermobianco/PADD/security) of the repository
 (only the maintainer can read it; start the title with "Code of conduct"), or to GitHub with the
 **Report content** option of each comment. All complaints will be reviewed and investigated
 promptly and fairly.

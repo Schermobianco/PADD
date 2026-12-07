@@ -21,8 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG = "CHANGELOG.md"
-REPO_URL = "https://github.com/Schermobianco/PaddWS"
-PAGES_URL = "https://schermobianco.github.io/PaddWS/"
+REPO_URL = "https://github.com/Schermobianco/PADD"
+PAGES_URL = "https://schermobianco.github.io/PADD/"
 UNRELEASED = "Non rilasciato"
 
 

@@ -22,10 +22,10 @@ voices and the roar of the crowd.
 
 ## Play now
 
-**<https://schermobianco.github.io/PaddWS/>**: in the browser, on a computer, a phone or a tablet
+**<https://schermobianco.github.io/PADD/>**: in the browser, on a computer, a phone or a tablet
 (in landscape). On the phone the paddle follows your finger; on the computer you play with the
 keyboard, a gamepad or the mouse. You can also install it as an app, which starts full screen and
-works offline: **<https://schermobianco.github.io/PaddWS/install.html>**.
+works offline: **<https://schermobianco.github.io/PADD/install.html>**.
 
 ## Screenshots
 
@@ -78,13 +78,13 @@ Rules, power-ups, paddles, moves and controls: **[How to play](docs/en/how-to-pl
 
 | version | runs on | download |
 |---|---|---|
-| **Web** (Rust in WebAssembly) | browser on computers, Android, iPhone and iPad | play [online](https://schermobianco.github.io/PaddWS/), or `padd-X.Y.Z-web.zip` |
+| **Web** (Rust in WebAssembly) | browser on computers, Android, iPhone and iPad | play [online](https://schermobianco.github.io/PADD/), or `padd-X.Y.Z-web.zip` |
 | **Rust** (macroquad), a single executable | Windows, Linux x86_64, Raspberry Pi (Linux ARM64 and 32-bit ARM) | `padd-X.Y.Z-windows-x86_64.zip`, `-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-linux-armv7.tar.gz`: runs straight away |
 | **MiSTer core** FPGA, 320×240 at 15 kHz | DE10-Nano with MiSTer | `PADD_MiSTer_YYYYMMDD.zip`: unzip it into the root of the SD card (`/media/fat`), it shows up among the arcade titles; or with update_all ([how](mister/README.en.md#installation)) |
 | **Commodore 64** (PAL and NTSC), 6502 assembly | C64, C64 Ultimate, VICE | `padd-X.Y.Z-c64.zip`: the EasyFlash cartridges `padd-horizontal-pal.crt` and `padd-horizontal-ntsc.crt`, and the rotated-field ones, `padd-vertical-pal.crt` and `padd-vertical-ntsc.crt` |
 | **Python** (Arcade 3.3), the first version | Windows, Linux, macOS, Raspberry Pi | `padd-X.Y.Z-python.zip`: `pip install -r python/requirements.txt`, then `python python/main.py` |
 
-Everything is in the [releases](https://github.com/Schermobianco/PaddWS/releases). The Python
+Everything is in the [releases](https://github.com/Schermobianco/PADD/releases). The Python
 version is frozen: it has CLASSIC and EVO, without the CPU or NEXT. What each version
 has: [table](docs/en/how-to-play.md#features-by-version).
 
@@ -143,7 +143,7 @@ switched off by pulling the plug.
 
 Bugs and ideas go in an issue, changes in a pull request, in English or Italian. How the work is
 done and which checks are needed is explained in [CONTRIBUTING.en.md](CONTRIBUTING.en.md). Questions go to
-[Discussions](https://github.com/Schermobianco/PaddWS/discussions); everyone taking part follows the
+[Discussions](https://github.com/Schermobianco/PADD/discussions); everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md), and security issues are reported privately
 ([SECURITY.md](SECURITY.md)).
 

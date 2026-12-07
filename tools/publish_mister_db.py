@@ -3,7 +3,7 @@
 Chi ha un MiSTer aggiunge in fondo a /media/fat/downloader.ini:
 
     [Schermobianco/PaddWS]
-    db_url = https://raw.githubusercontent.com/Schermobianco/PaddWS/db/db.json.zip
+    db_url = https://raw.githubusercontent.com/Schermobianco/PADD/db/db.json.zip
 
 e update_all (o downloader) installa e aggiorna PADD in _Arcade, togliendo il .rbf vecchio.
 
@@ -38,7 +38,7 @@ DIST = ROOT / "dist"
 # non cambiarlo mai: Downloader lega a questo nome i file che ha installato (e la loro pulizia),
 # e la sezione di downloader.ini deve essere uguale
 DB_ID = "Schermobianco/PaddWS"
-RAW = "https://raw.githubusercontent.com/Schermobianco/PaddWS"
+RAW = "https://raw.githubusercontent.com/Schermobianco/PADD"
 BRANCH = "db"
 DB_URL = f"{RAW}/{BRANCH}/db.json.zip"
 

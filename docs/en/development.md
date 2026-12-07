@@ -91,7 +91,7 @@ name, under `/rooms` (`PADDWS_NET_LOBBY` to put it elsewhere). Without `PADDWS_N
 ONLINE item does not appear. The link is in [`rust/web/net.js`](../../rust/web/net.js), prediction
 and correction of the inputs in the [`rust/net`](../../rust/net/) crate.
 
-It is online on GitHub Pages, <https://schermobianco.github.io/PaddWS/>, from the `gh-pages`
+It is online on GitHub Pages, <https://schermobianco.github.io/PADD/>, from the `gh-pages`
 branch: after the release, `build_onforge.bat -Publish` puts the contents of the web zip there
 ([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), which can also be run on its own).
 
