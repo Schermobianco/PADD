@@ -2,7 +2,7 @@
 //! del core MiSTer simulato, misura la CPU.
 //!
 //! ```text
-//! paddws-sid render CANZONE OUT.wav [--fast] [--slow] [--seconds S] [--rate HZ]
+//! paddws-sid render CANZONE OUT.wav [--fast] [--slow] [--seconds S] [--rate HZ] [--voices]
 //! paddws-sid compare CANZONE RIF.wav [--save OUT.wav]
 //! paddws-sid compare voice:NOME RIF.wav [--save OUT.wav]
 //! paddws-sid compare fx:EFFETTO[_slow] RIF.wav [--save OUT.wav]
@@ -22,6 +22,10 @@
 //! `hit`, `boost`, `score`, `coin`, `move`, `special`; con `_slow` rallentato) è l'effetto da solo
 //! dal reset, come i file `EFFETTO.wav` e `EFFETTO_slow.wav` di render.cpp. `crowd` è la scena del
 //! secondo SID (boato e voci di partita, come il comando `crowd`) del file `crowd.wav` di render.cpp.
+//!
+//! Con `--voices` `render` scrive anche le tre voci da sole (`OUT_v1.wav`, `OUT_v2.wav`,
+//! `OUT_v3.wav`, dagli oscilloscopi del SID, nella scala dell'uscita), per lo spettro di ogni voce.
+//! Con la feature `padd77` le canzoni sono quelle di PADD 77.
 //!
 //! CANZONE è il numero (da 1) o il nome di `sid_music.vh` in minuscolo (`title`, `theme_hammer`...).
 //! Le registrazioni di riferimento (mono, 16 bit, 44,1 kHz, dall'inizio della canzone) le fa
@@ -52,12 +56,13 @@ fn main() -> ExitCode {
             flag("--slow"),
             value("--seconds").and_then(|s| s.parse().ok()),
             value("--rate").and_then(|s| s.parse().ok()).unwrap_or(RATE),
+            flag("--voices"),
         ),
         Some("compare") if args.len() >= 3 => compare(&args[1], &args[2], value("--save")),
         Some("bench") => bench(),
         Some("crowd") if args.len() >= 2 => crowd(&args[1]),
         _ => Err(
-            "uso: paddws-sid render CANZONE OUT.wav [--fast] [--slow] [--seconds S] [--rate HZ]\n\
+            "uso: paddws-sid render CANZONE OUT.wav [--fast] [--slow] [--seconds S] [--rate HZ] [--voices]\n\
                   \x20     paddws-sid compare CANZONE|voice:NOME|fx:EFFETTO RIF.wav [--save OUT.wav]\n\
                   \x20     paddws-sid bench\n\
                   \x20     paddws-sid crowd CARTELLA"
@@ -126,16 +131,41 @@ fn crowd(dir: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn render(name: &str, out: &str, fast: bool, slow: bool, seconds: Option<f64>, rate: u32) -> Result<(), String> {
+fn render(
+    name: &str,
+    out: &str,
+    fast: bool,
+    slow: bool,
+    seconds: Option<f64>,
+    rate: u32,
+    voices: bool,
+) -> Result<(), String> {
     let mut music = Music::new(rate);
     let n = song(&music, name)?;
     music.set_song(n);
     music.set_fast(fast);
     music.set_slow(slow);
+    music.set_scope(voices);
     let seconds = seconds.unwrap_or(20.0);
     let mut buf = vec![0.0; (seconds * rate as f64) as usize];
-    music.render(&mut buf);
+    let mut parts: [Vec<f32>; 3] = std::array::from_fn(|_| Vec::with_capacity(buf.len()));
+    // a blocchi più corti degli oscilloscopi, che tengono solo gli ultimi SCOPE_LEN campioni
+    for block in buf.chunks_mut(4096) {
+        music.render(block);
+        if let Some(scope) = music.scope() {
+            let end = scope.written();
+            for (v, part) in parts.iter_mut().enumerate() {
+                part.extend((end - block.len() as u64..end).map(|i| scope.sample(v, i)));
+            }
+        }
+    }
     write_wav(out, &buf, rate)?;
+    if voices {
+        let stem = out.strip_suffix(".wav").unwrap_or(out);
+        for (v, part) in parts.iter().enumerate() {
+            write_wav(&format!("{stem}_v{}.wav", v + 1), part, rate)?;
+        }
+    }
     println!(
         "{out}: {} {seconds:.1} s{}{}",
         name,

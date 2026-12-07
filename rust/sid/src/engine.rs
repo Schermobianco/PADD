@@ -408,9 +408,11 @@ mod tests {
     }
 
     /// Il basso della canzone del titolo (canzone 1) fa una croma ogni 12 passi a 50 Hz, cioè una nota
-    /// ogni 0,24 s: `take_bass_notes` le dà tutte, nei campioni giusti, e senza musica non dà niente.
+    /// ogni 0,24 s (in PADD 77 ogni 14 passi, 0,28 s: cassa, basso e rullante a crome):
+    /// `take_bass_notes` le dà tutte, nei campioni giusti, e senza musica non dà niente.
     #[test]
     fn le_note_del_basso_battono_il_tempo() {
+        let (eighth, count) = if cfg!(feature = "padd77") { (0.28, 34..=37) } else { (0.24, 40..=43) };
         let mut m = Music::new(44_100);
         let mut buf = vec![0.0; 44_100];
         let mut notes = Vec::new();
@@ -422,10 +424,10 @@ mod tests {
             m.render(&mut buf);
         }
         m.take_bass_notes(&mut notes);
-        assert!((40..=43).contains(&notes.len()), "{} note in 10 s", notes.len());
+        assert!(count.contains(&notes.len()), "{} note in 10 s", notes.len());
         for w in notes.windows(2) {
             let gap = (w[1] - w[0]) as f64 / 44_100.0;
-            assert!((gap - 0.24).abs() < 0.02, "distanza {gap} s");
+            assert!((gap - eighth).abs() < 0.02, "distanza {gap} s");
         }
         assert!(notes.iter().all(|&s| s <= m.samples()));
     }
