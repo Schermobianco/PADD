@@ -9,7 +9,7 @@ pub const W: f32 = 16.0;
 pub const H: f32 = 11.0;
 const COLS: usize = 16;
 
-const NAMES: &str = include_str!("../../../assets/flags/flags.txt");
+const NAMES: &str = asset_str!("flags/flags.txt");
 
 /// Sigla (due lettere maiuscole) e nome di ogni bandiera, nell'ordine della griglia, che è
 /// quello alfabetico delle sigle.
@@ -24,7 +24,7 @@ pub struct Flags {
 
 impl Flags {
     pub fn load() -> Self {
-        let bytes = include_bytes!("../../../assets/flags/flags.png");
+        let bytes = asset_bytes!("flags/flags.png");
         let image = Image::from_file_with_format(bytes, Some(ImageFormat::Png)).expect("bandiere PNG incluse");
         let texture = Texture2D::from_image(&image);
         texture.set_filter(FilterMode::Nearest);

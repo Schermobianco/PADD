@@ -225,6 +225,10 @@ pub struct PixelArt {
     texture: Texture2D,
     /// celle dell'atlante, una per ruolo
     cells: Vec<Option<Rect>>,
+    /// colori propri della grafica, per ruolo (PADD 77: i nomi dei piloti e i titoli hanno i loro
+    /// colori, `colors` di titles.json): se ci sono valgono al posto di quelli dati al disegno,
+    /// tranne che per la sagoma (vedi `Renderer::art_centered`)
+    own: Option<ArtPaint>,
 }
 
 /// Pixel di una grafica a palette: indici riga per riga. A parte dalla texture per i test.
@@ -319,7 +323,18 @@ impl PixelArt {
             h: pixels.h as f32,
             texture,
             cells,
+            own: None,
         }
+    }
+
+    /// La grafica con i suoi colori (`colors[ruolo]`, None per i ruoli senza colore proprio).
+    pub fn with_colors(mut self, colors: &[Option<[u8; 3]>]) -> Self {
+        let mut own: ArtPaint = [None; ART_ROLES];
+        for (role, c) in colors.iter().enumerate().take(ART_ROLES).skip(1) {
+            own[role] = c.map(|[r, g, b]| Color::from_rgba(r, g, b, 255));
+        }
+        self.own = Some(own);
+        self
     }
 
     fn cell(&self, role: usize) -> Option<Rect> {
@@ -881,7 +896,27 @@ impl Renderer {
     /// ruotata attorno al centro (radianti, orario), con i colori `paint`; `part` ne disegna solo
     /// un pezzo, al suo posto. Come `PixelFont`: pixel interi e origine su un pixel fisico.
     #[allow(clippy::too_many_arguments)] // posizione, grandezza, rotazione, pezzo e colori sono tutti necessari
+    ///
+    /// Se la grafica ha i suoi colori (`PixelArt::with_colors`) e `paint` non è una sagoma, ogni ruolo
+    /// si disegna nel suo colore proprio, con la trasparenza più alta dei colori di `paint` (le
+    /// dissolvenze restano); `art_centered_paint` usa sempre `paint` (il riflesso dei titoli).
     pub fn art_centered(&self, art: &PixelArt, times: f32, cx: f32, cy: f32, rotation: f32, part: ArtPart, paint: &ArtPaint) {
+        match art.own {
+            Some(own) if paint[0].is_none() => {
+                let Some(alpha) = paint.iter().flatten().map(|c| c.a).reduce(f32::max) else { return };
+                let mut p = own;
+                for c in p.iter_mut().flatten() {
+                    c.a = alpha;
+                }
+                self.art_centered_paint(art, times, cx, cy, rotation, part, &p);
+            }
+            _ => self.art_centered_paint(art, times, cx, cy, rotation, part, paint),
+        }
+    }
+
+    /// Come `art_centered`, ma sempre nei colori di `paint`, anche se la grafica ha i suoi.
+    #[allow(clippy::too_many_arguments)]
+    pub fn art_centered_paint(&self, art: &PixelArt, times: f32, cx: f32, cy: f32, rotation: f32, part: ArtPart, paint: &ArtPaint) {
         let u = self.unit_times(times);
         let (vx, vy) = (art.w * u.x / 2.0, art.h * u.y / 2.0);
         let (sin, cos) = rotation.sin_cos();
@@ -1917,7 +1952,7 @@ mod pixel_font_tests {
     use super::*;
 
     fn press_start() -> fontdue::Font {
-        let bytes = include_bytes!("../../../assets/fonts/PressStart2P-Regular.ttf");
+        let bytes = asset_bytes!("fonts/PressStart2P-Regular.ttf");
         fontdue::Font::from_bytes(&bytes[..], fontdue::FontSettings::default()).unwrap()
     }
 
@@ -1966,21 +2001,21 @@ mod pixel_art_tests {
     use super::*;
 
     fn titles() -> Vec<(String, ArtPixels, (usize, usize))> {
-        let spec: serde_json::Value = serde_json::from_str(include_str!("../../../assets/titles/titles.json")).unwrap();
+        let spec: serde_json::Value = serde_json::from_str(asset_str!("titles/titles.json")).unwrap();
         let png = |name: &str| -> &'static [u8] {
             match name {
-                "name_arcade" => include_bytes!("../../../assets/titles/name_arcade.png"),
-                "name_titan" => include_bytes!("../../../assets/titles/name_titan.png"),
-                "name_hammer" => include_bytes!("../../../assets/titles/name_hammer.png"),
-                "name_twist" => include_bytes!("../../../assets/titles/name_twist.png"),
-                "name_blaster" => include_bytes!("../../../assets/titles/name_blaster.png"),
-                "name_rush" => include_bytes!("../../../assets/titles/name_rush.png"),
-                "name_guardian" => include_bytes!("../../../assets/titles/name_guardian.png"),
-                "name_omega" => include_bytes!("../../../assets/titles/name_omega.png"),
-                "challenger" => include_bytes!("../../../assets/titles/challenger.png"),
-                "warning" => include_bytes!("../../../assets/titles/warning.png"),
-                "perfect" => include_bytes!("../../../assets/titles/perfect.png"),
-                "vs" => include_bytes!("../../../assets/titles/vs.png"),
+                "name_arcade" => asset_bytes!("titles/name_arcade.png"),
+                "name_titan" => asset_bytes!("titles/name_titan.png"),
+                "name_hammer" => asset_bytes!("titles/name_hammer.png"),
+                "name_twist" => asset_bytes!("titles/name_twist.png"),
+                "name_blaster" => asset_bytes!("titles/name_blaster.png"),
+                "name_rush" => asset_bytes!("titles/name_rush.png"),
+                "name_guardian" => asset_bytes!("titles/name_guardian.png"),
+                "name_omega" => asset_bytes!("titles/name_omega.png"),
+                "challenger" => asset_bytes!("titles/challenger.png"),
+                "warning" => asset_bytes!("titles/warning.png"),
+                "perfect" => asset_bytes!("titles/perfect.png"),
+                "vs" => asset_bytes!("titles/vs.png"),
                 other => panic!("{other}"),
             }
         };
@@ -2009,12 +2044,14 @@ mod pixel_art_tests {
         }
     }
 
-    /// Il logo del menu in NEXT: la sua palette ha solo i livelli dell'accento (1-5).
+    /// Il logo del menu in NEXT: la sua palette ha solo i livelli dell'accento (1-5); in PADD 77 ha i
+    /// suoi colori (fino a 8, `colors` di menu_logo.json).
     #[test]
     fn the_menu_logo_has_only_the_accent_levels() {
-        let art = ArtPixels::decode(include_bytes!("../../../assets/titles/menu_logo.png"));
+        let art = ArtPixels::decode(asset_bytes!("titles/menu_logo.png"));
         assert_eq!((art.w, art.h), (167, 25));
-        assert!(art.index.iter().all(|&i| i <= 5));
+        let top = if crate::theme::PADD77 { 8 } else { 5 };
+        assert!(art.index.iter().all(|&i| i <= top));
         assert!(art.index.contains(&1) && art.index.contains(&5));
     }
 

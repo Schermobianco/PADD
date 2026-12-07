@@ -24,13 +24,20 @@ pub struct Rom {
 }
 
 impl Rom {
-    /// La ROM inclusa nell'eseguibile.
+    /// La ROM inclusa nell'eseguibile: con la feature `padd77` quella della colonna sonora di
+    /// PADD 77 (`tools/gen_sid_music.py --theme padd77`, stessi nomi e stesso ordine delle canzoni).
     pub fn builtin() -> Rom {
-        Rom::parse(
+        #[cfg(not(feature = "padd77"))]
+        let (hex, vh) = (
             include_str!("../../../mister/rtl/gen/sid_music.hex"),
             include_str!("../../../mister/rtl/gen/sid_music.vh"),
-        )
-        .expect("sid_music.hex o sid_music.vh non validi")
+        );
+        #[cfg(feature = "padd77")]
+        let (hex, vh) = (
+            include_str!("../../../mister/rtl/gen/sid_music_77.hex"),
+            include_str!("../../../mister/rtl/gen/sid_music_77.vh"),
+        );
+        Rom::parse(hex, vh).expect("sid_music.hex o sid_music.vh non validi")
     }
 
     /// ROM da `sid_music.hex` e indirizzi da `sid_music.vh`.
@@ -150,5 +157,41 @@ mod tests {
         // A4 = 440 Hz con il clock a 1 MHz: 440 * 2^24 / 1e6 = 7382
         let a4 = 57 * 2;
         assert_eq!(rom.byte(a4) as u16 | (rom.byte(a4 + 1) as u16) << 8, 7382);
+    }
+
+    /// PADD 77: la ROM del tema ha le stesse canzoni ed effetti di quella di PADD, con gli stessi
+    /// numeri (il gioco e il MiSTer le cercano per nome), e sta nei 13 bit di indirizzo.
+    #[test]
+    fn rom_77_con_gli_stessi_posti() {
+        let padd = Rom::parse(
+            include_str!("../../../mister/rtl/gen/sid_music.hex"),
+            include_str!("../../../mister/rtl/gen/sid_music.vh"),
+        )
+        .unwrap();
+        let r77 = Rom::parse(
+            include_str!("../../../mister/rtl/gen/sid_music_77.hex"),
+            include_str!("../../../mister/rtl/gen/sid_music_77.vh"),
+        )
+        .unwrap();
+        assert_eq!(r77.names, padd.names);
+        assert_eq!(r77.effects.len(), padd.effects.len());
+        assert!(r77.data.len() <= 8192);
+        // gli effetti suonano uguali: stesse tracce e stessi strumenti
+        let track = |r: &Rom, a: u16| {
+            let mut v = Vec::new();
+            let mut p = a;
+            while v.last() != Some(&0xFF) {
+                v.push(r.byte(p));
+                p += 1;
+            }
+            v
+        };
+        for (a, b) in padd.effects.iter().zip(&r77.effects) {
+            assert_eq!(track(&padd, *a), track(&r77, *b));
+        }
+        for i in [1u16, 3, 4, 5, 6] {
+            let at = |r: &Rom| (0..8).map(|k| r.byte(r.instr_base + i * 8 + k)).collect::<Vec<_>>();
+            assert_eq!(at(&padd), at(&r77), "strumento {i}");
+        }
     }
 }

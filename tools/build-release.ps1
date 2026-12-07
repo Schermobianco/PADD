@@ -18,12 +18,14 @@
 #   -WorkingTree i file come sono ora, modifiche e file nuovi compresi, senza commit: solo i
 #                controlli (check_onforge.bat), lontano dall'antivirus di questo PC
 #   -Synth       con -WorkingTree anche la sintesi del core MiSTer (ALM e slack), senza pacchetti
+#   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux e web) invece di quelli di PADD,
+#                senza core MiSTer; non si pubblicano (né -Publish né -PublishOnly)
 # Configurazione in forge.local.psd1 (non versionato), per esempio:
 #   @{ Host = 'forge'; Vmx = 'D:\VM\forge\forge.vmx' }
 # Host è il nome ssh di forge (~/.ssh/config); senza Vmx forge va accesa a mano.
 
 param([switch]$Publish, [switch]$PublishOnly, [switch]$NoCheck, [switch]$CheckOnly, [switch]$SkipMister,
-      [switch]$KeepVm, [switch]$WorkingTree, [switch]$Synth)
+      [switch]$KeepVm, [switch]$WorkingTree, [switch]$Synth, [switch]$Padd77)
 
 $ErrorActionPreference = "Continue"   # git, ssh e gh scrivono su stderr anche quando va tutto bene
 $root = (Resolve-Path "$PSScriptRoot\..").Path
@@ -42,6 +44,7 @@ $vm = $cfg.Host
 $version = (Select-String -Path "$root\rust\Cargo.toml" -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 $tag = "v$version"
 $commit = (git rev-parse --short HEAD).Trim()
+if ($Padd77 -and ($Publish -or $PublishOnly)) { Fail "PADD 77 non si pubblica con questo script: -Padd77 fa solo i pacchetti da provare" }
 $source = "HEAD"
 if ($WorkingTree) {
     if ($Publish) { Fail "-WorkingTree non pubblica: la release parte da un commit" }
@@ -70,6 +73,8 @@ if ($PublishOnly) {
     if ($mine.Count -eq 0) { Fail "in $dist non ci sono i pacchetti della ${version}: prima build_onforge.bat" }
     $other = @(Get-ChildItem $dist -File | Where-Object { $_.Name -like "padd-*" -and $_.Name -notlike "padd-$version-*" })
     if ($other.Count -gt 0) { Fail "in $dist ci sono pacchetti di un'altra versione: $($other.Name -join ', ')" }
+    $p77 = @(Get-ChildItem $dist -File | Where-Object { $_.Name -like "padd77-*" })
+    if ($p77.Count -gt 0) { Fail "in $dist ci sono pacchetti di PADD 77, che non si pubblicano con PADD: $($p77.Name -join ', ')" }
 }
 if ($Publish) {
     $at = git rev-list -n 1 $tag 2>$null
@@ -146,6 +151,7 @@ if (-not $PublishOnly) { try {
     if ($CheckOnly) { $opts += "--check-only" }
     if ($SkipMister) { $opts += "--no-mister" }
     if ($Synth) { $opts += "--synth" }
+    if ($Padd77) { $opts += "--padd77" }
     ssh @sshOpts $vm "sh ~/forge/src/tools/forge/build.sh $($opts -join ' ')"
     if ($LASTEXITCODE -ne 0) { throw "build su forge (forge-stato sulla VM per lo stato)" }
 

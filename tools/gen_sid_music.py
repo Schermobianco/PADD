@@ -67,11 +67,18 @@ Notazione usata qui: "A4/24" nota e durata, "r/12" pausa, "i2" strumento, "s+20"
 -64 = due passi), "W900/11" wobble (taglio di partenza / periodo in passi), "W-" wobble spento, "loop"
 alla fine per ripetere. Tutte le musiche sono originali.
 
-Uso:  python tools/gen_sid_music.py
+PADD 77: con `--theme padd77` il generatore prende strumenti, canzoni e temi da
+tools/sid_music_77.py (la colonna sonora del tema, stessi posti e stessi nomi) e scrive solo
+mister/rtl/gen/sid_music_77.hex e sid_music_77.vh (il C64 resta fuori dal tema). Senza opzioni
+le uscite sono quelle di sempre.
+
+Uso:  python tools/gen_sid_music.py [--theme padd77]
 """
 
 from __future__ import annotations
 
+import argparse
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,8 +167,9 @@ def parse_note(tok: str) -> int:
     return NAMES[name] + 12 * int(octave)
 
 
-def assemble(track: str) -> tuple[list[int], int]:
+def assemble(track: str, instruments: list[tuple] | None = None) -> tuple[list[int], int]:
     """Traccia in notazione -> byte e durata totale in frame."""
+    instruments = INSTRUMENTS if instruments is None else instruments
     out: list[int] = []
     frames = 0
     toks = track.split()
@@ -170,7 +178,7 @@ def assemble(track: str) -> tuple[list[int], int]:
             out.append(0xFE)
             continue
         if tok[0] == "i":
-            assert int(tok[1:]) < len(INSTRUMENTS) <= 16, tok
+            assert int(tok[1:]) < len(instruments) <= 16, tok
             out.append(0x70 + int(tok[1:]))
         elif tok[0] == "s":
             out += [0x80, int(tok[1:]) & 0xFF]
@@ -208,12 +216,13 @@ def bars(*parts: str) -> str:
 FILTER_TOKENS = ("f", "w", "W")
 
 
-def uses_filter(track: str) -> bool:
+def uses_filter(track: str, instruments: list[tuple] | None = None) -> bool:
     """La traccia usa il filtro: comandi del taglio o strumenti nel filtro."""
+    instruments = INSTRUMENTS if instruments is None else instruments
     for tok in track.split():
         if tok[0] in FILTER_TOKENS and tok[1:2] in "0123456789+-" and tok[1:] and tok != "W-":
             return True
-        if tok[0] == "i" and len(INSTRUMENTS[int(tok[1:])]) > 5:
+        if tok[0] == "i" and len(instruments[int(tok[1:])]) > 5:
             return True
     return False
 
@@ -646,18 +655,20 @@ def split_frames(total: int, parts: int) -> list[int]:
 
 
 def omega_wobble(e: int, rate: float = 1.0, rise: bool = False, octave: bool = False,
-                 drop: bool = False, triplets: bool = False) -> str:
+                 drop: bool = False, triplets: bool = False, riff: list | None = None,
+                 f_hi: int = OMEGA_F_HI, f_lo: int = OMEGA_F_LO, ins: int = 9) -> str:
     """Il giro nel basso profondo con il wobble: ogni "wub" è la nota ribattuta (riparte con
     l'attacco) con il taglio che riparte da OMEGA_F_HI e si chiude fino a OMEGA_F_LO (o si apre, con
     `rise`). Il comando W fissa il taglio di partenza e il periodo, che è la durata del wub: finché
     i wub durano uguale, il taglio torna all'inizio da solo insieme alla nota, e la traccia contiene
     solo le note; un W nuovo solo quando la durata cambia, la scivolata solo quando cambia la
     pendenza. `rate` moltiplica la durata dei wub, `octave` alza di un'ottava un wub su due, `drop`
-    fa cadere di tono l'ultimo wub delle note lunghe, `triplets` fa i wub a terzine."""
-    out = ["i9"]
+    fa cadere di tono l'ultimo wub delle note lunghe, `triplets` fa i wub a terzine. `riff`,
+    `f_hi`, `f_lo` e lo strumento `ins` li cambia il tema PADD 77 (tools/sid_music_77.py)."""
+    out = [f"i{ins}"]
     slope_now, period_now = None, None
-    first, last = (OMEGA_F_LO, OMEGA_F_HI) if rise else (OMEGA_F_HI, OMEGA_F_LO)
-    for bar in OMEGA_RIFF:
+    first, last = (f_lo, f_hi) if rise else (f_hi, f_lo)
+    for bar in OMEGA_RIFF if riff is None else riff:
         for note, dur, wub in bar:
             frames = dur * e
             if triplets and wub >= 1:
@@ -744,22 +755,24 @@ def write_if_changed(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
-def check_filter_use(songs: list[tuple[str, dict[str, str]]], effects: list[tuple[str, str]]) -> dict[int, int]:
+def check_filter_use(songs: list[tuple[str, dict[str, str]]], effects: list[tuple[str, str]],
+                     instruments: list[tuple] | None = None) -> dict[int, int]:
     """Il filtro solo sulle voci 1 e 2 delle canzoni, mai nella presentazione né negli effetti; ogni
     strumento nel filtro in una sola voce. Restituisce il bit della voce di ogni strumento nel
     filtro (per il suo $D417)."""
+    ins = INSTRUMENTS if instruments is None else instruments
     voice_bit: dict[int, int] = {}
     for name, song in songs:
-        assert not uses_filter(song["arp"]), (name, "voce 3 nel filtro")
+        assert not uses_filter(song["arp"], ins), (name, "voce 3 nel filtro")
         if name == "INTRO":
-            assert not uses_filter(song["bass"]) and not uses_filter(song["lead"]), (name, "filtro")
+            assert not uses_filter(song["bass"], ins) and not uses_filter(song["lead"], ins), (name, "filtro")
         for v, part in enumerate(("bass", "lead")):
             for tok in song[part].split():
-                if tok[0] == "i" and len(INSTRUMENTS[int(tok[1:])]) > 5:
+                if tok[0] == "i" and len(ins[int(tok[1:])]) > 5:
                     assert voice_bit.setdefault(int(tok[1:]), 1 << v) == 1 << v, (name, tok, "due voci")
             check_cutoff(name, song[part])
     for name, track in effects:
-        assert not uses_filter(track), (name, "effetto nel filtro")
+        assert not uses_filter(track, ins), (name, "effetto nel filtro")
     return voice_bit
 
 
@@ -809,27 +822,33 @@ def check_wobble(name: str, track: str) -> None:
                     assert 0 <= fc <= 0xFFFF, (name, "taglio fuori dai limiti", fc)
 
 
-def build() -> dict:
-    """ROM e indirizzi."""
+def build(theme=None) -> dict:
+    """ROM e indirizzi. `theme` è il modulo di un tema (tools/sid_music_77.py) con gli stessi nomi
+    di questo (INSTRUMENTS, SONGS, THEMES, LATE_SONGS, EFFECTS, MOVE_EFFECTS, LATE_EFFECTS);
+    senza, la musica di PADD. I limiti del C64 (tracce dei temi in una pagina) valgono solo qui."""
+    t = sys.modules[__name__] if theme is None else theme
+    instruments, late_songs = t.INSTRUMENTS, t.LATE_SONGS
+    effects, move_effects, late_effects = t.EFFECTS, t.MOVE_EFFECTS, t.LATE_EFFECTS
     rom: list[int] = []
     # tabella delle frequenze: byte basso e alto di ogni nota
     freq_base = len(rom)
     rom += freq_table(SID_CLOCK)
     instr_base = len(rom)
-    songs, themes = SONGS, THEMES
-    voice_bit = check_filter_use(songs + [("THEME_" + n, s) for n, s in themes] + LATE_SONGS,
-                                 EFFECTS + MOVE_EFFECTS + LATE_EFFECTS)
-    for i, ins in enumerate(INSTRUMENTS):
+    songs, themes = t.SONGS, t.THEMES
+    voice_bit = check_filter_use(songs + [("THEME_" + n, s) for n, s in themes] + late_songs,
+                                 effects + move_effects + late_effects, instruments)
+    for i, ins in enumerate(instruments):
         ctrl, ad, sr, pw, release = ins[:5]
         # $D417 (risonanza e la voce) e $D418 dello strumento nel filtro; 0 senza filtro
         d417, d418 = (ins[5] | voice_bit[i], ins[6]) if len(ins) > 5 else (0, 0)
         rom += [ctrl, ad, sr, pw & 0xFF, pw >> 8, release, d417, d418]
     lines = [
-        "// Generato da tools/gen_sid_music.py: non modificare a mano.",
+        "// Generato da tools/gen_sid_music.py" + ("" if theme is None else " --theme padd77")
+        + ": non modificare a mano.",
         f"localparam SID_FREQ_BASE = {freq_base};",
         f"localparam SID_INSTR_BASE = {instr_base};",
-        f"localparam SID_SONGS = {len(songs) + len(themes) + len(LATE_SONGS)};",
-        f"localparam SID_EFFECTS = {len(EFFECTS) + len(MOVE_EFFECTS) + len(LATE_EFFECTS)};",
+        f"localparam SID_SONGS = {len(songs) + len(themes) + len(late_songs)};",
+        f"localparam SID_EFFECTS = {len(effects) + len(move_effects) + len(late_effects)};",
     ]
     starts: list[tuple[int, int, int]] = []
     theme_tracks: list[list[list[int]]] = []
@@ -839,7 +858,7 @@ def build() -> dict:
         lengths = []
         tracks = []
         for part in ("bass", "lead", "arp"):
-            data, frames = assemble(song[part])
+            data, frames = assemble(song[part], instruments)
             addrs.append(len(rom))
             if song[part]:
                 lengths.append(frames)
@@ -857,8 +876,8 @@ def build() -> dict:
     for name, song in songs:
         add_song(name, song)
     fx_starts = []
-    for name, track in EFFECTS:
-        data, _ = assemble(track)
+    for name, track in effects:
+        data, _ = assemble(track, instruments)
         fx_starts.append(len(rom))
         rom += data
         lines.append(f"localparam SID_FX_{name} = {len(fx_starts)};")
@@ -867,12 +886,13 @@ def build() -> dict:
     lines.append(f"localparam SID_SONG_THEME0 = {len(songs) + 1};   // temi di CHALLENGE, nell'ordine di PaddleKind")
     for name, song in themes:
         tracks = add_song("THEME_" + name, song)
-        assert all(len(t) <= 255 for t in tracks) and tracks[2] == [0xFF], (name, [len(t) for t in tracks])
+        assert all(len(d) <= 255 or theme is not None for d in tracks) and tracks[2] == [0xFF], (
+            name, [len(d) for d in tracks])
         theme_tracks.append(tracks)
-    for name, song in LATE_SONGS:
+    for name, song in late_songs:
         add_song(name, song)
-    for name, track in MOVE_EFFECTS + LATE_EFFECTS:
-        data, _ = assemble(track)
+    for name, track in move_effects + late_effects:
+        data, _ = assemble(track, instruments)
         fx_starts.append(len(rom))
         rom += data
         lines.append(f"localparam SID_FX_{name} = {len(fx_starts)};")
@@ -903,6 +923,12 @@ def build() -> dict:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description="Musiche ed effetti del SID (vedi il docstring).")
+    ap.add_argument("--theme", choices=["padd77"], help="la colonna sonora di PADD 77 (sid_music_77.*)")
+    args = ap.parse_args()
+    if args.theme == "padd77":
+        main_77()
+        return
     c64 = build()
     write_if_changed(OUT / "sid_music.hex", ("\n".join(f"{x:02x}" for x in c64["rom"]) + "\n").encode())
     write_if_changed(OUT / "sid_music.vh", ("\n".join(c64["lines"]) + "\n").encode())
@@ -959,6 +985,17 @@ def main() -> None:
     sizes = ", ".join(f"{n.lower()} {sum(len(t) for t in tr)}" for (n, _), tr in zip(THEMES, c64["theme_tracks"]))
     print(f"{len(c64['rom'])} byte ({base_size} nel C64), {len(SONGS)} canzoni, {len(THEMES)} temi ({sizes}), "
           f"{len(EFFECTS) + len(MOVE_EFFECTS) + len(LATE_EFFECTS)} effetti")
+
+
+def main_77() -> None:
+    """PADD 77: la ROM del tema per il MiSTer e per il gioco Rust (feature padd77 di rust/sid)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sid_music_77
+    m = build(sid_music_77)
+    write_if_changed(OUT / "sid_music_77.hex", ("\n".join(f"{x:02x}" for x in m["rom"]) + "\n").encode())
+    write_if_changed(OUT / "sid_music_77.vh", ("\n".join(m["lines"]) + "\n").encode())
+    sizes = ", ".join(f"{n.lower()} {sum(len(d) for d in tr)}" for (n, _), tr in zip(m["themes"], m["theme_tracks"]))
+    print(f"PADD 77: {len(m['rom'])} byte su 8192, {len(m['songs'])} canzoni, {len(m['themes'])} temi ({sizes})")
 
 
 if __name__ == "__main__":

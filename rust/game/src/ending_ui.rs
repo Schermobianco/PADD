@@ -76,8 +76,9 @@ enum Line {
     Gap,
 }
 
+#[cfg(not(feature = "padd77"))]
 const CREDITS: &[Line] = &[
-    Line::Head("PADD"),
+    Line::Head(crate::theme::NAME),
     Line::Head("GAME DESIGN AND PROGRAMMING"),
     Line::Text("SCHERMOBIANCO"),
     Line::Head("PLATFORMS"),
@@ -105,6 +106,39 @@ const CREDITS: &[Line] = &[
     Line::Head("SPECIAL THANKS"),
     Line::Text("THE MISTER FPGA COMMUNITY"),
     Line::Text("THE COMMODORE 64 SCENE"),
+    Line::Gap,
+    Line::Head("THANK YOU FOR PLAYING"),
+];
+
+/// PADD 77: senza il Commodore 64 (non c'è), con i piloti della Grid League.
+#[cfg(feature = "padd77")]
+const CREDITS: &[Line] = &[
+    Line::Head(crate::theme::NAME),
+    Line::Head("GAME DESIGN AND PROGRAMMING"),
+    Line::Text("SCHERMOBIANCO"),
+    Line::Head("PLATFORMS"),
+    Line::Text("PC  WEB  RASPBERRY PI"),
+    Line::Text("MISTER FPGA"),
+    Line::Head("MUSIC AND SOUND"),
+    Line::Text("ORIGINAL SID MUSIC"),
+    Line::Text("SID SOUND EFFECTS"),
+    Line::Text("ANNOUNCER VOICES"),
+    Line::Head("THE PILOTS OF THE GRID LEAGUE"),
+    Line::Text("ARCADE   TITAN   HAMMER"),
+    Line::Text("TWIST   BLASTER   RUSH"),
+    Line::Text("AND GUARDIAN"),
+    // i lavori di altri usati nel gioco (THIRD_PARTY.md)
+    Line::Head("THIRD-PARTY WORKS"),
+    Line::Text("PRESS START 2P FONT  CODEMAN38"),
+    Line::Text("PONG SCORE FONT  PWNZOR.AK"),
+    Line::Text("MISTER FRAMEWORK  SORGELIG"),
+    Line::Text("SID EMULATION  DAG LEM  A. MELNIKOV"),
+    Line::Text("VEXRISCV  SPINALHDL"),
+    Line::Text("MACROQUAD  FEDOR LOGACHEV"),
+    Line::Text("GILRS  SDL GAMECONTROLLERDB"),
+    Line::Text("PYTHON ARCADE  PIGPIO"),
+    Line::Head("SPECIAL THANKS"),
+    Line::Text("THE MISTER FPGA COMMUNITY"),
     Line::Gap,
     Line::Head("THANK YOU FOR PLAYING"),
 ];
@@ -595,7 +629,7 @@ impl Ending {
                 // 3. salto warp dell'astronave vincitrice
                 draw_champion_warp(app, at, self.winner, white);
                 text(app, "YOU ARE THE", T1, 380.0, white);
-                text(app, "PADD CHAMPION", T1, 408.0, yellow);
+                text(app, if crate::theme::PADD77 { "GRID LEAGUE CHAMPION" } else { "PADD CHAMPION" }, T1, 408.0, yellow);
             }
             Part::Story => crate::story::draw_ending(app, &self.canvas, self.winner, (at * 60.0) as i32),
             Part::Credits => self.draw_credits(app, at, white, yellow),
@@ -954,8 +988,8 @@ const WHITE8: [u8; 3] = [255, 255, 255];
 impl Unplug {
     fn new() -> Self {
         Self {
-            plug: Art::new(include_bytes!("../../../assets/ending/omega_plug.png")),
-            rack: Art::new(include_bytes!("../../../assets/ending/omega_rack.png")),
+            plug: Art::new(asset_bytes!("ending/omega_plug.png")),
+            rack: Art::new(asset_bytes!("ending/omega_rack.png")),
             canvas: Canvas::default(),
         }
     }

@@ -7,6 +7,15 @@
 use paddws_sid::Rom;
 use paddws_sid::player::Player;
 
+/// La ROM di PADD, anche con la feature padd77: i riferimenti sono stati registrati con questa.
+fn padd_rom() -> Rom {
+    Rom::parse(
+        include_str!("../../../mister/rtl/gen/sid_music.hex"),
+        include_str!("../../../mister/rtl/gen/sid_music.vh"),
+    )
+    .unwrap()
+}
+
 /// Comandi di un frame (S canzone, X eventi, L bullet time) e scritture attese.
 type Frame = (Vec<(char, u16)>, Vec<(u8, u8)>);
 
@@ -96,7 +105,7 @@ fn dir() -> &'static str {
 
 #[test]
 fn scritture_come_il_player_verilog() {
-    let st = check(Rom::builtin(), &format!("{}/../../c64/test/sid_reference.txt", dir()));
+    let st = check(padd_rom(), &format!("{}/../../c64/test/sid_reference.txt", dir()));
     // tutte le canzoni, con i temi di CHALLENGE, tanti effetti, e il filtro
     assert!(st.songs.len() >= 14, "{:?}", st.songs);
     assert!(st.writes > 10_000 && st.effects > 100, "{} {}", st.writes, st.effects);
@@ -106,7 +115,7 @@ fn scritture_come_il_player_verilog() {
 #[test]
 fn musica_dinamica_come_il_player_verilog() {
     for mode in ["fast", "slow", "both"] {
-        let st = check(Rom::builtin(), &format!("{}/tests/writes_{mode}.txt", dir()));
+        let st = check(padd_rom(), &format!("{}/tests/writes_{mode}.txt", dir()));
         assert!(
             st.writes > 3000 && st.filter > 100,
             "{mode}: {} {}",

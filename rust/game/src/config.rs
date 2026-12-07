@@ -105,7 +105,7 @@ impl Default for Game {
             title_bar: true,
             fps: 60,
             vsync: true,
-            game_name: "PADD".into(),
+            game_name: crate::theme::NAME.into(),
             fullscreen: false,
             keep_aspect: true,
             serve_delay: 0.5,
@@ -738,12 +738,14 @@ pub fn default_path() -> PathBuf {
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))
     {
-        candidates.push(dir.join("padd_config.json"));
+        candidates.push(dir.join(crate::theme::CONFIG_FILE));
     }
-    candidates.push(PathBuf::from("padd_config.json"));
-    candidates.push(PathBuf::from("../padd_config.json"));
-    for path in &candidates {
-        migrate_old_name(path, "pong_config.json");
+    candidates.push(PathBuf::from(crate::theme::CONFIG_FILE));
+    candidates.push(PathBuf::from("..").join(crate::theme::CONFIG_FILE));
+    if let Some(old) = crate::theme::OLD_CONFIG_FILE {
+        for path in &candidates {
+            migrate_old_name(path, old);
+        }
     }
     candidates
         .iter()
