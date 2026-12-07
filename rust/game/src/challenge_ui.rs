@@ -2063,14 +2063,16 @@ struct SavedEntry {
 
 /// File della classifica, accanto alla configurazione.
 fn scores_path(app: &App) -> std::path::PathBuf {
-    app.config_path.with_file_name("padd_scores.json")
+    app.config_path.with_file_name(crate::theme::SCORES_FILE)
 }
 
 /// Classifica salvata accanto alla configurazione `config_path` (quella iniziale se manca).
 pub fn load_scores(config_path: &std::path::Path) -> Table {
     let mut table = Table::default();
-    let path = config_path.with_file_name("padd_scores.json");
-    crate::config::migrate_old_name(&path, "pong_scores.json");
+    let path = config_path.with_file_name(crate::theme::SCORES_FILE);
+    if let Some(old) = crate::theme::OLD_SCORES_FILE {
+        crate::config::migrate_old_name(&path, old);
+    }
     let Some(text) = platform::read_text(&path) else {
         return table;
     };
@@ -2261,7 +2263,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let config = dir.join("padd_config.json");
         let saved = r#"[{"name":"AD!","score":90000,"level":3},{"name":"a?b","score":50000,"level":1}]"#;
-        std::fs::write(dir.join("padd_scores.json"), saved).unwrap();
+        std::fs::write(dir.join(crate::theme::SCORES_FILE), saved).unwrap();
         let table = load_scores(&config);
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(&table.entries[0].name, b"AD!");
@@ -2271,7 +2273,7 @@ mod tests {
 
     /// Altezze dei titoli disegnati (pixel arcade) da `assets/titles/titles.json`.
     fn title_heights() -> Vec<(String, f32, f32)> {
-        let spec: serde_json::Value = serde_json::from_str(include_str!("../../../assets/titles/titles.json")).unwrap();
+        let spec: serde_json::Value = serde_json::from_str(asset_str!("titles/titles.json")).unwrap();
         spec["titles"]
             .as_object()
             .unwrap()
@@ -2301,7 +2303,7 @@ mod tests {
     #[test]
     fn the_drawn_names_sit_halfway_between_portrait_and_tagline() {
         let spec: serde_json::Value =
-            serde_json::from_str(include_str!("../../../assets/characters/portraits/portraits.json")).unwrap();
+            serde_json::from_str(asset_str!("characters/portraits/portraits.json")).unwrap();
         let tag_top = line(VS_TAG_ROW) - 3.5; // maiuscole di Press Start 2P a 1x, alte 7 righe
         let base = spec["art_base"].as_f64().unwrap() as f32;
         for (kind, bottom) in spec["art_bottom"].as_object().unwrap() {
@@ -2326,7 +2328,7 @@ mod tests {
     #[test]
     fn the_pick_names_sit_halfway_between_portrait_and_tagline() {
         let spec: serde_json::Value =
-            serde_json::from_str(include_str!("../../../assets/characters/portraits/portraits.json")).unwrap();
+            serde_json::from_str(asset_str!("characters/portraits/portraits.json")).unwrap();
         let tag_top = line(22) - 3.5;
         let portrait_top = TOP + 5.0 * 8.0;
         let base = spec["art_base"].as_f64().unwrap() as f32;

@@ -1,0 +1,451 @@
+{
+  "palette": [
+    "transparent",
+    "black",
+    "white",
+    "yellow",
+    "dark_yellow",
+    "gray",
+    "dark_gray",
+    "red",
+    "dark_red"
+  ],
+  "titles": {
+    "name_arcade": {
+      "file": "name_arcade.png",
+      "size": [
+        66,
+        15
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          140,
+          116,
+          16
+        ],
+        [
+          255,
+          210,
+          30
+        ],
+        [
+          255,
+          246,
+          168
+        ],
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "name_titan": {
+      "file": "name_titan.png",
+      "size": [
+        59,
+        26
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          127,
+          66,
+          22
+        ],
+        [
+          230,
+          120,
+          40
+        ],
+        [
+          208,
+          220,
+          240
+        ],
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "name_hammer": {
+      "file": "name_hammer.png",
+      "size": [
+        87,
+        16
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          127,
+          22,
+          22
+        ],
+        [
+          230,
+          40,
+          40
+        ],
+        [
+          248,
+          250,
+          255
+        ],
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "name_twist": {
+      "file": "name_twist.png",
+      "size": [
+        84,
+        22
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          150,
+          70,
+          200
+        ],
+        [
+          234,
+          186,
+          255
+        ],
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "name_blaster": {
+      "file": "name_blaster.png",
+      "size": [
+        91,
+        14
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          38,
+          105,
+          38
+        ],
+        [
+          70,
+          190,
+          70
+        ],
+        [
+          248,
+          250,
+          255
+        ],
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "name_rush": {
+      "file": "name_rush.png",
+      "size": [
+        75,
+        14
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          33,
+          110,
+          121
+        ],
+        [
+          60,
+          200,
+          220
+        ],
+        [
+          196,
+          255,
+          255
+        ],
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "name_guardian": {
+      "file": "name_guardian.png",
+      "size": [
+        87,
+        14
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          90,
+          150,
+          255
+        ],
+        [
+          204,
+          232,
+          255
+        ],
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "challenger": {
+      "file": "challenger.png",
+      "size": [
+        192,
+        38
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          248,
+          250,
+          255
+        ],
+        [
+          24,
+          240,
+          255
+        ],
+        null,
+        [
+          52,
+          65,
+          102
+        ],
+        [
+          29,
+          37,
+          66
+        ],
+        [
+          255,
+          42,
+          133
+        ],
+        [
+          14,
+          18,
+          38
+        ]
+      ]
+    },
+    "perfect": {
+      "file": "perfect.png",
+      "size": [
+        114,
+        25
+      ],
+      "colors": [
+        null,
+        null,
+        [
+          255,
+          246,
+          154
+        ],
+        [
+          255,
+          230,
+          36
+        ],
+        [
+          200,
+          148,
+          16
+        ],
+        null,
+        [
+          94,
+          62,
+          8
+        ],
+        null,
+        [
+          4,
+          5,
+          14
+        ]
+      ]
+    },
+    "vs": {
+      "file": "vs.png",
+      "size": [
+        32,
+        23
+      ],
+      "colors": [
+        null,
+        null,
+        [
+          255,
+          246,
+          154
+        ],
+        [
+          255,
+          230,
+          36
+        ],
+        [
+          200,
+          148,
+          16
+        ],
+        null,
+        null,
+        [
+          255,
+          42,
+          133
+        ],
+        [
+          4,
+          5,
+          14
+        ]
+      ]
+    },
+    "warning": {
+      "file": "warning.png",
+      "size": [
+        192,
+        38
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          248,
+          250,
+          255
+        ],
+        [
+          255,
+          230,
+          36
+        ],
+        null,
+        [
+          52,
+          65,
+          102
+        ],
+        [
+          29,
+          37,
+          66
+        ],
+        [
+          230,
+          40,
+          40
+        ],
+        [
+          127,
+          22,
+          22
+        ]
+      ]
+    },
+    "name_omega": {
+      "file": "name_omega.png",
+      "size": [
+        89,
+        33
+      ],
+      "colors": [
+        null,
+        [
+          4,
+          5,
+          14
+        ],
+        [
+          29,
+          37,
+          66
+        ],
+        [
+          123,
+          35,
+          140
+        ],
+        [
+          224,
+          64,
+          255
+        ],
+        [
+          255,
+          214,
+          255
+        ],
+        null,
+        null,
+        null
+      ]
+    }
+  }
+}

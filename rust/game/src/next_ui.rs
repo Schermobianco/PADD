@@ -1859,7 +1859,9 @@ impl NextFx {
         let bullet = bullet_look(game);
         let pad = &game.paddles[side];
         let white = App::color(app.cfg.colors.white);
-        let gray = App::color(app.cfg.colors.lgray);
+        // il colore degli stati del corpo (bonus armato, bullet time, guida): il grigio, in PADD 77 il
+        // magenta neon (`theme::paddle_state`)
+        let gray = crate::theme::paddle_state(App::color(app.cfg.colors.lgray));
         let accent = App::color(app.cfg.colors.accent);
         // nel bullet time la racchetta avversaria diventa grigia
         let cold = bullet.is_some_and(|b| b.on && b.side != side);

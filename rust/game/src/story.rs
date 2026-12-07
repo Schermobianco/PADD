@@ -251,16 +251,20 @@ pub struct Story {
 
 macro_rules! story_art {
     ($($name:literal),*) => {
-        [$(($name, &include_bytes!(concat!("../../../assets/story/", $name, ".png"))[..])),*]
+        [$(($name, &asset_bytes!(concat!("story/", $name, ".png"))[..])),*]
     };
 }
 
 impl Story {
     pub fn load() -> Self {
         let spec: Spec =
-            serde_json::from_str(include_str!("../../../assets/story/story.json")).expect("assets/story/story.json");
+            serde_json::from_str(asset_str!("story/story.json")).expect("assets/story/story.json");
+        // le illustrazioni del tema: in PADD 77 la città e l'arena al posto del vetro nello spazio
+        #[cfg(not(feature = "padd77"))]
+        let intro = story_art!("intro_glass");
+        #[cfg(feature = "padd77")]
+        let intro = story_art!("intro_city", "intro_arena");
         let files = story_art!(
-            "intro_glass",
             "intro_omega",
             "intro_group",
             "ending_arcade",
@@ -271,8 +275,9 @@ impl Story {
             "ending_rush",
             "ending_guardian"
         );
-        let arts = files
+        let arts = intro
             .into_iter()
+            .chain(files)
             .map(|(name, bytes)| (name, Art::new(bytes).with_groups(spec.images.get(name))))
             .collect();
         Self { spec, arts }
@@ -294,7 +299,7 @@ impl Story {
     /// Solo i testi (per i test).
     #[cfg(test)]
     pub fn load_spec() -> Spec {
-        serde_json::from_str(include_str!("../../../assets/story/story.json")).expect("assets/story/story.json")
+        serde_json::from_str(asset_str!("story/story.json")).expect("assets/story/story.json")
     }
 }
 
@@ -521,7 +526,7 @@ mod tests {
     use super::*;
 
     fn spec() -> Spec {
-        serde_json::from_str(include_str!("../../../assets/story/story.json")).unwrap()
+        serde_json::from_str(asset_str!("story/story.json")).unwrap()
     }
 
     #[test]

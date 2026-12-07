@@ -1,6 +1,11 @@
-//! PADD - versione nativa Rust (Windows, Linux, Raspberry Pi).
+// PADD - versione nativa Rust (Windows, Linux, Raspberry Pi).
+//
+// Non è la radice del crate: la includono main_padd.rs (PADD) e main_padd77.rs (PADD 77), che
+// hanno gli attributi della radice. Le macro delle grafiche (`asset_bytes!`, `asset_str!`) sono in
+// `theme`, dichiarato per primo perché le vedano tutti i moduli.
 
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#[macro_use]
+mod theme;
 
 mod arcade_ui;
 mod attract;
@@ -35,6 +40,21 @@ mod ships;
 mod titles;
 mod touch;
 
+/// Pixel RGBA dell'icona della finestra `name`: in PADD quelle di rust/game/icon, in PADD 77 quelle
+/// del tema (`icons/` delle grafiche, con il ripiego su queste in build.rs).
+#[cfg(not(feature = "padd77"))]
+macro_rules! window_icon {
+    ($name:literal) => {
+        include_bytes!(concat!("../icon/", $name))
+    };
+}
+#[cfg(feature = "padd77")]
+macro_rules! window_icon {
+    ($name:literal) => {
+        asset_bytes!(concat!("icons/", $name))
+    };
+}
+
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -65,7 +85,7 @@ pub static AmdPowerXpressRequestHighPerformance: u32 = 1;
 
 const USAGE: &str = "\
 Uso: padd [opzioni]
-  --config FILE           file di configurazione (default: padd_config.json)
+  --config FILE           file di configurazione (default: padd_config.json, in PADD 77 padd77_config.json)
   --fullscreen | --windowed
   --crt | --no-crt        filtro CRT
   --width N               larghezza del campo (0 = proporzioni del monitor)
@@ -137,7 +157,7 @@ fn parse_args() -> Args {
             }
             "--jukebox" => args.jukebox = true,
             "--version" => {
-                println!("padd {}", env!("CARGO_PKG_VERSION"));
+                println!("{} {}", if theme::PADD77 { "padd77" } else { "padd" }, env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
             "-h" | "--help" => {
@@ -178,7 +198,8 @@ fn main() {
         cfg.resolution.width = config::auto_width(cfg.resolution.height, sw, sh);
     }
     println!(
-        "PADD {} - campo {}x{}",
+        "{} {} - campo {}x{}",
+        theme::NAME,
         env!("CARGO_PKG_VERSION"),
         cfg.resolution.width,
         cfg.resolution.height
@@ -193,10 +214,11 @@ fn main() {
         window_resizable: cfg.game.title_bar,
         sample_count: 1,
         // icona della finestra (barra del titolo, barra delle applicazioni, Alt+Tab)
+        // (PADD 77: assets/padd77/icons/icon_*.rgba, finché non ci sono quelle di PADD)
         icon: Some(macroquad::miniquad::conf::Icon {
-            small: *include_bytes!("../icon/icon_16.rgba"),
-            medium: *include_bytes!("../icon/icon_32.rgba"),
-            big: *include_bytes!("../icon/icon_64.rgba"),
+            small: *window_icon!("icon_16.rgba"),
+            medium: *window_icon!("icon_32.rgba"),
+            big: *window_icon!("icon_64.rgba"),
         }),
         platform: macroquad::miniquad::conf::Platform {
             swap_interval: Some(if cfg.game.vsync { 1 } else { 0 }),
@@ -216,8 +238,8 @@ fn main() {
 fn load_assets() -> Assets {
     Assets {
         // Press Start 2P, disegnato su una griglia di 8x8 pixel: vedi `render::PixelFont`
-        font_text: GameFont::pixel_from_bytes(include_bytes!("../../../assets/fonts/PressStart2P-Regular.ttf"), 8),
-        font_score: GameFont::from_bytes(include_bytes!("../../../assets/fonts/pong-score.ttf")),
+        font_text: GameFont::pixel_from_bytes(asset_bytes!("fonts/PressStart2P-Regular.ttf"), 8),
+        font_score: GameFont::from_bytes(asset_bytes!("fonts/pong-score.ttf")),
         // titoli disegnati a pixel: vedi `titles`
         titles: titles::Titles::load(),
         // ritratti della scelta della racchetta: vedi `portraits`

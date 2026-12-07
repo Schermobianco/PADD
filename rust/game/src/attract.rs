@@ -171,7 +171,7 @@ impl Bitmap {
 
 macro_rules! bitmaps {
     ($($name:literal),* $(,)?) => {
-        &[$(($name, include_bytes!(concat!("../../../assets/attract/", $name, ".png")))),*]
+        &[$(($name, asset_bytes!(concat!("attract/", $name, ".png")))),*]
     };
 }
 
@@ -218,7 +218,7 @@ pub struct AttractArt {
 
 impl AttractArt {
     pub fn load() -> Self {
-        let spec: Spec = serde_json::from_str(include_str!("../../../assets/attract/attract.json"))
+        let spec: Spec = serde_json::from_str(asset_str!("attract/attract.json"))
             .expect("assets/attract/attract.json incluso nell'eseguibile");
         let bitmaps = BITMAPS
             .iter()
@@ -1164,7 +1164,7 @@ mod tests {
     use super::*;
 
     fn spec() -> Spec {
-        serde_json::from_str(include_str!("../../../assets/attract/attract.json")).expect("attract.json")
+        serde_json::from_str(asset_str!("attract/attract.json")).expect("attract.json")
     }
 
     /// Le tabelle di NEXT hanno la forma che i calcoli interi si aspettano: un valore per ogni mezzo
