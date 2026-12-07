@@ -4,6 +4,8 @@
 # core MiSTer (Quartus ha il suo container: tools/forge/build.sh).
 #   NOCHECK=1     senza i controlli
 #   CHECKONLY=1   solo i controlli
+#   PADD77=1      i pacchetti di PADD 77 (feature padd77, eseguibile padd77) invece di quelli di PADD;
+#                 ai controlli si aggiungono clippy e test con la feature
 # Le righe "== ..." sono le fasi: tools/forge/status.sh le mostra mentre il container lavora.
 set -e
 cd /src
@@ -11,9 +13,13 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1 | tr -d 
 step() { echo; echo "== $*"; }
 licenses="LICENSE THIRD_PARTY.md assets/fonts/OFL-PressStart2P.txt"
 
-# cartella padd-$version-$1 in /tmp/pkg con i file indicati dopo
+# nome dei pacchetti: padd-VERSIONE-..., con PADD77=1 padd77-VERSIONE-...
+game=padd
+[ -n "$PADD77" ] && game=padd77
+
+# cartella $game-$version-$1 in /tmp/pkg con i file indicati dopo
 stage() {
-    dir=/tmp/pkg/padd-$version-$1
+    dir=/tmp/pkg/$game-$version-$1
     rm -rf "$dir" && mkdir -p "$dir"
     shift
     cp -r "$@" "$dir/"
@@ -28,7 +34,7 @@ glibc() {
     [ "$(printf '%s\n' "$need" GLIBC_2.36 | sort -V | tail -1)" = GLIBC_2.36 ]
 }
 
-if [ -z "$CHECKONLY" ]; then
+if [ -z "$CHECKONLY" ] && [ -z "$PADD77" ]; then
     # per primo, prima che i test lascino __pycache__ nei sorgenti: gli stessi file della CI
     step "pacchetto Python"
     # la cartella python/ intera, come nel repository: il pacchetto trova asset e configurazione due
@@ -48,6 +54,14 @@ if [ -z "$NOCHECK" ]; then
         cargo clippy --release -q -p paddws --target armv7-unknown-linux-gnueabihf -- -D warnings
     cargo test --release -q > /tmp/test.log 2>&1 || { cat /tmp/test.log; exit 1; }
     grep -E "test result" /tmp/test.log | awk '{ p += $4; f += $6 } END { print "  test: " p " passati, " f " falliti" }'
+    if [ -n "$PADD77" ]; then
+        # PADD 77: lo stesso gioco con la feature padd77
+        cargo clippy --all-targets --release -q -p paddws --features padd77 -- -D warnings
+        cargo clippy --release -q -p paddws --features padd77 --target wasm32-unknown-unknown -- -D warnings
+        PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig             cargo clippy --release -q -p paddws --features padd77 --target armv7-unknown-linux-gnueabihf -- -D warnings
+        cargo test --release -q -p paddws --features padd77 > /tmp/test77.log 2>&1 || { cat /tmp/test77.log; exit 1; }
+        grep -E "test result" /tmp/test77.log | awk '{ p += $4; f += $6 } END { print "  test PADD 77: " p " passati, " f " falliti" }'
+    fi
     cd ..
 
     step "controlli C64: banco di prova contro il core Rust (PAL e NTSC, campo di oggi e girato)"
@@ -83,6 +97,44 @@ if [ -z "$NOCHECK" ]; then
     (cd python && python3 -m pytest -q -p no:cacheprovider tests 2>&1 | tail -1)
 fi
 [ -n "$CHECKONLY" ] && exit 0
+
+if [ -n "$PADD77" ]; then
+    # PADD 77: eseguibile padd77 (feature padd77) con padd77_config.json; niente C64 (non c'è) e
+    # niente pacchetto Python (la versione Python è solo PADD)
+    feat="-p paddws --features padd77 --bin padd77"
+    step "PADD 77 Windows x86_64 (MinGW)"
+    # shellcheck disable=SC2086
+    (cd rust && cargo build --release -q $feat --target x86_64-pc-windows-gnu)
+    stage windows-x86_64 rust/target/x86_64-pc-windows-gnu/release/padd77.exe padd77_config.json $licenses
+    zipdir "padd77-$version-windows-x86_64"
+
+    step "PADD 77 Linux x86_64"
+    # shellcheck disable=SC2086
+    (cd rust && cargo build --release -q $feat)
+    glibc objdump rust/target/release/padd77
+    stage linux-x86_64 rust/target/release/padd77 padd77_config.json $licenses
+    tardir "padd77-$version-linux-x86_64"
+
+    step "PADD 77 Linux aarch64 (compilazione incrociata)"
+    # shellcheck disable=SC2086
+    (cd rust && PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig         cargo build --release -q $feat --target aarch64-unknown-linux-gnu)
+    glibc aarch64-linux-gnu-objdump rust/target/aarch64-unknown-linux-gnu/release/padd77
+    stage linux-aarch64 rust/target/aarch64-unknown-linux-gnu/release/padd77 padd77_config.json $licenses
+    tardir "padd77-$version-linux-aarch64"
+
+    step "PADD 77 Linux armv7 (compilazione incrociata, Raspberry Pi OS a 32 bit)"
+    # shellcheck disable=SC2086
+    (cd rust && PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig         cargo build --release -q $feat --target armv7-unknown-linux-gnueabihf)
+    glibc arm-linux-gnueabihf-objdump rust/target/armv7-unknown-linux-gnueabihf/release/padd77
+    stage linux-armv7 rust/target/armv7-unknown-linux-gnueabihf/release/padd77 padd77_config.json $licenses
+    tardir "padd77-$version-linux-armv7"
+
+    step "PADD 77 web"
+    CI=1 pwsh -NoProfile -File tools/build-web.ps1 -Padd77 > /tmp/web.log 2>&1 || { tail -20 /tmp/web.log; exit 1; }
+    stage web rust/target/web77/. $licenses
+    zipdir "padd77-$version-web"
+    exit 0
+fi
 
 step "Windows x86_64 (MinGW)"
 (cd rust && cargo build --release -q -p paddws --target x86_64-pc-windows-gnu)
