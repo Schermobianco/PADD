@@ -21,7 +21,22 @@ POT_SPAN_MIN   = 48             ; span minimo della taratura (evita guadagno ecc
 POT_HYST_FULL  = 8              ; isteresi a fascia mobile (span >= 128: ferma rumore ±8)
 POT_HYST_SHORT = 10             ; isteresi più larga con span corto (< 128)
 TAP_FRAMES = (10 * TV_HZ + 25) / 50 ; doppio tocco entro 200 ms = rapido, come sul MiSTer
-SCROLL_FRAMES = (50 * TV_HZ + 25) / 50 ; NEXT con il joystick: il bonus selezionato cambia da solo ogni secondo
+SCROLL_FRAMES = (50 * TV_HZ + 25) / 50 ; NEXT con joystick o paddle: il bonus selezionato cambia da solo ogni secondo
+; Doppio click del pulsante dei paddle in NEXT (build_input):
+; - Primo click: scatto (o primo colpo BLASTER) subito, senza ritardo, e apre la finestra
+;   DCLICK_WIN (15 frame: 0,30 s PAL, 0,25 s NTSC).
+; - Primo click breve: se il pulsante resta premuto oltre DCLICK_HOLD (8 frame: 0,16 s PAL,
+;   0,13 s NTSC; sotto P_BLASTER_GAP = 11 PAL / 13 NTSC), la finestra si chiude subito, così le
+;   raffiche tenute del BLASTER non attivano mai il bonus per sbaglio al click successivo.
+; - Secondo click entro DCLICK_WIN con almeno un bonus in riserva (nx_res,x != B_NONE): attiva il
+;   bonus selezionato (IN_ACTIVATE) senza scatto né sparo (niente doppio scatto); lo stato $80 in
+;   pbtn_t,x aspetta il rilascio del secondo click sopprimendo IN_FIRE del BLASTER finché il
+;   pulsante resta giù. Con la riserva vuota il secondo click resta uno scatto/colpo normale.
+; - Menu, gettone, Start, pausa e schermate di scelta leggono fire_edge direttamente (non
+;   build_input): lì il pulsante resta un click semplice. Stato indipendente per i due giocatori.
+DCLICK_WIN  = 15                ; finestra doppio click in frame (0,30 s PAL, 0,25 s NTSC)
+DCLICK_HOLD = 8                 ; pressione massima del primo click breve (0,16 s PAL, 0,13 s NTSC)
+DCLICK_MIN  = DCLICK_WIN - DCLICK_HOLD ; soglia sotto cui un pulsante ancora tenuto chiude la finestra
 
 ; tasti: riga (bit azzerato in $DC00) e colonna (bit letto in $DC01)
 ; (riga * 8 + colonna)
@@ -535,22 +550,67 @@ player:
     sta in_offset,x
     lda #0
     sta in_dir,x
-    lda fire_edge,y
-    beq :+
-    lda #IN_FORWARD
-:   ora #IN_OFFSET
+    lda #IN_OFFSET
     sta in_flags,x
-    ; BLASTER: tenendo premuto il pulsante del paddle continua a sparare
     lda m_next
-    beq pad_done
+    beq pad_evo
+    ; NEXT con paddle: doppio click del pulsante (pbtn_t,x: 0 fermo, 1..DCLICK_WIN finestra,
+    ; $80 attesa rilascio dopo doppio click). X = lato * 4, Y = lato.
+    lda btn_prev
+    and away,y                  ; P1: JOY_LEFT, P2: JOY_RIGHT (0 = rilasciato, != 0 = premuto)
+    sta m_lo
+    lda fire_edge,y
+    beq pad_no_edge
+    lda pbtn_t,x
+    beq pad_click1              ; fermo -> primo click
+    bmi pad_click1              ; (difensivo)
+    lda nx_res,x
+    cmp #B_NONE
+    beq pad_click1              ; riserva vuota -> scatto/colpo normale
+    ; doppio click valido: usa il bonus senza scatto né sparo, aspetta il rilascio
+    lda #IN_OFFSET | IN_ACTIVATE
+    sta in_flags,x
+    lda #$80
+    sta pbtn_t,x
+    bne pad_done                ; (sempre)
+pad_click1:
+    lda #DCLICK_WIN
+    sta pbtn_t,x
+    lda #IN_OFFSET | IN_FORWARD
+    sta in_flags,x
+    bne pad_blaster             ; (sempre)
+pad_no_edge:
+    lda pbtn_t,x
+    beq pad_blaster             ; fermo -> solo controllo BLASTER se tenuto
+    bpl pad_win                 ; 1..DCLICK_WIN -> finestra aperta
+    lda m_lo                    ; $80: attesa rilascio dopo il doppio click (niente BLASTER)
+    bne pad_done
+    sta pbtn_t,x                ; rilasciato -> fermo (A = 0)
+    beq pad_done                ; (sempre)
+pad_win:
+    dec pbtn_t,x
+    lda m_lo
+    beq pad_done                ; rilasciato: finestra aperta fino a 0 (niente BLASTER)
+    lda pbtn_t,x
+    cmp #DCLICK_MIN + 1
+    bcs pad_blaster             ; ancora <= DCLICK_HOLD frame di pressione
+    lda #0                      ; tenuto > DCLICK_HOLD frame: non è un click breve, chiude finestra
+    sta pbtn_t,x
+pad_blaster:
+    ; BLASTER: tenendo premuto il pulsante del paddle continua a sparare
     lda nx_kind,x
     cmp #K_BLASTER
     bne pad_done
-    lda btn_prev
-    and away,y                  ; P1: JOY_LEFT, P2: JOY_RIGHT
+    lda m_lo
     beq pad_done
     lda in_flags,x
     ora #IN_FIRE
+    sta in_flags,x
+    bne pad_done                ; (sempre)
+pad_evo:
+    lda fire_edge,y
+    beq pad_done
+    lda #IN_OFFSET | IN_FORWARD
     sta in_flags,x
 pad_done:
     iny
@@ -665,31 +725,32 @@ flags:
 toward: .byte JOY_RIGHT, JOY_LEFT
 away:   .byte JOY_LEFT, JOY_RIGHT
 
-; NEXT: con il joystick il bonus selezionato cambia da solo ogni secondo e il fuoco lo usa (lo
-; scatto è verso l'avversario: un solo pulsante basta); con i paddle (un solo pulsante, che
-; scatta) i tasti dei bonus del PC: F e C il giocatore sinistro, punto e meno il destro. Con le
-; mosse speciali il fuoco che completa il gesto del joystick diventa la mossa (sm_joy in
-; supers.s); con i paddle nessun gesto.
+; NEXT: con il joystick e con i paddle il bonus selezionato cambia da solo ogni secondo. Con il
+; joystick il fuoco lo usa (lo scatto è verso l'avversario) e il fuoco che completa il gesto diventa
+; la mossa speciale (sm_joy in supers.s). Con i paddle nessun gesto: il bonus si attiva con il
+; doppio click del pulsante (build_input), e continuano a funzionare anche i tasti da tastiera
+; (F e C per il giocatore sinistro, punto e meno per il destro).
 .proc next_keys
     lda m_next
     beq done
-    lda ctl_paddle
-    bne paddles
     ldy #0
 player:
     tya
     asl a
     asl a
     tax
+    lda ctl_paddle
+    bne scroll                  ; paddle: niente gesti, attivazione dal doppio click in build_input
     lda sm_on
     beq :+
     jsr sm_joy
 :   lda fire_edge,y
-    beq :+
+    beq scroll
     lda in_flags,x
     ora #IN_ACTIVATE
     sta in_flags,x
-:   lda scroll_t,y
+scroll:
+    lda scroll_t,y
     sec
     sbc #1
     bcs :+
@@ -701,8 +762,8 @@ player:
     iny
     cpy #2
     bne player
-done:
-    rts
+    lda ctl_paddle
+    beq done
 paddles:
     ldx #0
 :   stx v_n
@@ -717,6 +778,7 @@ paddles:
 :   inx
     cpx #4
     bne :--
+done:
     rts
 key_table: .byte KEY_F, KEY_C, KEY_PERIOD, KEY_MINUS
 flag_side: .byte 0, 0, 4, 4

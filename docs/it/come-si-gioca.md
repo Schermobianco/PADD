@@ -431,8 +431,9 @@ nella flash della cartuccia e resta anche da spenti (in VICE con `-easyflashcrtw
 Joystick nella porta 2 (sinistra) e 1 (destra), oppure una coppia di paddle nella porta 1. Su e giù
 muovono la racchetta, il joystick verso l'avversario scatta in avanti (e spara con il BLASTER);
 il fuoco in NEXT usa il bonus selezionato, che cambia da solo ogni secondo tra quelli in riserva,
-e in EVO scatta in avanti. Con i paddle il pulsante scatta, e i bonus si scelgono e si usano con
-`F` / `C` (sinistra) e `.` / `-` (destra). Tasto **5** gettone, fuoco o **RETURN** Start, **RUN/STOP** pausa, **Q**
+e in EVO scatta in avanti. Con i paddle il pulsante scatta in avanti (tenuto premuto spara a raffica
+con il BLASTER), il bonus selezionato cambia da solo ogni secondo e il **doppio click** del pulsante
+lo attiva (restano anche `F` / `C` a sinistra e `.` / `-` a destra). Tasto **5** gettone, fuoco o **RETURN** Start, **RUN/STOP** pausa, **Q**
 menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/README.md).
 
 ## Funzioni per versione

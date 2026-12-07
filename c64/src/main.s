@@ -77,6 +77,7 @@ boot_go:
     jsr input_init
     jsr sid_init
     cli
+    jsr play_boot
     jmp play_main
 .segment "CODE"
 

@@ -59,8 +59,9 @@ x64sc -easyflashcrtwrite -cartcrt padd-horizontal-pal.crt
 - Fire: in NEXT it uses the selected power-up, which changes by itself every second; in EVO it
   dashes.
 - NEXT special moves, with forward towards the opponent: ↓ ↘ → + fire STRAIGHT SHOT,
-  → ↓ ↘ + fire RISING STRIKE. Paddles have none: the button dashes, and power-ups are selected
-  and used with `F` / `C` (left) and `.` / `-` (right).
+  → ↓ ↘ + fire RISING STRIKE. Paddles have none: the button dashes (held down it fires continuously
+  with the BLASTER), the selected power-up rotates automatically every second, and a
+  **double-click** activates it (`F` / `C` for left and `.` / `-` for right still work too).
 - Keyboard: **5** coin, fire, **RETURN**, **SPACE** or **1** Start, **RUN/STOP** pause (back to the
   attract mode from the menu), **Q** back to the menu.
 

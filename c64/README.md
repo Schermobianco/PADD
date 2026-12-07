@@ -60,8 +60,10 @@ x64sc -easyflashcrtwrite -cartcrt padd-horizontal-pal.crt
   cartuccia (↓ ↘ → e → ↓ ↘ + fuoco).
 - Fuoco: in NEXT usa il bonus selezionato, che cambia da solo ogni secondo; in EVO scatta.
 - Mosse speciali di NEXT, con avanti verso l'avversario: ↓ ↘ → + fuoco STRAIGHT SHOT,
-  → ↓ ↘ + fuoco RISING STRIKE. Con i paddle non ci sono: il pulsante scatta e i bonus si
-  scelgono e si usano con `F` / `C` (sinistro) e `.` / `-` (destro).
+  → ↓ ↘ + fuoco RISING STRIKE. Con i paddle non ci sono: il pulsante scatta in avanti (tenuto
+  premuto spara a raffica con il BLASTER), il bonus selezionato cambia da solo ogni secondo e il
+  **doppio click** del pulsante lo attiva (restano anche i tasti `F` / `C` a sinistra e `.` / `-`
+  a destra).
 - Tastiera: **5** gettone, fuoco, **RETURN**, **SPAZIO** o **1** Start, **RUN/STOP** pausa (dal
   menu torna all'attract), **Q** torna al menu.
 

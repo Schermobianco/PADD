@@ -158,6 +158,15 @@ crea il commit e il tag `vX.Y.Z`.
     di forma (`HAMMER` -> `TITAN` -> `BLASTER` -> `ARCADE`) con lampi viola e bianchi.
 
 ### Cambiato
+- C64, **bonus con i paddle tramite doppio click**: in NEXT, con i paddle nella porta 1, il bonus
+  selezionato ruota da solo ogni secondo (come con il joystick) e si attiva con un doppio click del
+  pulsante entro 15 frame (0,30 s PAL, 0,25 s NTSC), per entrambi i giocatori. Il primo click scatta
+  subito (nessun ritardo nello scatto) e il secondo attiva il bonus senza scattare di nuovo; con la
+  riserva vuota resta uno scatto normale. Per il BLASTER, un primo click tenuto oltre 8 frame
+  chiude la finestra del doppio click così la raffica tenuta non attiva bonus per sbaglio, e un
+  doppio click breve sopprime lo sparo finché il secondo click non viene rilasciato. I tasti da
+  tastiera (`F`/`C` e `.`/`-`) continuano a funzionare; gettone, Start, menu e scelte restano un
+  click semplice.
 - Tutte le versioni (PC, web, MiSTer, C64): la schermata di scelta del personaggio si chiama
   **`PICK YOUR PILOT`** (al posto di `PICK YOUR PADDLE`), e su PC, web e MiSTer il sottotitolo di
   `CHAMPION!` diventa **`YOU BEAT EVERY PILOT`** (al posto di `YOU BEAT EVERY PADDLE`). Sul C64

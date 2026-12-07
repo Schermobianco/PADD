@@ -10995,7 +10995,348 @@ fn paddle_ui(src: &mut Machine) -> Result<String, String> {
         return Err(format!("scelta bonus paddle: raggiunti solo bit {seen_bonus:06b}"));
     }
 
+    // --- 4: doppio click dei paddle in NEXT (scatto, bonus, BLASTER, riserva vuota, 2P, scroll, tastiera, EVO) ---
+    let dc_msg = paddle_dclick(&build)?;
+
     Ok(format!(
-        "paddle: corsa 0..{corsa} su 0..255 e 0..90 (+255), 0 tremolio (±3 e ±8+picchi), reattività {lag} frame, scelta rapida identica ({changes_seen}p+{joy_changes}j cambi, max {worst_pick_cyc} cicli)"
+        "paddle: corsa 0..{corsa} su 0..255 e 0..90 (+255), 0 tremolio (±3 e ±8+picchi), reattività {lag} frame, scelta rapida identica ({changes_seen}p+{joy_changes}j cambi, max {worst_pick_cyc} cicli); {dc_msg}"
     ))
+}
+
+/// Verifica la regola del doppio click dei paddle in NEXT (c64/src/input.s, build_input e next_keys):
+/// - click singolo: IN_FORWARD subito (0 frame di ritardo), niente IN_ACTIVATE;
+/// - doppio click entro DCLICK_WIN (15 frame: 0,30 s PAL, 0,25 s NTSC) con bonus in riserva:
+///   IN_ACTIVATE senza IN_FORWARD (niente doppio scatto) e bonus effettivamente armato;
+/// - doppio click fuori finestra (dt = 16): IN_FORWARD, niente IN_ACTIVATE;
+/// - terzo click ravvicinato dopo doppio click: riparte come primo click (IN_FORWARD);
+/// - BLASTER: pulsante tenuto oltre DCLICK_HOLD (8 frame) chiude la finestra (raffica continua senza
+///   attivare il bonus al click successivo); doppio click breve attiva il bonus e sopprime IN_FIRE
+///   finché il secondo click resta premuto (nessuno sparo spurio);
+/// - riserva vuota: secondo click come scatto/colpo normale (niente IN_ACTIVATE né nx_atap);
+/// - due giocatori insieme sulla porta 1 (P1 JOY_LEFT, P2 JOY_RIGHT) indipendenti;
+/// - rotazione automatica del bonus selezionato ogni SCROLL_FRAMES e tasti F/C, ./- funzionanti;
+/// - fuori da NEXT (EVO) e fuori dalla partita (read_input): ogni click resta un click semplice.
+fn paddle_dclick(build: &std::path::Path) -> Result<String, String> {
+    const IN_FORWARD: u8 = 0x02;
+    const IN_SELECT: u8 = 0x04;
+    const IN_ACTIVATE: u8 = 0x08;
+    const IN_FIRE: u8 = 0x10;
+    const IN_OFFSET: u8 = 0x80;
+    const B_SMASH: u8 = 1;
+    const B_CURVE: u8 = 3;
+    const B_NONE: u8 = 8;
+    const K_ARCADE: u8 = 0;
+    const K_BLASTER: u8 = 4;
+    const K_RUSH: u8 = 5;
+    const DCLICK_WIN: usize = 15;
+    const DCLICK_HOLD: usize = 8;
+    let scroll_frames: usize = if ntsc() { 60 } else { 50 };
+
+    // Prepara una macchina NEXT con due umani sui paddle (SMCODE caricato come nella scelta).
+    let setup_next = |kind_l: u8, kind_r: u8, res_l: u8, res_r: u8| -> Result<Machine, String> {
+        let mut m = boot_paddle_machine(build)?;
+        for pg in 0..4u8 {
+            m.cpu.a = pg;
+            m.call("sm_page");
+        }
+        m.write_u8("cfg_next", 0, 1);
+        m.write_u8("cfg_players", 0, 2);
+        m.write_u8("cfg_evo", 0, 0);
+        m.write_u8("cfg_diff", 0, 1);
+        m.write_u8("cg_active", 0, 0);
+        m.write_u8("cfg_kinds", 0, kind_l);
+        m.write_u8("cfg_kinds", 4, kind_r);
+        m.call("match_new");
+        m.write_u8("state", 0, 7); // ST_PLAY
+        m.write_i32("serve_timer", 0, 0);
+        m.write_u8("scroll_t", 0, (scroll_frames - 1) as u8);
+        m.write_u8("scroll_t", 1, (scroll_frames - 1) as u8);
+        m.write_u8("nx_res", 0, res_l);
+        m.write_u8("nx_res", 4, res_r);
+        m.cpu.joy_port1 = 0xFF;
+        m.cpu.joy_port2 = 0xFF;
+        // Assesta btn_prev = 0 con un frame a riposo
+        m.call("read_input");
+        Ok(m)
+    };
+
+    // Un frame di input dei paddle (b0 = P1 premuto, b1 = P2 premuto): esegue read_input + build_input
+    // e opzionalmente apply_input, restituendo (in_flags[0], in_flags[4]).
+    let step = |m: &mut Machine, b0: bool, b1: bool, apply: bool| -> (u8, u8) {
+        let mut p1 = 0xFFu8;
+        if b0 {
+            p1 &= !0x04; // JOY_LEFT
+        }
+        if b1 {
+            p1 &= !0x08; // JOY_RIGHT
+        }
+        m.cpu.joy_port1 = p1;
+        m.cpu.mem[0xD419] = 128;
+        m.cpu.mem[0xD41A] = 128;
+        m.call("read_input");
+        m.call("build_input");
+        if apply {
+            m.call("apply_input");
+        }
+        (m.read_u8("in_flags", 0), m.read_u8("in_flags", 4))
+    };
+
+    // 1. Click singolo (non-BLASTER, con bonus in riserva): scatto subito, bonus intatto
+    {
+        let mut m = setup_next(K_RUSH, K_RUSH, B_SMASH, B_NONE)?;
+        let home_x = m.read_u8("pad_home", 2);
+        let (f0, _) = step(&mut m, true, false, true);
+        if f0 != (IN_OFFSET | IN_FORWARD) {
+            return Err(format!("click singolo frame 0: in_flags={f0:#04X}, atteso {:#04X}", IN_OFFSET | IN_FORWARD));
+        }
+        if m.read_u8("pad_x", 2) == home_x {
+            return Err("click singolo: la racchetta non è scattata subito al frame 0".into());
+        }
+        for fr in 1..20usize {
+            let (fl, _) = step(&mut m, fr < 3, false, true);
+            if fl & (IN_FORWARD | IN_ACTIVATE | IN_FIRE) != 0 {
+                return Err(format!("click singolo frame {fr}: flag imprevisto {fl:#04X}"));
+            }
+        }
+        if m.read_u8("nx_res", 0) != B_SMASH || m.read_u8("nx_armed", 0) != B_NONE {
+            return Err("click singolo: ha attivato o perso il bonus in riserva".into());
+        }
+    }
+
+    // 2. Doppio click dentro finestra (dt = 8) e al limite esatto (dt = DCLICK_WIN = 15)
+    for dt in [8usize, DCLICK_WIN] {
+        let mut m = setup_next(K_RUSH, K_RUSH, B_SMASH, B_NONE)?;
+        let home_x = m.read_u8("pad_home", 2);
+        let (f0, _) = step(&mut m, true, false, true);
+        if f0 & IN_FORWARD == 0 || f0 & IN_ACTIVATE != 0 {
+            return Err(format!("doppio click dt={dt} frame 0: in_flags={f0:#04X}"));
+        }
+        let fwd_x = m.read_u8("pad_x", 2);
+        if fwd_x == home_x {
+            return Err(format!("doppio click dt={dt}: primo click non ha scattato"));
+        }
+        for fr in 1..dt {
+            let (fl, _) = step(&mut m, fr < 2, false, true);
+            if fl & (IN_FORWARD | IN_ACTIVATE) != 0 {
+                return Err(format!("doppio click dt={dt} frame {fr}: flag imprevisto {fl:#04X}"));
+            }
+        }
+        // Secondo click: IN_ACTIVATE senza IN_FORWARD (niente doppio scatto)
+        let (f2, _) = step(&mut m, true, false, true);
+        if f2 & IN_ACTIVATE == 0 || f2 & IN_FORWARD != 0 {
+            return Err(format!("doppio click dt={dt} al frame {dt}: in_flags={f2:#04X} (atteso IN_ACTIVATE senza IN_FORWARD)"));
+        }
+        if m.read_u8("nx_armed", 0) != B_SMASH || m.read_u8("nx_res", 0) != B_NONE {
+            return Err(format!(
+                "doppio click dt={dt}: bonus non armato (armed={}, res={})",
+                m.read_u8("nx_armed", 0),
+                m.read_u8("nx_res", 0)
+            ));
+        }
+        if m.read_u8("pad_x", 2) != fwd_x {
+            return Err(format!("doppio click dt={dt}: ha scattato due volte (racchetta tornata a casa)"));
+        }
+        // Tenuto 2 frame poi rilasciato, terzo click ravvicinato -> riparte come primo click (IN_FORWARD)
+        let (fh, _) = step(&mut m, true, false, false);
+        if fh & (IN_FORWARD | IN_ACTIVATE) != 0 {
+            return Err(format!("doppio click dt={dt} tenuta click 2: flag imprevisto {fh:#04X}"));
+        }
+        step(&mut m, false, false, false); // rilascio -> pbtn_t = 0
+        m.write_u8("nx_res", 0, B_CURVE);
+        let (f3, _) = step(&mut m, true, false, false);
+        if f3 & IN_FORWARD == 0 || f3 & IN_ACTIVATE != 0 {
+            return Err(format!("terzo click dopo doppio click dt={dt}: in_flags={f3:#04X} (atteso IN_FORWARD)"));
+        }
+    }
+
+    // 3. Doppio click fuori finestra (dt = DCLICK_WIN + 1 = 16): scatto normale, niente bonus
+    {
+        let mut m = setup_next(K_RUSH, K_RUSH, B_SMASH, B_NONE)?;
+        step(&mut m, true, false, false);
+        for fr in 1..=DCLICK_WIN {
+            step(&mut m, fr < 2, false, false);
+        }
+        let (f16, _) = step(&mut m, true, false, false);
+        if f16 & IN_FORWARD == 0 || f16 & IN_ACTIVATE != 0 {
+            return Err(format!("fuori finestra dt=16: in_flags={f16:#04X} (atteso solo IN_FORWARD)"));
+        }
+    }
+
+    // 4a. BLASTER: raffica tenuta (20 frame > DCLICK_HOLD) + rilascio + nuova pressione dopo 3 frame:
+    //     non attiva il bonus, continua a sparare senza errori
+    {
+        let mut m = setup_next(K_BLASTER, K_RUSH, B_SMASH, B_NONE)?;
+        let (f0, _) = step(&mut m, true, false, false);
+        if f0 != (IN_OFFSET | IN_FORWARD | IN_FIRE) {
+            return Err(format!("BLASTER raffica frame 0: in_flags={f0:#04X}"));
+        }
+        for fr in 1..20usize {
+            let (fl, _) = step(&mut m, true, false, false);
+            if fl & IN_FIRE == 0 || fl & (IN_FORWARD | IN_ACTIVATE) != 0 {
+                return Err(format!("BLASTER raffica frame {fr}: in_flags={fl:#04X} (atteso IN_FIRE)"));
+            }
+        }
+        if m.read_u8("nx_atap", 1) != 0 {
+            return Err(format!("BLASTER raffica: pbtn_t={} != 0 dopo tenuta", m.read_u8("nx_atap", 1)));
+        }
+        for _ in 0..3 {
+            step(&mut m, false, false, false);
+        }
+        let (f_new, _) = step(&mut m, true, false, false);
+        if f_new & IN_ACTIVATE != 0 || f_new & (IN_FORWARD | IN_FIRE) != (IN_FORWARD | IN_FIRE) {
+            return Err(format!("BLASTER nuovo click dopo raffica: in_flags={f_new:#04X} (ha attivato il bonus per sbaglio?)"));
+        }
+    }
+
+    // 4b. BLASTER: doppio click breve (click 1 <= DCLICK_HOLD, click 2 a dt = 12 tenuto 4 frame):
+    //     spara solo il primo colpo, click 2 attiva il bonus e sopprime IN_FIRE finché rilasciato
+    for hold1 in [3usize, DCLICK_HOLD] {
+        let mut m = setup_next(K_BLASTER, K_RUSH, B_SMASH, B_NONE)?;
+        let ammo0 = m.read_u8("nx_ammo", 0);
+        step(&mut m, true, false, true); // frame 0: colpo 1
+        for fr in 1..12usize {
+            let (fl, _) = step(&mut m, fr < hold1, false, true);
+            if fl & IN_ACTIVATE != 0 {
+                return Err(format!("BLASTER doppio click hold1={hold1} frame {fr}: IN_ACTIVATE prematuro"));
+            }
+        }
+        // frame 12: click 2 tenuto per 4 frame (12..15)
+        for fr in 12..16usize {
+            let (fl, _) = step(&mut m, true, false, true);
+            if fr == 12 {
+                if fl & IN_ACTIVATE == 0 || fl & (IN_FORWARD | IN_FIRE) != 0 {
+                    return Err(format!("BLASTER doppio click hold1={hold1} frame 12: in_flags={fl:#04X} (atteso solo IN_ACTIVATE)"));
+                }
+            } else if fl & (IN_ACTIVATE | IN_FORWARD | IN_FIRE) != 0 {
+                return Err(format!("BLASTER doppio click hold1={hold1} tenuta click 2 frame {fr}: in_flags={fl:#04X} (sparo spurio!)"));
+            }
+        }
+        step(&mut m, false, false, true); // frame 16: rilascio
+        if m.read_u8("nx_armed", 0) != B_SMASH {
+            return Err(format!("BLASTER doppio click hold1={hold1}: bonus non armato"));
+        }
+        let ammo1 = m.read_u8("nx_ammo", 0);
+        if ammo1 != ammo0 - 1 {
+            return Err(format!("BLASTER doppio click hold1={hold1}: ammo {ammo0} -> {ammo1} (atteso 1 colpo solo)"));
+        }
+        if m.read_u8("nx_atap", 1) != 0 {
+            return Err(format!("BLASTER doppio click hold1={hold1}: pbtn_t non tornato a 0 al rilascio"));
+        }
+    }
+
+    // 5. Nessun bonus in riserva (anche con ARCADE): secondo click resta uno scatto normale, niente IN_ACTIVATE né nx_atap
+    {
+        let mut m = setup_next(K_ARCADE, K_RUSH, B_NONE, B_NONE)?;
+        let (f0, _) = step(&mut m, true, false, true);
+        if f0 & IN_FORWARD == 0 || f0 & IN_ACTIVATE != 0 {
+            return Err(format!("riserva vuota frame 0: in_flags={f0:#04X}"));
+        }
+        for fr in 1..6usize {
+            step(&mut m, fr < 2, false, true);
+        }
+        let (f6, _) = step(&mut m, true, false, true);
+        if f6 & IN_FORWARD == 0 || f6 & IN_ACTIVATE != 0 {
+            return Err(format!("riserva vuota frame 6: in_flags={f6:#04X} (atteso IN_FORWARD senza IN_ACTIVATE)"));
+        }
+        if m.read_u8("nx_atap", 0) != 0 {
+            return Err("riserva vuota ARCADE: nx_atap sporcato dal doppio click del paddle".into());
+        }
+    }
+
+    // 6. Due giocatori insieme sulla porta 1 (P1 = RUSH, P2 = BLASTER), azioni intrecciate indipendenti
+    {
+        let mut m = setup_next(K_RUSH, K_BLASTER, B_SMASH, B_CURVE)?;
+        // Frame 0: P1 click 1, P2 inizia tenuta lunga BLASTER
+        let (a0, b0) = step(&mut m, true, true, true);
+        if a0 != (IN_OFFSET | IN_FORWARD) || b0 != (IN_OFFSET | IN_FORWARD | IN_FIRE) {
+            return Err(format!("2P frame 0: P1={a0:#04X}, P2={b0:#04X}"));
+        }
+        // Frame 1..6: P1 rilascia al frame 2, P2 tiene premuto
+        for fr in 1..7usize {
+            let (a, b) = step(&mut m, fr < 2, true, true);
+            if a & (IN_FORWARD | IN_ACTIVATE) != 0 || b & IN_FIRE == 0 || b & IN_ACTIVATE != 0 {
+                return Err(format!("2P frame {fr}: P1={a:#04X}, P2={b:#04X}"));
+            }
+        }
+        // Frame 7: P1 click 2 (attiva SMASH), P2 ancora tenuto (continua BLASTER)
+        let (a7, b7) = step(&mut m, true, true, true);
+        if a7 & IN_ACTIVATE == 0 || a7 & IN_FORWARD != 0 || b7 & IN_FIRE == 0 || b7 & IN_ACTIVATE != 0 {
+            return Err(format!("2P frame 7: P1={a7:#04X}, P2={b7:#04X}"));
+        }
+        // Frame 8..11: P1 rilascia al frame 9, P2 tiene fino al frame 11 (12 frame > DCLICK_HOLD)
+        for fr in 8..12usize {
+            step(&mut m, fr < 9, true, true);
+        }
+        // Frame 12..13: entrambi rilasciati (pbtn_t di P2 già 0)
+        step(&mut m, false, false, true);
+        step(&mut m, false, false, true);
+        // Frame 14: P2 clicca breve -> primo click (NON doppio click dopo la raffica)
+        let (_, b14) = step(&mut m, false, true, true);
+        if b14 & IN_ACTIVATE != 0 || b14 & (IN_FORWARD | IN_FIRE) != (IN_FORWARD | IN_FIRE) {
+            return Err(format!("2P P2 dopo raffica frame 14: P2={b14:#04X}"));
+        }
+        step(&mut m, false, true, true);  // frame 15
+        step(&mut m, false, false, true); // frame 16: P2 rilascia
+        step(&mut m, false, false, true); // frame 17
+        step(&mut m, false, false, true); // frame 18
+        // Frame 19: P2 click 2 entro finestra -> attiva CURVE senza sparo
+        let (_, b19) = step(&mut m, false, true, true);
+        if b19 & IN_ACTIVATE == 0 || b19 & (IN_FORWARD | IN_FIRE) != 0 {
+            return Err(format!("2P P2 doppio click frame 19: P2={b19:#04X}"));
+        }
+        if m.read_u8("nx_armed", 0) != B_SMASH || m.read_u8("nx_armed", 4) != B_CURVE {
+            return Err(format!(
+                "2P bonus finali: P1 armed={}, P2 armed={}",
+                m.read_u8("nx_armed", 0),
+                m.read_u8("nx_armed", 4)
+            ));
+        }
+    }
+
+    // 7. Rotazione automatica del bonus selezionato (scroll_t) + tasti tastiera (C) con i paddle
+    {
+        let mut m = setup_next(K_RUSH, K_RUSH, B_SMASH, B_CURVE)?;
+        let mut sel0 = 0usize;
+        let mut sel1 = 0usize;
+        for _ in 0..scroll_frames {
+            let (a, b) = step(&mut m, false, false, false);
+            if a & IN_SELECT != 0 {
+                sel0 += 1;
+            }
+            if b & IN_SELECT != 0 {
+                sel1 += 1;
+            }
+        }
+        if sel0 != 1 || sel1 != 1 {
+            return Err(format!("rotazione automatica paddle: sel0={sel0}, sel1={sel1} in {scroll_frames} frame (atteso 1, 1)"));
+        }
+        // Tasto C (KEY_C = riga 2, bit 4) continua ad attivare il bonus di P1 anche con i paddle
+        m.write_u8("keys_edge", 2, 1 << 4);
+        m.call("build_input");
+        let fc = m.read_u8("in_flags", 0);
+        m.write_u8("keys_edge", 2, 0);
+        if fc & IN_ACTIVATE == 0 {
+            return Err(format!("tastiera C con paddle: in_flags={fc:#04X} (manca IN_ACTIVATE)"));
+        }
+    }
+
+    // 8. Fuori da NEXT (EVO): doppio click resta sempre scatto semplice, mai IN_ACTIVATE
+    {
+        let mut m = boot_paddle_machine(build)?;
+        m.write_u8("cfg_next", 0, 0);
+        m.write_u8("cfg_evo", 0, 1);
+        m.write_u8("cfg_players", 0, 2);
+        m.call("match_new");
+        m.write_u8("state", 0, 7);
+        m.cpu.joy_port1 = 0xFF;
+        m.call("read_input");
+        let (e0, _) = step(&mut m, true, false, false);
+        step(&mut m, false, false, false);
+        let (e2, _) = step(&mut m, true, false, false);
+        if e0 != (IN_OFFSET | IN_FORWARD) || e2 != (IN_OFFSET | IN_FORWARD) {
+            return Err(format!("EVO doppio click: e0={e0:#04X}, e2={e2:#04X} (atteso IN_FORWARD su entrambi)"));
+        }
+    }
+
+    Ok("doppio click NEXT ok (1P/2P, dt=8/15/16, BLASTER raffica/breve, riserva vuota, scroll, tastiera, EVO)".into())
 }

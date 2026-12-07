@@ -95,6 +95,7 @@ nx_reload: .res 8               ; ricarica del caricatore (16 bit)
 nx_lslow:  .res 8               ; rallentamento da colpo laser del BLASTER (1 byte per lato)
 nx_lguard = nx_lslow + 1        ; nel secondo byte: immunità allo stordimento dopo il rallentamento
 nx_atap:   .res 8               ; ARCADE: finestra doppio clic su USE a riserva vuota (1 byte)
+pbtn_t = nx_atap + 1            ; nel secondo byte: timer/stato doppio click pulsante paddle (input.s)
 nx_barrier: .res 8              ; GUARDIAN: settori del muro in piedi, bit 0 = settore 0
 nx_morph:  .res 1               ; OMEGA: lato (0 o 4) che cambia forma a ogni punto subito ($FF nessuno)
 ; colpi del BLASTER: 8 posti (4 per giocatore, prima il sinistro: posto = lato * 4 + k, cioè
@@ -188,6 +189,7 @@ pl:
     sta nx_lslow,x
     sta nx_lguard,x
     sta nx_atap,x
+    sta pbtn_t,x
     lda cfg_kinds,x
     sta nx_kind,x
     jsr set_kind

@@ -523,9 +523,7 @@ irq_ack:
     sta screen_clear
     rts
 .endproc
-.segment "CODE"
-
-.proc play_main
+.proc play_boot
     jsr play_init
 .if .defined(ENDTEST)
     jsr endtest_voice           ; build per le schermate del finale (sopra)
@@ -551,6 +549,11 @@ irq_ack:
     sta state
     jsr attract_song
 .endif
+    rts
+.endproc
+.segment "CODE"
+
+.proc play_main
 loop:
     lda frame_flag
     beq loop

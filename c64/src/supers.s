@@ -199,7 +199,11 @@ min_tab: .dword T_SM_MIN_STRAIGHT, T_SM_MIN_RISE
 
 ; Inizio della partita NEXT con le mosse accese (next_init, stato già a zero): gesti dimenticati,
 ; i caratteri della barra (restano: fuori da NEXT non si vedono). Le icone si preparano nei primi
-; frame (sm_hud).
+; frame (sm_hud). Con gli sfondi sta in SMCODE (dove restano 62 byte prima di BG_KIRQ) per
+; lasciare spazio in MAIN sull'NTSC.
+.ifdef BACKDROPS
+.segment "SMCODE"
+.endif
 .proc sm_init
     lda #$ff
     ldx #7
@@ -213,6 +217,10 @@ min_tab: .dword T_SM_MIN_STRAIGHT, T_SM_MIN_RISE
     bpl :-
     rts
 .endproc
+.ifdef BACKDROPS
+bar_glyphs: .byte BAR_GLYPHS
+.segment "CODE"
+.endif
 
 ; Scritte delle mosse speciali. Sul C64 sono semplificate (scelta dell'utente del 2026-12-01, per
 ; fare posto alla storia e al boato del pubblico): al colpo con la mossa il suo nome, giallo, nella
@@ -425,7 +433,9 @@ stop:
 .endproc
 rr_n: .byte 0                   ; frame del boato che restano (0 = niente; azzerato da hud_reset)
 
+.ifndef BACKDROPS
 bar_glyphs: .byte BAR_GLYPHS
+.endif
 ; tracce degli effetti 6 e 7 del player (sid.s, fx_start), dalla ROM della musica
 sid_track_move:    .byte SID_TRACK_MOVE
 sid_track_special: .byte SID_TRACK_SPECIAL

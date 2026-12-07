@@ -438,8 +438,9 @@ the cartridge flash and survives power-off (in VICE with `-easyflashcrtwrite`).
 Joysticks in port 2 (left) and 1 (right), or a pair of paddles in port 1. Up and down move the
 paddle, the joystick towards the opponent does the forward dash (and shoots with the BLASTER); fire
 in NEXT uses the selected power-up, which changes by itself every second among those in the reserve,
-and in EVO does the forward dash. With paddles the button dashes, and power-ups are selected and
-used with `F` / `C` (left) and `.` / `-` (right). Key **5** coin, fire or **RETURN** Start,
+and in EVO does the forward dash. With paddles the button dashes (held down it fires continuously
+with the BLASTER), the selected power-up rotates automatically every second, and a **double-click**
+activates it (`F` / `C` for left and `.` / `-` for right still work too). Key **5** coin, fire or **RETURN** Start,
 **RUN/STOP** pause, **Q** menu. PAL only; so far tested in VICE. Details in
 [c64/README.en.md](../../c64/README.en.md).
 
