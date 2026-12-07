@@ -1,0 +1,297 @@
+{
+  "images": {
+    "intro_city": {
+      "city": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "cyan": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "magenta": {
+        "range": [
+          11,
+          14
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_arena": {
+      "pit": {
+        "range": [
+          1,
+          5
+        ],
+        "anim": "none"
+      },
+      "glass": {
+        "range": [
+          5,
+          9
+        ],
+        "anim": "none"
+      },
+      "grid": {
+        "range": [
+          9,
+          13
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_omega": {
+      "omega": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "city": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_arcade": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "hall": {
+        "range": [
+          8,
+          10
+        ],
+        "anim": "none"
+      },
+      "screens": {
+        "range": [
+          10,
+          13
+        ],
+        "anim": "none"
+      },
+      "neon": {
+        "range": [
+          13,
+          15
+        ],
+        "anim": "none"
+      },
+      "steel": {
+        "range": [
+          15,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_titan": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "docks": {
+        "range": [
+          11,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_hammer": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "stairs": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "light": {
+        "range": [
+          11,
+          14
+        ],
+        "anim": "none"
+      },
+      "red": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_twist": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "city": {
+        "range": [
+          12,
+          13
+        ],
+        "anim": "none"
+      },
+      "skyway": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_blaster": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "dawn": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "city": {
+        "range": [
+          12,
+          14
+        ],
+        "anim": "none"
+      },
+      "sun": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_rush": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "road": {
+        "range": [
+          11,
+          12
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_guardian": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          10
+        ],
+        "anim": "none"
+      },
+      "street": {
+        "range": [
+          10,
+          13
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    }
+  }
+}
