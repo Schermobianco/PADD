@@ -142,6 +142,10 @@ def spec(images: dict[str, Image.Image]) -> dict:
     base["logo"]["x"] = lx
     base["stripes"]["left_end"] = lx - 7
     base["stripes"]["right_start"] = lx + lw + 7
+    # la riga sotto NEXT arriva alla larghezza del logo 77, con la stessa curva di oggi
+    line = base["next"]["line"]
+    reach = line["x"] - lx
+    line["half"] = [round(reach * (1 - (1 - (q + 1) / line["frames"]) ** 3)) for q in range(line["frames"])]
     base["texts"] = {name: list(m.size) for name, m in images.items()}
     return base
 

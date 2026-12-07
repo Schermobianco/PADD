@@ -102,8 +102,15 @@ def main() -> None:
         im = compare(f"attract/{name}.png", f"attract/{name}.png", same_size=name not in ("logo", "boot_0"))
         check(list(im.size) == size, f"attract/{name}: misure {im.size}, in attract.json {size}")
     for k in spec_o:
-        if k not in ("colors", "logo", "stripes", "texts", "boot"):
+        if k not in ("colors", "logo", "stripes", "texts", "boot", "next"):
             check(spec_o[k] == spec_n[k], f"attract.json: {k} cambiato")
+    # NEXT: cambia solo la riga, che si allarga fino al logo 77
+    nx_o, nx_n = dict(spec_o["next"]), dict(spec_n["next"])
+    lo, ln = nx_o.pop("line"), nx_n.pop("line")
+    check(nx_o == nx_n, "attract.json: next cambiato")
+    check({k: v for k, v in lo.items() if k != "half"} == {k: v for k, v in ln.items() if k != "half"},
+          "attract.json: riga di next cambiata")
+    check(ln["x"] - ln["half"][-1] == spec_n["logo"]["x"], "attract.json: la riga di next non arriva al logo")
     lg, st = spec_n["logo"], spec_n["stripes"]
     lw, lh = spec_n["texts"]["logo"]
     check(lh == 51, "attract: il logo deve restare alto 51 (tabella logo_wipe_rows del MiSTer)")
