@@ -108,10 +108,10 @@ pub fn init_gram(d: &mut Dl) {
 /// Coppia `(brillante, scuro)` per numero di livello della classifica (`1..=7`, `8 = ALL`, `9+ = ALL+`).
 pub fn badge_colors(level: u32) -> (u8, u8) {
     match level {
-        1 => (arc::GOLD, arc::ARCADE_BG),
+        1 => (arc::ARCADE_FG, arc::ARCADE_BG),
         2 => (arc::TWIST_FG, arc::TWIST_BG),
         3 => (arc::HAMMER_FG, arc::HAMMER_BG),
-        4 => (arc::ORANGE, arc::TITAN_BG),
+        4 => (arc::TITAN_FG, arc::TITAN_BG),
         5 => (arc::BLASTER_FG, arc::BLASTER_BG),
         6 => (arc::BONUS_CYAN, arc::RUSH_BG),
         7 => (arc::GUARDIAN_FG, arc::GUARDIAN_BG),
@@ -120,13 +120,15 @@ pub fn badge_colors(level: u32) -> (u8, u8) {
     }
 }
 
-/// Coppia `(brillante, scuro)` per indice del livello di gioco (`0..=6` scala, `7` OMEGA).
+/// Coppia `(brillante, scuro)` per indice del livello di gioco (`0..=6` scala, `7` OMEGA). In PADD 77
+/// LEVEL CLEAR usa il rosa dell'accento e questa non serve.
+#[cfg_attr(feature = "padd77", allow(dead_code))]
 pub fn stage_colors(level: u32) -> (u8, u8) {
     match level {
-        0 => (arc::GOLD, arc::ARCADE_BG),
+        0 => (arc::ARCADE_FG, arc::ARCADE_BG),
         1 => (arc::TWIST_FG, arc::TWIST_BG),
         2 => (arc::HAMMER_FG, arc::HAMMER_BG),
-        3 => (arc::ORANGE, arc::TITAN_BG),
+        3 => (arc::TITAN_FG, arc::TITAN_BG),
         4 => (arc::BLASTER_FG, arc::BLASTER_BG),
         5 => (arc::BONUS_CYAN, arc::RUSH_BG),
         6 => (arc::GUARDIAN_FG, arc::GUARDIAN_BG),
@@ -196,7 +198,7 @@ pub fn codes_big(d: &mut Dl, codes: &[u8], x: i32, y: i32) {
     let mut buf = [(0u8, 0u8); 16];
     let n = codes.len().min(buf.len());
     for i in 0..n {
-        buf[i] = (codes[i], arc::ARCADE_BG);
+        buf[i] = (codes[i], arc::TITLE_SHADOW);
     }
     let sh = d.codes(&buf[..n]);
     let o = d.text_obj(x0 + 2, y + 2, sh, n, 1);

@@ -180,7 +180,9 @@ def colors() -> list[str]:
     out.append(f"localparam [23:0] PD_OM_MARK = {rgb(ramp[ps.MARK])}, PD_OM_MARK_DARK = {rgb(ramp[ps.MARK_DARK])}, "
                f"PD_OM_MARK_LIGHT = {rgb(ramp[ps.MARK_LIGHT])};")
     gray = STATE_77 if theme.P77 else (0xB4, 0xB4, 0xB4)
-    for name, c in (("WHITE", (255, 255, 255)), ("GRAY", gray), ("ACCENT", (0xFF, 0xD2, 0x25))):
+    # l'accento: il giallo di PADD, in PADD 77 il rosa del "77" (lo stesso magenta dello stato)
+    accent = STATE_77 if theme.P77 else (0xFF, 0xD2, 0x25)
+    for name, c in (("WHITE", (255, 255, 255)), ("GRAY", gray), ("ACCENT", accent)):
         out.append(f"localparam [23:0] PD_{name}_SH = {rgb(ps.body_shade(c))};")
     if theme.P77:
         out.append(f"localparam [23:0] PD_STATE = {rgb(STATE_77)};   // il corpo grigio di PADD")

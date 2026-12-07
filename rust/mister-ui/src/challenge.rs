@@ -487,7 +487,11 @@ fn clear(r: &Regs, ch: &Ch, coin: bool, d: &mut Dl) {
     let lv = ch.level as u8;
     let omega = ch.level == 7;
     let last = ch.level >= 6;
+    // nastro WIN BONUS: nei colori dell'avversario; in PADD 77 nel rosa dell'accento, come sul PC
+    #[cfg(not(feature = "padd77"))]
     let (opp_fg, opp_bg) = arcade::stage_colors(ch.level);
+    #[cfg(feature = "padd77")]
+    let (opp_fg, opp_bg) = (arc::GOLD, arc::GOLD_DARK);
 
     // suggerimento in alto a destra (o sinistra) per l'ingresso del secondo giocatore
     if ch.active && !ch.train && !last && r.blink < 30 {

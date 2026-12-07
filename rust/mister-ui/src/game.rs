@@ -655,8 +655,9 @@ fn game_over(r: &Regs, g: &Game, st: &GameState, age: i32, d: &mut Dl) {
     if upright {
         if up_visible {
             let b = [up_box[0] + ox, up_box[1] + ox, up_box[2] + oy, up_box[3] + oy];
-            // (YOU WIN senza riquadro: le lettere direttamente sopra la partita, come sul PC)
-            if ov != HOP {
+            // (YOU WIN senza riquadro: le lettere direttamente sopra la partita, come sul PC; in
+            // PADD 77 senza riquadro anche le altre, perché dietro al campo c'è la città)
+            if ov != HOP && !cfg!(feature = "padd77") {
                 d.rect(b[0], b[2], b[1] - b[0], b[3] - b[2], BLACK);
             }
             // chi ha vinto (colori della palla di YOU WIN lettera per lettera)
@@ -723,7 +724,7 @@ fn game_over(r: &Regs, g: &Game, st: &GameState, age: i32, d: &mut Dl) {
                 [PFR_XL - 5, PFR_XL + PF_H + 5, PFR_YL - 6, PFR_YL + PF_W + 6]
             });
         }
-        if ov != HOP {
+        if ov != HOP && !cfg!(feature = "padd77") {
             for b in all.iter().flatten() {
                 fill(d, *b, BLACK);
             }

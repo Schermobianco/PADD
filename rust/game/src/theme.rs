@@ -59,6 +59,10 @@ pub fn paddle_state(gray: Color) -> Color {
 /// Il magenta neon dei colori di stato di PADD 77.
 pub const PADD77_STATE: [u8; 3] = [255, 42, 133];
 
+/// Colore di accento di PADD 77 (`colors.accent` di default): il rosa del "77" del logo, lo stesso
+/// magenta neon. Prende il posto del giallo di PADD in tutte le scritte di accento.
+pub const ACCENT: [u8; 3] = PADD77_STATE;
+
 /// Colori fissi dei ruoli delle racchette (`ships`): grigi, nero, segnale e ombra portata. In PADD
 /// i grigi neutri; in PADD 77 il cromo scuro della tavolozza 77 (`cast_77.json`, compito 31).
 pub struct ShipColors {

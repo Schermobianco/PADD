@@ -136,12 +136,15 @@ pub mod map {
 }
 
 /// Tavolozza caricata negli indici `pal::PORTRAIT` (120..183): i ritratti normali, l'astronave
-/// di `THE END` (`pal::SHIP`) oppure la tavolozza delle schermate arcade (`pal::arc`).
+/// di `THE END` (`pal::SHIP`), la tavolozza delle schermate arcade (`pal::arc`) oppure, in PADD 77,
+/// quella del logo a colori del titolo (`pal::LOGO`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PalBank {
     Portraits,
     Ship(usize),
     Arcade,
+    #[cfg(feature = "padd77")]
+    Title,
 }
 
 /// Stato del disegno delle schermate (in .bss nel firmware).
@@ -237,6 +240,9 @@ impl Ui {
         } else {
             PalBank::Portraits
         };
+        // PADD 77: il titolo dell'attract (anche le strisce, M_STRIPES) con il logo a colori
+        #[cfg(feature = "padd77")]
+        let want_bank = if r.mode == regs::M_STRIPES || r.mode == regs::M_TITLE { PalBank::Title } else { want_bank };
         if self.pal_bank != want_bank {
             let prev = self.pal_bank;
             self.pal_bank = want_bank;
@@ -249,6 +255,12 @@ impl Ui {
                 PalBank::Arcade => {
                     for (j, &c) in pal::arc::COLORS.iter().enumerate() {
                         p.write(map::PAL + pal::arc::BASE as u32 + j as u32, c);
+                    }
+                }
+                #[cfg(feature = "padd77")]
+                PalBank::Title => {
+                    for (j, &c) in assets::at::LOGO_PAL.iter().enumerate() {
+                        p.write(map::PAL + pal::LOGO as u32 + 1 + j as u32, c);
                     }
                 }
                 PalBank::Portraits => {

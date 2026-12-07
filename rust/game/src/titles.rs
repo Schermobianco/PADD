@@ -255,8 +255,9 @@ mod tests {
         let p = paint(&Colors::default());
         let (y, d) = (p[YELLOW_ROLE].unwrap(), p[DARK_YELLOW_ROLE].unwrap());
         assert!((d.r / y.r - DARK_YELLOW).abs() < 1e-6 && (d.g / y.g - DARK_YELLOW).abs() < 1e-6);
-        // con l'accento di default, vicino al giallo scuro della palette
-        assert!((d.r * 255.0 - 150.0).abs() < 15.0 && (d.g * 255.0 - 105.0).abs() < 15.0, "{d:?}");
+        // con l'accento di default, vicino al giallo scuro della palette (in PADD 77 il rosa scuro)
+        let (er, eg) = if crate::theme::PADD77 { (150.0, 25.0) } else { (150.0, 105.0) };
+        assert!((d.r * 255.0 - er).abs() < 15.0 && (d.g * 255.0 - eg).abs() < 15.0, "{d:?}");
         assert!(p[SILHOUETTE].is_none());
     }
 }

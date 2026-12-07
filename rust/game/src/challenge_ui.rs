@@ -1357,7 +1357,8 @@ impl Clear {
         app.renderer.fill(BLACK);
         let last = self.last();
         let omega = self.level == OMEGA_LEVEL;
-        let (opp_fg, opp_bg) = ui::stage_colors(self.level);
+        // nastro WIN BONUS: nei colori dell'avversario; in PADD 77 nel rosa dell'accento, come il resto
+        let (opp_fg, opp_bg) = if crate::theme::PADD77 { (ui::GOLD, ui::GOLD_DARK) } else { ui::stage_colors(self.level) };
         let title = if omega {
             "OMEGA CLEAR!".to_string()
         } else if last {

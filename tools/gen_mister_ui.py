@@ -234,6 +234,18 @@ def theme77_consts() -> list[str]:
             "}"]
 
 
+def logo_77() -> tuple[list[list[int]], list[tuple[int, int, int]]]:
+    """PADD 77: il logo a colori dell'attract (assets/padd77/attract/logo.png) a 4 bit per pixel: 0
+    trasparente, poi i suoi colori in ordine di RGB (al più 15). Restituisce pixel e tavolozza, che
+    il firmware carica sopra pal::PORTRAIT nel titolo (`PalBank::Title`)."""
+    im = Image.open(theme.asset("attract/logo.png")).convert("RGBA")
+    w, h = im.size
+    px = [[im.getpixel((x, y)) for x in range(w)] for y in range(h)]
+    pal = sorted({p[:3] for row in px for p in row if p[3]})
+    assert len(pal) <= 15, len(pal)
+    return [[pal.index(p[:3]) + 1 if p[3] else 0 for p in row] for row in px], pal
+
+
 def attract_consts() -> list[str]:
     """Tempi e posizioni dell'attract (assets/attract/attract.json), come pong_attract.vh."""
     import json
@@ -276,6 +288,16 @@ def attract_consts() -> list[str]:
         out.append(f"    pub const PHOSPHOR: u32 = 0x{c['phosphor'][0]:02X}{c['phosphor'][1]:02X}{c['phosphor'][2]:02X};")
         out.append(f"    pub const STRIPE_LEFT: i32 = {st['left_end']};")
         out.append(f"    pub const STRIPE_RIGHT: i32 = {st['right_start']};")
+        # il logo a colori: la sua tavolozza e i valori dei colori di strisce e scritte (title77)
+        _, pal = logo_77()
+        t7 = spec["title77"]
+        out.append("    /// tavolozza del logo a colori (valori 1..), caricata sopra pal::PORTRAIT nel titolo")
+        out.append(f"    pub const LOGO_PAL: [u32; {len(pal)}] = [" +
+                   ", ".join(f"0x{r:02X}{g:02X}{b:02X}" for r, g, b in pal) + "];")
+        for name, key in (("LOGO_STRIPE", "stripe"), ("LOGO_ACCENT", "accent"), ("LOGO_TEXT", "text")):
+            c = tuple(t7[key])
+            assert c in pal, (key, c)
+            out.append(f"    pub const {name}: u8 = {pal.index(c) + 1};")
     out.append("}")
     return out
 
@@ -1200,8 +1222,11 @@ def main() -> None:
     checked = check_texts(glyphs)
 
     gfx = Gfx()
-    logo = attract.load_mask(theme.asset("attract/logo.png")) if theme.P77 else attract.splash_masks()
-    gfx.add("logo", mask_px(logo), 1)
+    if theme.P77:
+        # PADD 77: il logo a colori, a 4 bit (256 pixel = 32 parole per riga)
+        gfx.add("logo", logo_77()[0], 4)
+    else:
+        gfx.add("logo", mask_px(attract.splash_masks()), 1)
     gfx.add("next", mask_px(attract.next_mask()), 1)
     for d, cell in enumerate(score_digits()):
         gfx.add(f"score_{d}", cell, 1)

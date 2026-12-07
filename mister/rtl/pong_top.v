@@ -2194,6 +2194,17 @@ endfunction
 wire [23:0] game_rgb, ui_full, next_rgb;
 wire        next_opaque, game_bg;
 wire        next_label, game_ball, game_top;              // la scritta del bonus di NEXT e la palla che le passa sopra
+// PADD 77: la scritta del bonus sta sopra la mezzeria. Nella sua fascia (next_band) i pixel di
+// mezzeria di pong_render (game_net) diventano sfondo: si vedono la città e la scritta, come su PC
+// (`NextFx::label_hole`). In PADD la mezzeria resta sopra alla scritta (net_cut sempre spento).
+`ifdef PADD77
+wire        game_net, next_band;
+wire        net_cut = next_band && game_net;
+`else
+wire        net_cut = 1'b0;
+`endif
+wire        game_bg_v = game_bg || net_cut;
+wire [23:0] game_rgb_v = net_cut ? 24'h000000 : game_rgb;
 wire [1:0]  next_halo;
 // GAME OVER: in due chi ha vinto, contro la CPU dal punto di vista del giocatore (in CHALLENGE
 // anche a destra): 1 P1 WINS, 2 P2 WINS, 3 YOU WIN, 4 CPU WINS, 5 PERFECT. PERFECT quando vince un
@@ -2288,6 +2299,9 @@ pong_render render (
     .blur(bul_blur), .blur_pads(bul_cold),
     .ui_c(ui_idx != 8'd0 && ui_class == 2'd2), .ui_c_rgb(ui_rgb),
     .rgb(game_rgb), .bg(game_bg), .ball(game_ball), .top(game_top)
+`ifdef PADD77
+    , .net(game_net)
+`endif
 );
 
 // TELEPORT che tiene la racchetta sul punto d'arrivo (come next::teleport_holds del core: armato,
@@ -2323,6 +2337,9 @@ next_render next_draw (
     .ball_hidden(ghost_hidden),
     .bullet_blur(bul_blur),
     .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .halo(next_halo)
+`ifdef PADD77
+    , .label_band(next_band)
+`endif
 );
 
 
@@ -2364,7 +2381,13 @@ ui_render #(.FONT_ROM(UI_FONT_ROM), .GFX_ROM(UI_GFX_ROM), .GFX_ROM2(UI_GFX_ROM2)
 );
 // colore 1 della tavolozza: il nero "solido" della scena del titolo, contro cui rimbalza la pallina
 // (rust/mister-ui: PAL_SOLID)
+`ifdef PADD77
+// PADD 77: il titolo è a colori; sono solidi tutti i colori del logo (pal::LOGO + 1..15 del firmware,
+// cioè 121..135: logo, strisce e scritte), non la pallina bianca né il fondo
+assign attract_solid = mode == M_TITLE && ui_idx >= 8'd121 && ui_idx <= 8'd135;
+`else
 assign attract_solid = mode == M_TITLE && ui_idx == 8'd1;
+`endif
 assign ui_full = (ui_idx != 8'd0) ? ui_rgb : 24'h000000;
 wire   ui_on_a = ui_idx != 8'd0 && ui_class == 2'd0;
 wire   ui_on_b = ui_idx != 8'd0 && ui_class == 2'd1;
@@ -2528,8 +2551,8 @@ wire [23:0] st_rgb;
 // NEXT, non nelle partite NEXT fuori dalla scalata
 wire        glass_on = stands_on && bg_active && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
 wire        stands_show = glass_on && (ch_active || demo_next);
-wire        obj_on = (next_opaque && !over_off) || !game_bg;
-wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb;
+wire        obj_on = (next_opaque && !over_off) || !game_bg_v;
+wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb_v;
 wire [2:0]  vm5 = vc % 9'd5;
 wire [10:0] gw_addr = {vm5, 8'd0} + {2'd0, vm5, 6'd0} + {2'd0, hc};          // riga * 320 + colonna
 wire [2:0]  rm5 = (vm5 == 3'd4) ? 3'd0 : vm5 + 3'd1;
@@ -2572,7 +2595,7 @@ wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && vc >= 9'd4 && h
 // il colore dell'oggetto a circa 0,11 (3 bit per canale per 4), con saturazione. Non lo copre come sul
 // PC: sopra lo sfondo i pixel scuri del riflesso facevano buchi ben visibili, tanto più quanto era
 // scuro
-wire [23:0] glass_under = st_px ? st_rgb : bg_show ? bg_rgb : game_rgb;
+wire [23:0] glass_under = st_px ? st_rgb : bg_show ? bg_rgb : game_rgb_v;
 function [7:0] glass_add(input [7:0] under, input [2:0] obj);
     reg [8:0] s;
     begin
@@ -2627,14 +2650,14 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  ui_on_b ? ui_rgb :
                  (crack_px_q && !flash_q && !over_off) ? 24'hFFFFFF :
                  // mezzeria e schermo a oggetti del campo (punteggi) sopra palla e racchette, anche quelle di NEXT
-                 (game_top && !flash_q) ? game_rgb :
+                 (game_top && !net_cut && !flash_q) ? game_rgb :
                  (next_opaque && !(next_label && game_ball) && !flash_q && !over_off) ? next_rgb :
-                 (game_bg && next_halo != 2'd0) ? halo_rgb :
+                 (game_bg_v && next_halo != 2'd0) ? halo_rgb :
                  // il riflesso degli oggetti e le tribune, sotto il vetro
-                 (game_bg && ghost_px) ? ghost_rgb :
-                 (game_bg && st_px) ? st_rgb :
+                 (game_bg_v && ghost_px) ? ghost_rgb :
+                 (game_bg_v && st_px) ? st_rgb :
                  // lo sfondo dell'avversario dove il campo è nero
-                 (game_bg && bg_show) ? bg_rgb : game_rgb;
+                 (game_bg_v && bg_show) ? bg_rgb : game_rgb_v;
 // easter egg: giallo e rosso scambiati sull'uscita, dopo la scelta del renderer
 wire [23:0] rgb_swap;
 reg  [23:0] rgb_mix_q;

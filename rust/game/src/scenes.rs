@@ -47,6 +47,21 @@ const SNAP_DISTANCE: f32 = 40.0;
 /// Scatto in avanti a schermo: la racchetta raggiunge la nuova x dimezzando la distanza ogni
 /// 1/60 s (almeno 6 pixel arcade), in circa 5 frame invece di teletrasportarsi, come nel core
 /// MiSTer. Solo grafica: la logica resta istantanea. `unit` è un pixel dello schermo 320x240.
+/// Un pezzo della mezzeria, senza le righe `hole` (da, a) se ci sono: lì passa la scritta del bonus.
+fn net_rect(x: f32, y: f32, w: f32, h: f32, color: Color, hole: Option<(f32, f32)>) {
+    match hole {
+        Some((a, b)) if y < b && y + h > a => {
+            if y < a {
+                draw_rectangle(x, y, w, a - y, color);
+            }
+            if y + h > b {
+                draw_rectangle(x, b, w, y + h - b, color);
+            }
+        }
+        _ => draw_rectangle(x, y, w, h, color),
+    }
+}
+
 fn slide(cur: f32, target: f32, dt: f64, unit: f32) -> f32 {
     let d = target - cur;
     if d.abs() > 100.0 * unit {
@@ -3261,10 +3276,11 @@ impl Play {
                 0.0
             };
             let mut i = 0;
+            let hole = self.net_hole(app);
             while y < h {
                 let dx = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset(i));
                 if !(pause_hint && y < PAUSE_ICON_BOTTOM * s) && y >= net_off && y <= net_end {
-                    draw_rectangle(w / 2.0 - line_w / 2.0 + dx, y, line_w, dash.min(h - y), field);
+                    net_rect(w / 2.0 - line_w / 2.0 + dx, y, line_w, dash.min(h - y), field, hole);
                 }
                 y += dash * 2.0;
                 i += 1;
@@ -3636,14 +3652,21 @@ impl Play {
             Some((x, rate)) => crate::scope::net_offsets(&x, rate, crate::scope::NET_PEAK * gain),
             None => [0; crate::scope::NET_DASHES],
         };
+        let hole = self.net_hole(app);
         for (k, dx) in offsets.iter().enumerate() {
             let y = (k * crate::scope::NET_STEP) as f32 * u;
             if y < net_off || y > net_end || (pause_hint && y < PAUSE_ICON_BOTTOM * s) {
                 continue;
             }
             let kick = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset((y / (dash * 2.0)) as usize));
-            draw_rectangle(w / 2.0 + (*dx - 1) as f32 * u + kick, y, 2.0 * u, 4.0 * u, white);
+            net_rect(w / 2.0 + (*dx - 1) as f32 * u + kick, y, 2.0 * u, 4.0 * u, white, hole);
         }
+    }
+
+    /// PADD 77: righe della scritta del bonus attivato, dove la mezzeria non si disegna
+    /// (`NextFx::label_hole`).
+    fn net_hole(&self, app: &App) -> Option<(f32, f32)> {
+        self.fx.as_ref().and_then(|fx| fx.label_hole(app))
     }
 
     /// Rete dell'avversario `kind`, come `net_px` di mister/rtl/pong_render.v, in pixel di uno schermo a
@@ -3677,6 +3700,7 @@ impl Play {
         let shake = if since < 14 && since / 2 % 2 == 1 { 1 } else { 0 };
         let shake_dir = since / 4 % 2 == 1;
         let mut spans: Vec<(i32, i32, Color)> = Vec::with_capacity(2);
+        let hole = self.net_hole(app);
         for yy in 0..240 {
             spans.clear();
             match kind {
@@ -3740,7 +3764,7 @@ impl Play {
             }
             let dx = self.fx.as_ref().map_or(0.0, |fx| fx.dash_offset((y / (dash * 2.0)) as usize));
             for &(a, b, color) in &spans {
-                draw_rectangle(w / 2.0 + a as f32 * u + dx, y, (b - a + 1) as f32 * u, u, color);
+                net_rect(w / 2.0 + a as f32 * u + dx, y, (b - a + 1) as f32 * u, u, color, hole);
             }
         }
         // il boss: gli angoli del campo nell'accento del GUARDIAN (azzurro), 14 pixel per lato, spessi 2

@@ -1203,7 +1203,41 @@ pub struct NextFx {
     wall_age: [[f32; GUARDIAN_SECTORS]; 2],
 }
 
+/// Scritta del bonus attivato, dall'accensione (`e` secondi): riga che si allarga, immagine che si
+/// apre, ferma, che si richiude, riga che si stringe, puntino. Restituisce (apertura della fascia,
+/// larghezza della riga), da 0 a 1.
+fn label_phase(e: f64) -> (f64, f64) {
+    let close = LABEL_SECONDS - 2.0 * CRT_STEP - CRT_DOT;
+    if e < CRT_STEP {
+        (0.0, e / CRT_STEP)
+    } else if e < 2.0 * CRT_STEP {
+        ((e - CRT_STEP) / CRT_STEP, 1.0)
+    } else if e < close {
+        (1.0, 1.0)
+    } else if e < close + CRT_STEP {
+        (1.0 - (e - close) / CRT_STEP, 1.0)
+    } else {
+        (0.0, (1.0 - (e - close - CRT_STEP) / CRT_STEP).max(0.0))
+    }
+}
+
 impl NextFx {
+    /// PADD 77: le righe (da, a, in coordinate di disegno) della scritta del bonus attivato, dove la
+    /// mezzeria non si disegna, così la scritta sta sopra (la fascia aperta, o la riga e il puntino
+    /// alti 2 pixel arcade). In PADD la mezzeria passa fra le lettere, come sul MiSTer.
+    pub fn label_hole(&self, app: &App) -> Option<(f32, f32)> {
+        if !crate::theme::PADD77 {
+            return None;
+        }
+        let (_, t) = self.label.as_ref()?;
+        let (open, _) = label_phase(LABEL_SECONDS - t);
+        let u = unit(app);
+        // come in `draw_labels`: centro a 46 pixel arcade, fascia alta fino a 20
+        let y = 46.0 * u;
+        let band = if open > 0.0 { (20.0 * u * open as f32).max(2.0 * u) } else { 2.0 * u };
+        Some((y - band / 2.0, y + band / 2.0))
+    }
+
     pub fn new() -> Self {
         Self {
             trail: VecDeque::new(),
@@ -2198,21 +2232,7 @@ impl NextFx {
         }
 
         if let Some((text, t)) = &self.label {
-            // dall'accensione: riga che si allarga, immagine che si apre, ferma, che si richiude,
-            // riga che si stringe, puntino
-            let e = LABEL_SECONDS - t;
-            let close = LABEL_SECONDS - 2.0 * CRT_STEP - CRT_DOT;
-            let (open, line) = if e < CRT_STEP {
-                (0.0, e / CRT_STEP)
-            } else if e < 2.0 * CRT_STEP {
-                ((e - CRT_STEP) / CRT_STEP, 1.0)
-            } else if e < close {
-                (1.0, 1.0)
-            } else if e < close + CRT_STEP {
-                (1.0 - (e - close) / CRT_STEP, 1.0)
-            } else {
-                (0.0, (1.0 - (e - close - CRT_STEP) / CRT_STEP).max(0.0))
-            };
+            let (open, line) = label_phase(LABEL_SECONDS - t);
             let font = &app.assets.font_text;
             // in alto sotto i punteggi, nella stessa posizione del MiSTer (LABEL_MID = 46 su 240,
             // riquadro alto 20 pixel arcade e largo quanto la scritta con 4 pixel di margine per lato)

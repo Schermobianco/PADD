@@ -47,7 +47,13 @@ module ending_render #(
 
 `include "pong_ending.vh"
 
-localparam [23:0] BLACK = 24'h000000, WHITE = 24'hFFFFFF, YELLOW = 24'hFFD225, RED = 24'hFF3434,
+// PADD 77: il giallo dei fuochi è l'accento rosa (colors.accent, come su PC)
+`ifdef PADD77
+localparam [23:0] YELLOW = 24'hFF2A85;
+`else
+localparam [23:0] YELLOW = 24'hFFD225;
+`endif
+localparam [23:0] BLACK = 24'h000000, WHITE = 24'hFFFFFF, RED = 24'hFF3434,
                   CYAN = 24'h38ECFF, MAGENTA = 24'hFF48DC, GREEN = 24'h48FF68, ORANGE = 24'hFF8A24;
 localparam [2:0]  P_CONGRATS = 3'd0, P_PARADE = 3'd1, P_SCORE = 3'd2, P_CHAMPION = 3'd3, P_CREDITS = 3'd4,
                   P_THE_END = 3'd5;

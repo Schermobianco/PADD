@@ -15,7 +15,7 @@ localparam [23:0] PD_MARK6 = 24'h5A96FF, PD_MARK_DARK6 = 24'h32528C, PD_MARK_LIG
 localparam [23:0] PD_OM_MARK = 24'hE040FF, PD_OM_MARK_DARK = 24'h7B238C, PD_OM_MARK_LIGHT = 24'hFFD6FF;
 localparam [23:0] PD_WHITE_SH = 24'hD4D6E0;
 localparam [23:0] PD_GRAY_SH = 24'hD42375;
-localparam [23:0] PD_ACCENT_SH = 24'hD4B021;
+localparam [23:0] PD_ACCENT_SH = 24'hD42375;
 localparam [23:0] PD_STATE = 24'hFF2A85;   // il corpo grigio di PADD
 localparam [23:0] PD_SHADOW = 24'h04050E;
 localparam [23:0] PD_GRAY = 24'h5A6D94;

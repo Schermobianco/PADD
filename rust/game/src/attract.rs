@@ -33,6 +33,20 @@ struct Spec {
     next: NextSpec,
     demo: Demo,
     game_over: GameOver,
+    /// PADD 77: i colori del titolo al posto del nero su giallo (il logo è a colori)
+    #[serde(default)]
+    title77: Option<Title77>,
+}
+
+/// Il titolo di PADD 77 (tools/padd77/gen_attract_77.py): fondo blu notte (`colors.yellow`), il
+/// logo con i suoi colori, le strisce che lo continuano, NEXT e INSERT COIN nel rosa dell'accento,
+/// crediti e copyright bianchi, la pallina bianca. Per i rimbalzi conta la forma, come in PADD.
+#[derive(Deserialize)]
+struct Title77 {
+    stripe: [u8; 3],
+    accent: [u8; 3],
+    text: [u8; 3],
+    ball: [u8; 3],
 }
 
 #[derive(Deserialize)]
@@ -672,21 +686,26 @@ impl Attract {
             }
             Phase::Title | Phase::Done => {
                 let t = &s.title;
+                // in PADD tutto nero sul giallo; in PADD 77 i colori di `title77` (il logo con i suoi)
+                let (stripe, logo, accent, text, ball) = match &s.title77 {
+                    Some(c) => (rgb(c.stripe), WHITE, rgb(c.accent), rgb(c.text), rgb(c.ball)),
+                    None => (black, black, black, black, black),
+                };
                 r.fill(yellow);
-                draw_stripes(art, &view, black);
-                view.bitmap(art.bm("logo"), s.logo.x, s.logo.y, 1.0, black);
+                draw_stripes(art, &view, stripe);
+                view.bitmap(art.bm("logo"), s.logo.x, s.logo.y, 1.0, logo);
                 if hud.next {
-                    self.draw_next(art, &view, black);
+                    self.draw_next(art, &view, accent);
                 }
                 if let Some(label) = hud.title_label().filter(|_| self.label_visible(art, hud)) {
-                    draw_centered(&view, art.bm(label), t.label_scale, t.label_y, black);
+                    draw_centered(&view, art.bm(label), t.label_scale, t.label_y, accent);
                 }
                 for (bm, x0) in credit_line(art, hud) {
-                    view.bitmap(art.bm(bm), x0, t.credit_y, 1.0, black);
+                    view.bitmap(art.bm(bm), x0, t.credit_y, 1.0, text);
                 }
-                draw_centered(&view, art.bm("copyright"), 1.0, t.copyright_y, black);
+                draw_centered(&view, art.bm("copyright"), 1.0, t.copyright_y, text);
                 let size = t.ball.size;
-                view.rect(self.ball[0].round(), self.ball[1].round(), size, size, black);
+                view.rect(self.ball[0].round(), self.ball[1].round(), size, size, ball);
             }
         }
     }
@@ -978,7 +997,11 @@ pub fn draw_game_over_anim(
         let stamped = STAMP.len() as f64 * STAMP_HOLD;
         let (dx, dy) = STAMP_SHAKE.get((f - stamped) as usize).copied().unwrap_or_default();
         let b = o.back;
-        view.rect(b.x + dx, b.y + dy, b.w, b.h, black);
+        // in PADD 77 niente riquadro nero: dietro al campo c'è la città, la scritta sta sopra la
+        // partita come YOU WIN (in PADD il nero del riquadro e quello del campo sono uguali)
+        if !crate::theme::PADD77 {
+            view.rect(b.x + dx, b.y + dy, b.w, b.h, black);
+        }
         if f < stamped + 5.0 {
             for (x, y, w, h) in [(0.0, 0.0, b.w, 1.0), (0.0, b.h - 1.0, b.w, 1.0), (0.0, 0.0, 1.0, b.h), (b.w - 1.0, 0.0, 1.0, b.h)] {
                 view.rect(b.x + dx + x, b.y + dy + y, w, h, accent);
@@ -1052,7 +1075,9 @@ pub fn draw_game_over_anim(
     if f < at {
         return;
     }
-    view.rect(o.back.x, o.back.y, o.back.w, o.back.h, black);
+    if !crate::theme::PADD77 {
+        view.rect(o.back.x, o.back.y, o.back.w, o.back.h, black);
+    }
     let spans = letters(o.label);
     let shown = (((f - at) / TYPE_STEP) as usize + 1).min(spans.len());
     let upto = spans.get(shown.max(1) - 1).map_or(0.0, |s| s.1);
@@ -1180,7 +1205,10 @@ mod tests {
         assert!(n.noise.iter().all(|&v| (0..256).contains(&v)));
         assert_eq!(n.line.half.len(), n.line.frames as usize);
         assert!(n.line.half.windows(2).all(|w| w[0] <= w[1]));
-        assert_eq!(n.line.x - n.line.half[n.line.half.len() - 1], spec().logo.x as i32, "larga come il logo");
+        // in PADD 77 fino alle lettere del logo a colori, che comincia con le punte delle strisce
+        // (LOGO_INK_X di tools/padd77/gen_attract_77.py)
+        let ink = if crate::theme::PADD77 { 32 } else { 0 };
+        assert_eq!(n.line.x - n.line.half[n.line.half.len() - 1], spec().logo.x as i32 + ink, "larga come il logo");
         let last_letter_starts = n.start + 3 * n.step;
         assert!(n.line.start > last_letter_starts && n.line.start < last_letter_starts + n.letter_frames);
         // il blocco delle lettere è centrato sul logo

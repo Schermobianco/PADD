@@ -109,6 +109,11 @@ module next_render (
     output reg         opaque,
     // pixel della scritta del bonus attivato: pong_top ci mette sopra la palla di pong_render
     output reg         label,
+`ifdef PADD77
+    // PADD 77: pixel della fascia della scritta del bonus (aperta, o riga e puntino): pong_top ci
+    // toglie la mezzeria, così la scritta sta sopra
+    output reg         label_band,
+`endif
     // bullet time: alone delle capsule (1-3 pixel dal bordo, 0 = niente); pong_top lo mette solo
     // sullo sfondo nero di pong_render
     output reg  [1:0]  halo
@@ -125,7 +130,12 @@ localparam [23:0] RGB_WHITE = 24'hFFFFFF, RGB_GRAY = 24'hB4B4B4, RGB_BLACK = 24'
 // colore di accento, come `colors.accent` del gioco Rust (il giallo dell'attract): solo per
 // titolo, cursore e READY! della scelta, freccetta della riserva, portali, scritta del bonus,
 // capsula e palla del SUPER, capsula del BULLET, bordo della racchetta di chi ha il BULLET
+`ifdef PADD77
+// PADD 77: l'accento è il rosa del "77" del logo (theme::ACCENT del gioco Rust)
+localparam [23:0] RGB_ACCENT = 24'hFF2A85;
+`else
 localparam [23:0] RGB_ACCENT = 24'hFFD225;
+`endif
 // codici dei bonus a 4 bit come nelle parole dei giocatori di pong_logic_rv (8 = posto vuoto)
 localparam [3:0] B_SUPER = 4'd5, B_BULLET = 4'd7, B_NONE = 4'd8;
 localparam [23:0] RGB_DETAIL = 24'hA9B0B8, RGB_DIM = 24'h3F3F3F;
@@ -137,7 +147,11 @@ localparam [23:0] RGB_GHOST1 = 24'h2E2607, RGB_GHOST2 = 24'h5C4C0D, RGB_GHOST3 =
 // colpo di una mossa (draw_kick di next_ui.rs), KICK_FRAMES frame come in pong_top: l'onda d'urto
 // sfuma con l'accento a 2/3 e 1/3; le immagini della racchetta della MAX all'accento al 50 e 25%
 localparam integer KICK_FRAMES = 18;
+`ifdef PADD77
+localparam [23:0] RGB_KICK2 = 24'hAA1C58, RGB_KICK1 = 24'h550E2C, RGB_KICK_IMG1 = 24'h801542, RGB_KICK_IMG2 = 24'h400A21;
+`else
 localparam [23:0] RGB_KICK2 = 24'hAA8C18, RGB_KICK1 = 24'h55460C, RGB_KICK_IMG1 = 24'h806912, RGB_KICK_IMG2 = 24'h403409;
+`endif
 // Colori come indici della tavolozza `pal` (7 bit invece di 24): la catena del pixel sceglie
 // fra indici e il colore vero si legge una volta sola, all'uscita. Dopo i colori fissi le code:
 // trail_col, trail_acc e trail_long grigia e gialla, una voce per passo (81 in tutto).
@@ -1947,6 +1961,15 @@ always @(*) begin
         if (cv[hk] && cg != 4'd0 && cg < cgm) cgm = cg;
     end
 end
+
+`ifdef PADD77
+// la fascia della scritta del bonus (non delle mosse, che stanno ai lati): come il ramo `label_on`
+// del disegno qui sopra
+wire lband = label_on && label_kind != LK_HIT && x >= label_x - 4 && x < label_x + label_w + 4 &&
+             ((crt_dot || crt_line) ? (y == label_mid - 10'd1 || y == label_mid)
+                                    : (y - (label_mid - {6'd0, crt_hh}) < {5'd0, crt_hh, 1'b0}));
+always @(posedge clk) label_band <= lband;
+`endif
 
 always @(posedge clk) begin
     rgb <= pal(col);

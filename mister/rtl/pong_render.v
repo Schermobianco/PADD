@@ -67,6 +67,11 @@ module pong_render (
     output reg         bg,              // pixel di sfondo (nero, senza alone): ci va l'alone delle capsule
     output reg         ball,            // pixel della palla: sta sopra alla scritta del bonus di NEXT
     output reg         top              // pixel di mezzeria o dello schermo a oggetti: sta sopra palla e racchette (anche quelle di NEXT)
+`ifdef PADD77
+    ,
+    // PADD 77: pixel di mezzeria (pong_top la toglie sotto la scritta del bonus di NEXT)
+    output reg         net
+`endif
 );
 
 `include "pong_params.vh"
@@ -77,12 +82,20 @@ localparam integer H = P_HEIGHT >>> 16;
 localparam [23:0] WHITE = 24'hFFFFFF;
 localparam [23:0] GRAY = 24'hB4B4B4;
 localparam [23:0] BLACK = 24'h000000;
+`ifdef PADD77
+localparam [23:0] ACCENT = 24'hFF2A85;            // PADD 77: il rosa del "77" del logo, come in next_render
+`else
 localparam [23:0] ACCENT = 24'hFFD225;            // colore di accento di NEXT, come in next_render
+`endif
 // alone del bullet time: grigi sempre più scuri a 1, 2 e 3 pixel dal bordo (anche in next_render)
 localparam [23:0] HALO1 = 24'h6E6E6E, HALO2 = 24'h404040, HALO3 = 24'h1E1E1E;
 // palla in rilievo di NEXT, come draw_relief_ball di next_ui.rs: ombra portata grigio scuro e i
 // colori della palla in ombra (per 212, 214, 224 / 255)
+`ifdef PADD77
+localparam [23:0] SHADOW = 24'h30303A, WHITE_SH = 24'hD4D6E0, ACCENT_SH = 24'hD42375, GRAY_SH = 24'h9697A2;
+`else
 localparam [23:0] SHADOW = 24'h30303A, WHITE_SH = 24'hD4D6E0, ACCENT_SH = 24'hD4B021, GRAY_SH = 24'h9697A2;
+`endif
 
 // --------------------------------------------------------- limiti dei rettangoli
 
@@ -399,6 +412,9 @@ always @(posedge clk) begin
           !(pad_in(1, x, y) && !pad_hide[1]) && !ui_c && !ball_shadow && !line_px && !net_acc && halo_q == 2'd0;
     ball <= !flash_q && ball_in;
     top <= !flash_q && (ui_c || line_px || net_acc);
+`ifdef PADD77
+    net <= !flash_q && !ui_c && (line_px || net_acc);
+`endif
 end
 
 endmodule

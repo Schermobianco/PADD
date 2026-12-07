@@ -96,25 +96,38 @@ def main() -> None:
     def shape(v):  # struttura delle chiavi
         return {k: shape(x) for k, x in v.items()} if isinstance(v, dict) else type(v).__name__
 
-    check(shape(spec_o) == shape(spec_n), "attract.json: struttura diversa da oggi")
+    # (in più di oggi solo "title77", i colori del titolo di PADD 77)
+    check(shape(spec_o) == shape({k: v for k, v in spec_n.items() if k != "title77"}),
+          "attract.json: struttura diversa da oggi")
+    check(set(spec_n.get("title77", {})) == {"stripe", "accent", "text", "ball"}, "attract.json: title77")
     check(list(spec_o["texts"]) == list(spec_n["texts"]), "attract.json: scritte diverse da oggi")
     for name, size in spec_n["texts"].items():
-        im = compare(f"attract/{name}.png", f"attract/{name}.png", same_size=name not in ("logo", "boot_0"))
+        # il logo è a colori (RGBA, al più 15 colori: 4 bit sul MiSTer)
+        im = compare(f"attract/{name}.png", f"attract/{name}.png", same_size=name not in ("logo", "boot_0"),
+                     same_colors=name != "logo")
         check(list(im.size) == size, f"attract/{name}: misure {im.size}, in attract.json {size}")
     for k in spec_o:
         if k not in ("colors", "logo", "stripes", "texts", "boot", "next"):
             check(spec_o[k] == spec_n[k], f"attract.json: {k} cambiato")
-    # NEXT: cambia solo la riga, che si allarga fino al logo 77
+    # NEXT: cambia solo la riga, che si allarga fino alle lettere del logo 77
     nx_o, nx_n = dict(spec_o["next"]), dict(spec_n["next"])
     lo, ln = nx_o.pop("line"), nx_n.pop("line")
     check(nx_o == nx_n, "attract.json: next cambiato")
     check({k: v for k, v in lo.items() if k != "half"} == {k: v for k, v in ln.items() if k != "half"},
           "attract.json: riga di next cambiata")
-    check(ln["x"] - ln["half"][-1] == spec_n["logo"]["x"], "attract.json: la riga di next non arriva al logo")
     lg, st = spec_n["logo"], spec_n["stripes"]
+    logo = np.asarray(Image.open(OUT / "attract/logo.png").convert("RGBA"))
+    check(ln["x"] - ln["half"][-1] >= lg["x"], "attract.json: la riga di next esce dal logo")
     lw, lh = spec_n["texts"]["logo"]
     check(lh == 51, "attract: il logo deve restare alto 51 (tabella logo_wipe_rows del MiSTer)")
-    check(st["left_end"] == lg["x"] - 7 and st["right_start"] == lg["x"] + lw + 7, "attract: strisce e logo")
+    check(lw % 8 == 0, "attract: il logo deve essere largo un multiplo di 8 (4 bit per pixel sul MiSTer)")
+    # le strisce continuano quelle del logo: attaccate al ritaglio, sulle sue righe di striscia
+    check(st["left_end"] == lg["x"] and st["right_start"] == lg["x"] + lw, "attract: strisce e logo")
+    edge = logo[:, 0, 3] > 0
+    rows = [lg["y"] + y for y in range(lh) if edge[y] and (y == 0 or not edge[y - 1])]
+    check(rows == st["rows"] and all(edge[r - lg["y"]:r - lg["y"] + st["height"]].all() for r in rows),
+          "attract: righe delle strisce diverse da quelle del logo")
+    check(len({tuple(p[:3]) for p in logo.reshape(-1, 4) if p[3]}) <= 15, "attract: logo con più di 15 colori")
 
     # icone e splash
     for n in (16, 24, 32, 48, 64, 128, 180, 192, 256, 512, 1024):

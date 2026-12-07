@@ -69,6 +69,15 @@ pub const P2_CYAN: u8 = 118;
 /// Ritratti dei personaggi (assets::portraits, 4 bit per pixel: il ruolo + 1): la base della tavolozza
 /// del personaggio k (i sette tipi, poi OMEGA) è PORTRAIT + 8 k; i colori li scrive `Ui::init`.
 pub const PORTRAIT: u8 = 120;
+/// PADD 77: il logo a colori del titolo dell'attract (`assets::IMG_LOGO` a 4 bit, `at::LOGO_PAL`):
+/// il colore del valore v è LOGO + v, caricato da `Ui::poll` sopra i primi indici di PORTRAIT (nel
+/// titolo non ci sono ritratti) e ripristinato all'uscita. pong_top fa rimbalzare la pallina su tutti
+/// i suoi colori (logo, strisce e scritte, che ne usano il rosa e il bianco).
+#[cfg(feature = "padd77")]
+pub const LOGO: u8 = PORTRAIT;
+// pong_top (attract_solid) riconosce i colori 121..135
+#[cfg(feature = "padd77")]
+const _: () = assert!(LOGO == 120 && crate::assets::at::LOGO_PAL.len() <= 15);
 /// Illustrazione isometrica dell'astronave vincitrice su THE END (15 colori, caricati da `Ui::poll`
 /// sopra i primi 15 indici di PORTRAIT — non usati su THE END — e ripristinati all'uscita).
 pub const SHIP: u8 = PORTRAIT;
@@ -136,8 +145,56 @@ pub mod arc {
     pub const OMEGA_FG: u8 = BASE + 39;
     pub const OMEGA_BG: u8 = BASE + 40;
 
-    /// Colori RGB a 24 bit da `BASE` in poi (`0xFFD225` è scambiato da `egg_swap` nell'easter egg RED).
-    pub const COLORS: [u32; 41] = [
+    // giallo di ARCADE e arancio di TITAN (badge e nastri: i colori dei personaggi) e ombra del titolo
+    // e dei numeri grandi: in PADD sono GOLD, ORANGE e ARCADE_BG; in PADD 77, dove oro e arancio
+    // diventano rosa (l'accento), hanno indici loro
+    #[cfg(not(feature = "padd77"))]
+    pub const ARCADE_FG: u8 = GOLD;
+    #[cfg(not(feature = "padd77"))]
+    pub const TITAN_FG: u8 = ORANGE;
+    #[cfg(not(feature = "padd77"))]
+    pub const TITLE_SHADOW: u8 = ARCADE_BG;
+    #[cfg(feature = "padd77")]
+    pub const ARCADE_FG: u8 = BASE + 41;
+    #[cfg(feature = "padd77")]
+    pub const TITAN_FG: u8 = BASE + 42;
+    #[cfg(feature = "padd77")]
+    pub const TITLE_SHADOW: u8 = BASE + 43;
+
+    /// Colori RGB a 24 bit da `BASE` in poi.
+    #[cfg(not(feature = "padd77"))]
+    pub const COLORS: [u32; 41] = PADD_COLORS;
+
+    /// PADD 77: oro, arancio e sfondi caldi diventano la rampa di rosa dell'accento (come
+    /// `rust/game/src/arcade_ui.rs`), più il giallo di ARCADE, l'arancio di TITAN e l'ombra del titolo.
+    #[cfg(feature = "padd77")]
+    pub const COLORS: [u32; 44] = {
+        let mut c = [0u32; 44];
+        let mut i = 0;
+        while i < PADD_COLORS.len() {
+            c[i] = PADD_COLORS[i];
+            i += 1;
+        }
+        let pink = 0xFF2A85;
+        c[(GOLD - BASE) as usize] = pink;
+        c[(ORANGE - BASE) as usize] = 0xC81868;
+        c[(CREAM - BASE) as usize] = 0xFFB0DC;
+        c[(SPARK_GOLD - BASE) as usize] = pink;
+        c[(CORNER_GOLD - BASE) as usize] = pink;
+        c[(PLQ_GOLD - BASE) as usize] = pink;
+        c[(GOLD_DARK - BASE) as usize] = 0xA6145A;
+        c[(SHADOW_GOLD - BASE) as usize] = 0x4A0A2E;
+        c[(GOLD_HI - BASE) as usize] = 0xFF6EB0;
+        c[(HL_BG - BASE) as usize] = 0x540A30;
+        c[(PERFECT_BG - BASE) as usize] = 0x28061A;
+        c[(ARCADE_FG - BASE) as usize] = 0xFFD225;
+        c[(TITAN_FG - BASE) as usize] = 0xFF8820;
+        c[(TITLE_SHADOW - BASE) as usize] = 0x6E0E3E;
+        c
+    };
+
+    /// I colori di PADD (`0xFFD225` è scambiato da `egg_swap` nell'easter egg RED).
+    const PADD_COLORS: [u32; 41] = [
         0x000000, // BASE (0)
         0xFFD225, // GOLD
         0xFF8820, // ORANGE
@@ -218,6 +275,10 @@ pub const TL_OMEGA_COLORS: [(u8, u32); crate::assets::theme77::TL_OMEGA.len()] =
 };
 const _: () = assert!(PADS_OMEGA as usize + crate::assets::pads::PAL.len() < TL_OMEGA as usize + 2);
 
+/// PADD 77: il colore di accento (il magenta neon del "77" del logo).
+#[cfg(feature = "padd77")]
+pub const ACCENT_77: u32 = 0xFF2A85;
+
 const K: u32 = 0x000000;
 const W: u32 = 0xFFFFFF;
 const Y: u32 = 0xFFD225;
@@ -251,6 +312,13 @@ pub const COLORS: [u32; 120] = {
     }
     c[PHOSPHOR as usize] = at::PHOSPHOR;
     c[TITLE_BG as usize] = at::TITLE_BG;
+    // l'accento è il rosa del "77" del logo (theme::ACCENT del gioco Rust) al posto del giallo: le
+    // scritte d'accento, il testo giallo e la scia (al 45%) di HOW TO PLAY, le figurine accese
+    c[YELLOW as usize] = ACCENT_77;
+    c[HT_TEXT as usize + 3] = ACCENT_77;
+    c[HT_TRAIL as usize] = 0x73133C;
+    c[HT_SPR_LIT as usize + 5] = ACCENT_77;
+    c[HT_SPR_LIT as usize + 13] = ACCENT_77;
     let mut r = 1;
     while r <= 8 {
         let tl = theme77::TL[r - 1];

@@ -284,7 +284,7 @@ pub struct Colors {
     pub black: Rgb,
     pub lgray: Rgb,
     /// colore di accento, usato con parsimonia: la voce scelta del menu e i segni di NEXT
-    /// (default: il giallo dell'attract)
+    /// (default: il giallo dell'attract; in PADD 77 il rosa del "77" del logo, `theme::ACCENT`)
     pub accent: Rgb,
 }
 
@@ -294,7 +294,7 @@ impl Default for Colors {
             white: [255, 255, 255],
             black: [0, 0, 0],
             lgray: [180, 180, 180],
-            accent: [255, 210, 37],
+            accent: if crate::theme::PADD77 { crate::theme::ACCENT } else { [255, 210, 37] },
         }
     }
 }

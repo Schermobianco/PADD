@@ -16,25 +16,38 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
 }
 
 // ------------------------------------------------------------------- palette
+//
+// In PADD 77 l'accento è il rosa del "77" del logo (magenta neon della tavolozza 77): oro, arancio
+// delle fasce e sfondi caldi diventano una rampa di rosa (`crate::theme::PADD77`). Il giallo di
+// ARCADE e l'arancio di TITAN, colori dei personaggi, restano (`ARCADE_YELLOW`, `TITAN_ORANGE`).
+
+/// Sceglie il colore di PADD o quello di PADD 77.
+const fn themed(padd: Color, padd77: Color) -> Color {
+    if crate::theme::PADD77 { padd77 } else { padd }
+}
 
 /// Oro brillante principale (coincide con l'accento di NEXT; scambiato dall'easter egg RED).
-pub const GOLD: Color = rgb(0xFF, 0xD2, 0x25);
+pub const GOLD: Color = themed(rgb(0xFF, 0xD2, 0x25), rgb(0xFF, 0x2A, 0x85));
 /// Oro scuro per filetti, bordi interni di targhe e nastri.
-pub const GOLD_DARK: Color = rgb(0x96, 0x69, 0x00);
-/// Ombra netta (+2, +2) del titolo giallo 2x (coincide con `OPP_ARCADE.1`).
-pub const TITLE_SHADOW: Color = rgb(0x6E, 0x50, 0x08);
+pub const GOLD_DARK: Color = themed(rgb(0x96, 0x69, 0x00), rgb(0xA6, 0x14, 0x5A));
+/// Ombra netta (+2, +2) del titolo giallo 2x (in PADD coincide con `OPP_ARCADE.1`).
+pub const TITLE_SHADOW: Color = themed(rgb(0x6E, 0x50, 0x08), rgb(0x6E, 0x0E, 0x3E));
 /// Ombra calda marrone sotto i testi oro e fuoco.
-pub const SHADOW_GOLD: Color = rgb(0x48, 0x24, 0x04);
+pub const SHADOW_GOLD: Color = themed(rgb(0x48, 0x24, 0x04), rgb(0x4A, 0x0A, 0x2E));
+/// Giallo di ARCADE (badge e nastri della classifica): il colore del personaggio, in tutti e due i temi.
+pub const ARCADE_YELLOW: Color = rgb(0xFF, 0xD2, 0x25);
+/// Arancio di TITAN (badge e nastri della classifica): il colore del personaggio, in tutti e due i temi.
+pub const TITAN_ORANGE: Color = rgb(0xFF, 0x88, 0x20);
 /// Ombra grigia fredda e puntini guida grigi.
 pub const SHADOW_DARK: Color = rgb(0x40, 0x44, 0x4C);
 /// Rosso vivo per gli angolari di HIGH SCORES e la fascia bassa fuoco di TOTAL.
 pub const CORNER_RED: Color = rgb(0xE0, 0x24, 0x24);
 
 /// Fasce oro del primo posto (dalla cima al fondo).
-pub const CREAM: Color = rgb(0xFF, 0xFF, 0xD2);
-pub const GOLD_HI: Color = rgb(0xFF, 0xE0, 0x3A);
-/// Arancio vivo (fascia fuoco, scacchiera highlight, TITAN).
-pub const ORANGE: Color = rgb(0xFF, 0x88, 0x20);
+pub const CREAM: Color = themed(rgb(0xFF, 0xFF, 0xD2), rgb(0xFF, 0xB0, 0xDC));
+pub const GOLD_HI: Color = themed(rgb(0xFF, 0xE0, 0x3A), rgb(0xFF, 0x6E, 0xB0));
+/// Arancio vivo (fascia fuoco, scacchiera highlight); in PADD 77 il rosa scuro.
+pub const ORANGE: Color = themed(TITAN_ORANGE, rgb(0xC8, 0x18, 0x68));
 
 /// Fasce argento del secondo posto e della scritta SCORE.
 pub const SILVER_HI: Color = rgb(0xCC, 0xD4, 0xE0);
@@ -45,9 +58,9 @@ pub const DIM: Color = rgb(0x3A, 0x3A, 0x3A);
 
 /// Sfondi scuri di righe, nastri e riquadri.
 pub const ZEBRA_BG: Color = rgb(0x10, 0x12, 0x1A);
-pub const HL_BG: Color = rgb(0x5C, 0x2A, 0x00);
+pub const HL_BG: Color = themed(rgb(0x5C, 0x2A, 0x00), rgb(0x54, 0x0A, 0x30));
 pub const RIBBON_BG: Color = rgb(0x10, 0x16, 0x24);
-pub const PERFECT_BG: Color = rgb(0x2C, 0x1A, 0x04);
+pub const PERFECT_BG: Color = themed(rgb(0x2C, 0x1A, 0x04), rgb(0x28, 0x06, 0x1A));
 pub const TOTAL_BG: Color = rgb(0x0A, 0x12, 0x24);
 
 /// Azzurri e ciani di FINAL SCORE e della colonna P2 in PICK 3 BONUSES.
@@ -61,10 +74,10 @@ pub const CYAN_BORDER: Color = rgb(0x10, 0x68, 0x70);
 /// Colori dei badge e dei nastri per avversario: `(brillante, scuro)`.
 /// Ordine della scala: 1 ARCADE giallo, 2 TWIST viola, 3 HAMMER rosso, 4 TITAN arancio,
 /// 5 BLASTER verde, 6 RUSH ciano, 7 GUARDIAN blu, 8 ALL oro campione, 9 OMEGA/ALL+ magenta.
-pub const OPP_ARCADE: (Color, Color) = (GOLD, rgb(0x6E, 0x50, 0x08));
+pub const OPP_ARCADE: (Color, Color) = (ARCADE_YELLOW, rgb(0x6E, 0x50, 0x08));
 pub const OPP_TWIST: (Color, Color) = (rgb(0x9C, 0x5C, 0xE8), rgb(0x3A, 0x1A, 0x68));
 pub const OPP_HAMMER: (Color, Color) = (rgb(0xEB, 0x30, 0x30), rgb(0x74, 0x10, 0x10));
-pub const OPP_TITAN: (Color, Color) = (ORANGE, rgb(0x74, 0x34, 0x08));
+pub const OPP_TITAN: (Color, Color) = (TITAN_ORANGE, rgb(0x74, 0x34, 0x08));
 pub const OPP_BLASTER: (Color, Color) = (rgb(0x48, 0xE0, 0x60), rgb(0x14, 0x68, 0x24));
 pub const OPP_RUSH: (Color, Color) = (BONUS_CYAN, rgb(0x10, 0x68, 0x70));
 pub const OPP_GUARDIAN: (Color, Color) = (rgb(0x52, 0x80, 0xFF), rgb(0x1A, 0x30, 0x84));
