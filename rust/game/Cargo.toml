@@ -10,6 +10,11 @@ repository.workspace = true
 name = "padd"
 path = "src/main.rs"
 
+# PADD 77: lo stesso gioco con il tema "Neon Noir" (grafiche, testi, sfondi e musica suoi),
+# scelto alla compilazione. Senza la feature il gioco è PADD, identico.
+[features]
+padd77 = ["paddws-sid/padd77"]
+
 [dependencies]
 paddws-core = { path = "../core" }
 # partita online: previsione e correzione sul core

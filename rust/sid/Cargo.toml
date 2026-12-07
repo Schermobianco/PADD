@@ -6,4 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+# PADD 77: la ROM con la colonna sonora del tema (tools/gen_sid_music.py --theme padd77)
+[features]
+padd77 = []
+
 [dependencies]
