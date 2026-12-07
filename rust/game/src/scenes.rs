@@ -2794,6 +2794,17 @@ impl Play {
                 return Some(scene);
             }
             if self.paused {
+                // se in pausa si gira la manopola, la racchetta alla ripresa non salta
+                self.knobs_ready = false;
+                // encoder e mouse spinner: il click (DASH sul Deck) riprende, la pressione lunga
+                // torna al menu
+                for e in app.knob_events.clone() {
+                    match e.action {
+                        Action::Click => self.paused = false,
+                        Action::LongClick => return Some(self.leave_for_menu(app)),
+                        _ => {}
+                    }
+                }
                 // touch: MENU in basso torna al menu, un tocco altrove riprende
                 let (h, s) = (app.renderer.world_h, app.scale());
                 for p in touch::taps() {
@@ -3433,6 +3444,9 @@ impl Play {
             } else if app.pad_used {
                 r.text_centered("START TO RESUME", font, t1, w / 2.0, h / 2.0 + 30.0 * s, 0.0, gray);
                 r.text_centered("B = MENU", font, t1, w / 2.0, h / 2.0 + 56.0 * s, 0.0, gray);
+            } else if app.encoders.is_some() {
+                r.text_centered("CLICK TO RESUME", font, t1, w / 2.0, h / 2.0 + 30.0 * s, 0.0, gray);
+                r.text_centered("HOLD = MENU", font, t1, w / 2.0, h / 2.0 + 56.0 * s, 0.0, gray);
             }
         }
         if let Some(t) = over {

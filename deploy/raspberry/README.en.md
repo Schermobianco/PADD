@@ -93,7 +93,8 @@ Controls with the encoders: rotation = paddle (one turn for the whole travel), c
 dash, long press (1.5 s) = menu; in the menu rotation picks (one item every twentieth of a turn)
 and click confirms; in attract mode click counts as Start. With optical encoders the click is the
 DASH button. In NEXT: SELECT moves to the next power-up in reserve, USE activates it; with STEER
-the knob turned away from the (stopped) paddle steers the ball.
+the knob turned away from the (stopped) paddle steers the ball. When paused (coming back to the
+match from the menu) a click resumes and a long press goes back to the menu.
 
 ## Rust version
 

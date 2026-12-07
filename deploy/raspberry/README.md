@@ -91,7 +91,8 @@ Comandi con gli encoder: rotazione = racchetta (un giro per tutta la corsa), cli
 pressione lunga (1,5 s) = menu; nel menu la rotazione sceglie (una voce ogni ventesimo di giro) e
 il click conferma; nell'attract il click vale come Start. Con gli encoder ottici il click è il
 pulsante SCATTO. In NEXT: SELEZIONA passa al bonus successivo della riserva, USA lo attiva;
-con STEER la manopola girata lontano dalla racchetta (ferma) guida la palla.
+con STEER la manopola girata lontano dalla racchetta (ferma) guida la palla. In pausa (tornando alla
+partita dal menu) il click riprende e la pressione lunga torna al menu.
 
 ## Versione Rust
 

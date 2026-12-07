@@ -366,6 +366,9 @@ crea il commit e il tag `vX.Y.Z`.
 ### Corretto
 - Raspberry Pi, immagine del Deck: la manopola del giocatore 1 non muove più la racchetta al
   contrario.
+- PC e Raspberry Pi, con gli encoder o il mouse spinner: dalla **pausa** (per esempio tornando
+  alla partita dal menu) si riprende con il click, il pulsante DASH sul Deck, e la pressione lunga
+  torna al menu.
 - MiSTer: dietro **NOME WINS** non resta più il riquadro nero (come già su PC e web): la mezzeria
   e lo sfondo restano visibili.
 - PC, web e MiSTer: nella **schermata VS** (scalata, sfida tra due giocatori e OMEGA) e nella
