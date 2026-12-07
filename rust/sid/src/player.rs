@@ -509,13 +509,16 @@ mod tests {
         assert_eq!(effect_of(0b10_0011), 6);
     }
 
-    /// Rallentata: un passo su due e le frequenze dimezzate, anche quelle delle note in corso.
+    /// Rallentata: un passo su due e le frequenze dimezzate, anche quelle delle note in corso. In
+    /// PADD 77 il titolo comincia con la cassa a note da un frame: si prova il game over, che
+    /// comincia con una nota lunga del basso.
     #[test]
     fn musica_rallentata() {
         let mut p = Player::new(Rom::builtin());
         let mut sink = |_: u8, _: u8| {};
         p.tick(&mut sink);
-        p.set_song(1);
+        let song = if cfg!(feature = "padd77") { p.rom().song_number("game_over").unwrap() } else { 1 };
+        p.set_song(song);
         p.tick(&mut sink);
         let mut log = Vec::new();
         p.set_slow(true);
@@ -532,7 +535,9 @@ mod tests {
     }
 
     /// HAMMER: il taglio della traccia, il basso (voce 2) nel passa-basso con la risonanza, la
-    /// scivolata del taglio a ogni passo; una canzone senza filtro lo spegne.
+    /// scivolata del taglio a ogni passo; una canzone senza filtro lo spegne. I numeri sono quelli
+    /// della musica di PADD (con PADD 77 il tema di HAMMER è un altro).
+    #[cfg(not(feature = "padd77"))]
     #[test]
     fn filtro_di_hammer() {
         let mut p = Player::new(Rom::builtin());
@@ -550,6 +555,34 @@ mod tests {
         p.tick(&mut |r, v| log.push((r, v)));
         assert_eq!(&log[..2], &[(0x15, 5), (0x16, 7)]);
         // la presentazione non ha il filtro: modo spento, voci fuori dal filtro
+        let intro = p.rom().song_number("intro").unwrap();
+        p.set_song(intro);
+        let mut log = Vec::new();
+        p.tick(&mut |r, v| log.push((r, v)));
+        assert_eq!(&log[..2], &[(0x18, 0x0F), (0x17, 0x00)]);
+        assert!(!log[2..].iter().any(|&(r, _)| (0x15..=0x18).contains(&r)));
+    }
+
+    /// PADD 77, HAMMER: taglio 120 e il basso nel filtro della voce 2 (risonanza 13), la scivolata
+    /// da 28/32 di passo che dopo due passi porta il taglio a 121; la presentazione senza filtro.
+    #[cfg(feature = "padd77")]
+    #[test]
+    fn filtro_di_hammer_77() {
+        let mut p = Player::new(Rom::builtin());
+        let hammer = p.rom().song_number("theme_hammer").unwrap();
+        p.set_song(hammer);
+        let mut log = Vec::new();
+        p.tick(&mut |r, v| log.push((r, v)));
+        // taglio 120 = 15 * 8 + 0: $D415 = 0, $D416 = 15
+        let i = log.iter().position(|&w| w == (0x15, 0)).unwrap();
+        assert_eq!(log[i + 1], (0x16, 15));
+        let j = log.iter().position(|&w| w == (0x17, 0xD2)).unwrap();
+        assert_eq!(log[j + 1], (0x18, 0x1F));
+        // 120 * 32 + 2 * 28 = 3896: dopo due passi il taglio è 121
+        p.tick(&mut |_, _| {});
+        let mut log = Vec::new();
+        p.tick(&mut |r, v| log.push((r, v)));
+        assert_eq!(&log[..2], &[(0x15, 1), (0x16, 15)]);
         let intro = p.rom().song_number("intro").unwrap();
         p.set_song(intro);
         let mut log = Vec::new();
