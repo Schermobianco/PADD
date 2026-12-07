@@ -1935,7 +1935,9 @@ pub struct Play {
     /// scossa del campo (frame rimasti a 60 Hz, 0..=8): su colpi MAX, SMASH e punti
     field_shake: f64,
     /// crepa nel vetro sul colpo di una mossa MAX (una per volta, sparisce in 30 frame = 0,5 s)
-    crack: Option<GlassCrack>,
+    cracks: Vec<GlassCrack>,
+    /// crepe messe finora (sceglie la forma della prossima)
+    crack_n: u8,
 }
 
 /// Scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti, in pixel arcade (x, y),
@@ -1962,7 +1964,27 @@ const CRACK_ROWS: [u32; 25] = [
     0x0004100, 0x0008180, 0x0018240, 0x0020220, 0x0020210,
     0x0040408, 0x0080400, 0x0000400, 0x0000800, 0x0000000,
 ];
-const CRACK_FRAMES: f32 = 30.0;
+/// Altre due forme di crepa (stessa griglia 25x25 e stesso centro): le crepe restano sul vetro fino
+/// a fine partita e si alternano fra le tre.
+const CRACK_ROWS_B: [u32; 25] = [
+    0x0000400, 0x0000400, 0x0000200, 0x0100200, 0x00C2400,
+    0x0021400, 0x0020800, 0x0040800, 0x0040400, 0x0030400,
+    0x0008838, 0x00078C6, 0x0803F00, 0x063F800, 0x01C2400,
+    0x0204300, 0x02040C0, 0x0404020, 0x0002016, 0x0002008,
+    0x0004000, 0x0008000, 0x0010000, 0x0008000, 0x0008000,
+];
+const CRACK_ROWS_C: [u32; 25] = [
+    0x0001000, 0x0001000, 0x0002000, 0x0002000, 0x0002000,
+    0x0002200, 0x0001C1C, 0x0001020, 0x1801020, 0x0631040,
+    0x01CD180, 0x0003640, 0x0003840, 0x0007030, 0x001880E,
+    0x0020800, 0x0040400, 0x0040400, 0x0080300, 0x0180080,
+    0x0E40080, 0x0040040, 0x0020040, 0x0000040, 0x0000000,
+];
+const CRACK_SHAPES: [&[u32; 25]; 3] = [&CRACK_ROWS, &CRACK_ROWS_B, &CRACK_ROWS_C];
+/// Crepe sul vetro: oltre questo numero la più vecchia viene tolta.
+const CRACK_MAX: usize = 9;
+/// Età (in frame a 60 Hz) a cui la crepa è tutta piena: da qui non cambia più.
+const CRACK_FULL: f32 = 11.0;
 
 #[derive(Clone, Copy)]
 struct GlassCrack {
@@ -1971,7 +1993,9 @@ struct GlassCrack {
     cy: i32,
     /// specchiata in orizzontale (colpo della racchetta destra)
     flip: bool,
-    /// età in frame a 60 Hz (0..30)
+    /// forma (0..3, `CRACK_SHAPES`)
+    shape: u8,
+    /// età in frame a 60 Hz (si ferma a `CRACK_FULL`: la crepa resta)
     age: f32,
 }
 
@@ -1989,7 +2013,7 @@ impl GlassCrack {
         }
         let ux = if self.flip { 12 - dx } else { 12 + dx } as u32;
         let uy = (12 + dy) as usize;
-        if (CRACK_ROWS[uy] >> ux) & 1 == 0 {
+        if (CRACK_SHAPES[self.shape as usize % 3][uy] >> ux) & 1 == 0 {
             return false;
         }
         let r = dx.abs().max(dy.abs());
@@ -2128,7 +2152,8 @@ impl Play {
             omega_seen: 0,
             online: None,
             field_shake: 0.0,
-            crack: None,
+            cracks: Vec::new(),
+            crack_n: 0,
         };
         play.pad_draw_x = [to_f32(play.game.paddles[0].x), to_f32(play.game.paddles[1].x)];
         play.previous = play.snapshot();
@@ -2671,11 +2696,8 @@ impl Play {
         if self.flash <= 0.0 && self.field_shake > 0.0 {
             self.field_shake = (self.field_shake - dt * 60.0).max(0.0);
         }
-        if let Some(c) = &mut self.crack {
-            c.age += (dt * 60.0) as f32;
-            if c.age >= CRACK_FRAMES {
-                self.crack = None;
-            }
+        for c in &mut self.cracks {
+            c.age = (c.age + (dt * 60.0) as f32).min(CRACK_FULL);
         }
         self.net_receive(app, dt);
         // sfondo e scintille del laser vanno avanti sempre, anche in pausa e a partita finita
@@ -2895,7 +2917,7 @@ impl Play {
                         let face_x = to_f32(if hitter == 0 { pad.right() } else { pad.left() });
                         let cx = (face_x / u).round().clamp(6.0, (wa - 7).max(6) as f32) as i32;
                         let cy = ((h - to_f32(self.game.ball.y)) / u).round().clamp(6.0, 233.0) as i32;
-                        self.crack = Some(GlassCrack { cx, cy, flip: hitter == 1, age: 0.0 });
+                        self.add_crack(cx, cy, hitter == 1);
                     }
                 } else if smash_hit {
                     self.field_shake = self.field_shake.max(6.0);
@@ -3148,8 +3170,61 @@ impl Play {
         let over_no_box = over.is_some() && self.over_texts().0.is_none();
         // mezzeria, racchette, palla e punteggi: stanno sul vetro e (con STANDS & GLASS) ci si
         // riflettono, una seconda volta spostati in basso a destra, scuri e a retino (`Renderer::begin_ghost`)
+        // (la palla no: nel vetro non ha il riflesso)
+        let ghost_off = vec2(3.0, 4.0) * (h / 240.0);
         let objects = |ghost: bool| {
-            // linea tratteggiata centrale (in NEXT la COMETA ne spazza i trattini)
+            if let Some(fx) = &self.fx {
+                fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box && !ghost, !ghost);
+                if ghost {
+                    // il riflesso delle racchette è alto la metà
+                    for (side, &at) in pos.iter().take(2).enumerate() {
+                        if bullet.map(|b| b.side) != Some(side) {
+                            r.ghost_squash(ghost_off, Some((r.screen_y(at.1), 0.5)));
+                            fx.draw_pad(app, &self.game, at, shake, side, self.wall_build());
+                        }
+                    }
+                    r.ghost_squash(ghost_off, None);
+                }
+            }
+            for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos).filter(|_| self.fx.is_none()) {
+                if ghost {
+                    r.ghost_squash(ghost_off, Some((r.screen_y(y), 0.5)));
+                }
+                r.rect_centered(x, y, to_f32(pad.width), to_f32(pad.height), white);
+                if self.game.evo {
+                    r.rect_centered(
+                        x,
+                        y,
+                        to_f32(pad.width),
+                        to_f32(pad.boost_height),
+                        App::color(colors.lgray),
+                    );
+                }
+                if ghost {
+                    r.ghost_squash(ghost_off, None);
+                }
+            }
+            if self.fx.is_none() && !over_no_box && !ghost {
+                let d = to_f32(ball.radius) * 2.0;
+                if let Some(level) = next_ui::serve_scan_level(&self.game) {
+                    let jitter = (self.game.tick / 32).is_multiple_of(2);
+                    next_ui::draw_scan_ball(
+                        r,
+                        pos[2],
+                        d,
+                        u,
+                        white,
+                        App::color(colors.lgray),
+                        level,
+                        jitter,
+                        false,
+                        ball.vx > 0,
+                    );
+                } else {
+                    r.rect_centered(pos[2].0, pos[2].1, d, d, white);
+                }
+            }
+            // linea tratteggiata centrale (in NEXT la COMETA ne spazza i trattini), sopra racchette e palla
             let dash = (10.0 * s).floor().max(1.0);
             let line_w = ((to_f32(p.pad_width) / 2.0).floor() * w / 800.0).floor().max(1.0);
             let mut y = if let Some(kind) = self.net_kind() {
@@ -3171,41 +3246,6 @@ impl Play {
                 i += 1;
             }
 
-            if let Some(fx) = &self.fx {
-                fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box);
-            }
-            for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos).filter(|_| self.fx.is_none()) {
-                r.rect_centered(x, y, to_f32(pad.width), to_f32(pad.height), white);
-                if self.game.evo {
-                    r.rect_centered(
-                        x,
-                        y,
-                        to_f32(pad.width),
-                        to_f32(pad.boost_height),
-                        App::color(colors.lgray),
-                    );
-                }
-            }
-            if self.fx.is_none() && !over_no_box {
-                let d = to_f32(ball.radius) * 2.0;
-                if let Some(level) = next_ui::serve_scan_level(&self.game) {
-                    let jitter = (self.game.tick / 32).is_multiple_of(2);
-                    next_ui::draw_scan_ball(
-                        r,
-                        pos[2],
-                        d,
-                        u,
-                        white,
-                        App::color(colors.lgray),
-                        level,
-                        jitter,
-                        false,
-                        ball.vx > 0,
-                    );
-                } else {
-                    r.rect_centered(pos[2].0, pos[2].1, d, d, white);
-                }
-            }
             // GAME OVER: spenta la mezzeria se ne va la palla e le racchette si accorciano fino a sparire
             if let Some(t) = field_off.filter(|_| !ghost) {
                 let left = attract::pads_left(t);
@@ -3291,15 +3331,17 @@ impl Play {
             }
         };
         // il riflesso prima, sotto (non nel bullet time, che disegna in uno strato suo)
-        if glass && !blurred && glass_k > 0.0 && r.begin_ghost(vec2(3.0, 4.0) * (h / 240.0)) {
+        if glass && !blurred && glass_k > 0.0 && r.begin_ghost(ghost_off) {
             objects(true);
             r.end_ghost();
         }
         objects(false);
-        // crepa bianca a raggiera sul vetro (colpo MAX, con vetro acceso; una per volta)
-        if glass && !blurred && bullet.is_none() && let Some(crack) = self.crack {
+        // crepe bianche a raggiera sul vetro (colpi MAX, con vetro acceso): restano fino a fine partita
+        if glass && !blurred && bullet.is_none() {
             let wa = (w / u).floor() as i32;
-            crack.draw(u, wa, white);
+            for crack in &self.cracks {
+                crack.draw(u, wa, white);
+            }
         }
         // penna laser e scintille (della penna e degli impatti)
         // (la penna nel colore dell'avversario anche quando il campo resta bianco, come con ARCADE)
@@ -3840,6 +3882,16 @@ impl Play {
         vec2(dx as f32 * u, dy as f32 * u)
     }
 
+    /// Aggiunge una crepa sul vetro, centrata in `(cx, cy)` pixel arcade: la forma si alterna fra le tre
+    /// e resta fino a fine partita (la più vecchia va via dopo `CRACK_MAX`).
+    fn add_crack(&mut self, cx: i32, cy: i32, flip: bool) {
+        if self.cracks.len() >= CRACK_MAX {
+            self.cracks.remove(0);
+        }
+        self.crack_n = self.crack_n.wrapping_add(1);
+        self.cracks.push(GlassCrack { cx, cy, flip, shape: self.crack_n % 3, age: 0.0 });
+    }
+
     /// Per la verifica automatica: fa partire scossa, crepa nel vetro e scintille d'impatto.
     pub fn show_impact_demo(&mut self, app: &App, side: usize, strength: laser::HitStrength, crack: bool, shake: f64) {
         let h = app.renderer.world_h;
@@ -3859,7 +3911,7 @@ impl Play {
         if crack {
             let cx = (face_x / u).round().clamp(6.0, (wa - 7).max(6) as f32) as i32;
             let cy = (iy / u).round().clamp(6.0, 233.0) as i32;
-            self.crack = Some(GlassCrack { cx, cy, flip: side == 1, age: 0.0 });
+            self.add_crack(cx, cy, side == 1);
         }
     }
 

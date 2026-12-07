@@ -645,6 +645,19 @@ impl Renderer {
         true
     }
 
+    /// Dentro il riflesso (`begin_ghost`, con lo stesso `offset`): da qui si disegna schiacciato in
+    /// verticale del fattore `k` attorno alla riga `cy` (coordinate del campo, y verso il basso), per
+    /// il riflesso più corto delle racchette; con `None` si torna alla scala piena.
+    pub fn ghost_squash(&self, offset: Vec2, squash: Option<(f32, f32)>) {
+        let mut camera = self.world_camera(self.world_target());
+        camera.target -= offset;
+        if let Some((cy, k)) = squash {
+            camera.target.y = cy - (cy - camera.target.y) / k;
+            camera.zoom.y *= k;
+        }
+        set_camera(&camera);
+    }
+
     /// Chiude il riflesso di `begin_ghost`: si torna a disegnare sul campo.
     pub fn end_ghost(&self) {
         set_camera(&self.world_camera(self.world_target()));

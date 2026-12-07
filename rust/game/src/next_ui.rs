@@ -1573,6 +1573,7 @@ impl NextFx {
         skip: Option<usize>,
         build: Option<f32>,
         ball: bool,
+        pads: bool,
     ) {
         let Some(n) = &game.next else { return };
         let r = &app.renderer;
@@ -1700,7 +1701,7 @@ impl NextFx {
         }
 
         for (side, &at) in pos.iter().take(2).enumerate() {
-            if skip != Some(side) {
+            if pads && skip != Some(side) {
                 self.draw_pad(app, game, at, shake, side, build);
             }
         }
