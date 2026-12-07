@@ -1176,8 +1176,24 @@ pub fn draw_demo_overlay(art: &AttractArt, r: &Renderer, hud: Hud, mode: &str, f
     };
     let (bm, k) = (art.bm(label), text_scale(label));
     let (w, y) = (bm.width() * k, d.label_y + bm.height() * (2.0 - k) / 2.0);
-    view.rect(((VW - w - 12.0) / 2.0).floor(), y - 4.0, w + 12.0, bm.height() * k + 8.0, rgb(s.colors.black));
+    if crate::theme::PADD77 {
+        // senza riquadro: un'ombra nera di un pixel; la mezzeria si interrompe (`demo_label_hole`)
+        view.bitmap(bm, centered_x(bm, k) + 1.0, y + 1.0, k, BLACK);
+    } else {
+        view.rect(((VW - w - 12.0) / 2.0).floor(), y - 4.0, w + 12.0, bm.height() * k + 8.0, rgb(s.colors.black));
+    }
     draw_centered(&view, bm, k, y, white);
+}
+
+/// PADD 77: righe (coordinate di disegno) della scritta al centro della demo di `draw_demo_overlay`,
+/// a 1x o a 2x, dove la mezzeria non si disegna. In PADD c'è il riquadro nero: nessun buco.
+pub fn demo_label_hole(art: &AttractArt, r: &Renderer) -> Option<(f32, f32)> {
+    if !crate::theme::PADD77 {
+        return None;
+    }
+    let view = View::of(r);
+    let (y, h) = (art.spec.demo.label_y, art.bm("press_start").height());
+    Some((view.to_world(0.0, y - 4.0).y, view.to_world(0.0, y + 2.0 * h + 4.0).y))
 }
 
 /// Le strisce, ferme: la sinistra arriva al bordo sinistro, la destra a quello destro.

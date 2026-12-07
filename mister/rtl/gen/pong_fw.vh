@@ -1,5 +1,5 @@
 // Generato da tools/gen_mister_fw.py: non modificare a mano.
-// Firmware RISC-V (rust/mister-fw), impronta dei sorgenti 82185969131b46d2
+// Firmware RISC-V (rust/mister-fw), impronta dei sorgenti f00aa02c1df8a2d1
 localparam integer FW_ROM_BYTES = 524288;   // ROM nella DDR3 (padd_fw.rom): codice e costanti
 localparam integer FW_RAM_BYTES = 32768;   // BRAM: .bss e stack, dall'indirizzo FW_ROM_BYTES
 localparam integer FW_IMAGE_BYTES = 431504;   // byte usati di padd_fw.rom

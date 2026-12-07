@@ -832,6 +832,9 @@ fn step_volume(volume: u8, step: i8) -> u8 {
 /// Simbolo della pausa per il touch: dove finisce sotto la cima del campo (unità a 480 righe,
 /// scalate con `App::scale`) e luminosità in partita rispetto al grigio chiaro.
 const PAUSE_ICON_BOTTOM: f32 = 26.0;
+/// PADD 77: altezza, sotto il simbolo della pausa, delle due righe TAP TO / PAUSE con il loro margine
+/// (`draw_pause_hint`), dove la mezzeria non si disegna.
+const PAUSE_TEXT_H: f32 = 44.0;
 const PAUSE_ICON_DIM: f32 = 0.3;
 /// Fondo della zona che mette in pausa (`in_pause_zone`), sotto la scritta TAP TO / PAUSE.
 const PAUSE_ZONE_BOTTOM: f32 = 72.0;
@@ -3456,10 +3459,16 @@ impl Play {
             r.draw_glass_sheen(pos);
         }
         // online: la partita è ferma perché i comandi dell'altro non arrivano
-        if self.online.as_ref().is_some_and(|o| o.stalled_for > ONLINE_WAIT_SHOWN) {
+        if self.online_stalled() {
             let (t1, font) = (r.text_1x(), &app.assets.font_text);
-            let half = r.text_width("WAITING FOR THE OTHER PLAYER", font, t1) / 2.0 + 8.0 * s;
-            draw_rectangle(w / 2.0 - half, h / 2.0 - 16.0 * s, 2.0 * half, 32.0 * s, BLACK);
+            if crate::theme::PADD77 {
+                // senza riquadro: ombra nera di un pixel arcade, la mezzeria si interrompe (`net_hole`)
+                let o = h / 240.0;
+                r.text_centered("WAITING FOR THE OTHER PLAYER", font, t1, w / 2.0 + o, h / 2.0 + o, 0.0, BLACK);
+            } else {
+                let half = r.text_width("WAITING FOR THE OTHER PLAYER", font, t1) / 2.0 + 8.0 * s;
+                draw_rectangle(w / 2.0 - half, h / 2.0 - 16.0 * s, 2.0 * half, 32.0 * s, BLACK);
+            }
             r.text_centered("WAITING FOR THE OTHER PLAYER", font, t1, w / 2.0, h / 2.0, 0.0, white);
         }
         if self.paused {
@@ -3669,6 +3678,21 @@ impl Play {
         if let Some(hole) = self.fx.as_ref().and_then(|fx| fx.label_hole(app)) {
             return Some(hole);
         }
+        if crate::theme::PADD77 {
+            let (s, h) = (app.scale(), app.renderer.world_h);
+            // la scritta al centro della demo
+            if self.demo {
+                return attract::demo_label_hole(&app.attract, &app.renderer);
+            }
+            // TAP TO / PAUSE sotto il simbolo della pausa nel conto alla rovescia (`draw_pause_hint`)
+            if self.pause_hint(app) && self.countdown > 0.0 {
+                return Some((PAUSE_ICON_BOTTOM * s, (PAUSE_ICON_BOTTOM + PAUSE_TEXT_H) * s));
+            }
+            // online, WAITING FOR THE OTHER PLAYER
+            if self.online_stalled() {
+                return Some((h / 2.0 - 16.0 * s, h / 2.0 + 16.0 * s));
+            }
+        }
         // e il riquadro (trasparente) della fine partita
         let t = self.game_over.map(|left| (app.attract.game_over_seconds() - left - FLASH_TIME).max(0.0))?;
         let (title, winner) = self.over_texts();
@@ -3819,6 +3843,11 @@ impl Play {
     }
 
     /// Touch: si mostra dove toccare per la pausa (non nella demo, in pausa né a partita finita).
+    /// Online: la partita è ferma da abbastanza perché si scriva WAITING FOR THE OTHER PLAYER.
+    fn online_stalled(&self) -> bool {
+        self.online.as_ref().is_some_and(|o| o.stalled_for > ONLINE_WAIT_SHOWN)
+    }
+
     fn pause_hint(&self, app: &App) -> bool {
         app.touch && !self.demo && !self.paused && self.game_over.is_none() && self.online.is_none()
     }
@@ -3858,9 +3887,17 @@ impl Play {
             };
             let half = lines.iter().map(|l| r.text_width(l, font, size)).fold(0.0, f32::max) / 2.0;
             let y = (PAUSE_ICON_BOTTOM + 13.0) * s;
-            // fondo nero: la linea tratteggiata passa sotto la scritta
-            let box_h = (lines.len() as f32 * 19.0 + 4.0) * s;
-            draw_rectangle(w / 2.0 - half - 3.0 * s, y - 11.0 * s, 2.0 * half + 6.0 * s, box_h, BLACK);
+            // fondo nero: la linea tratteggiata passa sotto la scritta; in PADD 77 niente fondo, la
+            // mezzeria si interrompe (`net_hole`) e le righe hanno un'ombra nera di un pixel arcade
+            if crate::theme::PADD77 {
+                let o = r.world_h / 240.0;
+                for (i, line) in lines.iter().enumerate() {
+                    r.text_centered(line, font, size, w / 2.0 + o, y + i as f32 * 19.0 * s + o, 0.0, BLACK);
+                }
+            } else {
+                let box_h = (lines.len() as f32 * 19.0 + 4.0) * s;
+                draw_rectangle(w / 2.0 - half - 3.0 * s, y - 11.0 * s, 2.0 * half + 6.0 * s, box_h, BLACK);
+            }
             for (i, line) in lines.iter().enumerate() {
                 r.text_centered(line, font, size, w / 2.0, y + i as f32 * 19.0 * s, 0.0, color);
             }

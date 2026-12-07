@@ -222,7 +222,9 @@ impl Run {
 
 /// Duelli vinti di fila, "n WINS", centrata in (x, y) di disegno e ruotata di `rotation`: nel
 /// colore di accento, come chi ha vinto in NEXT, su un fondo nero (la partita può essere ancora a
-/// schermo). Niente scritta senza duelli vinti.
+/// schermo). In PADD 77 senza fondo, sopra lo sfondo, con un'ombra nera di un pixel arcade (come sul
+/// MiSTer).
+/// Niente scritta senza duelli vinti.
 pub(crate) fn draw_wins(app: &App, wins: u16, x: f32, y: f32, rotation: f32) {
     if wins == 0 {
         return;
@@ -232,6 +234,13 @@ pub(crate) fn draw_wins(app: &App, wins: u16, x: f32, y: f32, rotation: f32) {
     let font = &app.assets.font_text;
     let size = T1 * sc;
     let label = format!("{wins} WINS");
+    if crate::theme::PADD77 {
+        // un pixel arcade (240 righe) è 2 unità di `scale` (480 righe)
+        let o = 2.0 * sc;
+        r.text_centered(&label, font, size, x + o, y + o, rotation, BLACK);
+        r.text_centered(&label, font, size, x, y, rotation, App::color(app.cfg.colors.accent));
+        return;
+    }
     let (half_w, half_h) = (
         r.text_width(&label, font, size) / 2.0 + 4.0 * sc,
         r.text_height(&label, font, size) / 2.0 + 4.0 * sc,

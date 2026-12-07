@@ -448,7 +448,8 @@ pub fn hud(r: &Regs, d: &mut Dl) {
     wins(&ch, d);
 }
 
-/// "n WINS" in giallo: piccolo in alto nella presentazione, in basso alla fine del duello.
+/// "n WINS" in giallo (in PADD 77 rosa, con l'ombra): piccolo in alto nella presentazione, in basso
+/// alla fine del duello.
 #[inline(never)]
 pub fn wins(ch: &Ch, d: &mut Dl) {
     if !(ch.wins_intro || ch.wins_over) {
@@ -466,7 +467,8 @@ pub fn wins(ch: &Ch, d: &mut Dl) {
     }) - if tens != 0 { 28 } else { 32 };
     let y = if big { 226 } else { 2 };
     let sp = code(b' ');
-    let cells = [
+    #[cfg_attr(not(feature = "padd77"), allow(unused_mut))]
+    let mut cells = [
         (if tens != 0 { tens } else { sp }, ACCENT),
         ((ch.wins & 15) as u8, ACCENT),
         (sp, ACCENT),
@@ -475,6 +477,17 @@ pub fn wins(ch: &Ch, d: &mut Dl) {
         (23, ACCENT),
         (28, ACCENT),
     ];
+    // in PADD 77 prima un'ombra nera di un pixel (la scritta non ha fondo, sta sullo sfondo)
+    #[cfg(feature = "padd77")]
+    {
+        for c in cells.iter_mut() {
+            c.1 = BLACK;
+        }
+        d.cells(x + 1, y + 1, &cells);
+        for c in cells.iter_mut() {
+            c.1 = ACCENT;
+        }
+    }
     d.cells(x, y, &cells);
 }
 

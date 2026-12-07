@@ -12,7 +12,8 @@ use crate::assets::{IMG_NAME, IMG_NAME_OMEGA, IMG_PERFECT, IMG_SCORE};
 use crate::dl::{CLASS_B, CLASS_C, Dl, Kind, Obj, code, letters, text_w};
 use crate::pal::{ACCENT, BLACK, GRAY, TL, TL_GLINT, TL_OMEGA, TL_WHITE, WHITE};
 
-/// Fondo dei riquadri della fine partita: nero; in PADD 77 trasparente (`pal::HOLE`).
+/// Fondo dei riquadri della fine partita e della scritta della demo: nero; in PADD 77 trasparente
+/// (`pal::HOLE`).
 #[cfg(not(feature = "padd77"))]
 const BOX: u8 = BLACK;
 #[cfg(feature = "padd77")]
@@ -358,12 +359,15 @@ pub fn draw(r: &Regs, st: &mut GameState, d: &mut Dl) {
             b"PRESS START"
         };
         let lw = text_w(s);
+        // riquadro nero; in PADD 77 trasparente (`BOX`), con la mezzeria tagliata sotto e l'ombra
         if upright {
-            d.rect((W - lw - 12) / 2, DEMO_LABEL_Y - 5, lw + 12, 17, BLACK);
+            d.rect((W - lw - 12) / 2, DEMO_LABEL_Y - 5, lw + 12, 17, BOX);
+            #[cfg(feature = "padd77")]
+            d.text((W - lw) / 2 + 1, DEMO_LABEL_Y + 1, s, BLACK, 0);
             d.text((W - lw) / 2, DEMO_LABEL_Y, s, WHITE, 0);
         } else {
             for (right, cx) in [(false, ROT_CX_L), (true, ROT_CX_R)] {
-                fill(d, rot_box(cx, lw, 0), BLACK);
+                fill(d, rot_box(cx, lw, 0), BOX);
                 let base = d.tiles(s, WHITE);
                 let o = rot_text(d, right, cx, lw, 0, base, s.len());
                 d.push(&o);
