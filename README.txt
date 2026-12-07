@@ -1,8 +1,8 @@
-PADD WS - web version (browser, Android and iOS phones and tablets)
+PADD - web version (browser, Android and iOS phones and tablets)
 (in italiano: LEGGIMI.txt)
 
 The game must be opened from a web server: with a double click on index.html the browser does not
-load paddws.wasm. The simplest way, with Python installed, inside this folder:
+load padd.wasm. The simplest way, with Python installed, inside this folder:
 
     python -m http.server 8080
 

@@ -107,7 +107,7 @@ document.exitPointerLock = document.exitPointerLock ||
     // pointer lock in any form is not supported on iOS safari
     (function () { });
 
-// PADD WS: macroquad chiede la cattura del cursore a ogni frame (Event::update). Nel browser una
+// PADD: macroquad chiede la cattura del cursore a ogni frame (Event::update). Nel browser una
 // richiesta fuori da un gesto dell'utente viene rifiutata: dopo Esc ne partivano 60 al secondo, tutte
 // rifiutate (promise non gestite), finché il browser le bloccava del tutto ("Too many pointer lock
 // requests"). Qui si chiede una volta all'avvio, poi solo con un clic sulla tela (onmousedown), e si
@@ -1205,7 +1205,7 @@ var importObject = {
                 }
             };
             canvas.onmousedown = function (event) {
-                // PADD WS: il clic è il gesto che il browser vuole per catturare il cursore
+                // PADD: il clic è il gesto che il browser vuole per catturare il cursore
                 if (pointer_lock_wanted && document.pointerLockElement !== canvas) {
                     request_pointer_lock();
                 }
@@ -1612,7 +1612,7 @@ let sound_key_next = 1;
 let playback_key_next = 1;
 
 function audio_init() {
-    // PADD WS: senza Web Audio (o se il browser lo rifiuta) si gioca senza suoni
+    // PADD: senza Web Audio (o se il browser lo rifiuta) si gioca senza suoni
     if (audio_context == null && AudioContext) {
         try {
             audio_context = new AudioContext();
@@ -1671,7 +1671,7 @@ function audio_init() {
     }
 }
 
-// PADD WS: un WAV PCM a 8 o 16 bit si legge qui, senza decodeAudioData. Su Safari, con
+// PADD: un WAV PCM a 8 o 16 bit si legge qui, senza decodeAudioData. Su Safari, con
 // l'AudioContext ancora sospeso (prima del primo tocco), la decodifica può non finire mai, e
 // macroquad aspetta ogni suono prima di partire: la pagina restava nera. Null se non è un WAV PCM.
 function wav_buffer(content, content_len) {
@@ -1735,7 +1735,7 @@ function audio_add_buffer(content, content_len) {
     let sound_key = sound_key_next;
     sound_key_next += 1;
 
-    // PADD WS: un suono che non si può avere vale come caricato e muto (null), così il gioco
+    // PADD: un suono che non si può avere vale come caricato e muto (null), così il gioco
     // parte comunque
     if (audio_context == null) {
         sounds.set(sound_key, null);
@@ -1809,7 +1809,7 @@ function stop(playback) {
 function audio_play_buffer(sound_key, volume, repeat) {
     let playback_key = playback_key_next++;
 
-    // PADD WS: senza audio, o con un suono muto, non si suona niente
+    // PADD: senza audio, o con un suono muto, non si suona niente
     if (audio_context == null || !sounds.get(sound_key)) {
         return playback_key;
     }
