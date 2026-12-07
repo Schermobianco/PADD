@@ -65,7 +65,8 @@ module pong_render (
 
     output reg  [23:0] rgb,
     output reg         bg,              // pixel di sfondo (nero, senza alone): ci va l'alone delle capsule
-    output reg         ball             // pixel della palla: sta sopra alla scritta del bonus di NEXT
+    output reg         ball,            // pixel della palla: sta sopra alla scritta del bonus di NEXT
+    output reg         top              // pixel di mezzeria o dello schermo a oggetti: sta sopra palla e racchette (anche quelle di NEXT)
 );
 
 `include "pong_params.vh"
@@ -372,6 +373,12 @@ wire ball_shadow = relief_q && !ball_scanning && !(ov_off && field_ball_off) && 
 always @(posedge clk) begin
     if (flash_q)
         rgb <= WHITE;
+    else if (ui_c)
+        rgb <= ui_c_rgb;
+    else if (line_px)
+        rgb <= field_gray_q ? GRAY : net_rgb_q;
+    else if (net_acc)
+        rgb <= corner_px ? GUARDIAN_BLUE : RUSH_TRAIL;
     else if (ball_in)
         rgb <= (ball_st == 2'd1) ? (ball_scan_acc_q ? ACCENT : GRAY) :
                ball_shade ? (ball_accent_q ? ACCENT_SH : field_gray_q ? GRAY_SH : WHITE_SH)
@@ -382,14 +389,8 @@ always @(posedge clk) begin
         rgb <= GRAY;
     else if ((pad_in(0, x, y) && !pad_hide[0]) || (pad_in(1, x, y) && !pad_hide[1]))
         rgb <= WHITE;
-    else if (ui_c)
-        rgb <= ui_c_rgb;
     else if (ball_shadow)
         rgb <= SHADOW;
-    else if (line_px)
-        rgb <= field_gray_q ? GRAY : net_rgb_q;
-    else if (net_acc)
-        rgb <= corner_px ? GUARDIAN_BLUE : RUSH_TRAIL;
     else if (halo_q != 2'd0)
         rgb <= (halo_q == 2'd1) ? HALO1 : (halo_q == 2'd2) ? HALO2 : HALO3;
     else
@@ -397,6 +398,7 @@ always @(posedge clk) begin
     bg <= !flash_q && !ball_in && !pad_in(2, x, y) && !pad_in(3, x, y) && !(pad_in(0, x, y) && !pad_hide[0]) &&
           !(pad_in(1, x, y) && !pad_hide[1]) && !ui_c && !ball_shadow && !line_px && !net_acc && halo_q == 2'd0;
     ball <= !flash_q && ball_in;
+    top <= !flash_q && (ui_c || line_px || net_acc);
 end
 
 endmodule

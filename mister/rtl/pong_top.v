@@ -2167,7 +2167,7 @@ endfunction
 
 wire [23:0] game_rgb, ui_full, next_rgb;
 wire        next_opaque, game_bg;
-wire        next_label, game_ball;              // la scritta del bonus di NEXT e la palla che le passa sopra
+wire        next_label, game_ball, game_top;              // la scritta del bonus di NEXT e la palla che le passa sopra
 wire [1:0]  next_halo;
 // GAME OVER: in due chi ha vinto, contro la CPU dal punto di vista del giocatore (in CHALLENGE
 // anche a destra): 1 P1 WINS, 2 P2 WINS, 3 YOU WIN, 4 CPU WINS, 5 PERFECT. PERFECT quando vince un
@@ -2261,7 +2261,7 @@ pong_render render (
     .pad_hide(pad_spin | warp_hide | typed_kind), .pad_gray(pad_gray), .dash_off(dash_off), .field_gray(bul_on),
     .blur(bul_blur), .blur_pads(bul_cold),
     .ui_c(ui_idx != 8'd0 && ui_class == 2'd2), .ui_c_rgb(ui_rgb),
-    .rgb(game_rgb), .bg(game_bg), .ball(game_ball)
+    .rgb(game_rgb), .bg(game_bg), .ball(game_ball), .top(game_top)
 );
 
 // TELEPORT che tiene la racchetta sul punto d'arrivo (come next::teleport_holds del core: armato,
@@ -2511,9 +2511,29 @@ wire [8:0]  hc3 = hc - 9'd3;
 wire [10:0] gr_addr = {rm5, 8'd0} + {2'd0, rm5, 6'd0} + {2'd0, hc3};
 reg  [8:0]  ghost_mem [0:1599];
 reg  [8:0]  ghost_q = 9'd0;
+// la palla non ha il riflesso, e quello delle racchette è alto la metà: nelle colonne di ogni racchetta
+// restano solo le righe fino a un quarto della sua altezza dal centro (le altre non entrano nella
+// memoria del riflesso). Centro, colonna e quarto d'altezza si fissano a ogni frame.
+reg signed [10:0] gp_cx0 = 11'sd0, gp_cx1 = 11'sd0, gp_rc0 = 11'sd0, gp_rc1 = 11'sd0, gp_q0 = 11'sd0, gp_q1 = 11'sd0;
+wire signed [31:0] gp_row0 = (P_HEIGHT - pad0_y) >>> 16;
+wire signed [31:0] gp_row1 = (P_HEIGHT - pad1_y) >>> 16;
+always @(posedge clk) if (frame_start) begin
+    gp_cx0 <= show0_x[26:16];
+    gp_cx1 <= show1_x[26:16];
+    gp_rc0 <= gp_row0[10:0];
+    gp_rc1 <= gp_row1[10:0];
+    gp_q0 <= pad0_h[28:18];
+    gp_q1 <= pad1_h[28:18];
+end
+wire signed [10:0] gh_x = $signed({2'b0, hc});
+wire signed [10:0] gh_y = $signed({2'b0, vc});
+wire        gh_cut = (gh_x >= gp_cx0 - 11'sd20 && gh_x <= gp_cx0 + 11'sd20 && (gh_y < gp_rc0 - gp_q0 || gh_y > gp_rc0 + gp_q0)) ||
+                     (gh_x >= gp_cx1 - 11'sd20 && gh_x <= gp_cx1 + 11'sd20 && (gh_y < gp_rc1 - gp_q1 || gh_y > gp_rc1 + gp_q1));
+reg         gh_cut_q = 1'b0;
+always @(posedge clk) gh_cut_q <= gh_cut;
 always @(posedge clk) begin
     if (ce_pix && hc < 9'd320 && vc < 9'd240)
-        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
+        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !gh_cut_q) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
     ghost_q <= ghost_mem[gr_addr];
 end
 // luminosità delle tribune: piena, a metà nel bullet time, in 48 frame a zero col GAME OVER
@@ -2537,103 +2557,34 @@ endfunction
 wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_q[8:6]), glass_add(glass_under[15:8], ghost_q[5:3]),
                          glass_add(glass_under[7:0], ghost_q[2:0])};
 
-// Crepa sul vetro al colpo di mossa MAX (come GlassCrack / CRACK_ROWS di scenes.rs): piccola crepa
-// bianca radiale (25x25, raggio ~12 px) nel punto dell'impatto, sparisce in 30 frame (~0,5 s) dai
-// rami esterni verso il centro con retino a scacchiera; una sola alla volta, solo con il vetro acceso.
-reg        crack_on = 1'b0, crack_flip = 1'b0;
-reg [8:0]  crack_x = 9'd160;
-reg [7:0]  crack_y = 8'd120;
-reg [4:0]  crack_age = 5'd0;
+// Crepe sul vetro ai colpi di mossa MAX (come GlassCrack / CRACK_SHAPES di scenes.rs): piccole crepe
+// bianche radiali (25x25, raggio ~12 px) nel punto dell'impatto, che restano fino a fine partita. Tre
+// posti, uno per forma (crack_slot): il colpo nuovo prende il posto seguente, quindi la quarta crepa
+// sostituisce la prima. Solo con il vetro acceso.
+reg [2:0]  crack_on = 3'b000;
+reg [2:0]  crack_flip = 3'b000;
+reg [1:0]  crack_n = 2'd0;
+reg [8:0]  crack_x0 = 9'd160, crack_x1 = 9'd160, crack_x2 = 9'd160;
+reg [7:0]  crack_y0 = 8'd120, crack_y1 = 8'd120, crack_y2 = 8'd120;
 always @(posedge clk) begin
     if (match_reset || !in_play_shk) begin
-        crack_on <= 1'b0;
-        crack_age <= 5'd0;
-    end else begin
-        if (frame_start && crack_on) begin
-            if (crack_age >= 5'd29) crack_on <= 1'b0;
-            else crack_age <= crack_age + 5'd1;
-        end
-        if (sound_trigger && sup && sound_events[12] && super0[13] && glass_on) begin
-            crack_on <= 1'b1;
-            crack_age <= 5'd0;
-            crack_flip <= ball_vx < 0;
-            crack_x <= ball_x[24:16];
-            crack_y <= ball_y_scr;
-        end
+        crack_on <= 3'b000;
+        crack_n <= 2'd0;
+    end else if (sound_trigger && sup && sound_events[12] && super0[13] && glass_on) begin
+        case (crack_n)
+            2'd0: begin crack_on[0] <= 1'b1; crack_flip[0] <= ball_vx < 0; crack_x0 <= ball_x[24:16]; crack_y0 <= ball_y_scr; end
+            2'd1: begin crack_on[1] <= 1'b1; crack_flip[1] <= ball_vx < 0; crack_x1 <= ball_x[24:16]; crack_y1 <= ball_y_scr; end
+            default: begin crack_on[2] <= 1'b1; crack_flip[2] <= ball_vx < 0; crack_x2 <= ball_x[24:16]; crack_y2 <= ball_y_scr; end
+        endcase
+        crack_n <= (crack_n == 2'd2) ? 2'd0 : crack_n + 2'd1;
     end
 end
-function [24:0] crack_row(input [4:0] uy);
-    case (uy)
-        5'd0:  crack_row = 25'h0000800;
-        5'd1:  crack_row = 25'h0000800;
-        5'd2:  crack_row = 25'h0081000;
-        5'd3:  crack_row = 25'h0041000;
-        5'd4:  crack_row = 25'h0021010;
-        5'd5:  crack_row = 25'h0090820;
-        5'd6:  crack_row = 25'h00688C0;
-        5'd7:  crack_row = 25'h0019100;
-        5'd8:  crack_row = 25'h0005200;
-        5'd9:  crack_row = 25'h0005200;
-        5'd10: crack_row = 25'h0003400;
-        5'd11: crack_row = 25'h0003C30;
-        5'd12: crack_row = 25'h031FFCC;
-        5'd13: crack_row = 25'h04E3C00;
-        5'd14: crack_row = 25'h0006600;
-        5'd15: crack_row = 25'h0004100;
-        5'd16: crack_row = 25'h0008180;
-        5'd17: crack_row = 25'h0018240;
-        5'd18: crack_row = 25'h0020220;
-        5'd19: crack_row = 25'h0020210;
-        5'd20: crack_row = 25'h0040408;
-        5'd21: crack_row = 25'h0080400;
-        5'd22: crack_row = 25'h0000400;
-        5'd23: crack_row = 25'h0000800;
-        default: crack_row = 25'h0000000;
-    endcase
-endfunction
-function [4:0] crack_reach_of(input [4:0] rem);
-    case (rem)
-        5'd0:  crack_reach_of = 5'd0;
-        5'd1:  crack_reach_of = 5'd1;
-        5'd2:  crack_reach_of = 5'd2;
-        5'd3:  crack_reach_of = 5'd3;
-        5'd4:  crack_reach_of = 5'd4;
-        5'd5:  crack_reach_of = 5'd5;
-        5'd6:  crack_reach_of = 5'd6;
-        5'd7:  crack_reach_of = 5'd7;
-        5'd8:  crack_reach_of = 5'd8;
-        5'd9:  crack_reach_of = 5'd10;
-        5'd10: crack_reach_of = 5'd11;
-        5'd11: crack_reach_of = 5'd12;
-        5'd12: crack_reach_of = 5'd13;
-        5'd13: crack_reach_of = 5'd14;
-        5'd14: crack_reach_of = 5'd15;
-        5'd15: crack_reach_of = 5'd16;
-        5'd16: crack_reach_of = 5'd17;
-        5'd17: crack_reach_of = 5'd18;
-        default: crack_reach_of = 5'd20;
-    endcase
-endfunction
-wire signed [10:0] cr_dx = $signed({2'b0, f_hc}) - $signed({2'b0, crack_x});
-wire signed [10:0] cr_dy = $signed({2'b0, f_vc}) - $signed({3'b0, crack_y});
-wire signed [10:0] cr_ux_s = cr_dx + 11'sd12;
-wire signed [10:0] cr_uy_s = cr_dy + 11'sd12;
-wire        cr_in = crack_on && glass_on && !f_oob &&
-                    cr_ux_s >= 11'sd0 && cr_ux_s < 11'sd25 &&
-                    cr_uy_s >= 11'sd0 && cr_uy_s < 11'sd25;
-wire [4:0]  cr_ux = crack_flip ? (5'd24 - cr_ux_s[4:0]) : cr_ux_s[4:0];
-wire [24:0] cr_bits = crack_row(cr_uy_s[4:0]);
-wire [4:0]  cr_adx = cr_dx[10] ? (~cr_dx[4:0] + 5'd1) : cr_dx[4:0];
-wire [4:0]  cr_ady = cr_dy[10] ? (~cr_dy[4:0] + 5'd1) : cr_dy[4:0];
-wire [5:0]  cr_dist = {1'b0, cr_adx} + {1'b0, cr_ady};
-wire [4:0]  cr_rem = 5'd30 - crack_age;
-wire [4:0]  cr_reach = (cr_rem > 5'd18) ? 5'd24 : crack_reach_of(cr_rem);
-wire        cr_vis = (cr_rem > 5'd18) ||
-                     (cr_dist <= {1'b0, cr_reach}) ||
-                     (cr_dist <= {1'b0, cr_reach} + 6'd3 && (f_hc[0] ^ f_vc[0]));
-reg         crack_px_q = 1'b0;
-always @(posedge clk)
-    crack_px_q <= cr_in && cr_bits[cr_ux] && cr_vis;
+wire        crack_en = glass_on && !f_oob;
+wire [2:0]  crack_px;
+crack_slot #(.SHAPE(0)) crack_s0 (.clk(clk), .en(crack_en && crack_on[0]), .flip(crack_flip[0]), .x(crack_x0), .y(crack_y0), .hc(f_hc), .vc(f_vc), .px(crack_px[0]));
+crack_slot #(.SHAPE(1)) crack_s1 (.clk(clk), .en(crack_en && crack_on[1]), .flip(crack_flip[1]), .x(crack_x1), .y(crack_y1), .hc(f_hc), .vc(f_vc), .px(crack_px[1]));
+crack_slot #(.SHAPE(2)) crack_s2 (.clk(clk), .en(crack_en && crack_on[2]), .flip(crack_flip[2]), .x(crack_x2), .y(crack_y2), .hc(f_hc), .vc(f_vc), .px(crack_px[2]));
+wire        crack_px_q = |crack_px;
 
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
 wire [23:0] rgb_mix;
@@ -2649,6 +2600,8 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  (ui_on_a && !flash_q) ? ui_rgb :
                  ui_on_b ? ui_rgb :
                  (crack_px_q && !flash_q && !over_off) ? 24'hFFFFFF :
+                 // mezzeria e schermo a oggetti del campo (punteggi) sopra palla e racchette, anche quelle di NEXT
+                 (game_top && !flash_q) ? game_rgb :
                  (next_opaque && !(next_label && game_ball) && !flash_q && !over_off) ? next_rgb :
                  (game_bg && next_halo != 2'd0) ? halo_rgb :
                  // il riflesso degli oggetti e le tribune, sotto il vetro
@@ -3322,4 +3275,115 @@ always @(posedge clk) begin
     end
 end
 
+endmodule
+
+// Una crepa sul vetro (pong_top, `crack_slot`): il pixel (hc, vc) è acceso se cade nella griglia 25x25
+// centrata in (x, y) e il bit della forma SHAPE (0, 1, 2 come CRACK_ROWS, _B, _C di scenes.rs) è 1;
+// `flip` la specchia in orizzontale. Il risultato è registrato come prima.
+module crack_slot #(parameter SHAPE = 0) (
+    input  wire        clk,
+    input  wire        en,
+    input  wire        flip,
+    input  wire [8:0]  x,
+    input  wire [7:0]  y,
+    input  wire [8:0]  hc,
+    input  wire [8:0]  vc,
+    output reg         px = 1'b0
+);
+function [24:0] row_a(input [4:0] uy);
+    case (uy)
+        5'd0: row_a = 25'h0000800;
+        5'd1: row_a = 25'h0000800;
+        5'd2: row_a = 25'h0081000;
+        5'd3: row_a = 25'h0041000;
+        5'd4: row_a = 25'h0021010;
+        5'd5: row_a = 25'h0090820;
+        5'd6: row_a = 25'h00688C0;
+        5'd7: row_a = 25'h0019100;
+        5'd8: row_a = 25'h0005200;
+        5'd9: row_a = 25'h0005200;
+        5'd10: row_a = 25'h0003400;
+        5'd11: row_a = 25'h0003C30;
+        5'd12: row_a = 25'h031FFCC;
+        5'd13: row_a = 25'h04E3C00;
+        5'd14: row_a = 25'h0006600;
+        5'd15: row_a = 25'h0004100;
+        5'd16: row_a = 25'h0008180;
+        5'd17: row_a = 25'h0018240;
+        5'd18: row_a = 25'h0020220;
+        5'd19: row_a = 25'h0020210;
+        5'd20: row_a = 25'h0040408;
+        5'd21: row_a = 25'h0080400;
+        5'd22: row_a = 25'h0000400;
+        5'd23: row_a = 25'h0000800;
+        default: row_a = 25'h0000000;
+    endcase
+endfunction
+function [24:0] row_b(input [4:0] uy);
+    case (uy)
+        5'd0: row_b = 25'h0000400;
+        5'd1: row_b = 25'h0000400;
+        5'd2: row_b = 25'h0000200;
+        5'd3: row_b = 25'h0100200;
+        5'd4: row_b = 25'h00C2400;
+        5'd5: row_b = 25'h0021400;
+        5'd6: row_b = 25'h0020800;
+        5'd7: row_b = 25'h0040800;
+        5'd8: row_b = 25'h0040400;
+        5'd9: row_b = 25'h0030400;
+        5'd10: row_b = 25'h0008838;
+        5'd11: row_b = 25'h00078C6;
+        5'd12: row_b = 25'h0803F00;
+        5'd13: row_b = 25'h063F800;
+        5'd14: row_b = 25'h01C2400;
+        5'd15: row_b = 25'h0204300;
+        5'd16: row_b = 25'h02040C0;
+        5'd17: row_b = 25'h0404020;
+        5'd18: row_b = 25'h0002016;
+        5'd19: row_b = 25'h0002008;
+        5'd20: row_b = 25'h0004000;
+        5'd21: row_b = 25'h0008000;
+        5'd22: row_b = 25'h0010000;
+        5'd23: row_b = 25'h0008000;
+        default: row_b = 25'h0008000;
+    endcase
+endfunction
+function [24:0] row_c(input [4:0] uy);
+    case (uy)
+        5'd0: row_c = 25'h0001000;
+        5'd1: row_c = 25'h0001000;
+        5'd2: row_c = 25'h0002000;
+        5'd3: row_c = 25'h0002000;
+        5'd4: row_c = 25'h0002000;
+        5'd5: row_c = 25'h0002200;
+        5'd6: row_c = 25'h0001C1C;
+        5'd7: row_c = 25'h0001020;
+        5'd8: row_c = 25'h1801020;
+        5'd9: row_c = 25'h0631040;
+        5'd10: row_c = 25'h01CD180;
+        5'd11: row_c = 25'h0003640;
+        5'd12: row_c = 25'h0003840;
+        5'd13: row_c = 25'h0007030;
+        5'd14: row_c = 25'h001880E;
+        5'd15: row_c = 25'h0020800;
+        5'd16: row_c = 25'h0040400;
+        5'd17: row_c = 25'h0040400;
+        5'd18: row_c = 25'h0080300;
+        5'd19: row_c = 25'h0180080;
+        5'd20: row_c = 25'h0E40080;
+        5'd21: row_c = 25'h0040040;
+        5'd22: row_c = 25'h0020040;
+        5'd23: row_c = 25'h0000040;
+        default: row_c = 25'h0000000;
+    endcase
+endfunction
+wire signed [10:0] dx = $signed({2'b0, hc}) - $signed({2'b0, x});
+wire signed [10:0] dy = $signed({2'b0, vc}) - $signed({3'b0, y});
+wire signed [10:0] ux_s = dx + 11'sd12;
+wire signed [10:0] uy_s = dy + 11'sd12;
+wire        in_box = en && ux_s >= 11'sd0 && ux_s < 11'sd25 && uy_s >= 11'sd0 && uy_s < 11'sd25;
+wire [4:0]  ux = flip ? (5'd24 - ux_s[4:0]) : ux_s[4:0];
+wire [24:0] bits = (SHAPE == 0) ? row_a(uy_s[4:0]) : (SHAPE == 1) ? row_b(uy_s[4:0]) : row_c(uy_s[4:0]);
+always @(posedge clk)
+    px <= in_box && bits[ux];
 endmodule

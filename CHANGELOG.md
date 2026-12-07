@@ -158,11 +158,10 @@ crea il commit e il tag `vX.Y.Z`.
     di forma (`HAMMER` -> `TITAN` -> `BLASTER` -> `ARCADE`) con lampi viola e bianchi.
 
 ### Cambiato
-- PC e web, STANDS & GLASS: la **palla non ha più il riflesso** nel vetro e il **riflesso delle racchette è alto la metà**;
-  la **mezzeria** è disegnata sopra racchette e palla (come punteggi e riserve).
-- PC e web: le **crepe del vetro** dei colpi MAX **restano fino a fine partita** (fino a nove, in tre forme che
-  si alternano) invece di sparire dopo mezzo secondo. Sul MiSTer il riflesso della palla e delle racchette e le
-  crepe sono ancora quelli di prima.
+- PC, web e MiSTer, STANDS & GLASS: la **palla non ha più il riflesso** nel vetro e il **riflesso delle racchette è alto la metà**;
+  la **mezzeria** e i punteggi sono disegnati sopra racchette e palla.
+- PC, web e MiSTer: le **crepe del vetro** dei colpi MAX **restano fino a fine partita**, in tre forme che si alternano
+  (sul PC e sul web fino a nove, sul MiSTer tre: la quarta prende il posto della prima) invece di sparire dopo mezzo secondo.
 - C64, **mosse speciali con i paddle**: in NEXT, con i paddle nella porta 1, STRAIGHT SHOT si fa girando
   la manopola veloce in giù e poi in su e premendo il pulsante, RISING STRIKE in su e poi in giù e
   il pulsante (stessi tempi del joystick, per entrambi i giocatori). Un tratto è veloce da circa
