@@ -364,6 +364,8 @@ crea il commit e il tag `vX.Y.Z`.
   salto): ora si sente e si anima solo il primo salto di ogni palla.
 
 ### Corretto
+- Raspberry Pi, immagine del Deck: la manopola del giocatore 1 non muove più la racchetta al
+  contrario.
 - MiSTer: dietro **NOME WINS** non resta più il riquadro nero (come già su PC e web): la mezzeria
   e lo sfondo restano visibili.
 - PC, web e MiSTer: nella **schermata VS** (scalata, sfida tra due giocatori e OMEGA) e nella
