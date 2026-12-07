@@ -37,6 +37,7 @@ SCROLL_FRAMES = (50 * TV_HZ + 25) / 50 ; NEXT con joystick o paddle: il bonus se
 DCLICK_WIN  = 15                ; finestra doppio click in frame (0,30 s PAL, 0,25 s NTSC)
 DCLICK_HOLD = 8                 ; pressione massima del primo click breve (0,16 s PAL, 0,13 s NTSC)
 DCLICK_MIN  = DCLICK_WIN - DCLICK_HOLD ; soglia sotto cui un pulsante ancora tenuto chiude la finestra
+KNOB_V      = 6                 ; mosse speciali con i paddle: spostamento al frame (0..255) di un tratto veloce
 
 ; tasti: riga (bit azzerato in $DC00) e colonna (bit letto in $DC01)
 ; (riga * 8 + colonna)
@@ -727,9 +728,10 @@ away:   .byte JOY_LEFT, JOY_RIGHT
 
 ; NEXT: con il joystick e con i paddle il bonus selezionato cambia da solo ogni secondo. Con il
 ; joystick il fuoco lo usa (lo scatto è verso l'avversario) e il fuoco che completa il gesto diventa
-; la mossa speciale (sm_joy in supers.s). Con i paddle nessun gesto: il bonus si attiva con il
-; doppio click del pulsante (build_input), e continuano a funzionare anche i tasti da tastiera
-; (F e C per il giocatore sinistro, punto e meno per il destro).
+; la mossa speciale (sm_joy in supers.s). Con i paddle il bonus si attiva con il doppio click del
+; pulsante (build_input), le mosse speciali con la manopola (pad_knob) e il click che le completa;
+; continuano a funzionare anche i tasti da tastiera (F e C per il giocatore sinistro, punto e meno
+; per il destro).
 .proc next_keys
     lda m_next
     beq done
@@ -740,7 +742,7 @@ player:
     asl a
     tax
     lda ctl_paddle
-    bne scroll                  ; paddle: niente gesti, attivazione dal doppio click in build_input
+    bne padg
     lda sm_on
     beq :+
     jsr sm_joy
@@ -749,6 +751,10 @@ player:
     lda in_flags,x
     ora #IN_ACTIVATE
     sta in_flags,x
+    bne scroll                  ; (sempre)
+padg:
+    jsr pad_knob                ; paddle: gesto della manopola; il bonus si attiva con il doppio click
+                                ; in build_input (senza mosse speciali la barra è vuota: niente mossa)
 scroll:
     lda scroll_t,y
     sec
@@ -783,4 +789,31 @@ done:
 key_table: .byte KEY_F, KEY_C, KEY_PERIOD, KEY_MINUS
 flag_side: .byte 0, 0, 4, 4
 flag_bit:  .byte IN_SELECT, IN_ACTIVATE, IN_SELECT, IN_ACTIVATE
+.endproc
+
+; Mosse speciali con i paddle (come joystick, un solo gesto al posto delle tre direzioni): il giocatore
+; Y (X = Y * 4) a ogni frame. Una manopola che gira veloce (almeno KNOB_V al frame, su 0..255) in giù
+; vale giù e giù-avanti del joystick, in su vale avanti: giù poi su + click = STRAIGHT SHOT, su poi
+; giù + click = RISING STRIKE, con i tempi di sm_joy (STEP_F tra i due tratti, BTN_F al click). Il
+; valore del frame prima sta in sm_age + 3 (il quarto byte di ogni giocatore); oltre 127 in un frame non
+; si distingue la direzione. Il resto, le età e
+; il click, lo fa sm_joy dal punto sm_joy_have.
+.proc pad_knob
+    lda sm_age + 3,x
+    sta m_lo
+    lda pot,y
+    sta sm_age + 3,x
+    sec
+    sbc m_lo                    ; spostamento rispetto al frame prima (positivo = giù)
+    bmi up
+    cmp #KNOB_V
+    lda #1 | 2 | 8              ; in giù: giù e giù-avanti
+    bcs go
+none:
+    lda #8
+go: jmp sm_joy_have
+up: cmp #256 - KNOB_V           ; in su (negativo): avanti
+    lda #4 | 8
+    bcc go
+    bcs none                    ; (sempre)
 .endproc

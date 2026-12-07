@@ -27,8 +27,10 @@
 ; del joystick (sm_joy), come sul MiSTer, con avanti = verso l'avversario: giù, giù-avanti, avanti +
 ; fuoco = STRAIGHT SHOT; avanti, giù, giù-avanti + fuoco = RISING STRIKE. Il fuoco che completa il
 ; gesto diventa la mossa solo se la mossa può partire; altrimenti attiva il bonus selezionato, come
-; sempre. Con i paddle nessun gesto: il riconoscitore della manopola del MiSTer (circa 400 byte)
-; non ci sta.
+; sempre. Con i paddle un gesto più semplice (pad_knob in input.s): una manopola che gira veloce
+; in giù poi in su + click = STRAIGHT SHOT, in su poi in giù + click = RISING STRIKE; pad_knob dà a
+; sm_joy le direzioni (giù e giù-avanti, avanti) e il resto è lo stesso. Il riconoscitore del MiSTer
+; (circa 400 byte) non ci sta.
 ;
 ; A schermo (sm_hud): la barra di ciascun giocatore accanto alle riserve (riga BAR_ROW, caratteri
 ; suoi, vuoti fuori da NEXT: gialla per settore pieno, cioè quando la mossa è pronta; con la mossa
@@ -735,6 +737,7 @@ half_out:
 ; Joystick del giocatore Y (X = Y * 4), a ogni frame prima del fuoco (next_keys, solo con sm_on):
 ; età delle tre direzioni, poi il fuoco che completa un gesto, se la mossa può partire, diventa la
 ; mossa (e non attiva il bonus). X e Y restano.
+; Con i paddle pad_knob (input.s) calcola le direzioni tenute (A, m_lo) e salta a `have`.
 .proc sm_joy
 .ifdef ROTATED
     lda joy_raw,y               ; (campo girato: per tutti e due i gesti del giocatore sinistro di
@@ -806,6 +809,7 @@ fire:
 done:
     rts
 .endproc
+sm_joy_have = sm_joy::have     ; l'ingresso di pad_knob (input.s)
 
 ; Gesto del joystick dalle età del giocatore X (move_gesture): A = IN_RISE, IN_STRAIGHT o 0 (Z = 1).
 ; Le direzioni nell'ordine, a non più di STEP_F frame l'una dall'altra, l'ultima entro BTN_F.

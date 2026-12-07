@@ -10997,11 +10997,185 @@ fn paddle_ui(src: &mut Machine) -> Result<String, String> {
 
     // --- 4: doppio click dei paddle in NEXT (scatto, bonus, BLASTER, riserva vuota, 2P, scroll, tastiera, EVO) ---
     let dc_msg = paddle_dclick(&build)?;
+    // --- 5: gesto della manopola per le mosse speciali con i paddle ---
+    let kn_msg = paddle_knob(&build)?;
 
     Ok(format!(
-        "paddle: corsa 0..{corsa} su 0..255 e 0..90 (+255), 0 tremolio (±3 e ±8+picchi), reattività {lag} frame, scelta rapida identica ({changes_seen}p+{joy_changes}j cambi, max {worst_pick_cyc} cicli); {dc_msg}"
+        "paddle: corsa 0..{corsa} su 0..255 e 0..90 (+255), 0 tremolio (±3 e ±8+picchi), reattività {lag} frame, scelta rapida identica ({changes_seen}p+{joy_changes}j cambi, max {worst_pick_cyc} cicli); {dc_msg}; {kn_msg}"
     ))
 }
+
+/// Verifica il gesto della manopola per le mosse speciali con i paddle (c64/src/input.s, pad_knob):
+/// un tratto veloce (almeno KNOB_V = 6 al frame) in giù poi in su + click = STRAIGHT SHOT, in su poi
+/// in giù + click = RISING STRIKE, i due tratti a non più di STEP_F frame e il click a non più di BTN_F
+/// dall'ultimo; tratti lenti, click in ritardo, barra vuota, mossa già armata o palla non in gioco:
+/// il click resta quello di prima (scatto). Il click che completa la mossa lascia IN_FORWARD (come il
+/// MiSTer il core fa prima lo scatto e poi la mossa). Tutti e due i giocatori, indipendenti.
+fn paddle_knob(build: &std::path::Path) -> Result<String, String> {
+    const IN_FORWARD: u8 = 0x02;
+    const IN_STRAIGHT: u8 = 0x20;
+    const IN_RISE: u8 = 0x40;
+    const K_RUSH: u8 = 5;
+    const B_NONE: u8 = 8;
+    let step_f: usize = if ntsc() { 18 } else { 15 };
+    let btn_f: usize = if ntsc() { 16 } else { 13 };
+
+    let setup = |meter: u8| -> Result<Machine, String> {
+        let mut m = boot_paddle_machine(build)?;
+        for pg in 0..4u8 {
+            m.cpu.a = pg;
+            m.call("sm_page");
+        }
+        m.write_u8("cfg_next", 0, 1);
+        m.write_u8("cfg_players", 0, 2);
+        m.write_u8("cfg_evo", 0, 0);
+        m.write_u8("cfg_diff", 0, 1);
+        m.write_u8("cg_active", 0, 0);
+        m.write_u8("cfg_kinds", 0, K_RUSH);
+        m.write_u8("cfg_kinds", 4, K_RUSH);
+        m.call("match_new");
+        m.call("sm_init");
+        m.write_u8("state", 0, 7); // ST_PLAY
+        m.write_u8("sm_on", 0, 1);
+        m.write_i32("serve_timer", 0, 0);
+        for o in [0u16, 4] {
+            m.write_u8("sm_meter", o, meter);
+            m.write_u8("sm_arm", o, 0);
+            m.write_u8("nx_armed", o, B_NONE);
+            m.write_u8("nx_res", o, B_NONE);
+        }
+        m.cpu.joy_port1 = 0xFF;
+        m.cpu.joy_port2 = 0xFF;
+        m.call("read_input");
+        Ok(m)
+    };
+    // Un frame: la manopola del giocatore `side` a `pot` (l'altra ferma), il pulsante premuto o no.
+    // Torna in_flags del giocatore.
+    let frame = |m: &mut Machine, side: usize, pot: u8, click: bool| -> u8 {
+        let mut p1 = 0xFFu8;
+        if click {
+            p1 &= if side == 0 { !0x04 } else { !0x08 };
+        }
+        m.cpu.joy_port1 = p1;
+        m.call("read_input");
+        m.write_u8("pot", side as u16, pot);
+        m.call("build_input");
+        m.read_u8("in_flags", (side * 4) as u16)
+    };
+    // Corsa: `delta` per frame per `n` frame dalla posizione `from` (0..255), poi `gap` frame fermo
+    // e il click. Torna i flag del frame del click.
+    let run = |m: &mut Machine, side: usize, strokes: &[(i16, usize)], gap: usize, from: i16| -> u8 {
+        let mut pos = from;
+        frame(m, side, pos as u8, false);
+        frame(m, side, pos as u8, false);
+        for &(delta, n) in strokes {
+            for _ in 0..n {
+                pos = (pos + delta).clamp(0, 255);
+                frame(m, side, pos as u8, false);
+            }
+        }
+        for _ in 0..gap {
+            frame(m, side, pos as u8, false);
+        }
+        frame(m, side, pos as u8, true)
+    };
+
+    let mut casi = 0usize;
+    // 1. STRAIGHT SHOT: giù 8/frame per 6 frame, su 8/frame per 6, click subito; poi con il click dopo
+    //    BTN_F frame di fermo (ancora valido) e RISING STRIKE (su poi giù). Tutti e due i giocatori.
+    for side in 0..2usize {
+        for (name, strokes, want) in [
+            ("STRAIGHT", vec![(8i16, 6usize), (-8, 6)], IN_STRAIGHT),
+            ("RISING", vec![(-8i16, 6usize), (8, 6)], IN_RISE),
+        ] {
+            for gap in [0usize, btn_f - 1] {
+                let mut m = setup(P_COST_FULL)?;
+                let fl = run(&mut m, side, &strokes, gap, 120);
+                if fl & (IN_STRAIGHT | IN_RISE) != want || fl & IN_FORWARD == 0 {
+                    return Err(format!("manopola {name} lato {side} gap {gap}: in_flags={fl:#04X} (atteso {want:#04X} e IN_FORWARD)"));
+                }
+                // l'altro giocatore non ne sa niente
+                let other = m.read_u8("in_flags", (4 - side * 4) as u16);
+                if other & (IN_STRAIGHT | IN_RISE) != 0 {
+                    return Err(format!("manopola {name} lato {side}: mossa anche all'altro giocatore ({other:#04X})"));
+                }
+                casi += 1;
+            }
+        }
+    }
+    // 2. Niente mossa: tratti lenti (3/frame), un solo tratto, click in ritardo (oltre BTN_F),
+    //    ordine sbagliato non esiste (le due mosse sono le uniche): barra vuota, mossa già armata.
+    let nulli = [
+        ("tratti lenti", vec![(3, 14), (-3, 14)], 0, P_COST_FULL, 0),
+        ("un solo tratto", vec![(8, 6)], 0, P_COST_FULL, 0),
+        ("click in ritardo", vec![(8, 6), (-8, 6)], btn_f + 2, P_COST_FULL, 0),
+        ("barra vuota", vec![(8, 6), (-8, 6)], 0, 0, 0),
+        ("tratti troppo lontani", vec![(8, 6)], step_f + 3, P_COST_FULL, 1),
+    ];
+    for (name, strokes, gap, meter, tail) in nulli {
+        let mut m = setup(meter)?;
+        let st = strokes.clone();
+        if tail == 1 {
+            // secondo tratto dopo una pausa più lunga di STEP_F, poi click subito
+            let mut pos = 120i16;
+            frame(&mut m, 0, pos as u8, false);
+            frame(&mut m, 0, pos as u8, false);
+            for &(d, n) in &st {
+                for _ in 0..n {
+                    pos = (pos + d).clamp(0, 255);
+                    frame(&mut m, 0, pos as u8, false);
+                }
+            }
+            for _ in 0..gap {
+                frame(&mut m, 0, pos as u8, false);
+            }
+            for _ in 0..6 {
+                pos = (pos - 8).clamp(0, 255);
+                frame(&mut m, 0, pos as u8, false);
+            }
+            let fl = frame(&mut m, 0, pos as u8, true);
+            if fl & (IN_STRAIGHT | IN_RISE) != 0 {
+                return Err(format!("manopola, {name}: mossa con i tratti troppo lontani ({fl:#04X})"));
+            }
+            casi += 1;
+            continue;
+        }
+        let fl = run(&mut m, 0, &st, gap, 120);
+        if fl & (IN_STRAIGHT | IN_RISE) != 0 || fl & IN_FORWARD == 0 {
+            return Err(format!("manopola, {name}: in_flags={fl:#04X} (atteso solo lo scatto)"));
+        }
+        casi += 1;
+    }
+    // 3. Palla non in gioco (battuta): il click resta uno scatto.
+    {
+        let mut m = setup(P_COST_FULL)?;
+        m.write_i32("serve_timer", 0, 30);
+        let fl = run(&mut m, 0, &[(8, 6), (-8, 6)], 0, 120);
+        if fl & (IN_STRAIGHT | IN_RISE) != 0 {
+            return Err(format!("manopola in battuta: mossa comandata ({fl:#04X})"));
+        }
+        casi += 1;
+    }
+    // 4. Senza click: i tratti da soli non fanno niente.
+    {
+        let mut m = setup(P_COST_FULL)?;
+        let mut pos = 120i16;
+        for &(d, n) in &[(8i16, 6usize), (-8, 6)] {
+            for _ in 0..n {
+                pos += d;
+                let fl = frame(&mut m, 0, pos as u8, false);
+                if fl & (IN_STRAIGHT | IN_RISE) != 0 {
+                    return Err(format!("manopola senza click: mossa comandata ({fl:#04X})"));
+                }
+            }
+        }
+        casi += 1;
+    }
+    Ok(format!("manopola: {casi} casi (STRAIGHT SHOT, RISING STRIKE, tratti lenti, in ritardo, barra vuota, battuta)"))
+}
+
+/// Barra di una mossa pronta (P_SUPER_COST) per i test della manopola.
+const P_COST_FULL: u8 = 0x20;
 
 /// Verifica la regola del doppio click dei paddle in NEXT (c64/src/input.s, build_input e next_keys):
 /// - click singolo: IN_FORWARD subito (0 frame di ritardo), niente IN_ACTIVATE;

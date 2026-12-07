@@ -149,7 +149,7 @@ quando un RISING STRIKE s'impenna, le serve il suo tempo di reazione per accorge
 persona.
 
 Sul C64 il fuoco che chiude la mezzaluna usa la mossa se può partire, altrimenti il bonus
-selezionato (lo scatto è il joystick verso l'avversario); con i paddle non ci sono gesti e non c'è
+selezionato (lo scatto è il joystick verso l'avversario); con i paddle la mossa si fa con la manopola (giù veloce e su, o su veloce e giù) e il click, e non c'è
 la schermata HOW TO PLAY. Barra (anche il lampeggio della mossa armata) e suoni ci sono; la scritta della mossa
 compare solo quando parte (il suo nome, giallo, nella metà di chi la tira), le voci urlate no (vedi [c64/README.md](../../c64/README.md)).
 
@@ -443,7 +443,7 @@ menu. Solo PAL; finora provata in VICE. Dettagli in [c64/README.md](../../c64/RE
 | CLASSIC (1 o 2 giocatori) ed EVO | ✓ | ✓ | ✓ | ✓ |
 | contro la CPU | ✓ | ✓ | ✓ | — |
 | NEXT, bonus e tipi di racchetta | ✓ | ✓ | ✓ | — |
-| mosse speciali | ✓ | ✓ | ✓ (joystick) | — |
+| mosse speciali | ✓ | ✓ | ✓ (joystick e paddle) | — |
 | HOW TO PLAY | ✓ | ✓ | ✓ (joystick) | — |
 | NEXT: scalata, classifica, nuovo sfidante, WINS e allenamento | ✓ | ✓ | ✓ | — |
 | OMEGA e jukebox | ✓ | ✓ | ✓ | — |

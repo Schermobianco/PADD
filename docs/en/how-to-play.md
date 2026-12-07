@@ -149,8 +149,8 @@ normal dash. The CPU uses the moves too, when it is already on the ball, and usu
 MAX; when a RISING STRIKE rises, the CPU needs its reaction time to notice, just like a person.
 
 On the C64 the fire that ends the quarter-circle uses the move if it can start, otherwise the
-selected power-up (the dash is the joystick towards the opponent); with paddles there are no
-gestures and there is no HOW TO PLAY screen. The meter (flashing too while a move is
+selected power-up (the dash is the joystick towards the opponent); with paddles the move is made with the knob (quickly down and back up, or up and back down)
+and the click, and there is no HOW TO PLAY screen. The meter (flashing too while a move is
 armed) and the sounds are there; the move's caption only shows when it starts (its name, in
 yellow, in the shooter's half), the shouted voices are not (see [c64/README.en.md](../../c64/README.en.md)).
 
@@ -451,7 +451,7 @@ activates it (`F` / `C` for left and `.` / `-` for right still work too). Key **
 | CLASSIC (1 or 2 players) and EVO | ✓ | ✓ | ✓ | ✓ |
 | against the CPU | ✓ | ✓ | ✓ | — |
 | NEXT, power-ups and paddle types | ✓ | ✓ | ✓ | — |
-| special moves | ✓ | ✓ | ✓ (joystick) | — |
+| special moves | ✓ | ✓ | ✓ (joystick and paddles) | — |
 | HOW TO PLAY | ✓ | ✓ | ✓ (joystick) | — |
 | NEXT: ladder, high scores, new challenger, WINS and training | ✓ | ✓ | ✓ | — |
 | OMEGA and jukebox | ✓ | ✓ | ✓ | — |
