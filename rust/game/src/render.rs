@@ -335,6 +335,10 @@ pub struct Renderer {
     viewport_px: (i32, i32, i32, i32),
     screen_px: (u32, u32),
     crt: Option<CrtPass>,
+    /// filtro CRT leggero: i parametri se è acceso, e il materiale, caricato alla prima accensione
+    /// (None dentro se lo shader non si carica)
+    light_cfg: Option<Crt>,
+    light: Option<Option<Material>>,
     /// sfocatura del bullet time (None se gli shader non si caricano: resta solo il grigio)
     blur: Option<BlurPass>,
     /// scambio di giallo e rosso (`set_color_swap`): il materiale, caricato alla prima accensione
@@ -404,6 +408,8 @@ impl Renderer {
             viewport_px: (0, 0, 1, 1),
             screen_px: (0, 0),
             crt: None,
+            light_cfg: None,
+            light: None,
             blur: None,
             swap: None,
             swap_on: false,
@@ -484,7 +490,13 @@ impl Renderer {
             (screen_width() * dpi).round() as u32,
             (screen_height() * dpi).round() as u32,
         );
-        let crt_wanted = crt.enabled;
+        // filtro leggero: niente buffer, il campo va dritto a schermo e `end` ci posa sopra righe
+        // di scansione e maschera
+        self.light_cfg = (crt.enabled && crt.light).then(|| crt.clone());
+        if self.light_cfg.is_some() {
+            self.light.get_or_insert_with(light_material);
+        }
+        let crt_wanted = crt.enabled && !crt.light;
         if screen == self.screen_px && crt_wanted == self.crt.is_some() {
             match &mut self.crt {
                 // le righe emulate cambiano il buffer ridotto: si rifà tutto
@@ -700,11 +712,28 @@ impl Renderer {
         let dest = Rect::new(x as f32 / dpi, y as f32 / dpi, w as f32 / dpi, h as f32 / dpi);
         gl_use_default_material(); // il campo è già scambiato (`set_color_swap`)
         self.end_crt(dest);
+        self.draw_light_crt(dest);
         // un velo nero sopra tutto moltiplica ogni colore per lo stesso fattore
         let veil = 1.0 - (white_level.min(100) as f32 / 100.0);
         if veil > 0.0 {
             draw_rectangle(dest.x, dest.y, dest.w, dest.h, Color::new(0.0, 0.0, 0.0, veil));
         }
+    }
+
+    /// Il filtro CRT leggero sopra l'immagine già a schermo: una sola passata senza texture.
+    fn draw_light_crt(&self, dest: Rect) {
+        let (Some(cfg), Some(Some(material))) = (&self.light_cfg, &self.light) else { return };
+        // una riga di scansione ogni `Period` pixel dello schermo (almeno 2: sul 7" del Deck sono 240
+        // righe): un numero intero di pixel, così non c'è moiré
+        material.set_uniform("Period", (self.viewport_px.3 as f32 / 240.0).round().max(2.0));
+        let scan = cfg.hard_scan / Crt::default().hard_scan;
+        material.set_uniform("Depth", (0.4 * scan).clamp(0.0, 0.8));
+        // il filtro completo applica la maschera in luce lineare (gamma 2): qui la radice
+        material.set_uniform("MaskDark", cfg.mask_dark.max(0.0).sqrt());
+        material.set_uniform("MaskLight", cfg.mask_light.max(0.0).sqrt());
+        gl_use_material(material);
+        draw_rectangle(dest.x, dest.y, dest.w, dest.h, WHITE);
+        gl_use_default_material();
     }
 
     fn end_crt(&self, dest: Rect) {
@@ -1439,6 +1468,60 @@ void main() {
 "#;
 
 /// Il materiale del riflesso (`GHOST_FRAGMENT`).
+fn light_material() -> Option<Material> {
+    use macroquad::miniquad::BlendValue;
+    let material = load_material(
+        ShaderSource::Glsl {
+            vertex: CRT_VERTEX,
+            fragment: LIGHT_FRAGMENT,
+        },
+        MaterialParams {
+            uniforms: ["Period", "Depth", "MaskDark", "MaskLight"]
+                .map(|name| UniformDesc::new(name, UniformType::Float1))
+                .to_vec(),
+            // sotto * sorgente + sorgente * sotto: moltiplica fino a 2, anche per schiarire
+            pipeline_params: PipelineParams {
+                color_blend: Some(BlendState::new(
+                    Equation::Add,
+                    BlendFactor::Value(BlendValue::DestinationColor),
+                    BlendFactor::Value(BlendValue::SourceColor),
+                )),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+    match material {
+        Ok(m) => Some(m),
+        Err(err) => {
+            eprintln!("Light CRT filter unavailable: {err:?}");
+            None
+        }
+    }
+}
+
+const LIGHT_FRAGMENT: &str = r#"#version 100
+precision highp float;
+uniform float Period;
+uniform float Depth;
+uniform float MaskDark;
+uniform float MaskLight;
+
+void main() {
+    vec2 p = floor(gl_FragCoord.xy);
+    // riga di scansione: piena all'inizio del periodo, più scura a metà; la media resta 1
+    float w = (1.0 - Depth * (0.5 - 0.5 * cos(6.2831853 * mod(p.y, Period) / Period))) / (1.0 - Depth * 0.5);
+    // maschera dei fosfori come nel filtro completo
+    float x = fract((p.x + p.y * 3.0) / 6.0);
+    vec3 mask = vec3(MaskDark);
+    if (x < 0.333) mask.r = MaskLight;
+    else if (x < 0.666) mask.g = MaskLight;
+    else mask.b = MaskLight;
+    // la miscela moltiplica per il doppio di questo colore
+    gl_FragColor = vec4(0.5 * w * mask, 1.0);
+}
+"#;
+
 fn ghost_material() -> Option<Material> {
     let material = load_material(
         ShaderSource::Glsl {

@@ -88,7 +88,8 @@ word `paddws.rw` at the end of `cmdline.txt` by hand from the PC.
 The game is in `/opt/paddws` (read-only), its configuration in `/data/padd_config.json`;
 `deck_config.json` next to the executable is the starting one, put back if the file in `/data` is
 damaged: 600-pulse encoders (with `e1_clock_pin` and `e1_data_pin` swapped compared to the wiring
-diagram, for the direction of player 1's knob), CRT filter off and ZOOM at 125% (thicker ball and paddles, can be
+diagram, for the direction of player 1's knob), CRT filter off (and light when turned on:
+**CRT TYPE : LIGHT**) and ZOOM at 125% (thicker ball and paddles, can be
 changed in the menu). Game log: `/media/paddws-run/early.log` (the first instance, started before
 systemd) and `journalctl -u paddws` (the following ones).
 

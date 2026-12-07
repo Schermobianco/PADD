@@ -483,6 +483,11 @@ impl App {
         config::save_preferences(&self.config_path, &self.cfg);
     }
 
+    pub fn toggle_crt_type(&mut self) {
+        self.cfg.crt_effects.light = !self.cfg.crt_effects.light;
+        config::save_preferences(&self.config_path, &self.cfg);
+    }
+
     /// Un passo di una regolazione del filtro CRT (`step` come in `Menu::change`): si vede
     /// subito, `Renderer::update_layout` segue i parametri.
     pub fn step_crt(&mut self, knob: CrtKnob, step: i8) {
@@ -491,10 +496,10 @@ impl App {
         config::save_preferences(&self.config_path, &self.cfg);
     }
 
-    /// I parametri del filtro CRT tornano quelli di default; il filtro resta acceso o spento.
+    /// I parametri del filtro CRT tornano quelli di default; restano acceso o spento e il tipo.
     pub fn reset_crt(&mut self) {
-        let enabled = self.cfg.crt_effects.enabled;
-        self.cfg.crt_effects = config::Crt { enabled, ..config::Crt::default() };
+        let (enabled, light) = (self.cfg.crt_effects.enabled, self.cfg.crt_effects.light);
+        self.cfg.crt_effects = config::Crt { enabled, light, ..config::Crt::default() };
         config::save_preferences(&self.config_path, &self.cfg);
     }
 
@@ -871,6 +876,8 @@ enum Item {
     ScreenShake,
     Fullscreen,
     Crt,
+    /// nella pagina CRT EFFECTS: filtro completo o leggero
+    CrtType,
     /// apre la pagina CRT EFFECTS
     CrtSettings,
     /// apre la pagina VIDEO (bianco, zoom, sfondi, campo al laser, tribune, schermo intero, punteggi)
@@ -1045,8 +1052,12 @@ impl Menu {
                 return items;
             }
             Page::Crt => {
-                let mut items = vec![Item::Crt];
-                items.extend(CrtKnob::ALL.map(Item::CrtKnob));
+                let mut items = vec![Item::Crt, Item::CrtType];
+                if app.cfg.crt_effects.light {
+                    items.extend(CrtKnob::LIGHT.map(Item::CrtKnob));
+                } else {
+                    items.extend(CrtKnob::ALL.map(Item::CrtKnob));
+                }
                 items.extend([Item::CrtDefaults, Item::Back]);
                 return items;
             }
@@ -1255,6 +1266,7 @@ impl Menu {
             Item::ScreenShake => format!("SCREEN SHAKE : {}", on_off(app.cfg.game.screen_shake)),
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
+            Item::CrtType => format!("CRT TYPE : {}", if app.cfg.crt_effects.light { "LIGHT" } else { "FULL" }),
             Item::CrtSettings => "CRT EFFECTS".into(),
             Item::Graphics => "VIDEO".into(),
             Item::Audio => "AUDIO".into(),
@@ -1375,6 +1387,7 @@ impl Menu {
             }
             Item::Fullscreen => app.toggle_fullscreen(),
             Item::Crt => app.toggle_crt(),
+            Item::CrtType => app.toggle_crt_type(),
             Item::CrtKnob(knob) => app.step_crt(knob, step),
             Item::Scores => {
                 app.cfg.game.scores_upright = !app.cfg.game.scores_upright;

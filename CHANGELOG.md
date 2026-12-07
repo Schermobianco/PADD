@@ -15,6 +15,9 @@ crea il commit e il tag `vX.Y.Z`.
 ## [Non rilasciato]
 
 ### Aggiunto
+- PC, web e Raspberry Pi, in **CRT EFFECTS** la voce **CRT TYPE**: **FULL** è il filtro di sempre,
+  **LIGHT** solo righe di scansione e maschera (regolazioni SCANLINES e MASK), senza curvatura, per
+  le schede su cui quello completo va a scatti. Nell'immagine del Deck è già LIGHT.
 - Web, **partita online** tra due giocatori (voce **ONLINE** del menu, solo nel browser): una sfida
   di NEXT ai 5 punti, in cui ognuno sceglie racchetta e bonus sul suo schermo. **QUICK MATCH** fa
   incontrare due giocatori che cercano una partita; **PUBLIC ROOMS** elenca le stanze pubbliche in

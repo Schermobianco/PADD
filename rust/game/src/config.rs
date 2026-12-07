@@ -323,6 +323,9 @@ const OLD_WARPS: [(f32, f32); 2] = [(0.03125, 0.04167), (0.015625, 0.020833)];
 #[serde(default)]
 pub struct Crt {
     pub enabled: bool,
+    /// filtro leggero (CRT TYPE : LIGHT): solo righe di scansione e maschera posate sull'immagine,
+    /// per le GPU che non reggono quello completo (il Raspberry Pi 2 del Deck)
+    pub light: bool,
     pub resolution_scale: f32,
     pub hard_scan: f32,
     pub hard_pix: f32,
@@ -336,6 +339,7 @@ impl Default for Crt {
     fn default() -> Self {
         Self {
             enabled: false,
+            light: false,
             resolution_scale: 2.5,
             hard_scan: -8.0,
             hard_pix: -3.0,
@@ -365,6 +369,8 @@ pub enum CrtKnob {
 
 impl CrtKnob {
     pub const ALL: [CrtKnob; 5] = [Self::Scanlines, Self::Sharpness, Self::Curvature, Self::Mask, Self::Lines];
+    /// le sole che il filtro leggero usa
+    pub const LIGHT: [CrtKnob; 2] = [Self::Scanlines, Self::Mask];
 
     /// Valori che si scelgono dal menu, in ordine crescente. Niente bombature al 133% e niente
     /// 1440 righe: sono i valori di prima che `load` cambia da solo (`OLD_WARPS`,
@@ -942,6 +948,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "country", cfg.game.country.as_str());
     let crt = &cfg.crt_effects;
     set(&mut data, "crt_effects", "enabled", crt.enabled);
+    set(&mut data, "crt_effects", "light", crt.light);
     // i parametri del filtro si regolano da CRT SETTINGS
     for (key, v) in [
         ("resolution_scale", crt.resolution_scale),

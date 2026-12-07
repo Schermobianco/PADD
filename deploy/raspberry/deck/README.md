@@ -86,7 +86,8 @@ aggiungere o togliere a mano la parola `paddws.rw` in fondo a `cmdline.txt` dal 
 Il gioco è in `/opt/paddws` (sola lettura), la sua configurazione in `/data/padd_config.json`;
 `deck_config.json` accanto all'eseguibile è quella di partenza, rimessa se il file in `/data` è
 rovinato: encoder da 600 impulsi (con `e1_clock_pin` e `e1_data_pin` scambiati rispetto allo
-schema, per il verso della manopola del giocatore 1), filtro CRT spento e ZOOM al 125% (pallina e racchette più
+schema, per il verso della manopola del giocatore 1), filtro CRT spento (e leggero se si accende:
+**CRT TYPE : LIGHT**) e ZOOM al 125% (pallina e racchette più
 spesse, da cambiare nel menu). Registro del gioco: `/media/paddws-run/early.log` (la prima istanza, partita prima di
 systemd) e `journalctl -u paddws` (le successive).
 

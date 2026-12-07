@@ -25,8 +25,8 @@ Con un gettone, o in Free Play, Start apre il menu (sul MiSTer avvia subito la p
 opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comincia dopo un conto
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
-c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT e le
-sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD e STANDS & GLASS, SCREEN SHAKE, schermo
+c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT, il tipo,
+completo o LIGHT per le schede più lente, e le sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD e STANDS & GLASS, SCREEN SHAKE, schermo
 intero, punteggi) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
