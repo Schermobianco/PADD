@@ -3663,10 +3663,17 @@ impl Play {
         }
     }
 
-    /// PADD 77: righe della scritta del bonus attivato, dove la mezzeria non si disegna
-    /// (`NextFx::label_hole`).
+    /// PADD 77: righe della scritta del bonus attivato (`NextFx::label_hole`) o del riquadro della fine
+    /// partita (`attract::game_over_hole`), dove la mezzeria non si disegna.
     fn net_hole(&self, app: &App) -> Option<(f32, f32)> {
-        self.fx.as_ref().and_then(|fx| fx.label_hole(app))
+        if let Some(hole) = self.fx.as_ref().and_then(|fx| fx.label_hole(app)) {
+            return Some(hole);
+        }
+        // e il riquadro (trasparente) della fine partita
+        let t = self.game_over.map(|left| (app.attract.game_over_seconds() - left - FLASH_TIME).max(0.0))?;
+        let (title, winner) = self.over_texts();
+        let opponent = self.challenge.is_some_and(|_| !self.training && self.duel.is_none());
+        attract::game_over_hole(&app.attract, &app.assets.titles.perfect, &app.renderer, title, winner, opponent, t)
     }
 
     /// Rete dell'avversario `kind`, come `net_px` di mister/rtl/pong_render.v, in pixel di uno schermo a

@@ -921,6 +921,47 @@ pub fn draw_crt_close(r: &Renderer, t: f64, total: f64) {
 
 /// Fine partita al centro, su un riquadro nero sopra la partita, a `t` secondi dall'inizio. Con
 /// `title` (`game_over`, o `perfect` quando un giocatore vince senza punti dell'avversario) quella
+/// PADD 77: righe (da, a, in coordinate di disegno) del riquadro della fine partita in questo momento,
+/// dove la mezzeria non si disegna: il riquadro è trasparente (si vede la città), ma la mezzeria non
+/// attraversa la scritta, come in PADD dove il riquadro nero la copre. Stessi tempi di
+/// `draw_game_over_anim`: niente per YOU WIN, per il nome dell'avversario + WINS e durante il timbro.
+pub fn game_over_hole(
+    art: &AttractArt,
+    perfect_art: &PixelArt,
+    r: &Renderer,
+    title: Option<&str>,
+    winner: Option<&str>,
+    opponent: bool,
+    t: f64,
+) -> Option<(f32, f32)> {
+    if !crate::theme::PADD77 || (opponent && title.is_none() && winner == Some("cpu_wins")) {
+        return None;
+    }
+    let view = View::of(r);
+    let o = Over::of(art, perfect_art, title, winner, WHITE);
+    let f = t / FRAME;
+    let perfect = title == Some("perfect") || (title.is_none() && winner == Some("perfect"));
+    if title.is_none() && winner == Some("you_win") {
+        return None;
+    }
+    let dy = if let (true, Some(_)) = (perfect, o.art) {
+        let stamped = STAMP.len() as f64 * STAMP_HOLD;
+        if f < stamped {
+            return None;
+        }
+        STAMP_SHAKE.get((f - stamped) as usize).copied().unwrap_or_default().1
+    } else {
+        // GAME OVER o CPU WINS: dalla prima lettera
+        let at = if title.is_some() { TYPE_AT } else { 12.0 };
+        if f < at {
+            return None;
+        }
+        0.0
+    };
+    let b = o.back;
+    Some((view.to_world(0.0, b.y + dy).y, view.to_world(0.0, b.y + dy + b.h).y))
+}
+
 /// scritta in bianco e, sotto, chi ha vinto (`p1_wins`, `p2_wins`, `cpu_wins`; nessuno in singolo) nel
 /// colore `winner_color`, su un riquadro largo come GAME OVER (come sul MiSTer); senza, solo chi ha
 /// vinto, al posto di GAME OVER e nel colore `winner_color` (YOU WIN o PERFECT, o CPU WINS a un

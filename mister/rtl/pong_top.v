@@ -2197,10 +2197,13 @@ wire        next_label, game_ball, game_top;              // la scritta del bonu
 // PADD 77: la scritta del bonus sta sopra la mezzeria. Nella sua fascia (next_band) i pixel di
 // mezzeria di pong_render (game_net) diventano sfondo: si vedono la città e la scritta, come su PC
 // (`NextFx::label_hole`). In PADD la mezzeria resta sopra alla scritta (net_cut sempre spento).
+// Anche il riquadro della fine partita (PERFECT, GAME OVER, CPU WINS) è trasparente in PADD 77: il
+// firmware lo disegna nel colore 255 (pal::HOLE), che non si vede e toglie la mezzeria (ui_hole).
 `ifdef PADD77
-wire        game_net, next_band;
-wire        net_cut = next_band && game_net;
+wire        game_net, next_band, ui_hole;
+wire        net_cut = (next_band || ui_hole) && game_net;
 `else
+wire        ui_hole = 1'b0;
 wire        net_cut = 1'b0;
 `endif
 wire        game_bg_v = game_bg || net_cut;
@@ -2391,6 +2394,9 @@ assign attract_solid = mode == M_TITLE && ui_idx == 8'd1;
 assign ui_full = (ui_idx != 8'd0) ? ui_rgb : 24'h000000;
 wire   ui_on_a = ui_idx != 8'd0 && ui_class == 2'd0;
 wire   ui_on_b = ui_idx != 8'd0 && ui_class == 2'd1;
+`ifdef PADD77
+assign ui_hole = ui_on_b && ui_idx == 8'd255;
+`endif
 
 // sfondo degli avversari: l'immagine a 16 colori disegnata dal firmware (rust/mister-ui/src/bg.rs),
 // in partita e a fine partita sui pixel di sfondo del campo, nel JUKEBOX sotto lo schermo a oggetti
@@ -2647,7 +2653,7 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  // partita, demo e fine partita: le scritte dello schermo a oggetti secondo la classe
                  // (A sopra tutto tranne il lampo, B sopra le aggiunte di NEXT, C dentro pong_render)
                  (ui_on_a && !flash_q) ? ui_rgb :
-                 ui_on_b ? ui_rgb :
+                 (ui_on_b && !ui_hole) ? ui_rgb :
                  (crack_px_q && !flash_q && !over_off) ? 24'hFFFFFF :
                  // mezzeria e schermo a oggetti del campo (punteggi) sopra palla e racchette, anche quelle di NEXT
                  (game_top && !net_cut && !flash_q) ? game_rgb :

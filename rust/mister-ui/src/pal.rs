@@ -275,6 +275,14 @@ pub const TL_OMEGA_COLORS: [(u8, u32); crate::assets::theme77::TL_OMEGA.len()] =
 };
 const _: () = assert!(PADS_OMEGA as usize + crate::assets::pads::PAL.len() < TL_OMEGA as usize + 2);
 
+/// PADD 77: il "colore" dei riquadri della fine partita: non si vede (resta quello che c'è sotto) ma
+/// toglie la mezzeria (pong_top, `ui_hole`), così la scritta sta sopra la città e la mezzeria non la
+/// attraversa. Ultimo indice, libero.
+#[cfg(feature = "padd77")]
+pub const HOLE: u8 = 255;
+#[cfg(feature = "padd77")]
+const _: () = assert!(TL_OMEGA as usize + crate::assets::theme77::TL_OMEGA.len() + 1 < HOLE as usize);
+
 /// PADD 77: il colore di accento (il magenta neon del "77" del logo).
 #[cfg(feature = "padd77")]
 pub const ACCENT_77: u32 = 0xFF2A85;

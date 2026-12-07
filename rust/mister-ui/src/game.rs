@@ -11,6 +11,12 @@ use crate::Img;
 use crate::assets::{IMG_NAME, IMG_NAME_OMEGA, IMG_PERFECT, IMG_SCORE};
 use crate::dl::{CLASS_B, CLASS_C, Dl, Kind, Obj, code, letters, text_w};
 use crate::pal::{ACCENT, BLACK, GRAY, TL, TL_GLINT, TL_OMEGA, TL_WHITE, WHITE};
+
+/// Fondo dei riquadri della fine partita: nero; in PADD 77 trasparente (`pal::HOLE`).
+#[cfg(not(feature = "padd77"))]
+const BOX: u8 = BLACK;
+#[cfg(feature = "padd77")]
+const BOX: u8 = crate::pal::HOLE;
 use crate::regs::{self, Regs, field};
 
 const W: i32 = 320;
@@ -656,9 +662,9 @@ fn game_over(r: &Regs, g: &Game, st: &GameState, age: i32, d: &mut Dl) {
         if up_visible {
             let b = [up_box[0] + ox, up_box[1] + ox, up_box[2] + oy, up_box[3] + oy];
             // (YOU WIN senza riquadro: le lettere direttamente sopra la partita, come sul PC; in
-            // PADD 77 senza riquadro anche le altre, perché dietro al campo c'è la città)
-            if ov != HOP && !cfg!(feature = "padd77") {
-                d.rect(b[0], b[2], b[1] - b[0], b[3] - b[2], BLACK);
+            // PADD 77 il riquadro è trasparente, dietro al campo c'è la città: toglie solo la mezzeria)
+            if ov != HOP {
+                d.rect(b[0], b[2], b[1] - b[0], b[3] - b[2], BOX);
             }
             // chi ha vinto (colori della palla di YOU WIN lettera per lettera)
             if win_up && ov == HOP {
@@ -724,9 +730,9 @@ fn game_over(r: &Regs, g: &Game, st: &GameState, age: i32, d: &mut Dl) {
                 [PFR_XL - 5, PFR_XL + PF_H + 5, PFR_YL - 6, PFR_YL + PF_W + 6]
             });
         }
-        if ov != HOP && !cfg!(feature = "padd77") {
+        if ov != HOP {
             for b in all.iter().flatten() {
-                fill(d, *b, BLACK);
+                fill(d, *b, BOX);
             }
         }
         // scritte visibili solo dentro i riquadri
