@@ -10,6 +10,8 @@ mod theme;
 mod arcade_ui;
 mod attract;
 mod backdrop;
+#[cfg(feature = "padd77")]
+mod backdrop77;
 mod challenge_ui;
 mod config;
 mod encoder;
@@ -19,6 +21,8 @@ mod gamepad;
 mod gesture;
 mod space;
 mod stands;
+#[cfg(feature = "padd77")]
+mod stands77;
 mod story;
 mod input;
 mod jukebox;

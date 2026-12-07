@@ -169,6 +169,9 @@ impl Sparks {
                     WHITE
                 } else if frac < 0.72 {
                     if s.white { WHITE } else { accent }
+                } else if cfg!(feature = "padd77") {
+                    // PADD 77: gli ultimi frame vanno verso il magenta scuro della città
+                    Color::new(accent.r * 0.3 + 0.2, accent.g * 0.2, accent.b * 0.3 + 0.12, 1.0)
                 } else {
                     // ultimi frame: tono spento pieno (niente trasparenza)
                     Color::new(accent.r * 0.45, accent.g * 0.45, accent.b * 0.45, 1.0)
@@ -179,7 +182,9 @@ impl Sparks {
                 let y = (s.pos.y / u).round() * u;
                 draw_rectangle(x, y, w, u, c);
             } else {
-                let mut c = if s.white { WHITE } else { color };
+                // PADD 77: metà delle scintille chiare della penna sono ciano chiaro
+                let light = if cfg!(feature = "padd77") && s.life > 0.4 { Color::new(182.0 / 255.0, 1.0, 1.0, 1.0) } else { WHITE };
+                let mut c = if s.white { light } else { color };
                 c.a = 1.0 - s.age / s.life;
                 draw_rectangle(s.pos.x.round(), s.pos.y.round(), u, u, c);
             }
@@ -187,8 +192,21 @@ impl Sparks {
     }
 }
 
-/// La punta della penna in `p`: un alone nel colore del campo e un cuore bianco.
+/// La punta della penna in `p`: un alone nel colore del campo e un cuore bianco. In PADD 77 l'alone
+/// esterno è magenta, quello interno nel colore del campo, e il cuore ciano chiaro con la croce.
 pub fn draw_head(p: Vec2, u: f32, color: Color) {
+    if cfg!(feature = "padd77") {
+        let magenta = Color::new(1.0, 42.0 / 255.0, 133.0 / 255.0, 0.18);
+        draw_circle(p.x, p.y, 10.0 * u, magenta);
+        for (r, a) in [(6.0, 0.3), (3.5, 0.5)] {
+            draw_circle(p.x, p.y, r * u, Color::new(color.r, color.g, color.b, a));
+        }
+        let core = Color::new(182.0 / 255.0, 1.0, 1.0, 1.0);
+        draw_rectangle(p.x - 3.0 * u, p.y, 6.0 * u, u, core);
+        draw_rectangle(p.x, p.y - 3.0 * u, u, 6.0 * u, core);
+        draw_rectangle(p.x - u, p.y - u, 2.0 * u, 2.0 * u, WHITE);
+        return;
+    }
     for (r, a) in [(9.0, 0.15), (6.0, 0.25), (3.5, 0.45)] {
         draw_circle(p.x, p.y, r * u, Color::new(color.r, color.g, color.b, a));
     }
