@@ -25,6 +25,10 @@ path = "src/bin/fw_sim.rs"
 test = false
 bench = false
 
+[features]
+# PADD 77: il firmware del core PADD77 (tools/gen_mister_fw.py --theme padd77)
+padd77 = ["paddws-mister-ui/padd77"]
+
 [dependencies]
 paddws-core = { path = "../core" }
 paddws-mister-ui = { path = "../mister-ui" }

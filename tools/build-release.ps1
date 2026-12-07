@@ -18,8 +18,9 @@
 #   -WorkingTree i file come sono ora, modifiche e file nuovi compresi, senza commit: solo i
 #                controlli (check_onforge.bat), lontano dall'antivirus di questo PC
 #   -Synth       con -WorkingTree anche la sintesi del core MiSTer (ALM e slack), senza pacchetti
-#   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux e web) invece di quelli di PADD,
-#                senza core MiSTer; non si pubblicano (né -Publish né -PublishOnly)
+#   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux, web e il core MiSTer PADD77)
+#                invece di quelli di PADD, in dist77\ (dist\ resta com'è); non si pubblicano (né -Publish
+#                né -PublishOnly)
 # Configurazione in forge.local.psd1 (non versionato), per esempio:
 #   @{ Host = 'forge'; Vmx = 'D:\VM\forge\forge.vmx' }
 # Host è il nome ssh di forge (~/.ssh/config); senza Vmx forge va accesa a mano.
@@ -29,7 +30,7 @@ param([switch]$Publish, [switch]$PublishOnly, [switch]$NoCheck, [switch]$CheckOn
 
 $ErrorActionPreference = "Continue"   # git, ssh e gh scrivono su stderr anche quando va tutto bene
 $root = (Resolve-Path "$PSScriptRoot\..").Path
-$dist = Join-Path $root "dist"
+$dist = Join-Path $root $(if ($Padd77) { "dist77" } else { "dist" })
 $compilers = if ($env:PADDWS_COMPILERS) { $env:PADDWS_COMPILERS } else { "C:\DEV\@Compiler" }
 $gh = Join-Path $compilers "gh\bin\gh.exe"
 $vmrun = "C:\Program Files\VMware\VMware Workstation\vmrun.exe"

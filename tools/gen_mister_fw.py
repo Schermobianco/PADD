@@ -15,8 +15,11 @@ percorso o con la versione (simboli). `--check` controlla solo l'impronta: dice 
 sono rimasti indietro rispetto ai sorgenti. Che l'immagine sia giusta lo dice paddws-fw-sim, che la
 esegue contro le tracce (mister/sim/run.ps1 e run.sh).
 
+Con `--theme padd77` (tools/mister_theme.py) il firmware del core PADD77: feature cargo padd77 (le
+schermate con rust/mister-ui/src/assets77.rs) e uscite in mister/rtl/gen77/.
+
 Uso:
-    python tools/gen_mister_fw.py           compila (cargo, target riscv32im-unknown-none-elf) e scrive
+    python tools/gen_mister_fw.py [--theme padd77]           compila (cargo, target riscv32im-unknown-none-elf) e scrive
     python tools/gen_mister_fw.py --check   esce con 1 se i file generati non corrispondono ai sorgenti
 
 Richiede la toolchain Rust con il target riscv32im-unknown-none-elf (portable: tools/rust-env.ps1).
@@ -31,11 +34,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mister_theme as theme  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 RUST = ROOT / "rust"
 FW = RUST / "mister-fw"
 UI = RUST / "mister-ui"
-OUT = ROOT / "mister" / "rtl" / "gen"
+OUT = theme.GEN
+# gli assets dell'altro tema non entrano nel firmware
+OTHER_ASSETS = UI / "src" / ("assets.rs" if theme.P77 else "assets77.rs")
 TARGET = "riscv32im-unknown-none-elf"
 ELF = RUST / "target" / TARGET / "fw" / "paddws-mister-fw"
 
@@ -54,7 +62,8 @@ def source_files() -> list[Path]:
     files += sorted(p for p in (FW / "src").rglob("*.rs") if "bin" not in p.relative_to(FW / "src").parts)
     # schermate dello schermo a oggetti (rust/mister-ui), senza il banco di prova
     files += [UI / "Cargo.toml"]
-    files += sorted(p for p in (UI / "src").rglob("*.rs") if "bin" not in p.relative_to(UI / "src").parts)
+    files += sorted(p for p in (UI / "src").rglob("*.rs")
+                    if "bin" not in p.relative_to(UI / "src").parts and p != OTHER_ASSETS)
     return files
 
 
@@ -86,7 +95,7 @@ def check_ram_size() -> None:
 def build() -> None:
     subprocess.run(
         ["cargo", "build", "-q", "--profile", "fw", "-p", "paddws-mister-fw", "--bin", "paddws-mister-fw",
-         "--target", TARGET],
+         "--target", TARGET] + (["--features", "padd77"] if theme.P77 else []),
         cwd=RUST, check=True,
     )
 
@@ -146,7 +155,8 @@ def main() -> None:
         vh = OUT / "pong_fw.vh"
         have = vh.read_text(encoding="utf-8") if vh.exists() else ""
         if f"impronta dei sorgenti {fp}" not in have:
-            print("mister/rtl/gen/pong_fw*.hex non aggiornati: python tools/gen_mister_fw.py")
+            print(f"{OUT.relative_to(ROOT).as_posix()}/padd_fw.rom non aggiornato: python tools/gen_mister_fw.py"
+                  + (" --theme padd77" if theme.P77 else ""))
             sys.exit(1)
         print(f"firmware aggiornato (impronta {fp})")
         return
@@ -157,6 +167,7 @@ def main() -> None:
     ram_end = RAM_BASE + RAM_BYTES
     if not RAM_BASE <= bss_end <= ram_end or ram_end - bss_end < STACK_MIN:
         sys.exit(f".bss fino a {bss_end:#x}, restano {ram_end - bss_end} byte per lo stack (ne servono {STACK_MIN})")
+    OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "padd_fw.rom").write_bytes(image + bytes(ROM_BYTES - len(image)))
     (OUT / "pong_fw.vh").write_text(header(image, bss_end, fp), encoding="utf-8", newline="\n")
     for old in OUT.glob("pong_fw_b?.hex"):

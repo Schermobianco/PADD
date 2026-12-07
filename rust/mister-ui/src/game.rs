@@ -961,7 +961,7 @@ fn opponent_wins(r: &Regs, g: &Game, ch: &crate::challenge::Ch, age: i32, d: &mu
     } else if omega {
         TL_OMEGA
     } else {
-        TL
+        name_tl!(ch.kind.min(6))
     };
     let win_c = if g.nxt { ACCENT } else { WHITE };
     let mut wl1 = [0i32; 16];

@@ -37,15 +37,28 @@
 
 `timescale 1ns / 1ps
 
+// PADD 77 (PADD77.qsf, macro PADD77): la musica di PADD 77 (tools/gen_sid_music.py --theme padd77) e i
+// file generati di rtl/gen77, che nella ricerca degli `include viene prima di rtl/gen
 module pong_top #(
+`ifdef PADD77
+    parameter SID_ROM = "rtl/gen/sid_music_77.hex",
+`else
     parameter SID_ROM = "rtl/gen/sid_music.hex",
+`endif
     parameter VOICE_ROM = "rtl/gen/sid_voices.hex",
+`ifdef PADD77
+    parameter ENDING_FW_ROM = "rtl/gen77/ending_fw.hex",
+    parameter UI_FONT_ROM = "rtl/gen77/ui_font.hex",
+    parameter UI_GFX_ROM = "rtl/gen77/ui_gfx.hex",
+    parameter UI_GFX_ROM2 = "rtl/gen77/ui_gfx2.hex"
+`else
     // finale della CHALLENGE (tools/gen_ending_assets.py): fuochi d'artificio
     parameter ENDING_FW_ROM = "rtl/gen/ending_fw.hex",
     // schermo a oggetti (tools/gen_mister_ui.py): font 8x8 e ROM grafica
     parameter UI_FONT_ROM = "rtl/gen/ui_font.hex",
     parameter UI_GFX_ROM = "rtl/gen/ui_gfx.hex",
     parameter UI_GFX_ROM2 = "rtl/gen/ui_gfx2.hex"
+`endif
 ) (
     input  wire        clk,            // 20 MHz
     input  wire        clk_cpu,        // 60 MHz dalla stessa PLL: processore di pong_logic_rv
@@ -120,7 +133,13 @@ module pong_top #(
 `include "pong_params.vh"
 `include "pong_attract.vh"
 `include "pong_story.vh"
+`ifdef PADD77
+`include "sid_music_77.vh"
+// i file di rtl/gen77 devono venire prima di quelli di rtl/gen: altrimenti qui manca ATTRACT_77
+localparam integer GEN77_FIRST = ATTRACT_77;
+`else
 `include "sid_music.vh"
+`endif
 `include "sid_voices.vh"
 
 localparam integer TICKS_PER_FRAME = 4;

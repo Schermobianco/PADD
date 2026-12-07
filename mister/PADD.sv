@@ -53,7 +53,11 @@ assign VIDEO_ARY = (!ar) ? 12'd3 : 12'd0;
 
 `include "build_id.v"
 localparam CONF_STR = {
+`ifdef PADD77
+	"PADD77;;",
+`else
 	"PADD;;",
+`endif
 	"-;",
 	"O[37:36],Game type,NEXT,EVO,Classic;",
 	"H1O[41:38],Opponent,Ladder,Arcade,Twist,Hammer,Titan,Blaster,Rush,Guardian,Secret;",

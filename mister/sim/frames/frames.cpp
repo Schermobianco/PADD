@@ -159,6 +159,16 @@
 #include "verilated_save.h"
 #include "../ddr3_model.h"
 
+// PADD 77 (frames.ps1 -Theme padd77): i file generati di rtl/gen77 e la musica di PADD 77; immagini e
+// checkpoint nella cartella frames/77, quindi i percorsi partono un livello più in su
+#ifdef PADD77
+#define GEN "../../../rtl/gen77/"
+#define SID_HEX "../../../rtl/gen/sid_music_77.hex"
+#else
+#define GEN "../../rtl/gen/"
+#define SID_HEX GEN "sid_music.hex"
+#endif
+
 static constexpr int W = 320, H = 240;
 
 // clk_cpu (processore di pong_logic_rv) in multipli di clk: 3 = 60 MHz; 2 per il ripiego a 40 MHz
@@ -465,8 +475,8 @@ int main(int argc, char** argv) {
     // Il reset dura almeno 20 ms e comunque fino alla fine del caricamento; il processore parte solo
     // dopo (gfx_ok).
     Ddr3Model ddr;
-    const std::vector<uint8_t> fw_file = read_file("../../rtl/gen/padd_fw.rom");
-    const std::vector<uint8_t> gfx_file = read_file("../../rtl/gen/padd_gfx.rom");
+    const std::vector<uint8_t> fw_file = read_file(GEN "padd_fw.rom");
+    const std::vector<uint8_t> gfx_file = read_file(GEN "padd_gfx.rom");
     if (fw_file.empty() || gfx_file.empty()) {
         std::fprintf(stderr, "mancano rtl/gen/padd_fw.rom o padd_gfx.rom\n");
         return 1;
@@ -545,11 +555,10 @@ int main(int argc, char** argv) {
                              (upright ? "_u" : "");
     uint64_t key = hash_file(argv[0], 0xcbf29ce484222325ULL);
     if (!key) key = hash_file(std::string(argv[0]) + ".exe", 0xcbf29ce484222325ULL);
-    key = key ? hash_file("../../rtl/gen/sid_music.hex", key) : 0;
+    key = key ? hash_file(SID_HEX, key) : 0;
     // anche il firmware (le schermate sono sue) e le ROM dello schermo a oggetti: si leggono
     // all'avvio del modello, quindi cambiano senza ricompilare
-    for (const char* f : {"../../rtl/gen/padd_fw.rom", "../../rtl/gen/ui_font.hex", "../../rtl/gen/ui_gfx.hex",
-                          "../../rtl/gen/ui_gfx2.hex", "../../rtl/gen/padd_gfx.rom"})
+    for (const char* f : {GEN "padd_fw.rom", GEN "ui_font.hex", GEN "ui_gfx.hex", GEN "ui_gfx2.hex", GEN "padd_gfx.rom"})
         key = key ? hash_file(f, key) : 0;
     for (const char c : arg + (kinds_test ? kinds_arg : std::string()))
         key = (key ^ static_cast<unsigned char>(c)) * 0x100000001b3ULL;
@@ -1808,10 +1817,10 @@ int main(int argc, char** argv) {
                     // 3) colpo MAX: screen shake 8 frame + crepa sul vetro + 16 scintille
                     if (sheen_jumped && mf == 210) {
                         e.pong_top__DOT__shk_rem = 8;
+                        // la prima delle tre crepe (pong_top, crack_slot)
                         e.pong_top__DOT__crack_on = 1;
-                        e.pong_top__DOT__crack_age = 0;
-                        e.pong_top__DOT__crack_x = 46;
-                        e.pong_top__DOT__crack_y = 120;
+                        e.pong_top__DOT__crack_x0 = 46;
+                        e.pong_top__DOT__crack_y0 = 120;
                         e.pong_top__DOT__crack_flip = 0;
                         e.pong_top__DOT__imp_seq = (e.pong_top__DOT__imp_seq + 1) & 15;
                         e.pong_top__DOT__imp_x = 46;

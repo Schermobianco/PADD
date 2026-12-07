@@ -71,4 +71,16 @@ $fw = $LASTEXITCODE
 Pop-Location
 if ($fw -ne 0) { Write-Host "Il firmware non coincide con il core Rust"; exit 1 }
 
+# PADD 77: stesso core, firmware con le schermate di PADD 77 (mister/rtl/gen77, gen_mister_fw.py --theme padd77)
+if (Test-Path "$root\mister\rtl\gen77\padd_fw.rom") {
+    & $py "$root\tools\gen_mister_fw.py" --theme padd77 --check
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+    Push-Location "$root\rust"
+    cargo run -q --release -p paddws-mister-fw --bin paddws-fw-sim -- --fw "$root\mister\rtl\gen77" @dirs |
+        Where-Object { $_ -match "^(FAIL|Firmware|\d+ tracce)" }
+    $fw = $LASTEXITCODE
+    Pop-Location
+    if ($fw -ne 0) { Write-Host "Il firmware di PADD 77 non coincide con il core Rust"; exit 1 }
+}
+
 Write-Host "Tutte le tracce coincidono con il core Rust"

@@ -11,6 +11,23 @@
 #![no_std]
 
 #[rustfmt::skip] // generato da tools/gen_mister_ui.py così com'è
+/// Base della tavolozza dei nomi disegnati dei sette (`assets::IMG_NAME`): in PADD i titoli (`pal::TL`),
+/// in PADD 77 la tavolozza del ritratto del personaggio (tools/gen_mister_ui.py, `title_px_77`).
+/// Con una macro l'espressione del tipo in PADD non si calcola nemmeno.
+#[cfg(not(feature = "padd77"))]
+macro_rules! name_tl {
+    ($kind:expr) => {
+        $crate::pal::TL
+    };
+}
+#[cfg(feature = "padd77")]
+macro_rules! name_tl {
+    ($kind:expr) => {
+        $crate::pal::PORTRAIT + 8 * ($kind) as u8
+    };
+}
+
+#[cfg_attr(feature = "padd77", path = "assets77.rs")]
 pub mod assets;
 mod arcade;
 mod attract;

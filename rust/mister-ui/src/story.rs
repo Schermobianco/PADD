@@ -14,7 +14,7 @@ use crate::assets::story as s;
 use crate::assets::{IMG_NAME, IMG_NAME_OMEGA};
 use crate::cast::{Cast, OMEGA, PORTRAIT_W, pal_of};
 use crate::dl::{CLASS_A, Dl, text_w};
-use crate::pal::{BLACK, GRAY, TL, TL_OMEGA, WHITE, YELLOW};
+use crate::pal::{BLACK, GRAY, TL_OMEGA, WHITE, YELLOW};
 use crate::regs::{self, Regs, field};
 use crate::{Port, map};
 
@@ -131,6 +131,39 @@ impl Unpack {
             return true;
         }
         p.write_block(map::BG_PAL, &dim(animate(base, groups, f), k));
+        p.write(map::BG_CTRL, 1);
+        true
+    }
+
+    /// PADD 77: la città `img` dietro il campo (bg.rs) con la tavolozza `pal`, come `show`.
+    #[cfg(feature = "padd77")]
+    #[inline(never)]
+    pub fn show_city(&mut self, img: usize, pal: &[u32; 16], p: &mut dyn Port) -> bool {
+        let data = s::IMAGES[img].0;
+        if self.img != img as u8 {
+            *self = Self { img: img as u8, ..Self::new() };
+        }
+        if !self.ready {
+            let row = (self.out / W as u32) as i32;
+            p.write(map::BG_CUR, (row as u32) << 9);
+            let end = ((row + ROWS_PER_FRAME).min(H) * W) as u32;
+            while self.out < end {
+                let mut w = 0u32;
+                for j in 0..8 {
+                    w |= u32::from(self.pixel(data)) << (4 * j);
+                }
+                p.write(map::BG_PX8, w);
+            }
+            if self.out < (W * H) as u32 {
+                p.write(map::BG_CTRL, 0);
+                return false;
+            }
+            self.ready = true;
+            p.write_block(map::BG_PAL, pal);
+            p.write(map::BG_CTRL, 3);
+            return true;
+        }
+        p.write_block(map::BG_PAL, pal);
         p.write(map::BG_CTRL, 1);
         true
     }
@@ -302,7 +335,7 @@ pub fn card(r: &Regs, d: &mut Dl) {
     let mine = field(r.w[47], 9, 3) as usize;
     let mut cast = Cast::new();
     cast.big(d, k, W / 2 - PORTRAIT_W / 2, CARD_PORTRAIT_Y, false);
-    let (img, pal) = if omega { (&IMG_NAME_OMEGA, TL_OMEGA) } else { (&IMG_NAME[kind], TL) };
+    let (img, pal) = if omega { (&IMG_NAME_OMEGA, TL_OMEGA) } else { (&IMG_NAME[kind], name_tl!(kind)) };
     d.img(W / 2 - img.w as i32 / 2, CARD_NAME_Y - img.h as i32 / 2, img, pal);
     for (t, label, y) in [(s::JOB[k], 4, CARD_JOB_Y), (s::HOME[k], 5, CARD_JOB_Y + 12)] {
         typed_line(d, t, t.len(), y - 4, WHITE);

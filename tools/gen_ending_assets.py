@@ -22,6 +22,10 @@ Uscite in mister/rtl/gen/:
 - pong_ending.vh: durate delle parti, finestre della mappa, posizioni, tabella dei fuochi.
 
 Solo bianco, giallo e rosso, come su PC.
+
+Con `--theme padd77` (tools/mister_theme.py) i titoli di coda di PADD 77 (senza il Commodore 64, con
+i piloti della Grid League, come CREDITS di ending_ui.rs con la feature padd77) e GRID LEAGUE CHAMPION,
+in mister/rtl/gen77/.
 """
 
 from __future__ import annotations
@@ -33,10 +37,11 @@ from pathlib import Path
 
 from PIL import Image
 
+import mister_theme as theme
 from gen_attract_assets import BIG, CELL, text_mask
 
 ROOT = Path(__file__).resolve().parent.parent
-GEN = ROOT / "mister" / "rtl" / "gen"
+GEN = theme.GEN
 W, H = 320, 240
 ROW_W = 320                      # larghezza di una riga della bitmap (le scritte a scala 1)
 
@@ -87,6 +92,13 @@ CREDITS = [
     ("gap", ""),
     ("title", "THANK YOU FOR PLAYING"),
 ]
+if theme.P77:
+    # PADD 77: niente Commodore 64, i piloti della Grid League
+    CREDITS = [("title", "PADD 77")] + [
+        ("head", "THE PILOTS OF THE GRID LEAGUE") if t == "THE CHALLENGERS" else (k, t)
+        for k, t in CREDITS[1:] if t not in ("COMMODORE 64", "THE COMMODORE 64 SCENE")]
+# la scritta sotto YOU ARE THE
+CHAMPION_TEXT = "GRID LEAGUE CHAMPION" if theme.P77 else "PADD CHAMPION"
 ADVANCE = {"title": 70.0, "head": 70.0, "text": 38.0, "gap": 60.0}
 # a 320x240, Press Start 2P a scala 1: titoli e sezioni gialli, voci bianche
 CRED_STYLE = {"title": (1, C_YELLOW), "head": (1, C_YELLOW), "text": (1, C_WHITE)}
@@ -110,8 +122,7 @@ def credits_seconds() -> float:
 
 # dopo i fuochi del campione, nella stessa parte, il finale del personaggio (assets/story/story.json,
 # Part::Story di ending_ui.rs): END_STORY_AT frame dall'inizio della parte, fuochi spenti
-STORY_FRAMES = json.loads((Path(__file__).resolve().parent.parent / "assets" / "story" / "story.json")
-                          .read_text(encoding="utf-8"))["ending_frames"]
+STORY_FRAMES = json.loads(theme.asset("story/story.json").read_text(encoding="utf-8"))["ending_frames"]
 PART_LEN = [frames(CONGRATS), frames(PARADE), frames(SCORE), frames(CHAMPION) + STORY_FRAMES,
             frames(credits_seconds() + CREDITS_HOLD), frames(THE_END)]
 CRED_SMAX = round((20.0 + 240.0 + credits_layout()[-1][2]) / 2)    # pixel di scorrimento a 320x240
@@ -129,7 +140,7 @@ GLYPHS = "0123456789+"
 
 def all_strings() -> list[str]:
     fixed = ["CONGRATULATIONS!", "YOU WIN!", "YOUR OPPONENTS", "FINAL SCORE", "SCORE", "CHAMPION BONUS",
-             "TOTAL", "YOU ARE THE", "PADD CHAMPION", "THE END"]
+             "TOTAL", "YOU ARE THE", CHAMPION_TEXT, "THE END"]
     return fixed + [t for k, t in CREDITS if k != "gap"]
 
 
@@ -253,7 +264,7 @@ def static_parts(t: Text) -> dict[int, list[tuple]]:
             ("CHAMPION BONUS", 110, s, C_YELLOW, 1, N_BONUS, lx),
             ("TOTAL", 140, s, C_WHITE, 2, N_TOTAL, lx)],
         3: [("YOU ARE THE", 184, 1, C_WHITE, 0, N_NONE, None),
-            ("PADD CHAMPION", 200, 1, C_YELLOW, 0, N_NONE, None)],
+            (CHAMPION_TEXT, 200, 1, C_YELLOW, 0, N_NONE, None)],
         5: [("THE END", 178, 1, C_FLASH, 0, N_NONE, None)],
     }
 
@@ -551,6 +562,7 @@ def main() -> None:
         raise SystemExit("mappa troppo lunga")
 
     text_bytes = [x for r in b.rows for x in r]
+    GEN.mkdir(parents=True, exist_ok=True)
     write_hex(GEN / "ending_text.hex", text_bytes, 2)
     write_hex(GEN / "ending_map.hex", words, 8)
     write_hex(GEN / "ending_fw.hex", fw_words, 4)

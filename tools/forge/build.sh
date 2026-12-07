@@ -8,7 +8,8 @@
 #
 #   sh build.sh [--no-check] [--check-only] [--no-mister] [--synth] [--padd77]
 # --synth: con --check-only anche la sintesi del core MiSTer, senza pacchetti (check_onforge.bat -Synth).
-# --padd77: i pacchetti di PADD 77 (build-all.sh con PADD77=1), senza core MiSTer né immagine del Deck.
+# --padd77: i pacchetti di PADD 77 (build-all.sh con PADD77=1) e il core MiSTer PADD77 (mister/synth.sh
+# --padd77, file di mister/rtl/gen77), senza l'immagine del Deck.
 set -e
 src=$(cd "$(dirname "$0")/../.." && pwd)
 out=$HOME/forge/out
@@ -19,7 +20,7 @@ for a in "$@"; do
         --check-only) checkonly=1 ;;
         --no-mister) nomister=1 ;;
         --synth) synth=1 ;;
-        --padd77) padd77=1 nomister=1 ;;
+        --padd77) padd77=1 ;;
         *) echo "opzione sconosciuta: $a" >&2; exit 2 ;;
     esac
 done
@@ -52,34 +53,39 @@ docker run --rm --name forge-build -e NOCHECK=$nocheck -e CHECKONLY=$checkonly -
     -v "$src:/src" -v "$out:/out" -v forge-cargo:/usr/local/cargo/registry -v forge-target:/src/rust/target \
     paddws-build sh tools/forge/build-all.sh
 
+# PADD 77: il core PADD77 (macro PADD77, file di mister/rtl/gen77, zip padd77.zip)
+core=PADD gen=gen setname=padd
+[ -n "$padd77" ] && core=PADD77 gen=gen77 setname=padd77
 if [ -z "$nomister" ] && { [ -z "$checkonly" ] || [ -n "$synth" ]; }; then
     echo
-    echo "== core MiSTer: sintesi con Quartus (circa 16 minuti)"
-    sh "$src/mister/synth.sh" > "$HOME/forge/synth.log" 2>&1 || { tail -30 "$HOME/forge/synth.log"; exit 1; }
+    echo "== core MiSTer $core: sintesi con Quartus (circa 16 minuti)"
+    sh "$src/mister/synth.sh" ${padd77:+--padd77} > "$HOME/forge/synth.log" 2>&1 || { tail -30 "$HOME/forge/synth.log"; exit 1; }
     grep -E "Logic utilization" "$HOME/forge/synth.log" | sed 's/^/  /'
-    grep -E "^Total (RAM Blocks|DSP Blocks)" "$src/mister/output_files/PADD.fit.summary" | sed 's/^/  /'
+    grep -E "^Total (RAM Blocks|DSP Blocks)" "$src/mister/output_files/$core.fit.summary" | sed 's/^/  /'
     LC_ALL=C awk -F: '/^Slack/ { v = $2 + 0; if (n == 0 || v < m) m = v; n++ } END { printf "  slack peggiore %.3f ns su %d controlli\n", m, n }' \
-        "$src/mister/output_files/PADD.sta.summary"
+        "$src/mister/output_files/$core.sta.summary"
 fi
 if [ -z "$checkonly" ] && [ -z "$nomister" ]; then
     # le cartelle della SD come nella CI: _Arcade con il .mra, il .rbf datato e le licenze, e
     # games/mame/padd.zip con il firmware e la grafica della DDR3
     day=$(date +%Y%m%d)
     sd=$(mktemp -d)
-    lic=$sd/_Arcade/cores/PADD_licenses
+    lic=$sd/_Arcade/cores/${core}_licenses
     mkdir -p "$lic"
-    cp "$src/mister/output_files/PADD.rbf" "$sd/_Arcade/cores/PADD_$day.rbf"
-    cp "$src/mister/PADD.mra" "$sd/_Arcade/"
+    cp "$src/mister/output_files/$core.rbf" "$sd/_Arcade/cores/${core}_$day.rbf"
+    cp "$src/mister/$core.mra" "$sd/_Arcade/"
     # firmware e grafica dei personaggi che il core tiene nella DDR3: il .mra li carica da games/mame/padd.zip
     mkdir -p "$sd/games/mame"
-    docker run --rm -v "$src/mister/rtl/gen:/g:ro" -v "$sd:/sd" -w /g paddws-build         zip -qj -X /sd/games/mame/padd.zip padd_fw.rom padd_gfx.rom
+    docker run --rm -v "$src/mister/rtl/$gen:/g:ro" -v "$sd:/sd" -w /g paddws-build zip -qj -X "/sd/games/mame/$setname.zip" padd_fw.rom padd_gfx.rom
     cp "$src/mister/LICENSE" "$lic/LICENSE-GPL-2.0.txt"
     cp "$src/LICENSE" "$lic/LICENSE-GPL-3.0.txt"          # il firmware Rust dentro il core
     cp "$src/mister/rtl/sid/LICENSE-CERN-OHL-S-2.0.txt" "$src/THIRD_PARTY.md" "$src/assets/fonts/OFL-PressStart2P.txt" "$lic/"
     cp "$src/mister/rtl/vexriscv/LICENSE" "$lic/LICENSE-VexRiscv-MIT.txt"
-    docker run --rm -v "$sd:/sd" -v "$out:/out" -w /sd paddws-build zip -qr -X "/out/PADD_MiSTer_$day.zip" _Arcade games
+    pkg=PADD_MiSTer_$day.zip
+    [ -n "$padd77" ] && pkg=padd77-$version-mister.zip
+    docker run --rm -v "$sd:/sd" -v "$out:/out" -w /sd paddws-build zip -qr -X "/out/$pkg" _Arcade games
     rm -rf "$sd"
-    echo "  $out/PADD_MiSTer_$day.zip"
+    echo "  $out/$pkg"
 fi
 # immagine della SD del Deck (deploy/raspberry/deck) dal pacchetto linux-armv7 appena fatto. La
 # Lite, Mesa senza LLVM e il kernel del Deck si preparano una volta in ~/forge/deck-cache

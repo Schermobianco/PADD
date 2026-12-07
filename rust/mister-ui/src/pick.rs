@@ -14,7 +14,7 @@ use crate::cast::{
 use crate::dl::{CLASS_A, Dl, Kind, Obj, code};
 use crate::map;
 use crate::moves::{self, PICK_FIRST_DELAY, PICK_INITIAL_STAGGER, PICK_REPEAT_PERIOD};
-use crate::pal::{ACCENT, BLACK, CELL_FRAME, DIM, GRAY, OMEGA_Q, P2_CYAN, TL, WHITE, arc};
+use crate::pal::{ACCENT, BLACK, CELL_FRAME, DIM, GRAY, OMEGA_Q, P2_CYAN, WHITE, arc};
 use crate::regs::{Regs, field};
 
 const W: i32 = 320;
@@ -806,7 +806,7 @@ fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
             centered(d, b"OK", mid + if side == 0 { 28 } else { -28 }, line(4), ACCENT);
         }
         let img = &IMG_NAME[kind as usize];
-        name_art(d, kind, name_x(mid, img.w as i32), name_y(), TL);
+        name_art(d, kind, name_x(mid, img.w as i32), name_y(), name_tl!(kind));
         // la nave in volo, con la sua mossa tipica dopo ~0,5 s di sosta e ogni ~3 s
         moves::draw(
             d,

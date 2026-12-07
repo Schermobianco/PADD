@@ -11,6 +11,10 @@ repository.workspace = true
 [lib]
 name = "paddws_mister_ui"
 
+[features]
+# PADD 77: le grafiche, i colori e i testi del core PADD77 (assets77.rs, tools/gen_mister_ui.py --theme padd77)
+padd77 = []
+
 [[bin]]
 name = "paddws-ui-sim"
 path = "src/bin/ui_sim.rs"

@@ -62,6 +62,15 @@ fwlog="$(cd "$root/rust" && cargo run -q --release -p paddws-mister-fw --bin pad
 grep -E '^(PASS|FAIL|tick|Firmware|[0-9]+ tracce)' <<< "$fwlog" || true
 [ "$fwok" -eq 1 ] || failed=$((failed + 1))
 
+# PADD 77: stesso core, firmware con le schermate di PADD 77 (mister/rtl/gen77, gen_mister_fw.py --theme padd77)
+if [ -f "$root/mister/rtl/gen77/padd_fw.rom" ]; then
+    python3 "$root/tools/gen_mister_fw.py" --theme padd77 --check || failed=$((failed + 1))
+    fwok=1
+    fwlog="$(cd "$root/rust" && cargo run -q --release -p paddws-mister-fw --bin paddws-fw-sim -- --fw "$root/mister/rtl/gen77" "${dirs[@]}" 2>&1)" || fwok=0
+    grep -E '^(FAIL|Firmware|[0-9]+ tracce)' <<< "$fwlog" || true
+    [ "$fwok" -eq 1 ] || failed=$((failed + 1))
+fi
+
 if [ "$failed" -ne 0 ]; then
     echo "$failed tracce non coincidono"
     exit 1

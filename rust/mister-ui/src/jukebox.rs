@@ -18,7 +18,7 @@ use crate::cast::{Cast, OMEGA, centered, pal_of, portrait};
 use crate::dl::{CLASS_A, Dl, Kind, Obj};
 use crate::map;
 use crate::omega::{self, SEARCH, WINDOW};
-use crate::pal::{ACCENT, DIM, GRAY, TL, TL_OMEGA, WHITE};
+use crate::pal::{ACCENT, DIM, GRAY, TL_OMEGA, WHITE};
 use crate::regs::{Omega, Regs};
 
 /// Brani: i temi nell'ordine della scala (tipi di PaddleKind), il finale, OMEGA.
@@ -77,7 +77,7 @@ pub fn draw(r: &Regs, o: &Omega, d: &mut Dl) {
         Look::Kind(k) => {
             cast.big(d, k, px, py, false);
             let img = &IMG_NAME[k];
-            d.img(NAME_C.0 - img.w as i32 / 2, NAME_C.1 - img.h as i32 / 2, img, TL);
+            d.img(NAME_C.0 - img.w as i32 / 2, NAME_C.1 - img.h as i32 / 2, img, name_tl!(k));
         }
         Look::Omega(sec) => {
             cast.big(d, OMEGA, px, py, false);

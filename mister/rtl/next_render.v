@@ -153,6 +153,13 @@ localparam [6:0] P_SHADOW = 7'd83, P_WHITE_SH = 7'd84, P_GRAY_SH = 7'd85, P_ACCE
                  P_GRAY = 7'd89, P_GRAY_LIGHT = 7'd90, P_DARK = 7'd91, P_DARK_DEEP = 7'd92,
                  P_MARK = 7'd93, P_RGHOST1 = 7'd114, P_RGHOST2 = 7'd115, P_RGHOST3 = 7'd116,
                  P_WALL = 7'd117, P_WALL_LIGHT = 7'd118, P_WALL1 = 7'd119, P_WALL2 = 7'd120;
+`ifdef PADD77
+// PADD 77: il corpo nel bonus armato e nel bullet time in magenta (PD_STATE), non nel grigio
+localparam [6:0] P_STATE = 7'd121;
+localparam [6:0] BODY_GRAY = P_STATE;
+`else
+localparam [6:0] BODY_GRAY = GRAY;
+`endif
 // TWIST: inclinazione a gradini (fino a circa 20 gradi) dalla velocità della racchetta
 localparam signed [31:0] TILT1 = P_PAD_MAX_SPEED / 6, TILT2 = P_PAD_MAX_SPEED / 2,
                          TILT3 = P_PAD_MAX_SPEED * 5 / 6;
@@ -243,6 +250,9 @@ function [23:0] pal(input [6:0] i);
             P_GRAY_LIGHT: pal = PD_GRAY_LIGHT;
             P_DARK:       pal = PD_DARK;
             P_DARK_DEEP:  pal = PD_DARK_DEEP;
+`ifdef PADD77
+            P_STATE:      pal = PD_STATE;
+`endif
             P_MARK:       pal = PD_MARK0;
             P_MARK + 7'd1:  pal = PD_MARK_DARK0;
             P_MARK + 7'd2:  pal = PD_MARK_LIGHT0;
@@ -1291,7 +1301,7 @@ function [6:0] kr_col(input [3:0] r, input p);
         // in ombra), se non è grigio o giallo; i segni restano
         z = kzap[p] && b == 3'd0;
         case (r)
-            KR_BODY:       kr_col = z ? kind_pal(K_BLASTER, KR_MARK) : (b == 3'd0) ? WHITE : (b == 3'd1) ? GRAY : ACCENT;
+            KR_BODY:       kr_col = z ? kind_pal(K_BLASTER, KR_MARK) : (b == 3'd0) ? WHITE : (b == 3'd1) ? BODY_GRAY : ACCENT;
             KR_SHADE:      kr_col = z ? kind_pal(K_BLASTER, KR_MARK_DARK) : (b == 3'd0) ? P_WHITE_SH : (b == 3'd1) ? P_GRAY_SH : P_ACCENT_SH;
             KR_MARK:       kr_col = om ? (omega_flash ? WHITE : OM_MARK) : P_MARK + 7'd3 * kd[p];
             KR_MARK_DARK:  kr_col = om ? (omega_flash ? P_GRAY_LIGHT : OM_MARK_DARK) : P_MARK + 7'd3 * kd[p] + 7'd1;

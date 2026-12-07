@@ -149,7 +149,7 @@ pub fn morph_name(r: &Regs, o: &Omega, d: &mut Dl, cpu_left: bool) {
     let (w, h) = (img.w as i32, img.h as i32);
     let (cx, cy) = (if cpu_left { W / 4 } else { 3 * W / 4 }, 72);
     d.class = CLASS_C;
-    let mut ob = d.img_obj(cx - w / 2, cy - h / 2, img, TL);
+    let mut ob = d.img_obj(cx - w / 2, cy - h / 2, img, name_tl!(o.kind.min(6)));
     if !r.upright {
         // senso orario: scambio e specchio in x; antiorario: scambio e specchio in y
         ob.swap = true;

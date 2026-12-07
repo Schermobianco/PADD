@@ -97,7 +97,11 @@ module pong_sid #(
     output wire [47:0] scope          // oscilloscopi delle tre voci (sid_filter), {3, 2, 1}, 16 bit con segno
 );
 
+`ifdef PADD77
+`include "sid_music_77.vh"
+`else
 `include "sid_music.vh"
+`endif
 `include "sid_voices.vh"
 
 // ------------------------------------------------------------------ ROM

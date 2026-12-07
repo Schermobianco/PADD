@@ -5,14 +5,20 @@
 
 use crate::assets::{IMG_LOGO, IMG_NEXT, at};
 use crate::dl::{Dl, text_w};
-use crate::pal::{BLACK, PHOSPHOR, SOLID, WHITE, YELLOW};
+use crate::pal::{BLACK, PHOSPHOR, SOLID, TITLE_BG, WHITE};
 use crate::regs::{M_BOOT, Regs};
 
 const W: i32 = 320;
 const H: i32 = 240;
-/// Bordi delle strisce ferme e misure delle lettere di NEXT.
+/// Bordi delle strisce ferme (in PADD 77 più corte: il logo è più largo) e misure delle lettere di NEXT.
+#[cfg(not(feature = "padd77"))]
 const STRIPE_LEFT: i32 = 75;
+#[cfg(not(feature = "padd77"))]
 const STRIPE_RIGHT: i32 = 241;
+#[cfg(feature = "padd77")]
+const STRIPE_LEFT: i32 = at::STRIPE_LEFT;
+#[cfg(feature = "padd77")]
+const STRIPE_RIGHT: i32 = at::STRIPE_RIGHT;
 const NEXT_H: i32 = 10;
 const NEXT_LETTER_W: i32 = 8;
 
@@ -99,7 +105,7 @@ pub fn draw(r: &Regs, d: &mut Dl) {
             }
         }
         _ => {
-            d.rect(0, 0, W, H, YELLOW);
+            d.rect(0, 0, W, H, TITLE_BG);
             // pallina (nera, non solida) sotto a tutto il nero solido
             d.rect(r.ball_x, r.ball_y, 4, 4, BLACK);
             stripes(d, SOLID);

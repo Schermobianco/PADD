@@ -42,7 +42,13 @@ SECTORS = 5
 # GUARDIAN: colonne delle piastre fino alla faccia (dietro c'è il binario)
 PLATE = 4
 
-SPRITES = Path(__file__).resolve().parent.parent / "assets" / "ships" / "sprites"
+import sys  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mister_theme as _theme  # noqa: E402
+
+# con `--theme padd77` (tools/mister_theme.py) gli sprite di assets/padd77/ships/sprites
+SPRITES = _theme.asset("ships/sprites")
 
 # colori fissi (come paddle_ui.rs) e rampe del colore del personaggio
 RGB = {
@@ -50,11 +56,31 @@ RGB = {
     GRAY_LIGHT: (226, 226, 230), DARK: (92, 92, 98), DARK_DEEP: (52, 52, 60), BLACK: (0, 0, 0),
     SIGNAL: (255, 210, 37),
 }
+# PADD 77: il cromo scuro degli scafi (SHIP di rust/game/src/theme.rs)
+if _theme.P77:
+    RGB.update({SHADOW: (4, 5, 14), GRAY: (90, 109, 148), GRAY_LIGHT: (144, 164, 200), DARK: (52, 65, 102),
+                DARK_DEEP: (29, 37, 66), BLACK: (4, 5, 14), SIGNAL: (255, 210, 30)})
 MARKS = (MARK, MARK_DARK, MARK_LIGHT)
 
 
+def _mark_tones() -> dict[tuple[int, int, int], tuple[tuple[int, int, int], tuple[int, int, int]]]:
+    """PADD 77: toni scuro e chiaro dei segni dati dalla grafica (`mark_tones` di portraits.json),
+    per colore del personaggio; vuoto in PADD, dove si calcolano."""
+    if not _theme.P77:
+        return {}
+    spec = json.loads(_theme.asset("characters/portraits/portraits.json").read_text(encoding="utf-8"))
+    return {tuple(spec["accent"][k]): (tuple(d), tuple(l)) for k, (d, l) in spec["mark_tones"].items()}
+
+
+MARK_TONES = _mark_tones()
+
+
 def mark_ramp(c: tuple[int, int, int]) -> dict[int, tuple[int, int, int]]:
-    """Colore del personaggio, scurito (x 0,6) e schiarito (45% verso il bianco)."""
+    """Colore del personaggio, scurito (x 0,6) e schiarito (45% verso il bianco); in PADD 77 i toni
+    della grafica (`MARK_TONES`), come `theme::mark_tones` del PC."""
+    if tuple(c) in MARK_TONES:
+        dark, light = MARK_TONES[tuple(c)]
+        return {MARK: tuple(c), MARK_DARK: dark, MARK_LIGHT: light}
     return {MARK: c, MARK_DARK: tuple(round(v * 0.6) for v in c),
             MARK_LIGHT: tuple(round(v + (255 - v) * 0.45) for v in c)}
 

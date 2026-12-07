@@ -1454,6 +1454,47 @@ mod tests {
         assert_eq!(sin_q(0), 0);
     }
 
+    /// Il livello fermo per il core MiSTer PADD77 (tools/gen_mister_ui.py --theme padd77): per ogni
+    /// avversario nell'ordine di PaddleKind, poi OMEGA, un PNG a 16 colori 320x240 con la tavolozza
+    /// della scena (`palette`) e le luci accese. Sul MiSTer lo sfondo è solo questo (niente livello
+    /// animato): `PADDWS_STILLS77=assets/padd77/backdrops cargo test -p paddws --features padd77
+    /// mister_stills_77 -- --ignored`.
+    #[test]
+    #[ignore]
+    fn mister_stills_77() {
+        let dir = std::path::PathBuf::from(std::env::var("PADDWS_STILLS77").expect("PADDWS_STILLS77"));
+        std::fs::create_dir_all(&dir).unwrap();
+        // da PaddleKind (arcade, titan, hammer, twist, blaster, rush, guardian) e OMEGA all'ordine di THEMES
+        let order = [0usize, 3, 2, 1, 4, 5, 6, 7];
+        let names = ["arcade", "titan", "hammer", "twist", "blaster", "rush", "guardian", "omega"];
+        for (k, &i) in order.iter().enumerate() {
+            let (theme, acc) = (THEMES[i], ACCENTS[i]);
+            let mut st = still(theme, 320, acc);
+            for l in st.lights.clone() {
+                st.canvas.rect(l.x, l.y, l.w, 1, l.c);
+            }
+            let pal = palette(theme, acc);
+            assert!(pal.len() <= 16);
+            let mut px = Vec::with_capacity((320 * H) as usize);
+            for y in 0..H {
+                for x in 0..320 {
+                    let c = st.canvas.get(x, y);
+                    px.push(pal.iter().position(|&q| q == c).expect("colore fuori dalla tavolozza") as u8);
+                }
+            }
+            let mut plte = Vec::new();
+            for j in 0..16 {
+                plte.extend(pal.get(j).copied().unwrap_or([0, 0, 0]));
+            }
+            let file = std::fs::File::create(dir.join(format!("{}.png", names[k]))).unwrap();
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(file), 320, H as u32);
+            enc.set_color(png::ColorType::Indexed);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.set_palette(plte);
+            enc.write_header().unwrap().write_image_data(&px).unwrap();
+        }
+    }
+
     /// Anteprime delle otto scene (con tribune, oggetti finti e il velo di BACKGROUND al 75%):
     /// `PADDWS_BACKDROP77_PNG=CARTELLA cargo test -p paddws --features padd77 backdrop77 -- --ignored`.
     #[test]

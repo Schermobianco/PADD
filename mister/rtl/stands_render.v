@@ -12,6 +12,8 @@
 
 `timescale 1ns / 1ps
 
+// con la macro PADD77 il modulo stands_render è quello di stands77_render.v (le balconate dell'arena)
+`ifndef PADD77
 module stands_render (
     input  wire        clk,            // 20 MHz
     input  wire        tick,           // impulso a inizio riga 261 (`snapshot` di pong_top)
@@ -654,3 +656,4 @@ always @(posedge clk) begin
 end
 
 endmodule
+`endif

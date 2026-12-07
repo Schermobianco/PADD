@@ -27,7 +27,12 @@ iniziali della classifica), poi gli altri caratteri ASCII stampabili e "©" (0x7
 Si controlla che ogni scritta delle altre versioni (tools/gen_attract_assets.py, gen_next_assets.py)
 composta con le celle del font sia identica alla sua bitmap.
 
-Uso:  .venv\Scripts\python tools\gen_mister_ui.py   (richiede Pillow)
+Con `--theme padd77` (tools/mister_theme.py) le grafiche di PADD 77 (assets/padd77, dove ci sono) e
+le uscite in mister/rtl/gen77 e rust/mister-ui/src/assets77.rs (feature padd77 del firmware). I titoli
+di PADD 77 hanno i loro colori per ruolo (`colors` di titles.json): qui diventano i valori della
+tavolozza del firmware, vedi `title_px`; i ritratti hanno 8 colori per personaggio, vedi `portrait_px`.
+
+Uso:  .venv\Scripts\python tools\gen_mister_ui.py [--theme padd77]   (richiede Pillow)
 """
 
 from __future__ import annotations
@@ -37,14 +42,15 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "mister" / "rtl" / "gen"
-RUST = ROOT / "rust" / "mister-ui" / "src" / "assets.rs"
-FONTS = ROOT / "assets" / "fonts"
-TITLES = ROOT / "assets" / "titles"
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mister_theme as theme  # noqa: E402
 import gen_attract_assets as attract  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = theme.GEN
+RUST = theme.UI_ASSETS
+FONTS = ROOT / "assets" / "fonts"
+TITLES = theme.asset("titles")
 
 LEGACY = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ +.x!"
 CHARS = LEGACY + "".join(chr(c) for c in range(0x21, 0x7F) if chr(c) not in LEGACY) + "©"
@@ -154,13 +160,84 @@ def score_digits() -> list[list[list[int]]]:
 def title_px(name: str) -> list[list[int]]:
     im = Image.open(TITLES / f"{name}.png")
     assert im.mode == "P", name
-    return [[im.getpixel((x, y)) for x in range(im.size[0])] for y in range(im.size[1])]
+    px = [[im.getpixel((x, y)) for x in range(im.size[0])] for y in range(im.size[1])]
+    return title_px_77(name, px) if theme.P77 else px
+
+
+# PADD 77: i titoli hanno i loro colori per ruolo (`colors` di titles.json), il firmware una tavolozza
+# per base (pal.rs): ogni pixel prende il valore del colore più vicino della tavolozza con cui si disegna.
+#  - TL77 (pal::TL, e TL_HI e TL_GLINT con il bianco giallo e il giallo bianco): CHALLENGER, PERFECT e
+#    WARNING!, ruoli 1-8 come in PADD (nero, bianco, giallo, oro, acciaio, ciano, rosso, magenta);
+#  - TL77_GOLD (pal::TL_GOLD): il VS;
+#  - i nomi dei sette: la tavolozza del ritratto del personaggio (pal::PORTRAIT + 8 k, vedi PORTRAIT_SLOTS);
+#  - il logo di OMEGA: i suoi colori dal valore 2 (pal::TL_OMEGA + 2 ...), il ruolo r al valore r + 1.
+TL77 = [(4, 5, 14), (248, 250, 255), (255, 230, 36), (200, 148, 16), (52, 65, 102), (24, 240, 255),
+        (230, 40, 40), (255, 42, 133)]
+TL77_GOLD = [(4, 5, 14), (255, 246, 154), (255, 230, 36), (200, 148, 16), (52, 65, 102), (94, 62, 8),
+             (255, 42, 133), (4, 5, 14)]
+# ritratti di PADD 77: 8 colori per personaggio (portraits.json: nero, notte, base scura, base, base chiara,
+# accento scuro, accento, accento chiaro) in 7 posti, come i 7 ruoli di PADD (OMEGA arriva a PORTRAIT +
+# 63, prima delle racchette): il nero va con la notte, e i posti hanno il senso di quelli di PADD (2 il
+# chiaro, 6 l'accento, 7 l'accento scuro: li usano le scie delle stelle, il laser e la storia)
+PORTRAIT_SLOTS = [1, 4, 3, 2, 7, 6, 5]          # indice della tavolozza di portraits.json per il posto 1-7
+PORTRAIT_VALUE = [1, 1, 4, 3, 2, 7, 6, 5]       # posto (valore del pixel) per indice del PNG
+
+
+def _near(c: tuple[int, int, int], cols: list[tuple[int, int, int]]) -> tuple[int, int]:
+    """Indice del colore più vicino in `cols` e la distanza al quadrato."""
+    d = [sum((a - b) ** 2 for a, b in zip(c, q)) for q in cols]
+    i = min(range(len(cols)), key=lambda k: d[k])
+    return i, d[i]
+
+
+def _portrait_spec() -> dict:
+    import json
+    return json.loads((PORTRAITS / "portraits.json").read_text(encoding="utf-8"))
+
+
+def title_px_77(name: str, px: list[list[int]]) -> list[list[int]]:
+    import json
+    spec = json.loads((TITLES / "titles.json").read_text(encoding="utf-8"))["titles"][name]
+    roles = spec["colors"]
+    if name == "name_omega":
+        remap = {r: r + 1 for r in range(1, 9) if roles[r]}
+        assert max(remap.values()) <= 7, "il logo di OMEGA va oltre pal::TL_OMEGA + 7"
+    else:
+        if name.startswith("name_"):
+            pal = _portrait_spec()["palettes"][name[5:]]
+            cols, base = [tuple(pal[i]) for i in PORTRAIT_SLOTS], 1
+        else:
+            cols, base = (TL77_GOLD if name == "vs" else TL77), 1
+        remap = {}
+        for r in range(1, len(roles)):
+            if roles[r]:
+                i, d = _near(tuple(roles[r]), cols)
+                remap[r] = base + i
+                if d > 0:
+                    print(f"  {name}: ruolo {r} {tuple(roles[r])} -> {cols[i]} (distanza {d ** 0.5:.0f})")
+    return [[remap.get(v, 0) if v else 0 for v in row] for row in px]
+
+
+def theme77_consts() -> list[str]:
+    """PADD 77: i colori delle tavolozze dei titoli, per pal.rs con la feature padd77."""
+    h = lambda c: f"0x{c[0]:02X}{c[1]:02X}{c[2]:02X}"
+    import json
+    om = json.loads((TITLES / "titles.json").read_text(encoding="utf-8"))["titles"]["name_omega"]["colors"]
+    omega = [(r + 1, tuple(c)) for r, c in enumerate(om) if c and r > 0]
+    return ["", "/// PADD 77: colori dei titoli (tools/gen_mister_ui.py, `title_px_77`).", "pub mod theme77 {",
+            "    /// ruoli 1-8 dei titoli (pal::TL)",
+            "    pub const TL: [u32; 8] = [" + ", ".join(h(c) for c in TL77) + "];",
+            "    /// ruoli 1-8 del VS (pal::TL_GOLD)",
+            "    pub const TL_GOLD: [u32; 8] = [" + ", ".join(h(c) for c in TL77_GOLD) + "];",
+            "    /// logo di OMEGA: (valore, colore) da pal::TL_OMEGA",
+            f"    pub const TL_OMEGA: [(u8, u32); {len(omega)}] = [" + ", ".join(f"({v}, {h(c)})" for v, c in omega) + "];",
+            "}"]
 
 
 def attract_consts() -> list[str]:
     """Tempi e posizioni dell'attract (assets/attract/attract.json), come pong_attract.vh."""
     import json
-    spec = json.loads((ROOT / "assets" / "attract" / "attract.json").read_text(encoding="utf-8"))
+    spec = json.loads(theme.asset("attract/attract.json").read_text(encoding="utf-8"))
     fr, b, st, lg, t = spec["frames"], spec["boot"], spec["stripes"], spec["logo"], spec["title"]
     ease = st["slide"]
     values = {
@@ -172,6 +249,7 @@ def attract_consts() -> list[str]:
         "LABEL_FROM": t["label_from"], "BLINK_ON": t["blink_on"], "DEMO_LABEL_Y": spec["demo"]["label_y"],
         "GAME_OVER_Y": spec["game_over"]["label_y"], "WINNER_Y": spec["game_over"]["winner_y"],
     }
+    boot_lines = attract.BOOT_LINES_77 if theme.P77 else attract.BOOT_LINES
     out = ["", "/// Attract (assets/attract/attract.json, come pong_attract.vh).", "pub mod at {"]
     out += [f"    pub const {k}: i32 = {v};" for k, v in values.items()]
     out.append(f"    pub const STRIPE_ROWS: [i32; 3] = {st['rows']};")
@@ -186,11 +264,18 @@ def attract_consts() -> list[str]:
     out.append(f"    pub const NEXT_PRESENT: [u16; {len(nx['present'])}] = {nx['present']};")
     out.append(f"    pub const NEXT_NOISE: [u8; {len(nx['noise'])}] = {nx['noise']};")
     out.append(f"    pub const NEXT_LINE_HALF: [u8; {len(nx['line']['half'])}] = {nx['line']['half']};")
-    out.append(f"    pub const BOOT_LINES: [&[u8]; 6] = [{', '.join('b' + json.dumps(attract.BOOT_LINES[i]) for i in range(6))}];")
+    out.append(f"    pub const BOOT_LINES: [&[u8]; 6] = [{', '.join('b' + json.dumps(boot_lines[i]) for i in range(6))}];")
     left = [round(st["left_end"] * v / 1000) for v in ease]
     right = [round(320 - (320 - st["right_start"]) * v / 1000) for v in ease]
     out.append(f"    pub const STRIPE_LEFT_END: [i32; {len(left)}] = {left};")
     out.append(f"    pub const STRIPE_RIGHT_START: [i32; {len(right)}] = {right};")
+    if theme.P77:
+        # PADD 77: il fondo del titolo e il testo dell'auto-test (colors di attract.json)
+        c = spec["colors"]
+        out.append(f"    pub const TITLE_BG: u32 = 0x{c['yellow'][0]:02X}{c['yellow'][1]:02X}{c['yellow'][2]:02X};")
+        out.append(f"    pub const PHOSPHOR: u32 = 0x{c['phosphor'][0]:02X}{c['phosphor'][1]:02X}{c['phosphor'][2]:02X};")
+        out.append(f"    pub const STRIPE_LEFT: i32 = {st['left_end']};")
+        out.append(f"    pub const STRIPE_RIGHT: i32 = {st['right_start']};")
     out.append("}")
     return out
 
@@ -199,11 +284,11 @@ def howto_assets(gfx: Gfx) -> list[str]:
     """HOW TO PLAY (dai file di tools/gen_howto_assets.py): righe delle scritte a 2 bit per pixel, una
     dopo l'altra (20 parole), più una vuota; mappa {controllo, y} -> riga; figurine 32x32; freccetta."""
     import re
-    vh = (OUT / "pong_howto.vh").read_text(encoding="utf-8")
+    vh = theme.gen_in("pong_howto.vh").read_text(encoding="utf-8")
     nrows = int(re.search(r"HT_TEXT_ROWS = (\d+);", vh).group(1))
-    text = [int(v, 16) for v in (OUT / "howto_text.hex").read_text().split()]
-    rows = [int(v, 16) for v in (OUT / "howto_rows.hex").read_text().split()]
-    spr = [int(v, 16) for v in (OUT / "howto_sprites.hex").read_text().split()]
+    text = [int(v, 16) for v in theme.gen_in("howto_text.hex").read_text().split()]
+    rows = [int(v, 16) for v in theme.gen_in("howto_rows.hex").read_text().split()]
+    spr = [int(v, 16) for v in theme.gen_in("howto_sprites.hex").read_text().split()]
     base = len(gfx.words)
     for r in range(nrows + 1):
         px = text[320 * r:320 * r + 320] if r < nrows else [0] * 320
@@ -240,7 +325,7 @@ def paddle_images(gfx: Gfx) -> list[str]:
     import json
     import re
     import paddle_shapes as ps
-    vh = (OUT / "pong_params.vh").read_text(encoding="utf-8")
+    vh = theme.gen_in("pong_params.vh").read_text(encoding="utf-8")
     heights = [int(re.search(rf"3'd{k}: kind_px_h = (\d+);", vh).group(1)) for k in range(7)]
     pw = int(re.search(r"P_PAD_WIDTH = (\d+);", vh).group(1)) >> 16
     assert pw in (4, 5), "corpo largo 4 (MiSTer) o 5 (PC)"
@@ -343,10 +428,10 @@ def ending_assets(gfx: Gfx) -> list[str]:
     """Finale (dai file di tools/gen_ending_assets.py): righe di bitmap a 1 bit da 320 pixel (10 parole,
     una dopo l'altra: si scelgono con la tabella delle righe), mappa delle righe e costanti."""
     import re
-    vh = (OUT / "pong_ending.vh").read_text(encoding="utf-8")
+    vh = theme.gen_in("pong_ending.vh").read_text(encoding="utf-8")
     consts = {k: int(v) for k, v in re.findall(r"END_([A-Z0-9_]+) = (\d+)[,;]", vh)}
-    text = [int(v, 16) for v in (OUT / "ending_text.hex").read_text().split()]
-    words = [int(v, 16) for v in (OUT / "ending_map.hex").read_text().split()]
+    text = [int(v, 16) for v in theme.gen_in("ending_text.hex").read_text().split()]
+    words = [int(v, 16) for v in theme.gen_in("ending_map.hex").read_text().split()]
     base = len(gfx.words)
     for r in range(consts["TEXT_ROWS"]):
         row = text[40 * r:40 * r + 40]
@@ -412,14 +497,20 @@ def game_consts() -> list[str]:
     """Misure del gioco (pong_params.vh, dal core), scritte di NEXT e lettere dei titoli disegnati."""
     import re
     import gen_next_assets as nxt
-    vh = (OUT / "pong_params.vh").read_text(encoding="utf-8")
+    vh = theme.gen_in("pong_params.vh").read_text(encoding="utf-8")
     heights = [int(re.search(rf"3'd{k}: kind_px_h = (\d+);", vh).group(1)) for k in range(7)]
     pw = int(re.search(r"P_PAD_WIDTH = (\d+);", vh).group(1)) >> 16
     shots = int(re.search(r"P_BLASTER_SHOTS = (\d+);", vh).group(1))
     cap = 2 * (int(re.search(r"P_CAPSULE_HALF = (\d+);", vh).group(1)) >> 16)
-    g = guardian_starts(title_px("name_guardian"))
     bl_h = len(title_px("name_blaster"))
-    check_blaster(title_px("name_blaster"))
+    if theme.P77:
+        # PADD 77: GUARDIAN in una cornice e BLASTER con un altro corsivo; il firmware non usa queste
+        # colonne (le lettere animate sono del C64), restano solo perché il modulo sia lo stesso
+        gw = len(title_px("name_guardian")[0])
+        g = [gw * i // 8 for i in range(8)]
+    else:
+        g = guardian_starts(title_px("name_guardian"))
+        check_blaster(title_px("name_blaster"))
     slant = blaster_slant(bl_h)
     sin = [round(256 * __import__("math").sin(2 * __import__("math").pi * i / 64)) for i in range(64)]
     q = lambda xs: "[" + ", ".join("b" + __import__("json").dumps(x) for x in xs) + "]"
@@ -461,7 +552,7 @@ WIN_WORDS = 5184
 
 # nomi degli avversari nell'ordine di PaddleKind
 KINDS = ["arcade", "titan", "hammer", "twist", "blaster", "rush", "guardian"]
-PORTRAITS = ROOT / "assets" / "characters" / "portraits"
+PORTRAITS = theme.asset("characters/portraits")
 
 
 def portrait_px(name: str, size: tuple[int, int], cut: bool = False) -> list[list[int]]:
@@ -472,6 +563,22 @@ def portrait_px(name: str, size: tuple[int, int], cut: bool = False) -> list[lis
     assert im.mode == "P" and im.size == size, (name, im.mode, im.size)
     w, h = im.size
     px = [[im.getpixel((x, y)) + 1 for x in range(w)] for y in range(h)]
+    if theme.P77:
+        # PADD 77: dagli 8 colori ai 7 posti (PORTRAIT_VALUE); 0 per lo sfondo da togliere, poi sotto
+        assert max(max(r) for r in px) <= 8, name
+        px = [[(0 if cut and v == 1 else PORTRAIT_VALUE[v - 1]) for v in row] for row in px]
+        if cut:
+            # come sotto: solo il nero collegato ai bordi è sfondo; il resto del nero torna notte
+            seen = [[False] * w for _ in range(h)]
+            todo = [(x, y) for y in range(h) for x in range(w) if x in (0, w - 1) or y in (0, h - 1)]
+            while todo:
+                x, y = todo.pop()
+                if not (0 <= x < w and 0 <= y < h) or seen[y][x] or px[y][x] != 0:
+                    continue
+                seen[y][x] = True
+                todo += [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+            px = [[1 if v == 0 and not seen[y][x] else v for x, v in enumerate(row)] for y, row in enumerate(px)]
+        return px
     if cut:
         todo = [(x, y) for y in range(h) for x in range(w) if x in (0, w - 1) or y in (0, h - 1)]
         while todo:
@@ -494,6 +601,7 @@ def portrait_assets(gfx: Gfx, ddr: Gfx) -> list[str]:
     import json
     spec = json.loads((PORTRAITS / "portraits.json").read_text(encoding="utf-8"))
     roles = spec["roles"]
+    n_roles = len(PORTRAIT_SLOTS) if theme.P77 else len(roles)
     big, small, mid = tuple(spec["big"]), (spec["small"], spec["small"]), tuple(spec["mid"])
     names = KINDS + ["omega"]
     row_words = {ddr.add_packed(f"pt_big_{n}", portrait_px(n, big, cut=True), 4) for n in names}
@@ -553,6 +661,9 @@ def portrait_assets(gfx: Gfx, ddr: Gfx) -> list[str]:
 
     pal = []
     for n in names:
+        if theme.P77:
+            pal.append("[" + ", ".join(rgb(spec["palettes"][n][i]) for i in PORTRAIT_SLOTS) + "]")
+            continue
         accent = spec["accent"][n]
         cols = []
         for role in roles:
@@ -581,8 +692,8 @@ def portrait_assets(gfx: Gfx, ddr: Gfx) -> list[str]:
            "    pub const ART_BOTTOM: [i32; 8] = [" + ", ".join(str(spec["art_bottom"][n]) for n in names) + "];",
            "    /// la più bassa: i ritratti scendono di ART_BASE - ART_BOTTOM e finiscono tutti sulla stessa riga",
            f"    pub const ART_BASE: i32 = {spec['art_base']};",
-           f"    /// colori RGB dei ruoli 1-{len(roles)} di ogni personaggio",
-           f"    pub const PAL: [[u32; {len(roles)}]; 8] = [{', '.join(pal)}];",
+           f"    /// colori RGB dei ruoli 1-{n_roles} di ogni personaggio",
+           f"    pub const PAL: [[u32; {n_roles}]; 8] = [{', '.join(pal)}];",
            "    /// pixel 32x32 (4 bpp, 4 parole per riga) dei 7 ritratti selezionabili, per lo zoom in GRAM",
            "    pub const SMALL_PX: [[u32; 128]; 7] = [",
            *[
@@ -612,7 +723,7 @@ def ship_assets(ddr: Gfx) -> list[str]:
     row_words_set = set()
     pals = []
     for n in KINDS:
-        src = Image.open(SHIPS_DIR / f"{n}.png").convert("RGB")
+        src = Image.open(theme.asset(f"ships/{n}.png")).convert("RGB")
         # campionamento nativo 5:1 (224x126), poi riduzione pulita a 160x90
         nat = src.resize((src.width // 5, src.height // 5), Image.NEAREST)
         small = nat.resize((SHIP_W, SHIP_H), Image.NEAREST)
@@ -878,7 +989,7 @@ def unplug_consts() -> list[str]:
     bg_render.v), e la tavolozza RGB; l'indice 0 è il nero (niente sfondo)."""
     out = ["", "/// Fine di OMEGA (tools/gen_mister_ui.py, `unplug_consts`).", "pub mod unplug {"]
     for name in ("plug", "rack"):
-        im = Image.open(ROOT / "assets" / "ending" / f"omega_{name}.png")
+        im = Image.open(theme.asset(f"ending/omega_{name}.png"))
         assert im.mode == "P" and im.size == (320, 240), name
         px = list(im.getdata())
         assert max(px) < 16, name
@@ -983,8 +1094,16 @@ def story_consts() -> list[str]:
     """La storia (assets/story/story.json, rust/game/src/story.rs): testi, tempi e illustrazioni compresse
     per rust/mister-ui/src/story.rs; scrive anche rtl/gen/pong_story.vh con i tempi per pong_top."""
     import json
-    spec = json.loads((ROOT / "assets" / "story" / "story.json").read_text(encoding="utf-8"))
+    spec = json.loads(theme.asset("story/story.json").read_text(encoding="utf-8"))
     names = ["intro_glass", "intro_omega", "intro_group"] + [f"ending_{k}" for k in STORY_KINDS]
+    if theme.P77:
+        # PADD 77: la città e l'arena al posto del vetro (le illustrazioni nell'ordine di story.json)
+        names = list(spec["images"])
+        assert names[-len(STORY_KINDS):] == [f"ending_{k}" for k in STORY_KINDS], names
+        # e le città dietro il campo (assets/padd77/backdrops, il livello fermo di backdrop77.rs: test
+        # mister_stills_77), nell'ordine di PaddleKind e poi OMEGA, da story::CITY
+        city0 = len(names)
+        names += [f"city_{k}" for k in STORY_KINDS + ["omega"]]
 
     def text(s: str) -> str:
         assert len(s) <= 36 and all(" " <= c <= "Z" or c in "'!?.,:%-" for c in s), s
@@ -1003,7 +1122,7 @@ def story_consts() -> list[str]:
     # illustrazioni
     total = 0
     for idx, name in enumerate(names):
-        im = Image.open(ROOT / "assets" / "story" / f"{name}.png")
+        im = Image.open(theme.asset(f"backdrops/{name[5:]}.png" if name.startswith("city_") else f"story/{name}.png"))
         assert im.mode == "P" and im.size == (320, 240), name
         px = list(im.getdata())
         assert max(px) < 16, name
@@ -1013,7 +1132,7 @@ def story_consts() -> list[str]:
         pal = im.getpalette()[:48]
         cols = [(pal[3 * i] << 16) | (pal[3 * i + 1] << 8) | pal[3 * i + 2] for i in range(16)]
         groups = sorted(((g["range"][0], g["range"][1], STORY_ANIMS[g["anim"]])
-                         for g in spec["images"][name].values()), key=lambda g: g[0])
+                         for g in spec["images"].get(name, {}).values()), key=lambda g: g[0])
         out.append(f"    pub const {name.upper()}: usize = {idx};")
         out.append(f"    pub const {name.upper()}_PAL: [u32; 16] = [" + ", ".join(f"0x{c:06X}" for c in cols) + "];")
         out.append(f"    pub const {name.upper()}_GROUPS: &[(u8, u8, u8)] = &[" +
@@ -1022,6 +1141,10 @@ def story_consts() -> list[str]:
         for k in range(0, len(data), 24):
             out.append("        " + " ".join(f"{b}," for b in data[k:k + 24]))
         out.append("    ];")
+    if theme.P77:
+        out.append("    /// PADD 77: prima delle città dietro il campo (PaddleKind, poi OMEGA): i colori 8, 9 e 10 sono i")
+        out.append("    /// tre toni dell'accento (4, 8 e 13 sedicesimi, `Acc` di backdrop77.rs)")
+        out.append(f"    pub const CITY: usize = {city0};")
     out.append(f"    /// le illustrazioni: dati compressi ({total} byte in tutto), tavolozza e gruppi di colori animati")
     out.append("    pub type Image = (&'static [u8], [u32; 16], &'static [(u8, u8, u8)]);")
     out.append("    pub static IMAGES: [Image; %d] = [" % len(names))
@@ -1077,7 +1200,7 @@ def main() -> None:
     checked = check_texts(glyphs)
 
     gfx = Gfx()
-    logo = attract.splash_masks()
+    logo = attract.load_mask(theme.asset("attract/logo.png")) if theme.P77 else attract.splash_masks()
     gfx.add("logo", mask_px(logo), 1)
     gfx.add("next", mask_px(attract.next_mask()), 1)
     for d, cell in enumerate(score_digits()):
@@ -1089,7 +1212,7 @@ def main() -> None:
     # (dalla 4.4.0 anche la targa WARNING! e il sigillo di OMEGA)
     for name in ["challenger", "perfect"] + [f"name_{k}" for k in KINDS] + ["warning", "name_omega"]:
         px = title_px(name)
-        if name == "name_omega":
+        if name == "name_omega" and not theme.P77:
             # il logo di OMEGA si disegna con la sua tavolozza (pal::TL_OMEGA, il rosso nel suo viola),
             # che sta negli ultimi indici liberi: rosso e rosso scuro (ruoli 7 e 8) passano ai ruoli 4 e
             # 5, che il logo non usa, così la tavolozza non va oltre l'indice 255
@@ -1187,6 +1310,8 @@ def main() -> None:
     lines += bg_consts()
     lines += unplug_consts()
     lines += story_consts()
+    if theme.P77:
+        lines += theme77_consts()
     lines.append("/// Cifre dei punteggi (22x22), dalla 0 alla 9.")
     lines.append("pub const IMG_SCORE: [Img; 10] = [" + ", ".join(rust_name(f"score_{d}") for d in range(10)) + "];")
     lines += game_consts()

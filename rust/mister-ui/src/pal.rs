@@ -9,6 +9,12 @@ pub const WHITE: u8 = 3;
 /// giallo dell'attract, accento di NEXT
 pub const YELLOW: u8 = 4;
 pub const ACCENT: u8 = YELLOW;
+/// fondo del titolo dell'attract: il giallo; in PADD 77 il magenta neon (`assets::at::TITLE_BG`), che
+/// sta nell'indice 119, libero in PADD
+#[cfg(not(feature = "padd77"))]
+pub const TITLE_BG: u8 = YELLOW;
+#[cfg(feature = "padd77")]
+pub const TITLE_BG: u8 = 119;
 /// verde dei fosfori dell'auto-test
 pub const PHOSPHOR: u8 = 5;
 pub const GRAY: u8 = 6;
@@ -195,8 +201,21 @@ pub const TL_GLINT: u8 = 40;
 /// ultimi indici, liberi dopo PADS_OMEGA (il ruolo 1 cadrebbe su un colore delle racchette: non usato)
 pub const TL_OMEGA: u8 = 248;
 /// i suoi colori: (indice, RGB), scritti da `Ui::init`
+#[cfg(not(feature = "padd77"))]
 pub const TL_OMEGA_COLORS: [(u8, u32); 4] =
     [(TL_OMEGA + 2, W), (TL_OMEGA + 3, Y), (TL_OMEGA + 4, 0xE040FF), (TL_OMEGA + 5, 0x641C72)];
+/// PADD 77: i colori del logo di OMEGA dal valore 2 (tools/gen_mister_ui.py, `title_px_77`)
+#[cfg(feature = "padd77")]
+pub const TL_OMEGA_COLORS: [(u8, u32); crate::assets::theme77::TL_OMEGA.len()] = {
+    let src = crate::assets::theme77::TL_OMEGA;
+    let mut out = [(0u8, 0u32); crate::assets::theme77::TL_OMEGA.len()];
+    let mut i = 0;
+    while i < src.len() {
+        out[i] = (TL_OMEGA + src[i].0, src[i].1);
+        i += 1;
+    }
+    out
+};
 const _: () = assert!(PADS_OMEGA as usize + crate::assets::pads::PAL.len() < TL_OMEGA as usize + 2);
 
 const K: u32 = 0x000000;
@@ -215,7 +234,38 @@ const GOLD3: u32 = 0x8C5F0F;
 const GOLD4: u32 = 0x3C2305;
 
 /// Colori RGB a 24 bit, nell'ordine degli indici.
-pub const COLORS: [u32; 119] = [
+#[cfg(not(feature = "padd77"))]
+pub const COLORS: [u32; 119] = PADD_COLORS;
+
+/// PADD 77: quelli di PADD con il fondo del titolo (119) e il testo dell'auto-test dell'attract, e i
+/// colori dei titoli disegnati (`assets::theme77`): TL, TL_HI (il bianco giallo), TL_GLINT (il giallo e
+/// l'oro bianchi), TL_GOLD e TL_GOLD_GLINT; il ruolo r della base B sta in B + r.
+#[cfg(feature = "padd77")]
+pub const COLORS: [u32; 120] = {
+    use crate::assets::{at, theme77};
+    let mut c = [0u32; 120];
+    let mut i = 0;
+    while i < PADD_COLORS.len() {
+        c[i] = PADD_COLORS[i];
+        i += 1;
+    }
+    c[PHOSPHOR as usize] = at::PHOSPHOR;
+    c[TITLE_BG as usize] = at::TITLE_BG;
+    let mut r = 1;
+    while r <= 8 {
+        let tl = theme77::TL[r - 1];
+        c[TL as usize + r] = tl;
+        c[TL_HI as usize + r] = if r == 2 { theme77::TL[2] } else { tl };
+        c[TL_GLINT as usize + r] = if r == 3 || r == 4 { theme77::TL[1] } else { tl };
+        let gold = theme77::TL_GOLD[r - 1];
+        c[TL_GOLD as usize + r] = gold;
+        c[TL_GOLD_GLINT as usize + r] = if r >= 2 && r <= 4 { theme77::TL[1] } else { gold };
+        r += 1;
+    }
+    c
+};
+
+const PADD_COLORS: [u32; 119] = [
     0x000000, 0x000000, K, W, Y, 0xD4F7C8, 0xB4B4B4, DG, 0x8C1414, GH, 0x9A9A9A, 0x5E5E5E, 0x303030, 0xA9B0B8,
     0x2E2607, 0x5C4C0D, // TL
     0, K, W, Y, DY, TG, DG, R, // TL_HI (la voce 24 è il rosso scuro di TL)

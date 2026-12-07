@@ -12,7 +12,11 @@ Le animazioni sono quelle di rust/game/src/paddle_ui.rs e next_ui.rs, con il tem
 la colonna 0 del PC, quelle davanti scalano di 1). Qui ci sono solo le parti con seni, quadrati e
 arrotondamenti, già calcolate: il resto delle forme è scritto in kind_px.
 
-Uso:  .venv\\Scripts\\python tools\\gen_mister_paddles.py
+Con `--theme padd77` (tools/mister_theme.py) gli sprite, i colori del cromo e i toni dei segni di
+PADD 77, in mister/rtl/gen77/pong_paddles.vh; il corpo nel bonus armato e nel bullet time è magenta
+(PD_STATE, solo lì).
+
+Uso:  .venv\\Scripts\\python tools\\gen_mister_paddles.py [--theme padd77]
 """
 from __future__ import annotations
 
@@ -20,11 +24,14 @@ import json
 import math
 from pathlib import Path
 
+import mister_theme as theme
 import paddle_shapes as ps
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "mister" / "rtl" / "gen" / "pong_paddles.vh"
-PORTRAITS = ROOT / "assets" / "characters" / "portraits" / "portraits.json"
+OUT = theme.GEN / "pong_paddles.vh"
+PORTRAITS = theme.asset("characters/portraits/portraits.json")
+# PADD 77: il colore del corpo nel bonus armato e nel bullet time (PADD77_STATE di rust/game/src/theme.rs)
+STATE_77 = (255, 42, 133)
 
 # frame delle animazioni (60 Hz), come i secondi di paddle_ui.rs e next_ui.rs
 HIT_FRAMES = 30          # SPARK_SECONDS e RING_SECONDS
@@ -172,8 +179,11 @@ def colors() -> list[str]:
     ramp = ps.mark_ramp(tuple(spec["accent"]["omega"]))
     out.append(f"localparam [23:0] PD_OM_MARK = {rgb(ramp[ps.MARK])}, PD_OM_MARK_DARK = {rgb(ramp[ps.MARK_DARK])}, "
                f"PD_OM_MARK_LIGHT = {rgb(ramp[ps.MARK_LIGHT])};")
-    for name, c in (("WHITE", (255, 255, 255)), ("GRAY", (0xB4, 0xB4, 0xB4)), ("ACCENT", (0xFF, 0xD2, 0x25))):
+    gray = STATE_77 if theme.P77 else (0xB4, 0xB4, 0xB4)
+    for name, c in (("WHITE", (255, 255, 255)), ("GRAY", gray), ("ACCENT", (0xFF, 0xD2, 0x25))):
         out.append(f"localparam [23:0] PD_{name}_SH = {rgb(ps.body_shade(c))};")
+    if theme.P77:
+        out.append(f"localparam [23:0] PD_STATE = {rgb(STATE_77)};   // il corpo grigio di PADD")
     for name, role in (("SHADOW", ps.SHADOW), ("GRAY", ps.GRAY), ("GRAY_LIGHT", ps.GRAY_LIGHT), ("DARK", ps.DARK),
                        ("DARK_DEEP", ps.DARK_DEEP)):
         out.append(f"localparam [23:0] PD_{name} = {rgb(ps.RGB[role])};")
@@ -189,7 +199,7 @@ def colors() -> list[str]:
 def sprites() -> list[str]:
     """Sprite delle astronavi sulle colonne del MiSTer e costanti delle animazioni."""
     import re
-    vh = (OUT.parent / "pong_params.vh").read_text(encoding="utf-8")
+    vh = theme.gen_in("pong_params.vh").read_text(encoding="utf-8")
     heights = [int(re.search(rf"3'd{k}: kind_px_h = (\d+);", vh).group(1)) for k in range(7)]
     ships = [ps.ship(k) for k in range(7)]
     for k, s in enumerate(ships):
@@ -291,6 +301,7 @@ def main() -> None:
     text = "\n".join(lines) + "\n"
     for c, r in zip("àèéìòù", ("a'", "e'", "e'", "i'", "o'", "u'")):
         text = text.replace(c, r)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text, encoding="ascii", newline="\n")
     print(OUT)
 

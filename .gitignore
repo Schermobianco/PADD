@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+dist77/
 .idea/
 target/
 # vecchie versioni, solo in locale

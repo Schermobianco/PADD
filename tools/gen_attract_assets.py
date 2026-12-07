@@ -10,15 +10,22 @@ Uscite:
                                 a 8 px (assets/fonts, SIL OFL 1.1)
   mister/rtl/gen/pong_attract.vh  le stesse bitmap come funzioni ROM Verilog
 
-Uso:  .venv\\Scripts\\python tools\\gen_attract_assets.py   (richiede Pillow)
+Con --theme padd77 (tools/mister_theme.py) scrive solo mister/rtl/gen77/pong_attract.vh, dalle bitmap
+e dai tempi di PADD 77 in assets/padd77/attract (li fa tools/padd77/gen_attract_77.py).
+
+Uso:  .venv\\Scripts\\python tools\\gen_attract_assets.py [--theme padd77]   (richiede Pillow)
 """
 
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mister_theme as theme  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "attract"
@@ -27,6 +34,8 @@ VERILOG = ROOT / "mister" / "rtl" / "gen" / "pong_attract.vh"
 W, H = 320, 240
 
 BOOT_LINES = ["PADD  V4.9", "", "RAM ........ OK", "ROM ........ OK", "VIDEO 240P .. OK", "AUDIO ...... OK"]
+# PADD 77: la prima riga dell'auto-test con il suo nome e la stessa versione
+BOOT_LINES_77 = ["PADD 77" + BOOT_LINES[0][4:]] + BOOT_LINES[1:]
 STRINGS = {
     "insert_coin": "INSERT COIN",
     "press_start": "PRESS START",
@@ -305,14 +314,40 @@ def main() -> None:
     }
     (OUT / "attract.json").write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
 
-    parts = ["// Generato da tools/gen_attract_assets.py: non modificare a mano.\n",
+    VERILOG.write_text(verilog_text(spec, images, ease), encoding="utf-8")
+    print(f"{len(images)} bitmap in {OUT}; tabella delle strisce {ease}")
+
+
+def verilog_text(spec: dict, images: dict[str, Image.Image], ease: list[int], head: str = "") -> str:
+    parts = ["// Generato da tools/gen_attract_assets.py: non modificare a mano.\n" + head,
              f"// scala dei titoli grandi: 1 << BIG_SH\nlocalparam integer BIG_SH = {BIG.bit_length() - 1};\n",
              verilog_timing(spec, ease)]
     parts += [verilog_rom(name, mask) for name, mask in images.items() if not name.startswith("digit_")]
     parts += [verilog_letters(name, images[name]) for name in LETTER_TEXTS]
-    VERILOG.write_text("\n".join(parts), encoding="utf-8")
-    print(f"{len(images)} bitmap in {OUT}; tabella delle strisce {ease}")
+    return "\n".join(parts)
+
+
+def load_mask(path: Path) -> Image.Image:
+    """Bitmap a 1 bit da un PNG di save_mask (bianco su trasparente): acceso dove l'alfa c'è."""
+    alpha = Image.open(path).convert("RGBA").split()[-1]
+    return alpha.point(lambda v: 255 if v else 0).convert("1")
+
+
+def main_77() -> None:
+    """PADD 77: pong_attract.vh in mister/rtl/gen77 dalle bitmap e dai tempi di assets/padd77/attract.
+    Il segnaposto ATTRACT_77 fa fallire la sintesi del core 77 se trovasse il file di PADD."""
+    src = ROOT / "assets" / "padd77" / "attract"
+    spec = json.loads((src / "attract.json").read_text(encoding="utf-8"))
+    images = {name: load_mask(src / f"{name}.png") for name in spec["texts"]}
+    for name, size in spec["texts"].items():
+        assert list(images[name].size) == size, (name, images[name].size, size)
+    head = "// PADD 77 (--theme padd77): assets/padd77/attract, tools/padd77/gen_attract_77.py\n" \
+           "localparam integer ATTRACT_77 = 1;\n"
+    theme.GEN.mkdir(parents=True, exist_ok=True)
+    out = theme.GEN / "pong_attract.vh"
+    out.write_text(verilog_text(spec, images, spec["stripes"]["slide"], head), encoding="utf-8", newline="\n")
+    print(f"{len(images)} bitmap da {src}; logo {images['logo'].size} -> {out}")
 
 
 if __name__ == "__main__":
-    main()
+    main_77() if theme.P77 else main()

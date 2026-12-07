@@ -353,6 +353,7 @@ impl Bg {
             self.theme = 255;
             return;
         }
+        #[cfg(not(feature = "padd77"))]
         self.pic.drop();
         // nel JUKEBOX lo sfondo del brano c'è sempre, a tre quarti (come sul PC)
         let jukebox = field(r.w[45], 8, 1) != 0;
@@ -363,6 +364,8 @@ impl Bg {
         let closes = r.mode == regs::M_GAME_OVER && field(r.w[28], 15, 2) == 0;
         let left = if closes { (OVER_NET - r.frame).max(0) as u32 } else { OVER_NET as u32 };
         let Some(th) = theme_of(r).filter(|_| level > 0 && left > 0) else {
+            #[cfg(feature = "padd77")]
+            self.pic.drop();
             if self.on {
                 p.write(map::BG_CTRL, 0);
                 self.on = false;
@@ -387,6 +390,22 @@ impl Bg {
         } else {
             ACCENTS[th as usize]
         };
+        #[cfg(feature = "padd77")]
+        {
+            // PADD 77: la città dell'avversario (il livello fermo di rust/game/src/backdrop77.rs, senza il
+            // livello animato), con i tre toni dell'accento nei colori 8-10 e la luce dell'OSD
+            let img = crate::assets::story::CITY + th as usize;
+            let mut pal = crate::assets::story::IMAGES[img].1;
+            for (j, k16) in [(8, 4), (9, 8), (10, 13)] {
+                pal[j] = scale(acc, k16, 16);
+            }
+            for c in pal.iter_mut() {
+                *c = scale(*c, level * left, 4 * OVER_NET as u32);
+            }
+            self.on = self.pic.show_city(img, &pal, p);
+            return;
+        }
+        #[cfg_attr(feature = "padd77", allow(unreachable_code))]
         p.write(map::BG_CLEAR, 0);
         let mut d = Pen { p, dens: 16 };
         match th {
