@@ -1,0 +1,611 @@
+{
+  "comment": "Storia di PADD 77 (tools/padd77/port_story.py): Neo Arcadia, la Grid League di OMEGA. Stessa struttura, tempi e regole di assets/story/story.json; testi di assets77/texts/story_77.json.",
+  "char_frames": 2,
+  "type_at": 30,
+  "card_type_at": 12,
+  "page_frames": 300,
+  "card_frames": 270,
+  "ending_frames": 390,
+  "unplug_frames": 510,
+  "rack_at": 210,
+  "warning_frames": 330,
+  "fade_in": 30,
+  "fade_out": 20,
+  "intro": [
+    {
+      "image": "intro_city",
+      "lines": [
+        [
+          "yellow",
+          "NEO ARCADIA, 2077."
+        ],
+        [
+          "white",
+          "IT HAS NOT STOPPED RAINING IN YEARS."
+        ]
+      ]
+    },
+    {
+      "image": "intro_arena",
+      "lines": [
+        [
+          "white",
+          "BENEATH THE CITY, IN A GLASS PIT,"
+        ],
+        [
+          "yellow",
+          "THE GRID LEAGUE PLAYS FOR KEEPS."
+        ]
+      ]
+    },
+    {
+      "image": "intro_omega",
+      "lines": [
+        [
+          "white",
+          "THE LEAGUE BELONGS TO OMEGA,"
+        ],
+        [
+          "omega",
+          "THE MACHINE THAT RUNS THE CITY."
+        ],
+        [
+          "white",
+          "IT WATCHES EVERY MATCH."
+        ]
+      ]
+    },
+    {
+      "image": "intro_group",
+      "lines": [
+        [
+          "white",
+          "THE CHAMPION WALKS OUT FREE."
+        ],
+        [
+          "yellow",
+          "SEVEN PILOTS. ONE WAY OUT."
+        ]
+      ]
+    }
+  ],
+  "cards": {
+    "arcade": {
+      "job": "SALVAGE DRONE",
+      "home": "THE DEAD ARCADE HALLS",
+      "quote": [
+        "I REMEMBER EVERY HIGH SCORE.",
+        "NOBODY REMEMBERS THE PLAYERS."
+      ]
+    },
+    "titan": {
+      "job": "DOCKYARD LOADER MECH",
+      "home": "PORT SECTOR 4",
+      "quote": [
+        "THEY BUILT ME TO LIFT CARGO.",
+        "TONIGHT I LIFT MY OWN CHAINS."
+      ]
+    },
+    "hammer": {
+      "job": "PIT FIGHTER",
+      "home": "THE RED LIGHT BLOCKS",
+      "quote": [
+        "I PAID FOR THIS ARM IN BLOOD.",
+        "TONIGHT IT PAYS ME BACK."
+      ]
+    },
+    "twist": {
+      "job": "ROOFTOP COURIER",
+      "home": "THE VIOLET SKYWAYS",
+      "quote": [
+        "ANY PARCEL. ANY ROOF. ANY RAIN.",
+        "NEVER ASK WHAT IS IN THE BOX."
+      ]
+    },
+    "blaster": {
+      "job": "EX-CORP SNIPER",
+      "home": "NO ADDRESS ON RECORD",
+      "quote": [
+        "ONE SHOT. ONE TARGET.",
+        "OMEGA IS NEXT ON MY LIST."
+      ]
+    },
+    "rush": {
+      "job": "ILLEGAL STREET RACER",
+      "home": "HIGHWAY 9 UNDERPASS",
+      "quote": [
+        "THEY REWIRED ME FOR SPEED.",
+        "THEY NEVER TAUGHT ME TO STOP."
+      ]
+    },
+    "guardian": {
+      "job": "SECURITY UNIT G-7",
+      "home": "THE HEX BARRICADE",
+      "quote": [
+        "MY ORDERS: HOLD THE LINE.",
+        "NOBODY EVER SENT NEW ORDERS."
+      ]
+    },
+    "omega": {
+      "job": "RUNS THE CITY AND THE GAME",
+      "home": "EVERYWHERE ON THE GRID",
+      "quote": [
+        "I AM EVERY PILOT YOU BEAT.",
+        "I AM THE GRID. YOU ARE DATA."
+      ]
+    }
+  },
+  "mirror": [
+    "OMEGA COPIED YOUR PILOT DATA!",
+    "IT KNOWS EVERY MOVE YOU MAKE."
+  ],
+  "warning": [
+    [
+      "white",
+      "A NEW CHALLENGER? NO..."
+    ],
+    [
+      "omega",
+      "THE GRID ITSELF IS COMING!"
+    ]
+  ],
+  "endings": {
+    "arcade": [
+      [
+        "accent",
+        "ARCADE WON ITS FREEDOM."
+      ],
+      [
+        "white",
+        "IT FLEW BACK TO THE DEAD HALLS"
+      ],
+      [
+        "white",
+        "AND LIT EVERY SCREEN AT ONCE."
+      ]
+    ],
+    "titan": [
+      [
+        "accent",
+        "TITAN SNAPPED ITS CHAINS."
+      ],
+      [
+        "white",
+        "THE DOCKS STAND STILL TONIGHT."
+      ]
+    ],
+    "hammer": [
+      [
+        "accent",
+        "HAMMER WALKED OUT OF THE PIT"
+      ],
+      [
+        "white",
+        "AND NEVER FOUGHT FOR MONEY AGAIN."
+      ]
+    ],
+    "twist": [
+      [
+        "accent",
+        "TWIST MADE ONE LAST DELIVERY:"
+      ],
+      [
+        "white",
+        "A NAME, ERASED FROM THE GRID."
+      ],
+      [
+        "white",
+        "NOBODY KNOWS WHOSE."
+      ]
+    ],
+    "blaster": [
+      [
+        "accent",
+        "BLASTER LOWERED THE RIFLE."
+      ],
+      [
+        "white",
+        "FOR ONCE, NOBODY WAS A TARGET."
+      ]
+    ],
+    "rush": [
+      [
+        "accent",
+        "RUSH CROSSED THE CITY LINE"
+      ],
+      [
+        "white",
+        "AT FULL THROTTLE. NOBODY FOLLOWED."
+      ]
+    ],
+    "guardian": [
+      [
+        "accent",
+        "GUARDIAN WON, THEN WAITED"
+      ],
+      [
+        "white",
+        "FOR ORDERS THAT NEVER CAME."
+      ],
+      [
+        "white",
+        "NOW THE LINE IS ITS OWN."
+      ]
+    ]
+  },
+  "omega_ending": {
+    "plug": [
+      [
+        "white",
+        "THE MACHINE HAS FALLEN!"
+      ],
+      [
+        "yellow",
+        "PULL THE PLUG. FREE THE CITY!"
+      ]
+    ],
+    "rack": [
+      [
+        "omega",
+        "THE LIGHTS GO OUT ACROSS THE GRID."
+      ],
+      [
+        "white",
+        "AND FOR ONCE, THE RAIN STOPS."
+      ]
+    ]
+  },
+  "images": {
+    "intro_city": {
+      "city": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "cyan": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "magenta": {
+        "range": [
+          11,
+          14
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_arena": {
+      "pit": {
+        "range": [
+          1,
+          5
+        ],
+        "anim": "none"
+      },
+      "glass": {
+        "range": [
+          5,
+          9
+        ],
+        "anim": "none"
+      },
+      "grid": {
+        "range": [
+          9,
+          13
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_omega": {
+      "omega": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "city": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "intro_group": {
+      "red": {
+        "range": [
+          8,
+          9
+        ],
+        "anim": "none"
+      },
+      "orange": {
+        "range": [
+          9,
+          10
+        ],
+        "anim": "none"
+      },
+      "gold": {
+        "range": [
+          10,
+          11
+        ],
+        "anim": "none"
+      },
+      "green": {
+        "range": [
+          11,
+          12
+        ],
+        "anim": "none"
+      },
+      "cyan": {
+        "range": [
+          12,
+          13
+        ],
+        "anim": "none"
+      },
+      "blue": {
+        "range": [
+          13,
+          14
+        ],
+        "anim": "none"
+      },
+      "purple": {
+        "range": [
+          14,
+          15
+        ],
+        "anim": "none"
+      },
+      "omega": {
+        "range": [
+          15,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_arcade": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "hall": {
+        "range": [
+          8,
+          10
+        ],
+        "anim": "none"
+      },
+      "screens": {
+        "range": [
+          10,
+          13
+        ],
+        "anim": "none"
+      },
+      "neon": {
+        "range": [
+          13,
+          15
+        ],
+        "anim": "none"
+      },
+      "steel": {
+        "range": [
+          15,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_titan": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "docks": {
+        "range": [
+          11,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_hammer": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "stairs": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "light": {
+        "range": [
+          11,
+          14
+        ],
+        "anim": "none"
+      },
+      "red": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_twist": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "city": {
+        "range": [
+          12,
+          13
+        ],
+        "anim": "none"
+      },
+      "skyway": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_blaster": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "dawn": {
+        "range": [
+          8,
+          12
+        ],
+        "anim": "none"
+      },
+      "city": {
+        "range": [
+          12,
+          14
+        ],
+        "anim": "none"
+      },
+      "sun": {
+        "range": [
+          14,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_rush": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          11
+        ],
+        "anim": "none"
+      },
+      "road": {
+        "range": [
+          11,
+          12
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          12,
+          16
+        ],
+        "anim": "none"
+      }
+    },
+    "ending_guardian": {
+      "pilot": {
+        "range": [
+          1,
+          8
+        ],
+        "anim": "none"
+      },
+      "sky": {
+        "range": [
+          8,
+          10
+        ],
+        "anim": "none"
+      },
+      "street": {
+        "range": [
+          10,
+          13
+        ],
+        "anim": "none"
+      },
+      "lights": {
+        "range": [
+          13,
+          16
+        ],
+        "anim": "none"
+      }
+    }
+  }
+}

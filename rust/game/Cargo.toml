@@ -5,10 +5,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+# gli eseguibili sono solo quelli elencati qui sotto (src/main.rs non è una radice: lo includono)
+autobins = false
 
+# I due eseguibili hanno lo stesso codice (src/main.rs, incluso dalle due radici): padd è PADD,
+# padd77 esiste solo con la feature padd77 ed è PADD 77. Con la feature anche padd ha il tema 77:
+# nei pacchetti va padd77 (cargo build --features padd77 --bin padd77).
 [[bin]]
 name = "padd"
-path = "src/main.rs"
+path = "src/main_padd.rs"
+
+[[bin]]
+name = "padd77"
+path = "src/main_padd77.rs"
+required-features = ["padd77"]
 
 # PADD 77: lo stesso gioco con il tema "Neon Noir" (grafiche, testi, sfondi e musica suoi),
 # scelto alla compilazione. Senza la feature il gioco è PADD, identico.

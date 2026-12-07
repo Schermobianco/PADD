@@ -291,7 +291,7 @@ pub fn clean_name(name: &str) -> String {
 
 /// Parole non accettate nei nomi e negli alias (`tools/gen_name_filter.py`): una per riga; con
 /// `*` in fondo si cerca anche dentro una parola più lunga, senza solo come parola intera.
-const BLOCKED: &str = include_str!("../../../assets/online/blocked.txt");
+const BLOCKED: &str = asset_str!("online/blocked.txt");
 
 /// Il nome o l'alias `text` si può mostrare agli altri: non ha parole di `BLOCKED`, nemmeno
 /// scritte con le cifre al posto delle lettere che sembrano (0 O, 1 I, 3 E, 4 A, 5 S, 7 T).

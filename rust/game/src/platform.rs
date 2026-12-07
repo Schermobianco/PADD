@@ -78,7 +78,7 @@ mod web_storage {
     /// Chiave del file: il suo nome, con il prefisso del gioco (es. `paddws/padd_config.json`).
     pub fn key(path: &std::path::Path) -> String {
         let name = path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy());
-        format!("paddws/{name}")
+        format!("{}/{name}", crate::theme::STORAGE_PREFIX)
     }
 
     pub fn get(key: &str) -> Option<String> {

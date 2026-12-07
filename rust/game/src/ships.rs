@@ -233,7 +233,7 @@ pub fn barrel() -> f32 {
 
 macro_rules! sprite {
     ($name:literal) => {
-        include_bytes!(concat!("../../../assets/ships/sprites/", $name, ".png"))
+        asset_bytes!(concat!("ships/sprites/", $name, ".png"))
     };
 }
 

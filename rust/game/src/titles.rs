@@ -8,6 +8,11 @@
 //! configurazione (`colors.white`, `colors.accent`), come le scritte; il giallo scuro è l'accento
 //! scurito (`DARK_YELLOW`), con la stessa tinta, così segue anche un accento diverso; nero, grigi e
 //! rossi restano quelli della palette, che nella configurazione non hanno un corrispondente.
+//!
+//! In PADD 77 (`assets/padd77/titles`) le grafiche hanno i loro colori, per ruolo: `colors` di ogni
+//! titolo in titles.json e di menu_logo.json (`PixelArt::with_colors`). Valgono al posto di quelli
+//! di `paint`, tranne nelle sagome e nel riflesso (`draw_glint`); i lampi bianco/giallo e la tinta
+//! di OMEGA non cambiano i colori propri.
 
 use macroquad::prelude::*;
 use paddws_core::PaddleKind;
@@ -38,7 +43,7 @@ const DARK_YELLOW: f32 = 0.55;
 
 macro_rules! title_png {
     ($name:literal) => {
-        include_bytes!(concat!("../../../assets/titles/", $name, ".png"))
+        asset_bytes!(concat!("titles/", $name, ".png"))
     };
 }
 
@@ -72,14 +77,17 @@ pub struct Titles {
 
 impl Titles {
     pub fn load() -> Self {
+        let spec: serde_json::Value = serde_json::from_str(asset_str!("titles/titles.json")).expect("titles.json");
+        let logo: serde_json::Value = serde_json::from_str(asset_str!("titles/menu_logo.json")).expect("menu_logo.json");
+        let art = |name: &str, png: &[u8]| with_own_colors(PixelArt::from_png(png), &spec["titles"][name]["colors"]);
         Self {
-            names: PaddleKind::ALL.map(|k| PixelArt::from_png(name_png(k))),
-            omega: PixelArt::from_png(title_png!("name_omega")),
-            challenger: PixelArt::from_png(title_png!("challenger")),
-            warning: PixelArt::from_png(title_png!("warning")),
-            perfect: PixelArt::from_png(title_png!("perfect")),
-            vs: PixelArt::from_png(title_png!("vs")),
-            menu_logo: PixelArt::from_png(title_png!("menu_logo")),
+            names: PaddleKind::ALL.map(|k| art(&format!("name_{}", k.name().to_lowercase()), name_png(k))),
+            omega: art("name_omega", title_png!("name_omega")),
+            challenger: art("challenger", title_png!("challenger")),
+            warning: art("warning", title_png!("warning")),
+            perfect: art("perfect", title_png!("perfect")),
+            vs: art("vs", title_png!("vs")),
+            menu_logo: with_own_colors(PixelArt::from_png(title_png!("menu_logo")), &logo["colors"]),
         }
     }
 
@@ -87,6 +95,17 @@ impl Titles {
     pub fn name(&self, kind: PaddleKind) -> &PixelArt {
         &self.names[kind as usize]
     }
+}
+
+/// `art` con i colori propri `colors` (titles.json o menu_logo.json: un RGB o null per ruolo), se
+/// il file li dà (PADD 77); altrimenti com'è, con i colori dei ruoli.
+fn with_own_colors(art: PixelArt, colors: &serde_json::Value) -> PixelArt {
+    let Some(list) = colors.as_array() else { return art };
+    let rgb = |v: &serde_json::Value| -> Option<[u8; 3]> {
+        let a = v.as_array()?;
+        Some(std::array::from_fn(|i| a[i].as_u64().expect("componente del colore") as u8))
+    };
+    art.with_colors(&list.iter().map(rgb).collect::<Vec<_>>())
 }
 
 fn rgb(r: u8, g: u8, b: u8) -> Color {
@@ -107,7 +126,7 @@ pub fn draw_glint(r: &Renderer, art: &PixelArt, times: f32, c: Vec2, paint: &Art
         let r1 = (g + width - col as f32).ceil().min(art.h);
         if r1 > r0 {
             let src = Rect::new(col as f32, r0, 1.0, r1 - r0);
-            r.art_centered(art, times, c.x, c.y, 0.0, ArtPart::Area(src), &glint);
+            r.art_centered_paint(art, times, c.x, c.y, 0.0, ArtPart::Area(src), &glint);
         }
     }
 }
@@ -197,7 +216,7 @@ mod tests {
 
     #[test]
     fn the_palette_roles_match_titles_json() {
-        let spec: serde_json::Value = serde_json::from_str(include_str!("../../../assets/titles/titles.json")).unwrap();
+        let spec: serde_json::Value = serde_json::from_str(asset_str!("titles/titles.json")).unwrap();
         let palette: Vec<&str> = spec["palette"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
         assert_eq!(palette, ROLE_NAMES);
         assert_eq!(ROLE_NAMES[WHITE_ROLE], "white");
@@ -217,7 +236,7 @@ mod tests {
 
     #[test]
     fn the_menu_logo_matches_its_json() {
-        let spec: serde_json::Value = serde_json::from_str(include_str!("../../../assets/titles/menu_logo.json")).unwrap();
+        let spec: serde_json::Value = serde_json::from_str(asset_str!("titles/menu_logo.json")).unwrap();
         let levels: Vec<f32> = spec["levels"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
         assert_eq!(levels, LOGO_LEVELS);
         let pos = (spec["position"]["x"].as_f64().unwrap() as f32, spec["position"]["y"].as_f64().unwrap() as f32);

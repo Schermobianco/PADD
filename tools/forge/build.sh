@@ -6,18 +6,20 @@
 #   4. immagine della SD del Deck, se c'è ~/forge/deck-cache (deploy/raspberry/deck/build-image.sh).
 # I pacchetti vanno in ~/forge/out, con BUILD.txt (versione, commit, esito) per lo stato della console.
 #
-#   sh build.sh [--no-check] [--check-only] [--no-mister] [--synth]
+#   sh build.sh [--no-check] [--check-only] [--no-mister] [--synth] [--padd77]
 # --synth: con --check-only anche la sintesi del core MiSTer, senza pacchetti (check_onforge.bat -Synth).
+# --padd77: i pacchetti di PADD 77 (build-all.sh con PADD77=1), senza core MiSTer né immagine del Deck.
 set -e
 src=$(cd "$(dirname "$0")/../.." && pwd)
 out=$HOME/forge/out
-nocheck= checkonly= nomister= synth=
+nocheck= checkonly= nomister= synth= padd77=
 for a in "$@"; do
     case "$a" in
         --no-check) nocheck=1 ;;
         --check-only) checkonly=1 ;;
         --no-mister) nomister=1 ;;
         --synth) synth=1 ;;
+        --padd77) padd77=1 nomister=1 ;;
         *) echo "opzione sconosciuta: $a" >&2; exit 2 ;;
     esac
 done
@@ -46,7 +48,7 @@ rm -rf "$ctx"
 
 # rustup e le crate stanno nell'immagine e nel volume forge-cargo; target nel volume forge-target,
 # così la build dopo ricompila solo quello che è cambiato
-docker run --rm --name forge-build -e NOCHECK=$nocheck -e CHECKONLY=$checkonly \
+docker run --rm --name forge-build -e NOCHECK=$nocheck -e CHECKONLY=$checkonly -e PADD77=$padd77 \
     -v "$src:/src" -v "$out:/out" -v forge-cargo:/usr/local/cargo/registry -v forge-target:/src/rust/target \
     paddws-build sh tools/forge/build-all.sh
 
@@ -83,7 +85,7 @@ fi
 # Lite, Mesa senza LLVM e il kernel del Deck si preparano una volta in ~/forge/deck-cache
 # (lite.img, mesa.tar, kernel.tar): senza la cartella l'immagine si salta
 deck=$HOME/forge/deck-cache
-if [ -z "$checkonly" ] && [ -f "$deck/lite.img" ]; then
+if [ -z "$checkonly" ] && [ -z "$padd77" ] && [ -f "$deck/lite.img" ]; then
     echo
     echo "== immagine della SD del Deck (circa 10 minuti)"
     img=$out/padd-$version-deck-pi2.img
@@ -94,7 +96,7 @@ if [ -z "$checkonly" ] && [ -f "$deck/lite.img" ]; then
         { tail -30 "$HOME/forge/deck.log"; exit 1; }
     grep -E '^pronta' "$HOME/forge/deck.log" | sed 's/^/  /'
     rm -f "$img"
-elif [ -z "$checkonly" ]; then
+elif [ -z "$checkonly" ] && [ -z "$padd77" ]; then
     echo
     echo "== immagine del Deck saltata: manca $deck/lite.img"
 fi

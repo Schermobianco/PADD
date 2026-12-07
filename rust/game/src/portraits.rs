@@ -13,13 +13,13 @@ use crate::render::decode_indexed;
 
 macro_rules! portrait_png {
     ($name:literal) => {
-        include_bytes!(concat!("../../../assets/characters/portraits/", $name, ".png"))
+        asset_bytes!(concat!("characters/portraits/", $name, ".png"))
     };
 }
 
 macro_rules! ship_png {
     ($name:literal) => {
-        include_bytes!(concat!("../../../assets/ships/", $name, ".png"))
+        asset_bytes!(concat!("ships/", $name, ".png"))
     };
 }
 
@@ -95,9 +95,19 @@ pub struct Portraits {
 
 impl Portraits {
     pub fn load() -> Self {
-        let spec: Value = serde_json::from_str(include_str!("../../../assets/characters/portraits/portraits.json"))
+        let spec: Value = serde_json::from_str(asset_str!("characters/portraits/portraits.json"))
             .expect("portraits.json incluso nell'eseguibile");
         let names = PaddleKind::ALL.map(|k| k.name().to_lowercase());
+        // toni dei segni dati dalla grafica (PADD 77: `mark_tones`, scuro e chiaro per personaggio)
+        if let Some(tones) = spec["mark_tones"].as_object() {
+            let color = |v: &Value| {
+                let [r, g, b] = rgb(v);
+                Color::from_rgba(r, g, b, 255)
+            };
+            crate::theme::set_mark_tones(
+                tones.iter().map(|(name, t)| (rgb(&spec["accent"][name]), color(&t[0]), color(&t[1]))).collect(),
+            );
+        }
         Self {
             big: std::array::from_fn(|i| texture_cut(&spec, &names[i], BIG[i])),
             small: std::array::from_fn(|i| texture(&spec, &names[i], SMALL[i])),
@@ -219,8 +229,12 @@ fn rgb(v: &Value) -> [u8; 3] {
     std::array::from_fn(|i| a[i].as_u64().expect("componente del colore") as u8)
 }
 
-/// Colori dei ruoli per il personaggio `name`, nell'ordine di `roles` di `portraits.json`.
+/// Colori dei ruoli per il personaggio `name`, nell'ordine di `roles` di `portraits.json`; se il
+/// file dà una tavolozza per personaggio (`palettes`, PADD 77: 8 colori ciascuno), quella.
 fn role_colors(spec: &Value, name: &str) -> Vec<[u8; 3]> {
+    if let Some(palette) = spec["palettes"][name].as_array() {
+        return palette.iter().map(rgb).collect();
+    }
     let accent = rgb(&spec["accent"][name]);
     let dark = spec["dark"].as_f64().expect("fattore del colore scuro");
     spec["roles"]
@@ -311,7 +325,7 @@ mod tests {
 
     #[test]
     fn every_portrait_uses_known_roles_and_sizes() {
-        let spec: Value = serde_json::from_str(include_str!("../../../assets/characters/portraits/portraits.json")).unwrap();
+        let spec: Value = serde_json::from_str(asset_str!("characters/portraits/portraits.json")).unwrap();
         let roles = spec["roles"].as_array().unwrap().len();
         let big = (spec["big"][0].as_u64().unwrap() as usize, spec["big"][1].as_u64().unwrap() as usize);
         let small = spec["small"].as_u64().unwrap() as usize;

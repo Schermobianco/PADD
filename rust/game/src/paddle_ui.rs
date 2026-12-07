@@ -888,13 +888,15 @@ fn scaled(c: Color, k: [f32; 3]) -> Color {
     Color::new(c.r * k[0], c.g * k[1], c.b * k[2], c.a)
 }
 
+/// Tono scuro e tono chiaro dei segni nel colore `mark`: quelli della grafica se li dà (la rampa del
+/// cast di PADD 77, `theme::mark_tones`), altrimenti scurito al 60% e schiarito del 45%.
+fn mark_tones(mark: Color) -> (Color, Color) {
+    crate::theme::mark_tones(mark).unwrap_or_else(|| (scaled(mark, [0.6; 3]), lighter(mark, 0.45)))
+}
+
 /// Colore `c` portato verso il bianco di `k`.
 fn lighter(c: Color, k: f32) -> Color {
     Color::new(c.r + (1.0 - c.r) * k, c.g + (1.0 - c.g) * k, c.b + (1.0 - c.b) * k, c.a)
-}
-
-fn rgb(r: u8, g: u8, b: u8) -> Color {
-    Color::from_rgba(r, g, b, 255)
 }
 
 /// Disegna la racchetta `s` con i colori `look`; `u` è il pixel "arcade" (schermo a 240 righe).
@@ -924,7 +926,7 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
                     for v in 0..rows {
                         let (dx, color) = match scan_row(v, sc.level, sc.arriving) {
                             0 => continue,
-                            1 => (if (v & 1 == 0) == sc.jitter { u } else { -u }, lighter(look.mark, 0.45)),
+                            1 => (if (v & 1 == 0) == sc.jitter { u } else { -u }, mark_tones(look.mark).1),
                             _ => (0.0, look.body),
                         };
                         draw_rectangle(cx - w / 2.0 + dx, top + v as f32 * ky, w, ky, color);
@@ -985,8 +987,7 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
         let (dx, dy) = (f * (x + 0.5) * kx, top + y * ky - cy);
         vec2(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
     };
-    let mark_dark = scaled(look.mark, [0.6; 3]);
-    let mark_light = lighter(look.mark, 0.45);
+    let (mark_dark, mark_light) = mark_tones(look.mark);
     // `main`: il disegno della racchetta (non l'ombra), dove le righe in luce del TELEPORT si accendono
     let fill = |op: &Op, color: Color, ox: f32, oy: f32, main: bool| match *op {
         Op::Rect { x, y, w, h, .. } => {
@@ -1021,15 +1022,17 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
         Op::Rect { role, .. } => role,
     };
 
-    let gray = rgb(180, 180, 180);
-    let gray_light = rgb(226, 226, 230);
-    let dark = rgb(92, 92, 98);
-    let dark_deep = rgb(52, 52, 60);
+    // grigi, nero, segnale e ombra del tema (`theme::SHIP`)
+    let fixed = &crate::theme::SHIP;
+    let gray = crate::theme::rgb(fixed.gray);
+    let gray_light = crate::theme::rgb(fixed.gray_light);
+    let dark = crate::theme::rgb(fixed.dark);
+    let dark_deep = crate::theme::rgb(fixed.dark_deep);
     let body_shade = scaled(look.body, [212.0 / 255.0, 214.0 / 255.0, 224.0 / 255.0]);
     let color = |role: Role| match role {
         Role::Body => look.body,
         Role::Shade => body_shade,
-        Role::Signal => rgb(255, 210, 37),
+        Role::Signal => crate::theme::rgb(fixed.signal),
         Role::Mark => look.mark,
         Role::MarkDark => mark_dark,
         Role::MarkLight => mark_light,
@@ -1037,12 +1040,12 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
         Role::GrayLight => gray_light,
         Role::Dark => dark,
         Role::DarkDeep => dark_deep,
-        Role::Black => BLACK,
+        Role::Black => crate::theme::rgb(fixed.black),
     };
 
     // ombra portata sotto tutto, 1 pixel verso il retro e in basso (per tutte le navi: l'ombra staccata
     // del TITAN è tolta, il vetro ha il riflesso)
-    let shadow = rgb(48, 48, 58);
+    let shadow = crate::theme::rgb(fixed.shadow);
     for op in ops.0.iter().chain(&ops.1) {
         fill(op, shadow, -1.0, 1.0, false);
     }
@@ -1066,8 +1069,8 @@ pub fn draw_paddle_stretched(r: &Renderer, s: &Shape, u: f32, stretch_x: f32, lo
         } else {
             let ramp = match role {
                 Role::Mark => (mark_light, mark_dark),
-                Role::Gray => (rgb(226, 226, 230), dark),
-                Role::Dark => (gray, rgb(52, 52, 60)),
+                Role::Gray => (gray_light, dark),
+                Role::Dark => (gray, dark_deep),
                 _ => continue,
             };
             edge(x, y, w, ramp.0);
@@ -1231,8 +1234,7 @@ pub(crate) fn draw_showcase_paddle(
     } else {
         app.assets.portraits.accent(kind)
     };
-    let mark_dark = scaled(mark, [0.6; 3]);
-    let mark_light = lighter(mark, 0.45);
+    let (mark_dark, mark_light) = mark_tones(mark);
 
     let mut dx_fwd: i32 = 0;
     let mut dy_move: i32 = 0;
