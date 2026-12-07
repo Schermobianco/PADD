@@ -19,6 +19,10 @@
 //! In stile Neo Geo: niente trasparenze, solo colori pieni (aloni e riflesso a retino a scacchi).
 //! Tutto a numeri interi e per pixel (`Now::pixel`): esattamente lo stesso conto di
 //! `mister/rtl/stands_render.v`. Solo grafica: la partita resta identica tick per tick.
+//!
+//! Con la feature `padd77` le navi lasciano il posto alle balconate dell'arena (`stands77.rs`).
+
+#![cfg_attr(feature = "padd77", allow(dead_code))]
 
 use std::cell::RefCell;
 
@@ -28,13 +32,13 @@ pub type Rgb8 = [u8; 3];
 
 /// Righe dello schermo arcade, e quante ne occupano in fondo le tribune (con sali/scendi ±2,
 /// avvicinamento +1, piccolo overshoot dell'entrata e fiammata lunga di frenata).
-const H: i32 = 240;
+pub(crate) const H: i32 = 240;
 pub const STRIP: i32 = 46;
 /// Spazio del paraurti alle estremità delle navi.
-const END: i32 = 6;
+pub(crate) const END: i32 = 6;
 /// Profondità e file di pubblico di base (uguali per entrambe le navi).
-const H_BASE: i32 = 22;
-const ROWS: i32 = 3;
+pub(crate) const H_BASE: i32 = 22;
+pub(crate) const ROWS: i32 = 3;
 
 // Colori, gli stessi di stands_render.v. Quelli dello scafo sono già un po' più freddi e scuri del
 // campo: le navi stanno sotto il vetro.
@@ -57,8 +61,8 @@ const WINDOW: Rgb8 = [255, 220, 140];
 const WINDOW_OFF: Rgb8 = [140, 121, 77];
 const RED: Rgb8 = [255, 58, 58];
 const GREEN: Rgb8 = [58, 255, 106];
-const WHITE: Rgb8 = [255, 255, 255];
-const FLASH_GRAY: Rgb8 = [150, 152, 164];
+pub(crate) const WHITE: Rgb8 = [255, 255, 255];
+pub(crate) const FLASH_GRAY: Rgb8 = [150, 152, 164];
 const SKIN: Rgb8 = [230, 190, 150];
 const FAN_WHITE: Rgb8 = [225, 232, 255];
 /// Maglie e teste viste dall'alto: alieni di tutti i colori e qualche casco.
@@ -85,14 +89,14 @@ const HEADS: [Rgb8; 8] = [
 
 /// Dopo un punto (frame a 60 Hz): la ola dura `WAVE_FRAMES` e corre di `WAVE_SPEED` pixel a
 /// frame; flash e razzi su un punto normale durano `BURST_FRAMES`, sul punto decisivo `WAVE_FRAMES`.
-const WAVE_FRAMES: u32 = 150;
-const WAVE_SPEED: i32 = 5;
-const BURST_FRAMES: u32 = 78;
+pub(crate) const WAVE_FRAMES: u32 = 150;
+pub(crate) const WAVE_SPEED: i32 = 5;
+pub(crate) const BURST_FRAMES: u32 = 78;
 
 /// Entrata a inizio partita (frame dal via della nave): scostamento verticale dal posto (+ = giù
 /// fuori dallo schermo, - = piccolo slancio oltre il posto prima di assestarsi a 0). Stessa tabella
 /// di `enter_dy` in `stands_render.v`.
-const ENTER_DY: [i32; 60] = [
+pub(crate) const ENTER_DY: [i32; 60] = [
     38, 36, 34, 32, 30, 28, 26, 24, 22, 20, 18, 16, 15, 13, 12, 10,
     9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 0, 0, -1, -1, -1, -2,
     -2, -2, -2, -2, -2, -1, -1, -1, -1, -1, 0, 0, 0, 0, 1, 1,
@@ -110,7 +114,7 @@ pub fn mix16(x: u32) -> u32 {
 }
 
 /// `c` per `k16` sedicesimi, fino a 255.
-fn scale(c: Rgb8, k16: u32) -> Rgb8 {
+pub(crate) fn scale(c: Rgb8, k16: u32) -> Rgb8 {
     c.map(|v| ((u32::from(v) * k16) >> 4).min(255) as u8)
 }
 
@@ -152,11 +156,11 @@ fn glow16(p: u32) -> u32 {
 /// Una nave tribuna: estremità sinistra, larghezza e profondità di base (uguali per le due navi),
 /// e le sue fasi e frequenze: sali e scendi, destra e sinistra e razzi diversi fra le due navi (mai a
 /// specchio); avanti e indietro uguale, così le due navi hanno sempre la stessa misura.
-struct Ship {
-    x: i32,
-    w: i32,
-    fans: bool,
-    id: u32,
+pub(crate) struct Ship {
+    pub(crate) x: i32,
+    pub(crate) w: i32,
+    pub(crate) fans: bool,
+    pub(crate) id: u32,
     bob_rate: u32,
     bob_off: u32,
     sway_rate: u32,
@@ -164,13 +168,13 @@ struct Ship {
     depth_rate: u32,
     depth_off: u32,
     nav_off: u32,
-    beacon_off: u32,
-    enter_start: i32,
+    pub(crate) beacon_off: u32,
+    pub(crate) enter_start: i32,
 }
 
 /// Le due navi su un campo largo `wa` pixel arcade (320 sul MiSTer): uguali di misura (22 righe,
 /// 3 file), un varco in mezzo per la mezzeria anche alla larghezza massima (+4 px) e con gli sbuffi.
-fn layout(wa: i32) -> [Ship; 2] {
+pub(crate) fn layout(wa: i32) -> [Ship; 2] {
     let cx = wa / 2;
     let w = 172.min(cx - 27);
     [
@@ -746,7 +750,10 @@ impl Stands {
             texture.set_filter(FilterMode::Nearest);
         }
         let ctx = Context { intro_f, match_point, final_burst: self.final_burst };
+        #[cfg(not(feature = "padd77"))]
         let now = Now::new(wa, self.frame(), self.point, ctx, accent, k16);
+        #[cfg(feature = "padd77")]
+        let now = crate::stands77::Now77::new(wa, self.frame(), self.point, ctx, accent, k16);
         let top = H - STRIP;
         for y in 0..STRIP {
             for x in 0..wa {

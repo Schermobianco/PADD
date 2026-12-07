@@ -196,6 +196,8 @@ impl Jukebox {
         let theme = match look {
             Look::Kind(kind) => Some(Theme::Kind(kind)),
             Look::Omega(_) => Some(Theme::Omega),
+            // PADD 77: il finale sui tetti della città (il pilota è libero), nel giallo di accento
+            Look::Ending if cfg!(feature = "padd77") => Some(Theme::Kind(paddws_core::PaddleKind::Twist)),
             Look::Ending => None,
         };
         if self.backdrop.as_ref().map(Backdrop::theme) != theme {
@@ -325,6 +327,16 @@ impl Jukebox {
         let (x0, x1) = (116.0, 308.0);
         let points = (x1 - x0) as usize;
         let base = Color::new(accent.r, accent.g, accent.b, 0.3);
+        // PADD 77: le tracce su un pannello scuro con il bordo ciano, la riga di base nel ciano
+        // profondo e un alone intorno alla traccia
+        let p77 = cfg!(feature = "padd77");
+        let base = if p77 { Color::from_rgba(8, 60, 84, 255) } else { base };
+        if p77 {
+            let (a, b) = (at(app, x0 - 14.0, 104.0), at(app, x1 + 4.0, 188.0));
+            draw_rectangle(a.x - u, a.y - u, b.x - a.x + 2.0 * u, b.y - a.y + 2.0 * u, Color::from_rgba(24, 240, 255, 255));
+            draw_rectangle(a.x, a.y, b.x - a.x, b.y - a.y, Color::from_rgba(4, 5, 14, 255));
+            draw_rectangle(a.x, a.y, b.x - a.x, u, Color::from_rgba(13, 140, 168, 255));
+        }
         for v in 0..3 {
             let mid = 120.0 + v as f32 * 28.0;
             let a = at(app, x0, mid);
@@ -338,6 +350,10 @@ impl Jukebox {
             for (k, pair) in trace.windows(2).enumerate() {
                 let xa = a.x + k as f32 * (x1 - x0) * u / (points - 1) as f32;
                 let xb = a.x + (k + 1) as f32 * (x1 - x0) * u / (points - 1) as f32;
+                if p77 {
+                    let glow = Color::new(accent.r, accent.g, accent.b, 0.3);
+                    draw_line(xa, a.y - pair[0] * half, xb, a.y - pair[1] * half, 3.0 * u, glow);
+                }
                 draw_line(xa, a.y - pair[0] * half, xb, a.y - pair[1] * half, u, accent);
             }
         }

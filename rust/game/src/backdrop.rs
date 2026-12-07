@@ -14,6 +14,10 @@
 //! quindi le versioni restano identiche tick per tick. Si disegnano in pixel arcade (240 righe del
 //! campo), larghi quanto il campo, sotto tutto il resto; restano scuri e lenti perché palla e
 //! racchette si leggano sempre.
+//!
+//! Con la feature `padd77` ogni avversario ha invece la sua scena di Neo Arcadia (`backdrop77.rs`).
+
+#![cfg_attr(feature = "padd77", allow(dead_code))]
 
 use macroquad::prelude::*;
 use paddws_core::PaddleKind;
@@ -279,6 +283,9 @@ enum Scene {
         glitch_len: f32,
         morph_at: f32,
     },
+    /// PADD 77: la città del pilota
+    #[cfg(feature = "padd77")]
+    City(crate::backdrop77::City),
 }
 
 /// Sfondo di una partita: il tempo che scorre, il suo generatore casuale e lo stato del tema.
@@ -292,7 +299,11 @@ pub struct Backdrop {
 impl Backdrop {
     /// Sfondo di `theme`, con il seme `seed` (non quello della partita).
     pub fn new(theme: Theme, seed: u32) -> Self {
+        #[cfg_attr(feature = "padd77", allow(unused_mut))]
         let mut rng = Rng::new(seed ^ 0x5F0D_0B0E);
+        #[cfg(feature = "padd77")]
+        let scene = Scene::City(crate::backdrop77::City::new(theme));
+        #[cfg(not(feature = "padd77"))]
         let scene = match theme {
             Theme::Kind(PaddleKind::Arcade) => Scene::Arcade {
                 layers: [(91, 4.0, 0.3, 1.0), (52, 11.0, 0.55, 1.0), (26, 24.0, 0.9, 2.0)]
@@ -361,6 +372,8 @@ impl Backdrop {
         let t = self.t;
         let rng = &mut self.rng;
         match &mut self.scene {
+            #[cfg(feature = "padd77")]
+            Scene::City(c) => c.update(dt, wa, accent),
             Scene::Hammer { rocks, .. } => {
                 for r in rocks.iter_mut() {
                     (r.x, r.y, r.a) = (r.x + r.vx * dt, r.y + r.vy * dt, r.a + r.va * dt);
@@ -399,6 +412,10 @@ impl Backdrop {
 
     /// Colpo di racchetta in (x, y), pixel arcade dall'alto a sinistra: l'onda dello scudo del GUARDIAN.
     pub fn hit(&mut self, x: f32, y: f32) {
+        #[cfg(feature = "padd77")]
+        if let Scene::City(c) = &mut self.scene {
+            c.hit(x, y);
+        }
         if let Scene::Guardian { ripples } = &mut self.scene {
             ripples.push((x, y, self.t));
             if ripples.len() > 8 {
@@ -412,6 +429,10 @@ impl Backdrop {
         if let Scene::Omega { morph_at, .. } = &mut self.scene {
             *morph_at = self.t;
         }
+        #[cfg(feature = "padd77")]
+        if let Scene::City(c) = &mut self.scene {
+            c.morph();
+        }
     }
 
     /// Disegna lo sfondo sul campo di `w` x `h` unità nel colore `accent` (per OMEGA quello della
@@ -424,6 +445,8 @@ impl Backdrop {
         let acc = accent.map(f32::from);
         let t = self.t;
         match &self.scene {
+            #[cfg(feature = "padd77")]
+            Scene::City(c) => c.draw(px.u),
             Scene::Arcade { layers } => draw_arcade(&px, layers, t, acc),
             Scene::Twist { stars, parts } => draw_twist(&px, stars, parts, t, acc),
             Scene::Hammer { stars, glow, rocks } => draw_hammer(&px, stars, glow, rocks, t, acc),
