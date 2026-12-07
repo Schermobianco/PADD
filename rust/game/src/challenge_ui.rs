@@ -1365,14 +1365,12 @@ impl Clear {
         } else {
             format!("LEVEL {} CLEAR", self.level + 1)
         };
-        // targa rossa smussata con bordo oro e sottolineatura nel colore dell'avversario
-        ui::plaque(app, 34, 24, 252, 34, ui::GOLD, ui::GOLD_DARK, ui::PLAQUE_RED);
-        ui::rect(app, 48, 52, 224, 1, opp_fg);
-        ui::text_banded(app, &title, 160, 32, 2, 0, Some(BLACK), ui::BANDS_CLEAR);
+        // titolo 1x giallo con le tre strisce corte del logo
+        ui::title_stripes(app, &title, 38);
         if omega {
             ui::text_solid(app, "YOU BEAT THEM ALL", 160, 62, 1, 0, Some(ui::SHADOW_DARK), WHITE);
         } else if last {
-            ui::text_solid(app, "YOU BEAT EVERY PADDLE", 160, 62, 1, 0, Some(ui::SHADOW_DARK), WHITE);
+            ui::text_solid(app, "YOU BEAT EVERY PILOT", 160, 62, 1, 0, Some(ui::SHADOW_DARK), WHITE);
         }
         // nastro scuro WIN BONUS con barrette laterali nel colore dell'avversario
         ui::ribbon(app, 44, 74, 232, 22, opp_bg, ui::RIBBON_BG, opp_fg);
@@ -1387,12 +1385,12 @@ impl Clear {
             ui::sparkle(app, 28, 116, small);
             ui::sparkle(app, 291, 116, small);
         }
-        // totale SCORE con cifre 2x a fasce oro
+        // totale SCORE con cifre 2x gialle piatte con ombra netta
         let score = app.run.as_ref().map_or(0, |r| r.score);
         let score_y = if self.perfect > 0 { 144 } else { 128 };
         ui::text_banded(app, "SCORE", 160, score_y, 1, 0, Some(ui::SHADOW_DARK), ui::BANDS_SCORE_LBL);
         ui::rect(app, 96, score_y + 11, 128, 1, ui::GOLD_DARK);
-        ui::text_banded(app, &pad(score), 160, score_y + 18, 2, 0, Some(ui::SHADOW_GOLD), ui::BANDS_GOLD_BIG);
+        ui::big_number(app, &pad(score), 160, score_y + 18);
         ui::text_banded(app, "PRESS START", 160, 214, 1, 0, None, ui::BANDS_TITLE);
         if let Some(run) = app.run.as_ref().filter(|_| !last) {
             draw_join_hint(app, run.side.opponent());
@@ -1494,8 +1492,9 @@ impl Continue {
             crate::attract::draw_crt_close(r, t, total);
             return;
         }
-        text(app, "CONTINUE?", T1, 140.0, accent);
         let sc = scale(app);
+        let ty = (140.0 * sc / unit(app)).round() as i32 - 4;
+        ui::title_stripes(app, "CONTINUE?", ty);
         let r = &app.renderer;
         let digit = format!("{}", (self.left.ceil() as u32).min(9));
         r.text_centered(
@@ -1793,7 +1792,8 @@ impl Initials {
         } else {
             [120.0, 160.0, 215.0, 290.0]
         };
-        text(app, "NEW RECORD!", T1, title_y, accent);
+        let ty = (title_y * scale(app) / unit(app)).round() as i32 - 4;
+        ui::title_stripes(app, "NEW RECORD!", ty);
         text(app, &format!("SCORE {}", pad(self.best.0)), T1, score_y, white);
         let prompt = match self.loser {
             Some(side) => format!("P{} ENTER YOUR INITIALS", side as usize + 1),
@@ -1918,14 +1918,13 @@ impl Scores {
         })
     }
 
-    /// Classifica animata (stile Neo Geo a 320x240): targa rossa smussata, otto righe zebrate
+    /// Classifica animata (stile Neo Geo a 320x240): titolo giallo con le strisce del logo, otto righe zebrate
     /// accese al passaggio della palla con punti che contano, primo posto con corona oro, secondo
     /// in argento, riga appena entrata in fascia giallo-arancio a scacchiera con stelline e riflesso.
     pub fn draw(&self, app: &App) {
         app.renderer.fill(BLACK);
-        // targa del titolo e angolari rossi esterni del quadro
-        ui::plaque(app, 42, 8, 236, 30, ui::GOLD, ui::GOLD_DARK, ui::PLAQUE_RED);
-        ui::text_banded(app, "HIGH SCORES", 160, 16, 2, 0, Some(BLACK), ui::BANDS_TITLE);
+        // titolo 1x con le strisce gialle corte e angolari rossi esterni del quadro
+        ui::title_stripes(app, "HIGH SCORES", 20);
         ui::corners(app, 10, 44, 300, 164, 8, ui::CORNER_RED, Some(ui::GOLD));
 
         let t = SCORES_SECONDS - self.left;

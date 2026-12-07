@@ -4,6 +4,7 @@
 //! il pulsante A si abbassa e la palla parte, poi una pausa.
 
 use crate::Img;
+use crate::arcade;
 use crate::assets::howto as ht;
 use crate::assets::{
     IMG_HT_ARROW, IMG_HT_SPRITE_0, IMG_HT_SPRITE_1, IMG_HT_SPRITE_2, IMG_HT_SPRITE_3, IMG_HT_SPRITE_4, IMG_HT_SPRITE_5,
@@ -147,12 +148,14 @@ pub fn draw(r: &Regs, d: &mut Dl) {
         }
         d.clip = old;
     }
-    // ---- scritte: una riga della ROM per riga dello schermo; PRESS START TO SKIP lampeggia
+    // ---- scritte: una riga della ROM per riga dello schermo; le righe < 20 (vecchio titolo
+    // nella ROM) restano vuote e il titolo HOW TO PLAY viene disegnato a 1x con le strisce corte;
+    // PRESS START TO SKIP lampeggia.
     let rows = &ht::ROWS[(control as usize).min(2)];
     let mut lt = [0i32; 240];
     for (y, v) in lt.iter_mut().enumerate() {
-        let skip = (y as i32) >= ht::SKIP_Y0 && (y as i32) < ht::SKIP_Y1 && r.blink >= 37;
-        let row = if skip { ht::TEXT_ROWS } else { rows[y] as i32 };
+        let blank = (y as i32) < 20 || ((y as i32) >= ht::SKIP_Y0 && (y as i32) < ht::SKIP_Y1 && r.blink >= 37);
+        let row = if blank { ht::TEXT_ROWS } else { rows[y] as i32 };
         *v = 20 * row;
     }
     let base = d.lines(&lt);
@@ -164,6 +167,7 @@ pub fn draw(r: &Regs, d: &mut Dl) {
     o.ca = HT_TEXT;
     o.class = d.class;
     d.push(&o);
+    arcade::title(d, b"HOW TO PLAY", 8);
     // ---- figurine: i passi del gesto nei due riquadri, il pulsante A, la legenda
     let slot = |d: &mut Dl, cx: i32, cy: i32, id: usize, lit: bool| {
         let mut o = d.img_obj(

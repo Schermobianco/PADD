@@ -2002,7 +2002,7 @@ impl PaddlePick {
         r.fill(BLACK);
         // le code delle stelle cadenti hanno il colore del personaggio di destra (l'avversario o P2)
         crate::space::draw(app, portraits.accent_rgb(PaddleKind::ALL[self.cursor[1]]));
-        r.text_centered("PICK YOUR PADDLE", font, t1, w / 2.0, at(app, 0.0, line(0)).y, 0.0, accent);
+        crate::arcade_ui::title_stripes(app, "PICK YOUR PILOT", TOP as i32);
 
         // griglia: le caselle dei sette tipi e quella di OMEGA, il boss segreto (non si sceglie)
         for i in 0..CELLS {

@@ -284,7 +284,7 @@ impl Jukebox {
             let p = at(app, x, y);
             r.text_centered(s, font, T1 * sc, p.x, p.y, 0.0, color);
         };
-        text("JUKEBOX", 160.0, 14.0, yellow);
+        crate::arcade_ui::title_stripes(app, "JUKEBOX", 12);
         // il personaggio: ritratto a sinistra, nome a destra (il finale: i sette in fila)
         let paint = crate::titles::paint(colors);
         let portrait = |texture: &Texture2D, x: f32, y: f32, w: f32, h: f32| {

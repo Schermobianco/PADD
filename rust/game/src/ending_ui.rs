@@ -582,7 +582,7 @@ impl Ending {
                     text(app, "YOU WIN!", big, 264.0, white);
                 }
             }
-            Part::Parade => self.draw_parade(app, at, white, yellow),
+            Part::Parade => self.draw_parade(app, at, white),
             Part::Score => self.draw_score(app, at),
             Part::Champion => {
                 // 1. linee velocità dell'iperspazio durante carica e scatto (sotto i fuochi)
@@ -613,14 +613,13 @@ impl Ending {
     /// da quattro, sulla griglia di caratteri del C64): entrano normali, al timbro DEFEATED passano
     /// all'immagine sconfitta e il nome diventa grigio. Dopo OMEGA sfila anche lui, svelato; se no
     /// all'ottavo posto arriva la sua sagoma con il punto di domanda, senza timbro.
-    fn draw_parade(&self, app: &App, at: f64, white: Color, yellow: Color) {
+    fn draw_parade(&self, app: &App, at: f64, white: Color) {
         let r = &app.renderer;
         let u = unit(app);
         let font = &app.assets.font_text;
         let t1 = r.text_1x();
         let gray = App::color(app.cfg.colors.lgray);
-        let title = paddle_ui::at(app, 160.0, paddle_ui::line(PARADE_TITLE_ROW));
-        r.text_centered("YOUR OPPONENTS", font, t1, title.x, title.y, 0.0, yellow);
+        ui::title_stripes(app, "YOUR OPPONENTS", (paddle_ui::TOP + PARADE_TITLE_ROW as f32 * 8.0) as i32);
         for i in 0..PARADE_SLOTS {
             let age = at - i as f64 * PARADE_STEP;
             if age < 0.0 {
@@ -652,16 +651,10 @@ impl Ending {
         }
     }
 
-    /// SCORE che sale, il premio del campione, poi il totale nel grande riquadro blu a fasce fuoco-oro.
+    /// SCORE che sale, il premio del campione, poi il totale nel grande riquadro blu con cifre gialle 2x.
     fn draw_score(&self, app: &App, at: f64) {
-        // pilastri laterali a scacchiera rosso scuro con filetto oro
-        ui::checker_rect(app, 8, 12, 10, 216, ui::PLAQUE_RED, ui::PILLAR_DARK);
-        ui::rect(app, 19, 12, 1, 216, ui::GOLD);
-        ui::rect(app, 300, 12, 1, 216, ui::GOLD);
-        ui::checker_rect(app, 302, 12, 10, 216, ui::PLAQUE_RED, ui::PILLAR_DARK);
-        // targa rossa smussata del titolo
-        ui::plaque(app, 48, 14, 224, 32, ui::GOLD, ui::GOLD_DARK, ui::PLAQUE_RED);
-        ui::text_banded(app, "FINAL SCORE", 160, 23, 2, 0, Some(BLACK), ui::BANDS_TITLE);
+        // titolo 1x giallo con le tre strisce gialle corte ai lati
+        ui::title_stripes(app, "FINAL SCORE", 30);
         // riga SCORE con tratteggio guida
         let k = (at / SCORE_COUNT).min(1.0);
         ui::text_solid(app, "SCORE", 42, 68, 1, -1, Some(ui::SHADOW_DARK), WHITE);
@@ -692,23 +685,14 @@ impl Ending {
                 ui::BONUS_CYAN,
             );
         }
-        // grande riquadro blu ad angoli tagliati con TOTAL e numero 2x a fasce fuoco-oro
+        // grande riquadro blu ad angoli tagliati con TOTAL e numero 2x giallo piatto con ombra netta
         if at >= TOTAL_AT {
             ui::corners(app, 35, 115, 250, 102, 9, WHITE, None);
             ui::plaque(app, 38, 118, 244, 96, ui::GOLD, ui::TOTAL_BORDER, ui::TOTAL_BG);
             ui::rect(app, 74, 138, 44, 1, ui::GOLD);
             ui::text_solid(app, "TOTAL", 160, 134, 1, 0, Some(ui::BONUS_CYAN_SH), ui::TOTAL_CYAN);
             ui::rect(app, 202, 138, 44, 1, ui::GOLD);
-            ui::text_banded(
-                app,
-                &format!("{:07}", self.total),
-                160,
-                162,
-                2,
-                0,
-                Some(ui::SHADOW_GOLD),
-                ui::BANDS_FIRE_BIG,
-            );
+            ui::big_number(app, &format!("{:07}", self.total), 160, 162);
             let small = (((at - TOTAL_AT).max(0.0) * 1.5) as i32) & 1 != 0;
             ui::sparkle(app, 62, 169, small);
             ui::sparkle(app, 257, 169, small);

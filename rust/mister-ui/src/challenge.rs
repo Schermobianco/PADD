@@ -4,7 +4,7 @@
 //! Nel renderer di prima le celle del font (`put`, `digits7`) si decidevano per ultime e stavano sopra
 //! a tutto il resto della schermata: qui si disegnano dopo le altre cose.
 
-use crate::arcade::{self, BANDS_CLEAR, BANDS_FIRST, BANDS_GOLD_BIG, BANDS_HL, BANDS_PERFECT, BANDS_SCORE_LBL, BANDS_SECOND, BANDS_TITLE};
+use crate::arcade::{self, BANDS_FIRST, BANDS_HL, BANDS_PERFECT, BANDS_SCORE_LBL, BANDS_SECOND, BANDS_TITLE};
 use crate::assets::{IMG_CHALLENGER, IMG_SCORE};
 use crate::dl::{CLASS_A, Dl, code, letters, text_w};
 use crate::pal::{ACCENT, BAND, BLACK, DIM, GRAY, TL, TL_HI, TRAIL1, TRAIL2, TRAIL3, WHITE, arc};
@@ -129,7 +129,7 @@ pub fn screen(r: &Regs, d: &mut Dl) {
             if ch.cont_over {
                 game_over_close(d, age);
             } else {
-                centered(d, b"CONTINUE?", 40, ACCENT);
+                arcade::title(d, b"CONTINUE?", 40);
                 // la cifra con il font dei punteggi a scala 2
                 let mut o = d.img_obj(149, 84, &IMG_SCORE[ch.cont_digit as usize % 10], WHITE);
                 o.w = 44;
@@ -161,7 +161,7 @@ pub fn screen(r: &Regs, d: &mut Dl) {
             }
         }
         regs::M_INITIALS => {
-            centered(d, b"NEW RECORD!", 28, ACCENT);
+            arcade::title(d, b"NEW RECORD!", 28);
             d.text((W - 13 * C) / 2, 66, b"SCORE", WHITE, 0);
             centered(d, b"ENTER YOUR INITIALS", 92, GRAY);
             centered(d, b"UP DOWN TO CHOOSE, A TO CONFIRM", 210, GRAY);
@@ -239,7 +239,7 @@ fn game_over_close(d: &mut Dl, age: i32) {
     }
 }
 
-/// Classifica animata (stile Neo Geo): targa rossa smussata, angolari rossi, otto righe zebrate
+/// Classifica animata (stile Neo Geo): titolo giallo con le strisce del logo, angolari rossi, otto righe zebrate
 /// accese al passaggio della palla con cifre che girano e si fermano da sinistra; primo posto oro
 /// con corona, secondo argento, riga nuova in fascia giallo-arancio a scacchiera con stelline e
 /// riflesso diagonale, badge livello nel colore dell'avversario raggiunto.
@@ -252,8 +252,7 @@ fn scores(r: &Regs, ch: &Ch, age: i32, coin: bool, d: &mut Dl) {
     const SC_DONE: i32 = 8 + 7 * 6;
 
     arcade::init_gram(d);
-    arcade::plaque(d, 42, 8, 236, 30, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
-    arcade::text_banded(d, b"HIGH SCORES", 160, 16, 1, 0, Some(BLACK), BANDS_TITLE);
+    arcade::title(d, b"HIGH SCORES", 20);
     arcade::corners_red(d, 10, 44, 300, 164);
 
     let ball_y = |f: i32| 30 + f + (f >> 2);
@@ -480,8 +479,8 @@ pub fn wins(ch: &Ch, d: &mut Dl) {
 }
 
 /// Livello superato (tutti i 7 livelli della scala, `CHAMPION!` al 7° e `OMEGA CLEAR!` dopo OMEGA):
-/// targa rossa smussata con sottolineatura del colore dell'avversario, nastro scuro `WIN BONUS`,
-/// nastro oro `PERFECT` con scintille (se presente), `SCORE` grande 2x a fasce oro e `PRESS START`.
+/// titolo giallo con le tre strisce gialle del logo, nastro scuro `WIN BONUS`,
+/// nastro oro `PERFECT` con scintille (se presente), `SCORE` grande 2x giallo piatto e `PRESS START`.
 #[inline(never)]
 fn clear(r: &Regs, ch: &Ch, coin: bool, d: &mut Dl) {
     arcade::init_gram(d);
@@ -502,18 +501,16 @@ fn clear(r: &Regs, ch: &Ch, coin: bool, d: &mut Dl) {
         d.text(x, 6, p2, arc::GRAY_DIM, 0);
     }
 
-    // targa rossa smussata con sottolineatura nel colore dell'avversario
-    arcade::plaque(d, 34, 24, 252, 34, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
-    d.rect(48, 52, 224, 1, opp_fg);
+    // titolo 1x giallo con le tre strisce gialle corte del logo
     if omega {
-        arcade::text_banded(d, b"OMEGA CLEAR!", 160, 32, 1, 0, Some(BLACK), BANDS_CLEAR);
+        arcade::title(d, b"OMEGA CLEAR!", 38);
         arcade::text_solid(d, b"YOU BEAT THEM ALL", 160, 62, 0, 0, Some(arc::SHADOW_DARK), WHITE);
     } else if last {
-        arcade::text_banded(d, b"CHAMPION!", 160, 32, 1, 0, Some(BLACK), BANDS_CLEAR);
-        arcade::text_solid(d, b"YOU BEAT EVERY PADDLE", 160, 62, 0, 0, Some(arc::SHADOW_DARK), WHITE);
+        arcade::title(d, b"CHAMPION!", 38);
+        arcade::text_solid(d, b"YOU BEAT EVERY PILOT", 160, 62, 0, 0, Some(arc::SHADOW_DARK), WHITE);
     } else {
         let title = [b'L', b'E', b'V', b'E', b'L', b' ', b'1' + lv, b' ', b'C', b'L', b'E', b'A', b'R'];
-        arcade::text_banded(d, &title, 160, 32, 1, 0, Some(BLACK), BANDS_CLEAR);
+        arcade::title(d, &title, 38);
     }
 
     // nastro scuro WIN BONUS con barrette laterali nel colore dell'avversario
@@ -550,11 +547,11 @@ fn clear(r: &Regs, ch: &Ch, coin: bool, d: &mut Dl) {
         arcade::sparkle(d, 291, 116, small);
     }
 
-    // totale SCORE con cifre 2x a fasce oro
+    // totale SCORE con cifre 2x gialle piatte con ombra netta
     let score_y = if ch.perfect { 144 } else { 128 };
     arcade::text_banded(d, b"SCORE", 160, score_y, 0, 0, Some(arc::SHADOW_DARK), BANDS_SCORE_LBL);
     d.rect(96, score_y + 11, 128, 1, arc::GOLD_DARK);
     let sd = dec7(ch.score);
-    arcade::codes_banded(d, &sd, 160, score_y + 18, 1, 0, Some(arc::SHADOW_GOLD), BANDS_GOLD_BIG);
+    arcade::codes_big(d, &sd, 160, score_y + 18);
     arcade::text_banded(d, b"PRESS START", 160, 214, 0, 0, None, BANDS_TITLE);
 }

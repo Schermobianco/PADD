@@ -910,11 +910,8 @@ impl Pick {
         let peak = app.paddles[1].map_or(crate::space::NEUTRAL, |k| app.assets.portraits.accent_rgb(k));
         crate::space::draw(app, peak);
 
-        // targa rossa smussata con titolo bicolore 2x e scintille ai lati
-        arc::plaque(app, 24, 6, 272, 28, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
-        arc::text_banded(app, "PICK 3 BONUSES", 160, 13, 2, 0, Some(BLACK), arc::BANDS_TITLE);
-        arc::sparkle(app, 13, 20, blink_slow);
-        arc::sparkle(app, 306, 20, !blink_slow);
+        // titolo 1x giallo con le tre strisce gialle corte ai lati
+        arc::title_stripes(app, "PICK 3 BONUSES", 16);
 
         // angolari rossi con puntino oro attorno alle due colonne
         arc::corners(app, 8, 38, 304, 134, 8, arc::CORNER_RED, Some(arc::GOLD));

@@ -139,7 +139,7 @@ crea il commit e il tag `vX.Y.Z`.
     con fiamme lunghe prima del passaggio di luce sul vetro. Identiche pixel per pixel tra PC e
     MiSTer.
 - PC (versione nativa) e MiSTer, **mosse tipiche delle racchette nella scelta e nello schermo VS**:
-  nella scelta della racchetta (`PICK YOUR PADDLE`, dopo ~0,5 s di sosta del cursore e poi ogni
+  nella scelta del pilota (`PICK YOUR PILOT`, dopo ~0,5 s di sosta del cursore e poi ogni
   3 s; cambiando personaggio riparte subito) e nello schermo VS (una volta per lato, sfalsate di
   qualche frame dopo l'entrata dei ritratti, prima di tornare al volo leggero con fiamme vive),
   ogni astronave esegue una breve azione dimostrativa in stile Neo Geo (colori pieni, stessa
@@ -158,6 +158,20 @@ crea il commit e il tag `vX.Y.Z`.
     di forma (`HAMMER` -> `TITAN` -> `BLASTER` -> `ARCADE`) con lampi viola e bianchi.
 
 ### Cambiato
+- Tutte le versioni (PC, web, MiSTer, C64): la schermata di scelta del personaggio si chiama
+  **`PICK YOUR PILOT`** (al posto di `PICK YOUR PADDLE`), e su PC, web e MiSTer il sottotitolo di
+  `CHAMPION!` diventa **`YOU BEAT EVERY PILOT`** (al posto di `YOU BEAT EVERY PADDLE`). Sul C64
+  i titoli restano in testo semplice 1x senza strisce (`PICK 3 BONUSES` resta invariato ovunque).
+- PC, web e MiSTer: **titoli di schermata a 1x con le tre strisce gialle corte del logo PADD** e
+  **numeri grandi 2x piatti**: tutte le schermate (`HIGH SCORES`, `PICK 3 BONUSES`, `LEVEL CLEAR` /
+  `CHAMPION!` / `OMEGA CLEAR!`, `FINAL SCORE`, `PICK YOUR PILOT`, `YOUR OPPONENTS`, `HOW TO PLAY`,
+  `JUKEBOX`, `NEW RECORD!`, `ONLINE` sul web, `CONTINUE?`) condividono il titolo Press Start 2P 8x8
+  a 1x giallo piatto `#FFD225` senza ombra affiancato da tre strisce gialle alte 2 px con 1 px di
+  stacco lunghe 32 px per lato (8 px di stacco dal testo), al posto delle targhe rosse e del testo
+  2x sfumato (via anche scintille laterali del titolo e pilastri a scacchiera di `FINAL SCORE`); i
+  numeri grandi 2x (`SCORE` di `LEVEL CLEAR` e `TOTAL` di `FINAL SCORE`) sono gialli piatti `#FFD225`
+  con ombra netta `(+2, +2)`. Stessa geometria al pixel in 320x240 tra PC, web e firmware del MiSTer
+  (senza modifiche all'RTL e con l'easter egg RED invariato).
 - Tutte le versioni (PC, web, MiSTer, C64): **il gioco si chiama PADD** (via "WS" da loghi, titolo,
   auto-test, finali, storia, pagina web, eseguibile `padd`, pacchetti `padd-*`, cartucce C64
   `padd-*.crt` e core MiSTer `PADD`). Le iniziali predefinite della classifica passano da `PWS` a
@@ -165,28 +179,28 @@ crea il commit e il tag `vX.Y.Z`.
 - PC, web e MiSTer: **nuove schermate arcade** in stile Neo Geo (320x240, colori pieni, fasce
   orizzontali e ombre a un pixel, stessa grafica su PC/web e sul firmware del MiSTer senza modifiche
   all'RTL):
-  - **HIGH SCORES**: targa rossa smussata con bordo oro e titolo a fasce, angolari rossi esterni,
+  - **HIGH SCORES**: titolo a 1x con le strisce gialle corte, angolari rossi esterni,
     otto righe a strisce alterne con tratteggio guida e badge del livello nel colore dell'avversario
     raggiunto (ARCADE giallo, TWIST viola, HAMMER rosso, TITAN arancio, BLASTER verde, RUSH ciano,
     GUARDIAN blu, ALL oro, OMEGA/ALL+ magenta) con barretta laterale; corona e cifre a fasce oro sul
     primo posto, argento sul secondo; il posto appena inserito spicca su una fascia giallo-arancio
     con estremità a scacchiera, stelline lampeggianti e riflesso diagonale; `INSERT COIN` / `PRESS
     START` in basso fra due filetti oro.
-  - **LEVEL CLEAR** (e **CHAMPION!** / **OMEGA CLEAR!**): targa rossa smussata con bordo oro e
-    sottolineatura nel colore dell'avversario di quel livello, nastro scuro `WIN BONUS` con barrette
-    laterali nel colore dell'avversario, nastro dorato `PERFECT` con due scintille esterne (solo
-    quando il bonus è presente) e `SCORE` centrato con cifre 2x a fasce oro.
-  - **FINAL SCORE**: pilastri laterali a scacchiera rosso scuro con filetto oro, targa rossa del
-    titolo, `SCORE` e `CHAMPION BONUS` (in ciano) con tratteggio guida, e grande riquadro blu ad
-    angoli tagliati per `TOTAL` con cifre 2x a fasce fuoco-oro e due scintille laterali.
-  - **PICK 3 BONUSES**: targa rossa smussata con titolo a fasce 2x e scintille, angolari rossi
-    esterni, due colonne affiancate P1 (oro) e P2/CPU (ciano) con intestazione a nastro (`n/3`,
-    nome/bandiera online e pulsante touch `OK`), sei righe a strisce alterne con capsule bianche
-    13x13 (piene in negativo se scelte o sotto cursore), fascia cursore a scacchiera e badge
-    numerati `1`/`2`/`3`, vassoi `PICKS` a tre slot in basso, riquadro di descrizione breve in
-    inglese del bonus puntato (o dell'equipaggiamento fissato della CPU/campione) e nastro dorato
-    `READY!` lampeggiante con scintille a scelta completata.
-- PC, web e MiSTer: nella **scelta del personaggio** (`PICK YOUR PADDLE`) la cella sotto il
+  - **LEVEL CLEAR** (e **CHAMPION!** / **OMEGA CLEAR!**): titolo a 1x con le strisce gialle corte,
+    nastro scuro `WIN BONUS` con barrette laterali nel colore dell'avversario, nastro dorato
+    `PERFECT` con due scintille esterne (solo quando il bonus è presente) e `SCORE` centrato con
+    cifre 2x gialle piatte con ombra netta.
+  - **FINAL SCORE**: titolo a 1x con le strisce gialle corte, `SCORE` e `CHAMPION BONUS` (in ciano)
+    con tratteggio guida, e grande riquadro blu ad angoli tagliati per `TOTAL` con cifre 2x gialle
+    piatte con ombra netta e due scintille laterali.
+  - **PICK 3 BONUSES**: titolo a 1x con le strisce gialle corte, angolari rossi esterni, due
+    colonne affiancate P1 (oro) e P2/CPU (ciano) con intestazione a nastro (`n/3`, nome/bandiera
+    online e pulsante touch `OK`), sei righe a strisce alterne con capsule bianche 13x13 (piene in
+    negativo se scelte o sotto cursore), fascia cursore a scacchiera e badge numerati `1`/`2`/`3`,
+    vassoi `PICKS` a tre slot in basso, riquadro di descrizione breve in inglese del bonus puntato
+    (o dell'equipaggiamento fissato della CPU/campione) e nastro dorato `READY!` lampeggiante con
+    scintille a scelta completata.
+- PC, web e MiSTer: nella **scelta del pilota** (`PICK YOUR PILOT`) la cella sotto il
   cursore si ingrandisce da 32x32 a 40x40 (+4 px per lato in 4 frame a 60 Hz, senza bordo giallo)
   con un contorno di 1 pixel arcade nel colore del giocatore (giallo/oro per P1, ciano per P2/CPU,
   diviso in due L uguali — alto+sinistra P1 e basso+destra P2 — quando i due cursori stanno sulla

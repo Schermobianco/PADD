@@ -1077,7 +1077,9 @@ impl Lobby {
             Phase::Country => true,
             _ => false,
         };
-        line("ONLINE", if high { KEYS_TITLE_Y } else { TITLE_Y }, accent);
+        let title_y = if high { KEYS_TITLE_Y } else { TITLE_Y };
+        let ty = (title_y * sc / unit(app)).round() as i32 - 4;
+        crate::arcade_ui::title_stripes(app, "ONLINE", ty);
         match &self.phase {
             Phase::Choose => {
                 for (i, item) in ITEMS.iter().enumerate() {

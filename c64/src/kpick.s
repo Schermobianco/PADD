@@ -604,7 +604,7 @@ ks_1p:    .byte "1P", 0
 ks_2p:    .byte "2P", 0
 ks_ok:    .byte "OK", 0
 ks_ready: .byte "READY!", 0
-ks_title: .byte "PICK YOUR PADDLE", 0
+ks_title: .byte "PICK YOUR PILOT", 0
 ks_hint:  .byte " STICK + FIRE ", 0
 ks_blank: .byte "              ", 0
 .assert >ks_p1 = >(ks_blank + 14), error, "stringhe in pagine diverse (kp_print)"

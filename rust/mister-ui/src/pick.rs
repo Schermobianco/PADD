@@ -464,11 +464,8 @@ fn bonuses(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
     let blink_slow = ((r.frame / 20) & 1) != 0;
     let phase = (r.frame / 16) & 1;
 
-    // targa rossa smussata con titolo bicolore 2x e scintille ai lati
-    arcade::plaque(d, 24, 6, 272, 28, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
-    arcade::text_banded(d, b"PICK 3 BONUSES", 160, 13, 1, 0, Some(BLACK), BANDS_TITLE);
-    arcade::sparkle(d, 13, 20, blink_slow);
-    arcade::sparkle(d, 306, 20, !blink_slow);
+    // titolo 1x giallo con le tre strisce gialle corte ai lati
+    arcade::title(d, b"PICK 3 BONUSES", 16);
 
     // angolari rossi con puntino oro attorno alle due colonne
     arcade::corners_red(d, 8, 38, 304, 134);
@@ -689,7 +686,7 @@ fn cell_xy(i: u32) -> (i32, i32) {
     (GRID_X + (i % 4) as i32 * CELL, GRID_Y + (i / 4) as i32 * CELL)
 }
 
-// Layout in GRAM per PICK YOUR PADDLE (507 parole su 512 disponibili):
+// Layout in GRAM per PICK YOUR PILOT (507 parole su 512 disponibili):
 // - G_PADDLE_HALO (3*9 = 27 parole): contorni neri 1 bpp a 8 direzioni per 1P, 2P e CPU
 // - G_PADDLE_ZOOM (3*160 = 480 parole): fino a 3 ritratti ingranditi (32 righe x 5 parole a 4 bpp)
 const G_PADDLE_HALO: u32 = 0;
@@ -771,7 +768,7 @@ fn tag_outlined(d: &mut Dl, tag_idx: usize, x: i32, ly: i32, align: i8, col: u8)
 fn paddles(r: &Regs, fx: &PickFx, d: &mut Dl, p: &Pick) {
     let mut cast = Cast::new();
     let f = r.frame;
-    centered(d, b"PICK YOUR PADDLE", 160, line(0), ACCENT);
+    arcade::title(d, b"PICK YOUR PILOT", crate::cast::TOP);
     // griglia: le caselle dei sette tipi e quella di OMEGA in sagoma con il punto di domanda
     for i in 0..8u32 {
         let (x, y) = cell_xy(i);

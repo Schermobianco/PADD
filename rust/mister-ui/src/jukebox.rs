@@ -11,6 +11,7 @@
 //! di sid_scope: una finestra di 120 ms agganciata al primo passaggio per lo zero in salita
 //! (omega::trigger).
 
+use crate::arcade;
 use crate::assets::game::KIND_NAMES;
 use crate::assets::{IMG_NAME, IMG_NAME_OMEGA, portraits};
 use crate::cast::{Cast, OMEGA, centered, pal_of, portrait};
@@ -69,7 +70,7 @@ pub fn draw(r: &Regs, o: &Omega, d: &mut Dl) {
         Look::Omega(_) => (pal_of(OMEGA) + 6, pal_of(OMEGA) + 7),
         Look::Ending => (ACCENT, DIM),
     };
-    centered(d, b"JUKEBOX", 160, 18, ACCENT);
+    arcade::title(d, b"JUKEBOX", 12);
     let mut cast = Cast::new();
     let (px, py) = PORTRAIT_POS;
     match look {

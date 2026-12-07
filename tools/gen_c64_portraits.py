@@ -234,7 +234,7 @@ def background() -> tuple[Img, dict[tuple[int, int], int], set[tuple[int, int]]]
     def span(row: int, col: int, n: int, color: int) -> None:
         for c in range(col, col + n):
             text[(c, row)] = color
-    span(TITLE_ROW, 12, 16, C_YELLOW)
+    span(TITLE_ROW, 12, 15, C_YELLOW)
     for side in range(2):
         span(LABEL_ROW, LABEL_COL[side], 3, C_WHITE)
         span(LABEL_ROW, OK_COL[side], 2, C_YELLOW)

@@ -1,5 +1,8 @@
 //! Primitive grafiche e palette arcade in stile Neo Geo condivise dalle schermate
-//! `HIGH SCORES`, `LEVEL CLEAR` e `FINAL SCORE` (coordinate 320x240, pixel pieni senza trasparenze).
+//! `HIGH SCORES`, `PICK 3 BONUSES`, `LEVEL CLEAR` e `FINAL SCORE` (coordinate 320x240, pixel pieni
+//! senza trasparenze), più il titolo di schermata a 1x con le tre strisce gialle corte del logo
+//! PADD ([`title_stripes`]), usato da tutte le schermate e uguale al pixel a quello del MiSTer
+//! (`rust/mister-ui/src/arcade.rs`).
 
 use macroquad::prelude::*;
 
@@ -18,10 +21,8 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
 pub const GOLD: Color = rgb(0xFF, 0xD2, 0x25);
 /// Oro scuro per filetti, bordi interni di targhe e nastri.
 pub const GOLD_DARK: Color = rgb(0x96, 0x69, 0x00);
-/// Rosso scuro del fondo della targa del titolo e della scacchiera chiara dei pilastri.
-pub const PLAQUE_RED: Color = rgb(0x74, 0x0E, 0x0E);
-/// Rosso scurissimo della scacchiera scura dei pilastri di FINAL SCORE.
-pub const PILLAR_DARK: Color = rgb(0x38, 0x08, 0x08);
+/// Ombra netta (+2, +2) del titolo giallo 2x (coincide con `OPP_ARCADE.1`).
+pub const TITLE_SHADOW: Color = rgb(0x6E, 0x50, 0x08);
 /// Ombra calda marrone sotto i testi oro e fuoco.
 pub const SHADOW_GOLD: Color = rgb(0x48, 0x24, 0x04);
 /// Ombra grigia fredda e puntini guida grigi.
@@ -29,11 +30,9 @@ pub const SHADOW_DARK: Color = rgb(0x40, 0x44, 0x4C);
 /// Rosso vivo per gli angolari di HIGH SCORES e la fascia bassa fuoco di TOTAL.
 pub const CORNER_RED: Color = rgb(0xE0, 0x24, 0x24);
 
-/// Fasce oro dei numeri grandi e del primo posto (dalla cima al fondo).
+/// Fasce oro del primo posto (dalla cima al fondo).
 pub const CREAM: Color = rgb(0xFF, 0xFF, 0xD2);
 pub const GOLD_HI: Color = rgb(0xFF, 0xE0, 0x3A);
-pub const GOLD_MID: Color = rgb(0xF2, 0xA4, 0x18);
-pub const GOLD_LO: Color = rgb(0xBE, 0x68, 0x10);
 /// Arancio vivo (fascia fuoco, scacchiera highlight, TITAN).
 pub const ORANGE: Color = rgb(0xFF, 0x88, 0x20);
 
@@ -109,8 +108,6 @@ pub const BANDS_TITLE: &[(u8, u8, Color)] = &[(0, 4, WHITE), (4, 8, GOLD)];
 pub const BANDS_P2_TITLE: &[(u8, u8, Color)] = &[(0, 4, WHITE), (4, 8, BONUS_CYAN)];
 /// Riga cursore P2 in PICK 3 BONUSES (bianco / ciano chiaro / ciano).
 pub const BANDS_P2_HL: &[(u8, u8, Color)] = &[(0, 2, WHITE), (2, 5, TOTAL_CYAN), (5, 8, BONUS_CYAN)];
-/// Titolo LEVEL CLEAR (bianco / oro / arancio).
-pub const BANDS_CLEAR: &[(u8, u8, Color)] = &[(0, 3, WHITE), (3, 5, GOLD), (5, 8, ORANGE)];
 /// Primo posto in classifica (oro a tre fasce).
 pub const BANDS_FIRST: &[(u8, u8, Color)] = &[(0, 2, CREAM), (2, 4, GOLD_HI), (4, 8, ORANGE)];
 /// Secondo posto in classifica (argento a fasce).
@@ -126,14 +123,7 @@ pub const BANDS_HL: &[(u8, u8, Color)] = &[(0, 2, CREAM), (2, 5, GOLD), (5, 8, O
 pub const BANDS_PERFECT: &[(u8, u8, Color)] = &[(0, 2, CREAM), (2, 5, GOLD_HI), (5, 8, ORANGE)];
 /// Scritta SCORE sopra il totale in LEVEL CLEAR.
 pub const BANDS_SCORE_LBL: &[(u8, u8, Color)] = &[(0, 4, WHITE), (4, 8, SILVER_HI)];
-/// Numeri grandi 2x di SCORE in LEVEL CLEAR (quattro fasce oro).
-pub const BANDS_GOLD_BIG: &[(u8, u8, Color)] = &[
-    (0, 2, CREAM),
-    (2, 4, GOLD_HI),
-    (4, 5, GOLD_MID),
-    (5, 8, GOLD_LO),
-];
-/// Numeri grandi 2x di TOTAL in FINAL SCORE (quattro fasce fuoco-oro).
+/// Scritta 2x READY! di PICK 3 BONUSES (quattro fasce fuoco-oro).
 pub const BANDS_FIRE_BIG: &[(u8, u8, Color)] = &[
     (0, 2, WHITE),
     (2, 4, GOLD),
@@ -161,7 +151,7 @@ fn chamfer_fill(app: &App, x: i32, y: i32, w: i32, h: i32, cut: i32, color: Colo
     }
 }
 
-/// Targa rossa (o di altro colore) ad angoli smussati con doppia cornice:
+/// Riquadro ad angoli smussati con doppia cornice (TOTAL di FINAL SCORE):
 /// bordo esterno `outer` 1 px, stacco nero 1 px, filetto interno `inner` 1 px, riempimento `fill`.
 #[allow(clippy::too_many_arguments)]
 pub fn plaque(app: &App, x: i32, y: i32, w: i32, h: i32, outer: Color, inner: Color, fill: Color) {
@@ -169,6 +159,45 @@ pub fn plaque(app: &App, x: i32, y: i32, w: i32, h: i32, outer: Color, inner: Co
     chamfer_fill(app, x + 1, y + 1, w - 2, h - 2, 3, BLACK);
     chamfer_fill(app, x + 2, y + 2, w - 4, h - 4, 2, inner);
     chamfer_fill(app, x + 3, y + 3, w - 6, h - 6, 1, fill);
+}
+
+/// Lunghezza standard (in pixel arcade 320x240) di ciascuna delle tre strisce gialle ai lati del
+/// titolo a 1x (modo 2: alte 2 px, 1 px di stacco).
+pub const TITLE_STRIPE_LEN: i32 = 32;
+/// Stacco (in pixel arcade) fra le strisce e il testo del titolo.
+const TITLE_STRIPE_GAP: i32 = 8;
+
+/// Titolo di schermata a 1x: scritta Press Start 2P 8x8 gialla piatta (`#FFD225`) senza ombra,
+/// centrata su `x = 160` con il bordo alto a `ty`, affiancata ai lati dalle tre strisce gialle del
+/// logo PADD alte 2 px con 1 px di stacco sulle righe `ty`, `ty + 3`, `ty + 6` (32 px per lato,
+/// stacco 8 px dal testo). Se il titolo è molto largo, le strisce si accorciano simmetricamente
+/// dentro i margini `8..312` e si saltano sotto 4 px.
+pub fn title_stripes(app: &App, s: &str, ty: i32) {
+    let tw = if s.ends_with(' ') {
+        8 * s.len() as i32
+    } else {
+        (8 * s.len() as i32 - 1).max(0)
+    };
+    let tx0 = 160 - tw / 2;
+    let tx1 = tx0 + tw;
+    let avail = (tx0 - TITLE_STRIPE_GAP - 8).min(312 - (tx1 + TITLE_STRIPE_GAP));
+    let len = TITLE_STRIPE_LEN.min(avail);
+    if len >= 4 {
+        for dy in [0, 3, 6] {
+            rect(app, tx0 - TITLE_STRIPE_GAP - len, ty + dy, len, 2, GOLD);
+            rect(app, tx1 + TITLE_STRIPE_GAP, ty + dy, len, 2, GOLD);
+        }
+    }
+    text_solid(app, s, tx0, ty, 1, -1, None, GOLD);
+}
+
+/// Numero grande 2x giallo piatto con ombra netta (+2, +2) come il titolo (SCORE di LEVEL CLEAR e
+/// TOTAL di FINAL SCORE), centrato su `x` con il bordo alto a `y`.
+pub fn big_number(app: &App, s: &str, x: i32, y: i32) {
+    let tw = (8 * s.len() as i32 - 1) * 2;
+    let x0 = x - tw / 2;
+    text_solid(app, s, x0 + 2, y + 2, 2, -1, None, TITLE_SHADOW);
+    text_solid(app, s, x0, y, 2, -1, None, GOLD);
 }
 
 /// Nastro orizzontale con bordo 1 px, sfondo scuro e barrette laterali larghe 4 px (WIN BONUS).

@@ -67,7 +67,7 @@ pub const PORTRAIT: u8 = 120;
 /// sopra i primi 15 indici di PORTRAIT — non usati su THE END — e ripristinati all'uscita).
 pub const SHIP: u8 = PORTRAIT;
 
-/// Tavolozza delle schermate arcade (`HIGH SCORES`, `LEVEL CLEAR`, `FINAL SCORE`): caricata da
+/// Tavolozza delle schermate arcade (`HIGH SCORES`, `PICK 3 BONUSES`, `LEVEL CLEAR`, `FINAL SCORE`): caricata da
 /// `Ui::poll` sopra gli indici di `PORTRAIT` (64 posti liberi, nessun ritratto in queste schermate)
 /// e ripristinata all'uscita. Gli indici raggruppati per `GRAM` a 2 bpp (+1, +2, +3) sono contigui.
 pub mod arc {
@@ -93,51 +93,45 @@ pub mod arc {
     pub const CORNER_RED: u8 = BASE + 8;
     pub const CORNER_GOLD: u8 = BASE + 9;
 
-    // gruppi 2 bpp: angolo smussato 4x4 della targa (1=outer GOLD, 2=inner)
-    pub const G_PLQ_RED: u8 = BASE + 10;
+    // gruppo 2 bpp: angolo smussato 4x4 del riquadro TOTAL (G_PLQ: 1=PLQ_GOLD, 2=TOTAL_BORDER)
+    pub const G_PLQ: u8 = BASE + 10;
     pub const PLQ_GOLD: u8 = BASE + 11;
-    pub const GOLD_DARK: u8 = BASE + 12;
-    pub const G_PLQ_BLU: u8 = BASE + 13;
-    pub const PLQ_GOLD2: u8 = BASE + 14;
-    pub const TOTAL_BORDER: u8 = BASE + 15;
+    pub const TOTAL_BORDER: u8 = BASE + 12;
 
-    // colori singoli
-    pub const PLAQUE_RED: u8 = BASE + 16;
-    pub const PILLAR_DARK: u8 = BASE + 17;
-    pub const SHADOW_GOLD: u8 = BASE + 18;
-    pub const SHADOW_DARK: u8 = BASE + 19;
-    pub const GOLD_HI: u8 = BASE + 20;
-    pub const GOLD_MID: u8 = BASE + 21;
-    pub const GOLD_LO: u8 = BASE + 22;
-    pub const SILVER_HI: u8 = BASE + 23;
-    pub const SILVER_MID: u8 = BASE + 24;
-    pub const SILVER_LO: u8 = BASE + 25;
-    pub const GRAY_DIM: u8 = BASE + 26;
-    pub const ZEBRA_BG: u8 = BASE + 27;
-    pub const HL_BG: u8 = BASE + 28;
-    pub const RIBBON_BG: u8 = BASE + 29;
-    pub const PERFECT_BG: u8 = BASE + 30;
-    pub const TOTAL_BG: u8 = BASE + 31;
-    pub const TOTAL_CYAN: u8 = BASE + 32;
-    pub const BONUS_CYAN: u8 = BASE + 33;
-    pub const BONUS_CYAN_SH: u8 = BASE + 34;
+    // colori singoli (ARCADE_BG è anche l'ombra del titolo e dei numeri grandi)
+    pub const GOLD_DARK: u8 = BASE + 13;
+    pub const SHADOW_GOLD: u8 = BASE + 14;
+    pub const SHADOW_DARK: u8 = BASE + 15;
+    pub const GOLD_HI: u8 = BASE + 16;
+    pub const SILVER_HI: u8 = BASE + 17;
+    pub const SILVER_MID: u8 = BASE + 18;
+    pub const SILVER_LO: u8 = BASE + 19;
+    pub const GRAY_DIM: u8 = BASE + 20;
+    pub const ZEBRA_BG: u8 = BASE + 21;
+    pub const HL_BG: u8 = BASE + 22;
+    pub const RIBBON_BG: u8 = BASE + 23;
+    pub const PERFECT_BG: u8 = BASE + 24;
+    pub const TOTAL_BG: u8 = BASE + 25;
+    pub const TOTAL_CYAN: u8 = BASE + 26;
+    pub const BONUS_CYAN: u8 = BASE + 27;
+    pub const BONUS_CYAN_SH: u8 = BASE + 28;
 
     // colori avversari per badge e nastri (quelli non già sopra)
-    pub const ARCADE_BG: u8 = BASE + 35;
-    pub const TWIST_BG: u8 = BASE + 36;
-    pub const HAMMER_FG: u8 = BASE + 37;
-    pub const HAMMER_BG: u8 = BASE + 38;
-    pub const TITAN_BG: u8 = BASE + 39;
-    pub const BLASTER_FG: u8 = BASE + 40;
-    pub const BLASTER_BG: u8 = BASE + 41;
-    pub const RUSH_BG: u8 = BASE + 42;
-    pub const GUARDIAN_FG: u8 = BASE + 43;
-    pub const GUARDIAN_BG: u8 = BASE + 44;
-    pub const OMEGA_FG: u8 = BASE + 45;
-    pub const OMEGA_BG: u8 = BASE + 46;
+    pub const ARCADE_BG: u8 = BASE + 29;
+    pub const TWIST_BG: u8 = BASE + 30;
+    pub const HAMMER_FG: u8 = BASE + 31;
+    pub const HAMMER_BG: u8 = BASE + 32;
+    pub const TITAN_BG: u8 = BASE + 33;
+    pub const BLASTER_FG: u8 = BASE + 34;
+    pub const BLASTER_BG: u8 = BASE + 35;
+    pub const RUSH_BG: u8 = BASE + 36;
+    pub const GUARDIAN_FG: u8 = BASE + 37;
+    pub const GUARDIAN_BG: u8 = BASE + 38;
+    pub const OMEGA_FG: u8 = BASE + 39;
+    pub const OMEGA_BG: u8 = BASE + 40;
 
     /// Colori RGB a 24 bit da `BASE` in poi (`0xFFD225` è scambiato da `egg_swap` nell'easter egg RED).
-    pub const COLORS: [u32; 47] = [
+    pub const COLORS: [u32; 41] = [
         0x000000, // BASE (0)
         0xFFD225, // GOLD
         0xFF8820, // ORANGE
@@ -148,19 +142,13 @@ pub mod arc {
         0x000000, // G_CORNER
         0xE02424, // CORNER_RED
         0xFFD225, // CORNER_GOLD
-        0x000000, // G_PLQ_RED
+        0x000000, // G_PLQ
         0xFFD225, // PLQ_GOLD
-        0x966900, // GOLD_DARK
-        0x000000, // G_PLQ_BLU
-        0xFFD225, // PLQ_GOLD2
         0x48B8FF, // TOTAL_BORDER
-        0x740E0E, // PLAQUE_RED
-        0x380808, // PILLAR_DARK
+        0x966900, // GOLD_DARK
         0x482404, // SHADOW_GOLD
         0x40444C, // SHADOW_DARK
         0xFFE03A, // GOLD_HI
-        0xF2A418, // GOLD_MID
-        0xBE6810, // GOLD_LO
         0xCCD4E0, // SILVER_HI
         0x8A94A4, // SILVER_MID
         0x586070, // SILVER_LO

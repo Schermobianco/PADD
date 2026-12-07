@@ -854,7 +854,7 @@ impl HowTo {
         let device = self.device.unwrap_or_else(|| Device::of(app));
         // in due sulla tastiera: i tasti di tutti e due
         let two_players = device == Device::Keyboard && (self.duel || (!app.vs_cpu() && app.players == 2));
-        px.text("HOW TO PLAY", TEXT_1X, W / 2, 12.0, Align::Center, ink.accent);
+        crate::arcade_ui::title_stripes(app, "HOW TO PLAY", 8);
         px.text(
             &format!("SUPER MOVES - {}", device.name()),
             TEXT_1X,

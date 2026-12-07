@@ -5,7 +5,7 @@
 //! dei titoli) e i fuochi d'artificio
 //! restano in hardware (ending_render): qui arrivano dai registri.
 
-use crate::arcade::{self, BANDS_FIRE_BIG, BANDS_TITLE};
+use crate::arcade;
 use crate::assets::ending as e;
 use crate::assets::game::{KIND_H, KIND_NAMES, SIN_Q8};
 use crate::assets::{portraits, ships};
@@ -218,24 +218,16 @@ fn entry(part: u32, y: i32, scroll: i32) -> u32 {
     if d < h { e::MAP[(base + d) as usize] } else { 0 }
 }
 
-/// Schermata FINAL SCORE del finale (stile Neo Geo): pilastri laterali a scacchiera rosso scuro
-/// con filetto oro, targa rossa, SCORE e CHAMPION BONUS con tratteggio guida e grande riquadro blu
-/// TOTAL ad angoli tagliati con cifre 2x a fasce fuoco-oro e due scintille.
+/// Schermata FINAL SCORE del finale (stile Neo Geo): titolo giallo con le tre strisce del logo,
+/// SCORE e CHAMPION BONUS con tratteggio guida e grande riquadro blu
+/// TOTAL ad angoli tagliati con cifre 2x gialle piatte con ombra netta e due scintille.
 #[inline(never)]
 fn draw_final_score(d: &mut Dl, pf: i32, stage: u32, disp: [u32; 3]) {
     d.rect(0, 0, 320, 240, BLACK);
     arcade::init_gram(d);
 
-    // pilastri laterali a scacchiera rosso scuro con filetto oro
-    let lt = arcade::checker_lt(d, 216, 0);
-    arcade::checker_rect(d, 8, 12, 10, 216, arc::PLAQUE_RED, arc::PILLAR_DARK, lt);
-    d.rect(19, 12, 1, 216, arc::GOLD);
-    d.rect(300, 12, 1, 216, arc::GOLD);
-    arcade::checker_rect(d, 302, 12, 10, 216, arc::PLAQUE_RED, arc::PILLAR_DARK, lt);
-
-    // targa rossa smussata del titolo
-    arcade::plaque(d, 48, 14, 224, 32, arc::GOLD, arc::GOLD_DARK, arc::PLAQUE_RED);
-    arcade::text_banded(d, b"FINAL SCORE", 160, 23, 1, 0, Some(BLACK), BANDS_TITLE);
+    // titolo 1x giallo con le tre strisce gialle corte ai lati
+    arcade::title(d, b"FINAL SCORE", 30);
 
     // riga SCORE con tratteggio guida
     arcade::text_solid(d, b"SCORE", 42, 68, 0, -1, Some(arc::SHADOW_DARK), WHITE);
@@ -252,7 +244,7 @@ fn draw_final_score(d: &mut Dl, pf: i32, stage: u32, disp: [u32; 3]) {
         arcade::codes_banded(d, &bd, 277, 90, 0, 1, Some(arc::BONUS_CYAN_SH), &[(0, 8, arc::BONUS_CYAN)]);
     }
 
-    // grande riquadro blu ad angoli tagliati con TOTAL e cifre 2x a fasce fuoco-oro
+    // grande riquadro blu ad angoli tagliati con TOTAL e cifre 2x gialle piatte con ombra netta
     if stage >= 2 {
         arcade::corners_white(d, 35, 115, 250, 102);
         arcade::plaque(d, 38, 118, 244, 96, arc::GOLD, arc::TOTAL_BORDER, arc::TOTAL_BG);
@@ -260,7 +252,7 @@ fn draw_final_score(d: &mut Dl, pf: i32, stage: u32, disp: [u32; 3]) {
         arcade::text_solid(d, b"TOTAL", 160, 134, 0, 0, Some(arc::BONUS_CYAN_SH), arc::TOTAL_CYAN);
         d.rect(202, 138, 44, 1, arc::GOLD);
         let td = dec7(disp[2]);
-        arcade::codes_banded(d, &td, 160, 162, 1, 0, Some(arc::SHADOW_GOLD), BANDS_FIRE_BIG);
+        arcade::codes_big(d, &td, 160, 162);
         let small = ((pf / 40) & 1) != 0;
         arcade::sparkle(d, 62, 169, small);
         arcade::sparkle(d, 257, 169, small);
@@ -309,77 +301,82 @@ pub fn draw(r: &Regs, om: &Omega, d: &mut Dl) {
     }
 
     // ---- scritte e cifre: righe consecutive con la stessa voce (tranne la riga) diventano un oggetto
-    let mut rows = [0i32; 240];
-    let mut glyph = [0i32; 240];
-    let mut y = 0;
-    while y < 240 {
-        let ent = entry(part, y, scroll);
-        let scale = field(ent, 22, 2);
-        let group = field(ent, 26, 2);
-        if scale == 0 || group > stage {
-            y += 1;
-            continue;
-        }
-        let key = ent & !0x1FFF; // tutto tranne riga e riga del glifo
-        let y0 = y;
-        let mut n = 0;
+    // Nella sfilata (`P_PARADE`) l'unica scritta della mappa era il titolo, ora disegnato da `arcade::title`.
+    if part == P_PARADE {
+        arcade::title(d, b"YOUR OPPONENTS", 28);
+    } else {
+        let mut rows = [0i32; 240];
+        let mut glyph = [0i32; 240];
+        let mut y = 0;
         while y < 240 {
-            let en = entry(part, y, scroll);
-            if en & !0x1FFF != key {
-                break;
+            let ent = entry(part, y, scroll);
+            let scale = field(ent, 22, 2);
+            let group = field(ent, 26, 2);
+            if scale == 0 || group > stage {
+                y += 1;
+                continue;
             }
-            rows[n] = 10 * field(en, 0, 9) as i32;
-            glyph[n] = 10 * (e::STRIP_ROW0 + field(en, 9, 4) as i32);
-            n += 1;
-            y += 1;
-        }
-        let sh = if scale == 2 { 1 } else { 0 };
-        let ex = field(ent, 13, 9) as i32;
-        let color = match field(ent, 24, 2) {
-            0 => WHITE,
-            1 => YELLOW,
-            2 => RED,
-            _ => {
-                if fl {
-                    WHITE
-                } else {
-                    YELLOW
+            let key = ent & !0x1FFF; // tutto tranne riga e riga del glifo
+            let y0 = y;
+            let mut n = 0;
+            while y < 240 {
+                let en = entry(part, y, scroll);
+                if en & !0x1FFF != key {
+                    break;
                 }
+                rows[n] = 10 * field(en, 0, 9) as i32;
+                glyph[n] = 10 * (e::STRIP_ROW0 + field(en, 9, 4) as i32);
+                n += 1;
+                y += 1;
             }
-        };
-        let num = field(ent, 28, 2);
-        // la scritta (nelle righe del punteggio solo prima delle cifre)
-        let lt = d.lines(&rows[..n]);
-        let mut o = Obj::new(Kind::Img, ex, y0, 320 << sh, n as i32);
-        o.base = e::TEXT_BASE;
-        o.lt = Some(lt);
-        o.ltrow = true;
-        o.sx = sh;
-        o.ca = color;
-        o.class = d.class;
-        let o = if num != 0 { o.clip(0, e::DIG_X0, 0, 240) } else { o };
-        d.push(&o);
-        if num != 0 {
-            // sette celle di cifre (il premio con il "+" davanti)
-            let digits = dec7(disp[num as usize - 1]);
-            let lt = d.lines(&glyph[..n]);
-            for (j, dv) in digits.iter().enumerate() {
-                let dv = if num == 2 && j == 0 { 10 } else { *dv as i32 };
-                let mut o = Obj::new(
-                    Kind::Img,
-                    e::DIG_X0 + ((j as i32 * e::CELL) << sh),
-                    y0,
-                    e::CELL << sh,
-                    n as i32,
-                );
-                o.base = e::TEXT_BASE;
-                o.lt = Some(lt);
-                o.ltrow = true;
-                o.sx = sh;
-                o.u0 = dv * e::CELL;
-                o.ca = color;
-                o.class = d.class;
-                d.push(&o);
+            let sh = if scale == 2 { 1 } else { 0 };
+            let ex = field(ent, 13, 9) as i32;
+            let color = match field(ent, 24, 2) {
+                0 => WHITE,
+                1 => YELLOW,
+                2 => RED,
+                _ => {
+                    if fl {
+                        WHITE
+                    } else {
+                        YELLOW
+                    }
+                }
+            };
+            let num = field(ent, 28, 2);
+            // la scritta (nelle righe del punteggio solo prima delle cifre)
+            let lt = d.lines(&rows[..n]);
+            let mut o = Obj::new(Kind::Img, ex, y0, 320 << sh, n as i32);
+            o.base = e::TEXT_BASE;
+            o.lt = Some(lt);
+            o.ltrow = true;
+            o.sx = sh;
+            o.ca = color;
+            o.class = d.class;
+            let o = if num != 0 { o.clip(0, e::DIG_X0, 0, 240) } else { o };
+            d.push(&o);
+            if num != 0 {
+                // sette celle di cifre (il premio con il "+" davanti)
+                let digits = dec7(disp[num as usize - 1]);
+                let lt = d.lines(&glyph[..n]);
+                for (j, dv) in digits.iter().enumerate() {
+                    let dv = if num == 2 && j == 0 { 10 } else { *dv as i32 };
+                    let mut o = Obj::new(
+                        Kind::Img,
+                        e::DIG_X0 + ((j as i32 * e::CELL) << sh),
+                        y0,
+                        e::CELL << sh,
+                        n as i32,
+                    );
+                    o.base = e::TEXT_BASE;
+                    o.lt = Some(lt);
+                    o.ltrow = true;
+                    o.sx = sh;
+                    o.u0 = dv * e::CELL;
+                    o.ca = color;
+                    o.class = d.class;
+                    d.push(&o);
+                }
             }
         }
     }

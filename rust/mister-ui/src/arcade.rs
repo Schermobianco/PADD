@@ -1,5 +1,8 @@
 //! Primitive grafiche e tavolozza arcade in stile Neo Geo condivise dalle schermate
-//! `HIGH SCORES`, `LEVEL CLEAR` e `FINAL SCORE` sul core MiSTer (coordinate 320x240).
+//! `HIGH SCORES`, `PICK 3 BONUSES`, `LEVEL CLEAR` e `FINAL SCORE` sul core MiSTer (coordinate
+//! 320x240), più il titolo di schermata a 1x con le tre strisce gialle corte del logo PADD
+//! ([`title`]), usato da tutte le schermate e uguale al pixel a `title_stripes` di
+//! `rust/game/src/arcade_ui.rs`.
 //!
 //! Riutilizza la `GRAM` scrivibile (`map::GRAM`, 43 parole su 512) per scacchiera, tratteggio
 //! guida, corona, scintille e angolari: nessun nuovo asset in ROM né modifiche all'RTL.
@@ -7,7 +10,7 @@
 use crate::dl::{Dl, Kind, Obj, text_w};
 use crate::map;
 use crate::pal::arc;
-use crate::pal::WHITE;
+use crate::pal::{ACCENT, WHITE};
 
 // ------------------------------------------------------------ layout in GRAM
 
@@ -18,7 +21,7 @@ const G_SPARK_BIG: u32 = 12; // 7 parole: 2 bpp scintilla 7x7
 const G_SPARK_SM: u32 = 19; // 7 parole: 2 bpp scintilla 5x5 (centrata in 7x7)
 const G_CORNER_RED: u32 = 26; // 8 parole: 2 bpp angolare rosso 8x8 con puntino oro
 const G_CORNER_W: u32 = 34; // 9 parole: 1 bpp angolare bianco 9x9
-const G_PLQ_CORNER: u32 = 43; // 4 parole: 2 bpp angolo smussato 4x4 della targa (1=outer, 2=inner)
+const G_PLQ_CORNER: u32 = 43; // 4 parole: 2 bpp angolo smussato 4x4 del riquadro TOTAL (1=outer, 2=inner)
 const GRAM_LEN: usize = 47;
 /// Prima parola libera in `GRAM` dopo le primitive arcade condivise (`pick.rs` vi carica capsule, badge e slot).
 pub const GRAM_FREE: u32 = GRAM_LEN as u32;
@@ -137,7 +140,6 @@ pub const BANDS_TITLE: &[(i32, i32, u8)] = &[(0, 4, WHITE), (4, 8, arc::GOLD)];
 pub const BANDS_P2_TITLE: &[(i32, i32, u8)] = &[(0, 4, WHITE), (4, 8, arc::BONUS_CYAN)];
 pub const BANDS_P1_CUR: &[(i32, i32, u8)] = &[(0, 3, arc::CREAM), (3, 8, arc::GOLD)];
 pub const BANDS_P2_CUR: &[(i32, i32, u8)] = &[(0, 3, WHITE), (3, 8, arc::BONUS_CYAN)];
-pub const BANDS_CLEAR: &[(i32, i32, u8)] = &[(0, 3, WHITE), (3, 5, arc::GOLD), (5, 8, arc::ORANGE)];
 pub const BANDS_FIRST: &[(i32, i32, u8)] = &[(0, 2, arc::CREAM), (2, 4, arc::GOLD_HI), (4, 8, arc::ORANGE)];
 pub const BANDS_SECOND: &[(i32, i32, u8)] = &[
     (0, 2, WHITE),
@@ -148,12 +150,6 @@ pub const BANDS_SECOND: &[(i32, i32, u8)] = &[
 pub const BANDS_HL: &[(i32, i32, u8)] = &[(0, 2, arc::CREAM), (2, 5, arc::GOLD), (5, 8, arc::ORANGE)];
 pub const BANDS_PERFECT: &[(i32, i32, u8)] = &[(0, 2, arc::CREAM), (2, 5, arc::GOLD_HI), (5, 8, arc::ORANGE)];
 pub const BANDS_SCORE_LBL: &[(i32, i32, u8)] = &[(0, 4, WHITE), (4, 8, arc::SILVER_HI)];
-pub const BANDS_GOLD_BIG: &[(i32, i32, u8)] = &[
-    (0, 2, arc::CREAM),
-    (2, 4, arc::GOLD_HI),
-    (4, 5, arc::GOLD_MID),
-    (5, 8, arc::GOLD_LO),
-];
 pub const BANDS_FIRE_BIG: &[(i32, i32, u8)] = &[
     (0, 2, WHITE),
     (2, 4, arc::GOLD),
@@ -163,9 +159,60 @@ pub const BANDS_FIRE_BIG: &[(i32, i32, u8)] = &[
 
 // ------------------------------------------------------------- primitive 320x240
 
-/// Targa ad angoli smussati con doppia cornice (esterno 1 px, nero 1 px, interno 1 px, fondo):
-/// disegnata con un solo rettangolo di fondo, otto filetti da 1 px e quattro angoli 4x4 da `GRAM`,
-/// così su ogni riga di `ui_render.v` costa ~300 cicli invece di sovrapporre rettangoli larghi.
+/// Lunghezza standard (in pixel 320x240) di ciascuna delle tre strisce gialle ai lati del titolo
+/// a 1x (modo 2: alte 2 px, 1 px di stacco).
+pub const TITLE_STRIPE_LEN: i32 = 32;
+/// Stacco (in pixel) fra le strisce e il testo del titolo.
+const TITLE_STRIPE_GAP: i32 = 8;
+
+/// Titolo di schermata a 1x: scritta 8x8 gialla piatta (`pal::ACCENT`, `#FFD225`, sempre presente
+/// nella tavolozza fissa e scambiata dall'easter egg `RED`) senza ombra centrata su `x = 160` con
+/// bordo alto a `ty`, affiancata ai lati dalle tre strisce gialle del logo PADD alte 2 px con 1 px
+/// di stacco sulle righe `ty`, `ty + 3`, `ty + 6` (32 px per lato, stacco 8 px dal testo). Se il
+/// titolo è molto largo, le strisce si accorciano simmetricamente dentro `8..312` e si saltano
+/// sotto 4 px: 7 oggetti (1 senza strisce).
+#[inline(never)]
+pub fn title(d: &mut Dl, s: &[u8], ty: i32) {
+    let tw = text_w(s);
+    let tx0 = 160 - tw / 2;
+    let tx1 = tx0 + tw;
+    let avail = (tx0 - TITLE_STRIPE_GAP - 8).min(312 - (tx1 + TITLE_STRIPE_GAP));
+    let len = TITLE_STRIPE_LEN.min(avail);
+    if len >= 4 {
+        for dy in [0, 3, 6] {
+            d.rect(tx0 - TITLE_STRIPE_GAP - len, ty + dy, len, 2, ACCENT);
+            d.rect(tx1 + TITLE_STRIPE_GAP, ty + dy, len, 2, ACCENT);
+        }
+    }
+    d.text(tx0, ty, s, ACCENT, 0);
+}
+
+/// Numero grande 2x (codici del font) giallo piatto con ombra netta (+2, +2) come il titolo
+/// (SCORE di LEVEL CLEAR e TOTAL di FINAL SCORE), centrato su `x` con bordo alto a `y`: 2 oggetti.
+#[inline(never)]
+pub fn codes_big(d: &mut Dl, codes: &[u8], x: i32, y: i32) {
+    let vis_w = (8 * codes.len() as i32 - 1) << 1;
+    let x0 = x - vis_w / 2;
+    let mut buf = [(0u8, 0u8); 16];
+    let n = codes.len().min(buf.len());
+    for i in 0..n {
+        buf[i] = (codes[i], arc::ARCADE_BG);
+    }
+    let sh = d.codes(&buf[..n]);
+    let o = d.text_obj(x0 + 2, y + 2, sh, n, 1);
+    d.push(&o);
+    for i in 0..n {
+        buf[i] = (codes[i], arc::GOLD);
+    }
+    let fg = d.codes(&buf[..n]);
+    let o = d.text_obj(x0, y, fg, n, 1);
+    d.push(&o);
+}
+
+/// Riquadro ad angoli smussati con doppia cornice (TOTAL di FINAL SCORE: esterno 1 px, nero 1 px,
+/// interno 1 px, fondo): disegnato con un solo rettangolo di fondo, otto filetti da 1 px e quattro
+/// angoli 4x4 da `GRAM` (colori del gruppo `arc::G_PLQ`), così su ogni riga di `ui_render.v` costa
+/// ~300 cicli invece di sovrapporre rettangoli larghi.
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
 pub fn plaque(d: &mut Dl, x: i32, y: i32, w: i32, h: i32, outer: u8, inner: u8, fill: u8) {
@@ -184,11 +231,6 @@ pub fn plaque(d: &mut Dl, x: i32, y: i32, w: i32, h: i32, outer: u8, inner: u8, 
     d.rect(x + 2, y + 4, 1, h - 8, inner);
     d.rect(x + w - 3, y + 4, 1, h - 8, inner);
     // quattro angoli smussati 4x4 da GRAM (specchiati con fx/fy)
-    let pal_base = if inner == arc::TOTAL_BORDER {
-        arc::G_PLQ_BLU
-    } else {
-        arc::G_PLQ_RED
-    };
     let spots = [
         (x, y, false, false),
         (x + w - 4, y, true, false),
@@ -200,7 +242,7 @@ pub fn plaque(d: &mut Dl, x: i32, y: i32, w: i32, h: i32, outer: u8, inner: u8, 
         o.base = map::GRAM_BASE as u32 + G_PLQ_CORNER;
         o.bpp = 1;
         o.ssh = 0;
-        o.ca = pal_base;
+        o.ca = arc::G_PLQ;
         o.fx = fx;
         o.fy = fy;
         o.class = d.class;
@@ -282,7 +324,7 @@ pub fn corners_white(d: &mut Dl, x: i32, y: i32, w: i32, h: i32) {
 /// Prepara nella tabella delle righe `h` voci alternate `0, 1, 0, 1...` per la scacchiera in `GRAM`.
 #[inline(never)]
 pub fn checker_lt(d: &mut Dl, h: usize, phase: i32) -> u32 {
-    let mut rows = [0i32; 220];
+    let mut rows = [0i32; 32];
     let n = h.min(rows.len());
     for (j, slot) in rows[..n].iter_mut().enumerate() {
         *slot = (j as i32 + phase) & 1;

@@ -360,7 +360,7 @@ int main(int argc, char** argv) {
     // "vsorient": cattura diretta degli schermi VS con HAMMER, BLASTER, RUSH e TWIST sui due lati;
     // "mosse": cattura diretta delle mosse tipiche (BLASTER, RUSH, HAMMER, GUARDIAN) nel VS e nella scelta;
     // "bonus": cattura diretta della schermata arcade PICK 3 BONUSES (a metà scelta, CPU e READY!);
-    // "cella": cattura diretta di PICK YOUR PADDLE con la cella ingrandita 40x40 (diverse, stessa 2P/CPU, riga bassa, transizione)
+    // "cella": cattura diretta di PICK YOUR PILOT con la cella ingrandita 40x40 (diverse, stessa 2P/CPU, riga bassa, transizione)
     const bool sheen_test = arg == "sheen", nf_test = arg == "nextfree", ef_test = arg == "effetti",
                vince_test = arg == "vince", sch_test = arg == "schermate", vs_orient_test = arg == "vsorient",
                mosse_test = arg == "mosse", bonus_test = arg == "bonus", cella_test = arg == "cella";
