@@ -2195,18 +2195,18 @@ endfunction
 wire [23:0] game_rgb, ui_full, next_rgb;
 wire        next_opaque, game_bg;
 wire        next_label, game_ball, game_top;              // la scritta del bonus di NEXT e la palla che le passa sopra
-// PADD 77: la scritta del bonus sta sopra la mezzeria. Nella sua fascia (next_band) i pixel di
-// mezzeria di pong_render (game_net) diventano sfondo: si vedono la città e la scritta, come su PC
-// (`NextFx::label_hole`). In PADD la mezzeria resta sopra alla scritta (net_cut sempre spento).
-// Anche il riquadro della fine partita (PERFECT, GAME OVER, CPU WINS) è trasparente in PADD 77: il
-// firmware lo disegna nel colore 255 (pal::HOLE), che non si vede e toglie la mezzeria (ui_hole).
+// La scritta del bonus sta sopra la mezzeria. Nella sua fascia (next_band) i pixel di mezzeria di
+// pong_render (game_net) diventano sfondo: si vedono lo sfondo e la scritta, come su PC
+// (`NextFx::label_hole`). In PADD 77 anche il riquadro della fine partita (PERFECT, GAME OVER, CPU
+// WINS) è trasparente: il firmware lo disegna nel colore 255 (pal::HOLE), che non si vede e toglie
+// la mezzeria (ui_hole).
+wire        game_net, next_band;
 `ifdef PADD77
-wire        game_net, next_band, ui_hole;
-wire        net_cut = (next_band || ui_hole) && game_net;
+wire        ui_hole;
 `else
 wire        ui_hole = 1'b0;
-wire        net_cut = 1'b0;
 `endif
+wire        net_cut = (next_band || ui_hole) && game_net;
 wire        game_bg_v = game_bg || net_cut;
 wire [23:0] game_rgb_v = net_cut ? 24'h000000 : game_rgb;
 wire [1:0]  next_halo;
@@ -2302,10 +2302,7 @@ pong_render render (
     .pad_hide(pad_spin | warp_hide | typed_kind), .pad_gray(pad_gray), .dash_off(dash_off), .field_gray(bul_on),
     .blur(bul_blur), .blur_pads(bul_cold),
     .ui_c(ui_idx != 8'd0 && ui_class == 2'd2), .ui_c_rgb(ui_rgb),
-    .rgb(game_rgb), .bg(game_bg), .ball(game_ball), .top(game_top)
-`ifdef PADD77
-    , .net(game_net)
-`endif
+    .rgb(game_rgb), .bg(game_bg), .ball(game_ball), .top(game_top), .net(game_net)
 );
 
 // TELEPORT che tiene la racchetta sul punto d'arrivo (come next::teleport_holds del core: armato,
@@ -2340,10 +2337,7 @@ next_render next_draw (
     .bullet(bul_on), .bullet_armed(bul_arm), .bullet_side(bul_side), .bullet_ramp(bul_ramp),
     .ball_hidden(ghost_hidden),
     .bullet_blur(bul_blur),
-    .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .halo(next_halo)
-`ifdef PADD77
-    , .label_band(next_band)
-`endif
+    .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .halo(next_halo), .label_band(next_band)
 );
 
 

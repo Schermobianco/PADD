@@ -1203,17 +1203,16 @@ pub struct NextFx {
     wall_age: [[f32; GUARDIAN_SECTORS]; 2],
 }
 
+/// Riga (in pixel arcade, su 240) del centro della scritta del bonus: 46 sotto i punteggi dritti, 68
+/// con i punteggi rivolti ai giocatori, sotto le cifre girate in alto (che arrivano alla riga 51),
+/// come `LABEL_TOP_*`/`LABEL_MID_*` di mister/rtl/next_render.v.
+fn label_mid(app: &App) -> f32 {
+    if app.cfg.game.scores_upright { 46.0 } else { 68.0 }
+}
+
 /// Scritta del bonus attivato, dall'accensione (`e` secondi): riga che si allarga, immagine che si
 /// apre, ferma, che si richiude, riga che si stringe, puntino. Restituisce (apertura della fascia,
 /// larghezza della riga), da 0 a 1.
-/// Riga (in pixel arcade, su 240) del centro della scritta del bonus: 46 sotto i punteggi dritti; in
-/// PADD 77 con i punteggi rivolti ai giocatori 68, sotto le cifre girate in alto (che arrivano alla
-/// riga 51), come `LABEL_MID_ROT` di mister/rtl/next_render.v. In PADD resta 46 anche con i
-/// punteggi girati.
-fn label_mid(app: &App) -> f32 {
-    if crate::theme::PADD77 && !app.cfg.game.scores_upright { 68.0 } else { 46.0 }
-}
-
 fn label_phase(e: f64) -> (f64, f64) {
     let close = LABEL_SECONDS - 2.0 * CRT_STEP - CRT_DOT;
     if e < CRT_STEP {
@@ -1230,13 +1229,10 @@ fn label_phase(e: f64) -> (f64, f64) {
 }
 
 impl NextFx {
-    /// PADD 77: le righe (da, a, in coordinate di disegno) della scritta del bonus attivato, dove la
-    /// mezzeria non si disegna, così la scritta sta sopra (la fascia aperta, o la riga e il puntino
-    /// alti 2 pixel arcade). In PADD la mezzeria passa fra le lettere, come sul MiSTer.
+    /// Le righe (da, a, in coordinate di disegno) della scritta del bonus attivato, dove la mezzeria
+    /// non si disegna, così la scritta sta sopra (la fascia aperta, o la riga e il puntino alti 2
+    /// pixel arcade), come sul MiSTer (`label_band` di next_render.v).
     pub fn label_hole(&self, app: &App) -> Option<(f32, f32)> {
-        if !crate::theme::PADD77 {
-            return None;
-        }
         let (_, t) = self.label.as_ref()?;
         let (open, _) = label_phase(LABEL_SECONDS - t);
         let u = unit(app);
@@ -2192,19 +2188,14 @@ impl NextFx {
         // riquadri delle scritte disegnate in questo frame
         let mut boxes: [Option<Rect>; 3] = [None; 3];
         if game.next.as_ref().is_some_and(|n| n.super_moves) {
-            let p = &game.params;
             let font = &app.assets.font_text;
-            // sotto le riserve e la barra delle mosse (le sue tacche arrivano alla riga 28): la scritta
-            // comincia 3 pixel arcade più in basso; con i punteggi dritti (che stanno proprio lì, a 42
-            // righe su 480) sotto di loro, così il titolo non li copre
+            // con i punteggi dritti (a 42 righe su 480) sotto di loro, così il titolo non li copre
             let y = if app.cfg.game.scores_upright {
                 42.0 * h / 480.0 + 50.0 * s
-            } else if crate::theme::PADD77 {
-                // PADD 77, punteggi rivolti ai giocatori: nella riga della scritta del bonus, sotto le
-                // cifre girate in alto (a destra il titolo arriverebbe sopra il punteggio)
-                label_mid(app) * u
             } else {
-                to_f32(p.capsule_margin_top) + 12.0 * u
+                // punteggi rivolti ai giocatori: nella riga della scritta del bonus, sotto le cifre
+                // girate in alto (a destra il titolo arriverebbe sopra il punteggio)
+                label_mid(app) * u
             };
             let size = r.text_1x();
             for (side, label) in self.special_label.iter().enumerate() {

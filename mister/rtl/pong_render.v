@@ -66,12 +66,9 @@ module pong_render (
     output reg  [23:0] rgb,
     output reg         bg,              // pixel di sfondo (nero, senza alone): ci va l'alone delle capsule
     output reg         ball,            // pixel della palla: sta sopra alla scritta del bonus di NEXT
-    output reg         top              // pixel di mezzeria o dello schermo a oggetti: sta sopra palla e racchette (anche quelle di NEXT)
-`ifdef PADD77
-    ,
-    // PADD 77: pixel di mezzeria (pong_top la toglie sotto la scritta del bonus di NEXT)
+    output reg         top,             // pixel di mezzeria o dello schermo a oggetti: sta sopra palla e racchette (anche quelle di NEXT)
+    // pixel di mezzeria (pong_top la toglie sotto la scritta del bonus di NEXT)
     output reg         net
-`endif
 );
 
 `include "pong_params.vh"
@@ -412,9 +409,7 @@ always @(posedge clk) begin
           !(pad_in(1, x, y) && !pad_hide[1]) && !ui_c && !ball_shadow && !line_px && !net_acc && halo_q == 2'd0;
     ball <= !flash_q && ball_in;
     top <= !flash_q && (ui_c || line_px || net_acc);
-`ifdef PADD77
     net <= !flash_q && !ui_c && (line_px || net_acc);
-`endif
 end
 
 endmodule

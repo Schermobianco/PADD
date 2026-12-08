@@ -109,11 +109,9 @@ module next_render (
     output reg         opaque,
     // pixel della scritta del bonus attivato: pong_top ci mette sopra la palla di pong_render
     output reg         label,
-`ifdef PADD77
-    // PADD 77: pixel della fascia della scritta del bonus (aperta, o riga e puntino): pong_top ci
-    // toglie la mezzeria, così la scritta sta sopra
+    // pixel della fascia della scritta del bonus (aperta, o riga e puntino): pong_top ci toglie la
+    // mezzeria, così la scritta sta sopra
     output reg         label_band,
-`endif
     // bullet time: alone delle capsule (1-3 pixel dal bordo, 0 = niente); pong_top lo mette solo
     // sullo sfondo nero di pong_render
     output reg  [1:0]  halo
@@ -1962,14 +1960,12 @@ always @(*) begin
     end
 end
 
-`ifdef PADD77
 // la fascia della scritta del bonus (non delle mosse, che stanno ai lati): come il ramo `label_on`
 // del disegno qui sopra
 wire lband = label_on && label_kind != LK_HIT && x >= label_x - 4 && x < label_x + label_w + 4 &&
              ((crt_dot || crt_line) ? (y == label_mid - 10'd1 || y == label_mid)
                                     : (y - (label_mid - {6'd0, crt_hh}) < {5'd0, crt_hh, 1'b0}));
 always @(posedge clk) label_band <= lband;
-`endif
 
 always @(posedge clk) begin
     rgb <= pal(col);

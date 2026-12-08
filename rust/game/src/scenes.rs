@@ -3682,8 +3682,8 @@ impl Play {
         }
     }
 
-    /// PADD 77: righe della scritta del bonus attivato (`NextFx::label_hole`) o del riquadro della fine
-    /// partita (`attract::game_over_hole`), dove la mezzeria non si disegna.
+    /// Righe della scritta del bonus attivato (`NextFx::label_hole`) e, in PADD 77, delle scritte senza
+    /// riquadro (fine partita, demo, pausa, attesa online), dove la mezzeria non si disegna.
     fn net_hole(&self, app: &App) -> Option<(f32, f32)> {
         if let Some(hole) = self.fx.as_ref().and_then(|fx| fx.label_hole(app)) {
             return Some(hole);
