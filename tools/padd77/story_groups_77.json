@@ -1,37 +1,51 @@
 {
   "images": {
     "intro_city": {
-      "city": {
+      "space": {
         "range": [
           1,
+          2
+        ],
+        "anim": "none"
+      },
+      "hull": {
+        "range": [
+          2,
+          6
+        ],
+        "anim": "none"
+      },
+      "glass": {
+        "range": [
+          6,
           8
         ],
         "anim": "none"
       },
-      "cyan": {
+      "planet": {
         "range": [
           8,
-          11
+          10
         ],
         "anim": "none"
       },
-      "magenta": {
+      "neon": {
         "range": [
-          11,
-          14
+          10,
+          13
         ],
         "anim": "none"
       },
       "lights": {
         "range": [
-          14,
+          13,
           16
         ],
         "anim": "none"
       }
     },
     "intro_arena": {
-      "pit": {
+      "hull": {
         "range": [
           1,
           5
@@ -45,7 +59,7 @@
         ],
         "anim": "none"
       },
-      "grid": {
+      "planet": {
         "range": [
           9,
           13
@@ -128,7 +142,7 @@
         ],
         "anim": "none"
       },
-      "sky": {
+      "hall": {
         "range": [
           8,
           11

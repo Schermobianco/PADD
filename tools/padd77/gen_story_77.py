@@ -4,9 +4,12 @@ Scrive in assets/padd77/ le stesse illustrazioni di assets/story e assets/ending
 formati: PNG a tavolozza 320x240, al massimo 16 colori, indice 0 nero (sul MiSTer è "niente
 sfondo"), disegno fino alla riga 203 e nero sotto, dove vanno le righe del testo.
 
-  story/intro_city.png      Neo Arcadia 2077 sotto la pioggia (nome nuovo, al posto di intro_glass)
-  story/intro_arena.png     il pozzo di vetro della Grid League sotto la città (nome nuovo)
-  story/intro_omega.png     OMEGA, la macchina che governa la città
+  story/intro_city.png      Neo Arcadia 2077: la colonia a cilindro in orbita, vista dallo spazio
+                            (nome nuovo, al posto di intro_glass)
+  story/intro_arena.png     il campo di vetro della Grid League sotto la cupola sullo scafo, con lo
+                            spazio sopra (nome nuovo)
+  story/intro_omega.png     OMEGA, la macchina che governa la colonia (in cielo il lato opposto del
+                            cilindro)
   story/ending_<pilota>.png i sette finali: il pilota esce libero (testi di story_77.json)
   ending/omega_plug.png     la spina strappata: colori 11-15 scintilla e spia (PLUG_SPARK di ending_ui.rs)
   ending/omega_rack.png     il rack di OMEGA che si spegne: 10-12 circuiti e luci della città che si
@@ -184,79 +187,158 @@ def reflections(p: Pic, y0: int, y1: int, src_y: int, over: set[int], seed: int,
 # ==================================================================== intro_city
 
 
+def stars(p: Pic, n: int, seed: int, idx: list[int], over: set[int], y_range: tuple[int, int] = (0, ART_BOTTOM),
+          x_range: tuple[int, int] = (0, 320)) -> None:
+    """Stelle: punti singoli (qualcuna a croce) sugli indici `over`, colori presi da `idx`."""
+    rng = np.random.default_rng(seed)
+    for _ in range(n):
+        x = int(rng.integers(x_range[0], x_range[1]))
+        y = int(rng.integers(y_range[0], y_range[1]))
+        c = idx[int(rng.integers(0, len(idx)))]
+        if p.buf[y, x] in over:
+            p.buf[y, x] = c
+            if rng.random() < 0.06 and 1 <= x < 319 and 1 <= y < 239:
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    if p.buf[y + dy, x + dx] in over:
+                        p.buf[y + dy, x + dx] = idx[-1]
+
+
+def far_side(p: Pic, cx: float, cy: float, radii: list[float], idx: list[int], over: set[int], seed: int,
+             step: int = 3, fill: float = 0.55) -> None:
+    """Le luci del lato opposto del cilindro, in cielo: archi di punti attorno al punto di fuga
+    dell'asse (cx, cy), a quartieri (tratti accesi e buchi), solo sopra gli indici `over`."""
+    rng = np.random.default_rng(seed)
+    for k, r in enumerate(radii):
+        n = int(math.pi * r / step)
+        on = True
+        run = 0
+        for i in range(n):
+            if run <= 0:
+                on = rng.random() < fill
+                run = int(rng.integers(4, 14))
+            run -= 1
+            if not on:
+                continue
+            a = math.pi * (i + 0.5) / n
+            x = int(round(cx - math.cos(a) * r))
+            y = int(round(cy - math.sin(a) * r))
+            if 0 <= x < p.w and 0 <= y < ART_BOTTOM and p.buf[y, x] in over:
+                p.buf[y, x] = idx[(k + i // 7) % len(idx)]
+
+
 def intro_city() -> Pic:
-    pal = [(0, 0, 0), C["cielo_zenit"], C["cielo_medio"], C["orizzonte_viola"], C["magenta_prof"],
-           C["grafite_notte"], C["acciaio_scuro"], C["cromo_medio"], C["ciano_profondo"], C["ciano_scuro"],
-           C["ciano_neon"], C["magenta_scuro"], C["magenta_neon"], C["magenta_core"], C["ambra_scuro"],
-           C["cromo_spec"]]
+    """Neo Arcadia vista dallo spazio: il cilindro della colonia di traverso, il tappo vicino con il
+    porto al centro e le navette che ci arrivano, le finestre lunghe con la città accesa dentro (e la
+    pioggia), il pianeta sotto."""
+    pal = [(0, 0, 0), C["nero_notte"], C["grafite_notte"], C["acciaio_scuro"], C["cromo_medio"],
+           C["acciaio_freddo"], C["cielo_medio"], C["orizzonte_viola"], C["magenta_prof"], C["magenta_scuro"],
+           C["magenta_neon"], C["ciano_scuro"], C["ciano_neon"], C["ambra_scuro"], C["cromo_spec"],
+           C["bianco_neon"]]
     p = Pic(pal)
-    group("intro_city", city=(1, 8), cyan=(8, 11), magenta=(11, 14), lights=(14, 16))
-    # cielo: nero in alto, indaco, poi lo smog magenta sull'orizzonte
-    sky(p, [0, 1, 1, 2, 3, 3, 4], 0, 190)
-    p.rect(0, 190, 320, 240, 4)
-    # torri lontane: sagome nel bagliore
-    tower_row(p, 11, -6, 330, 172, 40, 96, 10, 22, 2, windows=[(3, 0.05)], gap=(0, 2), spires=0.3,
-              spire_idx=11)
-    # la torre di OMEGA al centro, la più alta: guglia con l'anello magenta
-    cx = 168
-    p.poly([(cx - 15, 172), (cx - 15, 46), (cx - 9, 34), (cx + 9, 34), (cx + 15, 46), (cx + 15, 172)], 5)
-    p.rect(cx - 1, 6, cx + 1, 34, 5)
-    p.rect(cx, 0, cx + 1, 8, 6)
-    p.rect(cx + 14, 46, cx + 15, 172, 7)
-    p.rect(cx - 15, 46, cx - 14, 172, 6)
-    for y in range(52, 168, 6):
-        p.rect(cx - 11, y, cx + 11, y + 1, 6)
-        for k in range(-10, 10, 4):
-            if (k * 7 + y * 3) % 11 < 3:
-                p.rect(cx + k, y + 2, cx + k + 2, y + 3, 11)
-    p.glow(cx, 40, 22, 12, [(0.0, 0.35, 11)], only={1, 2})
-    p.ellipse(cx, 40, 6, 6, 12)
-    p.ellipse(cx, 40, 3, 3, 13)
-    p.rect(cx - 1, 39, cx + 1, 41, 0)
-    # torri di mezzo con le finestre
-    tower_row(p, 23, -4, 330, 186, 40, 96, 14, 26, 5, windows=[(8, 0.10), (14, 0.04), (9, 0.02)],
-              rim=6, gap=(1, 5), spires=0.4, spire_idx=12, skip=(148, 188))
-    # monorotaia sopraelevata con un treno
-    p.rect(47, 150, 273, 154, 5)
-    p.rect(47, 150, 273, 151, 7)
-    for x in range(60, 273, 34):
-        p.rect(x, 154, x + 3, 186, 5)
-    p.rect(70, 143, 136, 150, 6)
-    p.rect(70, 143, 136, 144, 7)
-    for x in range(73, 133, 5):
-        p.rect(x, 145, x + 3, 148, 15 if x % 3 else 9)
-    p.rect(136, 146, 138, 148, 12)
-    # palazzi bassi in primo piano, neri con il bordo acceso e le insegne piccole
-    tower_row(p, 41, 40, 290, 204, 18, 40, 18, 34, 0, windows=[(8, 0.04), (14, 0.03)], rim=6, gap=(0, 2))
-    for x, y, c, m in [(70, 170, 10, 9), (128, 176, 13, 12), (196, 168, 10, 9), (238, 174, 14, 14)]:
-        neon_sign(p, x, y, 16, 6, c, m, 4, seed=x, vertical=False, glow=False)
-    # torri vicine ai lati, scure, con le insegne grandi
-    p.rect(0, 20, 46, 240, 0)
-    p.rect(46, 20, 47, 240, 6)
-    p.rect(0, 20, 47, 21, 6)
-    p.rect(274, 34, 320, 240, 0)
-    p.rect(273, 34, 274, 240, 7)
-    p.rect(273, 34, 320, 35, 6)
-    for y in range(28, 200, 9):
-        for x in range(4, 40, 8):
-            if (x * 5 + y * 3) % 13 < 2:
-                p.rect(x, y, x + 4, y + 2, 8)
-        for x in range(280, 316, 8):
-            if (x * 3 + y * 7) % 13 < 2:
-                p.rect(x, y, x + 4, y + 2, 14 if (x + y) % 3 else 8)
-    # insegne: verticale magenta a sinistra, ciano a destra, orizzontale ciano più lontana
-    neon_sign(p, 30, 40, 12, 70, 13, 12, 11, seed=5)
-    neon_sign(p, 282, 58, 26, 14, 10, 9, 8, seed=6, vertical=False)
-    neon_sign(p, 292, 82, 11, 62, 10, 9, 8, seed=7)
-    neon_sign(p, 96, 112, 30, 10, 13, 12, 11, seed=8, vertical=False)
-    neon_sign(p, 222, 98, 9, 36, 14, 14, 4, seed=9)
-    # traffico volante: tre corsie di auto con le scie
-    for x, y, d in [(70, 62, 1), (118, 70, 1), (230, 58, -1), (258, 76, -1), (196, 92, 1), (90, 96, -1),
-                    (140, 126, 1), (250, 132, -1)]:
-        car(p, x, y, d, 0, 15, 12, trail=11)
-    # pioggia su cielo e palazzi (non sulle insegne)
-    p.rain(650, 77, [6, 6, 7], over={0, 1, 2, 3, 4, 5}, length=(4, 9))
-    p.bottom_fade(steps={7: 6, 6: 5, 13: 12, 12: 11, 10: 9, 9: 8, 14: 4})
+    group("intro_city", space=(1, 2), hull=(2, 6), glass=(6, 8), planet=(8, 10), neon=(10, 13),
+          lights=(13, 16))
+    p.rect(0, 0, 320, 240, 0)
+    # il pianeta in basso a sinistra: disco viola a bande, bordo dell'atmosfera magenta
+    pcx, pcy, pr = 70, 372, 236
+    disk = (p.xs - pcx) ** 2 + (p.ys - pcy) ** 2 <= pr * pr
+    p.buf[disk] = 8
+    d = np.sqrt((p.xs - pcx) ** 2 + (p.ys - pcy) ** 2)
+    band = disk & (((p.ys + (p.xs // 5)) // 7) % 3 == 0)
+    p.dither(band, 0.45, 7)
+    p.dither(disk & (d > pr - 10), 0.5, 9)
+    p.buf[disk & (d > pr - 2)] = 10
+    halo = (~disk) & (d < pr + 9)
+    p.dither(halo, np.clip((pr + 9 - d) / 9, 0, 1) * 0.55, 9)
+    # stelle
+    stars(p, 420, 3, [1, 1, 4, 5, 14, 15], over={0})
+    # il cilindro: asse dal tappo lontano (sinistra, piccolo) al tappo vicino (destra, grande)
+    X0, X1 = 22, 226
+    cy0, cy1 = 64, 96
+    r0, r1 = 34, 74
+    for x in range(X0, X1):
+        t = (x - X0) / (X1 - X0)
+        cy, r = lerp(cy0, cy1, t), lerp(r0, r1, t)
+        for y in range(int(cy - r), int(cy + r) + 1):
+            if not 0 <= y < ART_BOTTOM:
+                continue
+            s = max(-1.0, min(1.0, (y - cy) / r))
+            th = math.degrees(math.asin(s)) + 90          # 0 in alto, 180 in basso
+            strip = int(th // 60)                          # 0 terra, 1 finestra, 2 terra
+            light = 1 - th / 180                          # luce dall'alto
+            v = float(p.th8[y, x])
+            if strip == 1:
+                # vetro della finestra lunga: blu scuro, la città accesa dentro a file lungo l'asse
+                p.buf[y, x] = 6 if v < 0.75 else 2
+                local = (th - 60) / 60
+                row = int(local * 9)
+                if (x * 7 + row * 13) % 11 < 3 and (y * 3 + x) % 3 == 0:
+                    p.buf[y, x] = [11, 10, 13, 12, 7][(x // 9 + row) % 5]
+                if abs(local - 0.18) < 0.03 and v < 0.6:
+                    p.buf[y, x] = 5                        # riflesso lungo il vetro
+            else:
+                # scafo a piastre, illuminato dall'alto
+                lv = light * 0.95 if strip == 0 else light * 0.7
+                p.buf[y, x] = 4 if v < lv - 0.35 else (3 if v < lv + 0.15 else 2)
+                if (x - X0) % 17 == 0:
+                    p.buf[y, x] = 2                        # anelli delle sezioni
+        # bordo in alto illuminato
+        yt = int(cy - r)
+        if 0 <= yt < ART_BOTTOM:
+            p.buf[yt, x] = 5
+    # le cerniere fra terra e finestre: due linee lungo l'asse
+    for deg in (60, 120):
+        pts = []
+        for x in range(X0, X1, 6):
+            t = (x - X0) / (X1 - X0)
+            cy, r = lerp(cy0, cy1, t), lerp(r0, r1, t)
+            pts.append((x, cy + r * math.sin(math.radians(deg - 90))))
+        p.line(pts, 2)
+    # luci di posizione lungo le cerniere
+    for x in range(X0 + 8, X1, 22):
+        t = (x - X0) / (X1 - X0)
+        cy, r = lerp(cy0, cy1, t), lerp(r0, r1, t)
+        y = int(cy + r * math.sin(math.radians(-30)))
+        p.rect(x, y - 1, x + 2, y + 1, 10 if (x // 22) % 2 else 12)
+    # il tappo lontano: un bordo appena visibile
+    p.ellipse(X0, cy0, 9, r0, 2)
+    p.line([(X0, cy0 - r0), (X0, cy0 + r0)], 3)
+    # il tappo vicino: anelli, raggi e il porto al centro
+    ex, ey, erx, ery = X1, cy1, 34, r1
+    p.ellipse(ex, ey, erx, ery, 3, outline=5)
+    p.dither(p.mask_poly([(ex - erx, ey - ery), (ex, ey - ery), (ex, ey + ery), (ex - erx, ey + ery)])
+             & (p.buf == 3), 0.35, 2)
+    for k in (0.78, 0.55):
+        m = Image.new("L", (p.w, p.h), 0)
+        ImageDraw.Draw(m).ellipse((ex - erx * k, ey - ery * k, ex + erx * k, ey + ery * k), outline=255)
+        p.buf[np.asarray(m) > 127] = 2
+    for a in range(0, 360, 30):
+        x2 = ex + math.cos(math.radians(a)) * erx * 0.95
+        y2 = ey + math.sin(math.radians(a)) * ery * 0.95
+        p.line([(ex + math.cos(math.radians(a)) * erx * 0.2, ey + math.sin(math.radians(a)) * ery * 0.2),
+                (x2, y2)], 2)
+    for a in range(0, 360, 20):
+        x2 = ex + math.cos(math.radians(a)) * erx * 0.9
+        y2 = ey + math.sin(math.radians(a)) * ery * 0.9
+        p.rect(x2, y2, x2 + 1, y2 + 1, 13 if a % 40 else 12)
+    p.glow(ex + 2, ey, 22, 30, [(0.0, 0.35, 11), (0.5, 0.5, 12)], only={2, 3, 5})
+    p.ellipse(ex + 1, ey, 6, 12, 2, outline=12)
+    p.ellipse(ex + 1, ey, 3, 6, 15)
+    # navette che arrivano al porto, con le scie
+    rng = np.random.default_rng(21)
+    for k in range(9):
+        sx = int(rng.integers(262, 330))
+        sy = int(rng.integers(20, 190))
+        tx, ty = ex + 2, ey
+        n = 14
+        for i in range(1, n):
+            t = i / n * 0.45
+            x, y = lerp(sx, tx, t), lerp(sy, ty, t)
+            if i % 2 == 0 and 0 <= int(y) < ART_BOTTOM and 0 <= int(x) < 320 and p.buf[int(y), int(x)] in (0, 1, 8, 9):
+                p.buf[int(y), int(x)] = 11 if k % 3 else 9
+        x, y = lerp(sx, tx, 0.47), lerp(sy, ty, 0.47)
+        p.rect(x - 1, y, x + 2, y + 1, 4)
+        p.rect(x - 1, y, x, y + 1, 15)
+    p.bottom_fade(steps={15: 14, 14: 4, 5: 4, 4: 3, 3: 2, 2: 1, 12: 11, 11: 6, 10: 9, 9: 8, 7: 8, 13: 3, 6: 1})
     return p
 
 
@@ -282,58 +364,88 @@ def lerp(a: float, b: float, t: float) -> float:
 
 
 def intro_arena() -> Pic:
+    """Il campo di vetro della Grid League sotto la cupola sullo scafo: le costole della cupola, lo
+    spazio con il pianeta sopra, le gradinate in controluce, la griglia e il campo con la partita."""
     pal = [(0, 0, 0), C["grafite_notte"], C["acciaio_scuro"], C["cromo_medio"], C["acciaio_freddo"],
            C["ciano_profondo"], C["ciano_scuro"], C["ciano_neon"], C["ciano_core"], C["magenta_prof"],
            C["magenta_scuro"], C["magenta_neon"], C["magenta_core"], C["ambra_scuro"], C["giallo_neon"],
            C["bianco_neon"]]
     p = Pic(pal)
-    group("intro_arena", pit=(1, 5), glass=(5, 9), grid=(9, 13), lights=(13, 16))
-    # pozzo: parete di fondo e pareti laterali che convergono
-    FX0, FX1, FY0, FY1 = 64, 256, 14, 98          # parete di fondo
+    group("intro_arena", hull=(1, 5), glass=(5, 9), planet=(9, 13), lights=(13, 16))
+    FX0, FX1, FY0, FY1 = 64, 256, 70, 100          # gradinata di fondo
     p.rect(0, 0, 320, 240, 0)
+    # lo spazio oltre la cupola: il pianeta in alto a destra e le stelle
+    pcx, pcy, pr = 262, -128, 190
+    d = np.sqrt((p.xs - pcx) ** 2 + (p.ys - pcy) ** 2)
+    disk = d <= pr
+    p.buf[disk] = 9
+    p.dither(disk & ((((p.ys * 2 + p.xs) // 9) % 3) == 0), 0.5, 10)
+    p.buf[disk & (d > pr - 2)] = 11
+    p.dither((~disk) & (d < pr + 8), np.clip((pr + 8 - d) / 8, 0, 1) * 0.5, 10)
+    stars(p, 260, 9, [1, 2, 3, 4, 15], over={0}, y_range=(0, FY0))
+    # la cupola: costole a meridiano e a parallelo, viste da dentro
+    DCX, DCY = 160, 132
+    for rx in (250, 176, 104, 34):
+        m = Image.new("L", (p.w, p.h), 0)
+        ImageDraw.Draw(m).ellipse((DCX - rx, DCY - 132, DCX + rx, DCY + 132), outline=255, width=2)
+        mm = (np.asarray(m) > 127) & (p.ys < FY1)
+        p.buf[mm] = 2
+        p.buf[mm & (p.xs < DCX) & (p.th < 0.4)] = 3
+    for k in (0.66, 0.34):
+        m = Image.new("L", (p.w, p.h), 0)
+        ImageDraw.Draw(m).ellipse((DCX - 260 * k - 90, DCY - 132 * (1 - k) - 40, DCX + 260 * k + 90,
+                                   DCY + 132 * (1 - k) + 40), outline=255, width=1)
+        p.buf[(np.asarray(m) > 127) & (p.ys < FY1 - 6)] = 2
+    # riflessi sul vetro della cupola: retino leggero lungo due spicchi
+    for x0 in (40, 214):
+        sl = p.mask_poly([(x0, 0), (x0 + 22, 0), (x0 + 40, FY0), (x0 + 26, FY0)])
+        p.dither(sl & np.isin(p.buf, [0]), 0.12, 2)
+    # fari sulle costole, con l'alone
+    for x, y in ((92, 20), (160, 8), (228, 20), (40, 52), (280, 52)):
+        p.glow(x, y + 3, 16, 10, [(0.0, 0.35, 1), (0.5, 0.5, 2)], only={0, 1})
+        p.rect(x - 3, y, x + 4, y + 3, 4)
+        p.rect(x - 2, y + 1, x + 3, y + 2, 15)
+    # gradinate: la parete di fondo e le pareti laterali in prospettiva, con il pubblico
     p.rect(FX0, FY0, FX1, FY1, 1)
-    left = p.poly([(-1, -1), (FX0, FY0), (FX0, FY1), (-1, 170)], 1)
-    right = p.poly([(321, -1), (FX1, FY0), (FX1, FY1), (321, 170)], 1)
+    p.poly([(-1, 34), (FX0, FY0), (FX0, FY1), (-1, 170)], 1)
+    p.poly([(321, 34), (FX1, FY0), (FX1, FY1), (321, 170)], 1)
     p.rect(FX0, FY0, FX0 + 1, FY1, 2)
     p.rect(FX1 - 1, FY0, FX1, FY1, 2)
-    # gradinate: file di spettatori in controluce sopra le ringhiere al neon
-    for k, ty in enumerate((30, 52, 76)):
+    p.line([(-1, 34), (FX0, FY0), (FX1, FY0), (321, 34)], 3)
+    for k, ty in enumerate((84, 98)):
         p.glow(160, ty - 5, 110, 7, [(0.0, 0.45, 2), (0.5, 0.5, 3)], only={1})
         crowd(p, FX0 + 2, FX1 - 2, ty, 0, seed=10 + k)
-        rail = 11 if k != 1 else 7
+        rail = 11 if k == 0 else 7
         p.rect(FX0, ty, FX1, ty + 1, rail)
-        p.rect(FX0, ty + 1, FX1, ty + 2, 10 if k != 1 else 6)
-        # le stesse sulle pareti laterali, in prospettiva
-        # la stessa fila sulle pareti laterali: alla stessa frazione dell'altezza della parete
+        p.rect(FX0, ty + 1, FX1, ty + 2, 10 if k == 0 else 6)
         h = (ty - FY0) / (FY1 - FY0)
-        y_near = -1 + h * 171
         for side in (0, 1):
             xa, xb = (0, FX0) if side == 0 else (FX1, 320)
             for x in range(xa, xb):
-                t = (x - xa) / (xb - xa) if side == 0 else (xb - 1 - x) / (xb - xa)   # 1 alla parete di fondo
+                t = (x - xa) / (xb - xa) if side == 0 else (xb - 1 - x) / (xb - xa)
+                y_near = lerp(34, 170, h)
                 y = int(round(lerp(y_near, ty, t)))
                 if 0 <= y < 239:
-                    # teste a passo irregolare, più grandi vicino a chi guarda
                     s = 1 + int((1 - t) * 3)
                     if (x // s * 7 + k * 5) % 5 < 3:
                         hh = 3 + int((1 - t) * 6) + (x // s * 13 + k) % 3
                         p.rect(x, y - hh, x + 1, y, 0)
                     p.buf[y, x] = rail
-                    p.buf[y + 1, x] = 10 if k != 1 else 6
-    # fondo del pozzo: pavimento con la griglia della Grid League in prospettiva
-    VX, VY = 160, -60                                   # punto di fuga
+                    p.buf[y + 1, x] = 10 if k == 0 else 6
+    # pavimento con la griglia della Grid League in prospettiva
+    VX, VY = 160, -60
     floor = p.poly([(FX0, FY1), (FX1, FY1), (360, 210), (-40, 210)], 1)
     p.vgrad(FY1, 205, [1, 1, 2], where=floor)
     for k in range(-9, 10):
         xb = 160 + k * 40
         p.line([(lerp(VX, xb, (FY1 - VY) / (210 - VY)), FY1), (xb, 210)], 9)
-    for k in range(9):
-        t = (k / 8) ** 1.8
+    for k in range(8):
+        t = (k / 7) ** 1.8
         y = int(round(lerp(FY1 + 3, 205, t)))
         x0 = lerp(FX0, -40, (y - FY1) / (210 - FY1))
         p.line([(x0, y), (320 - x0, y)], 9)
-    # piano di vetro: lastra in prospettiva con lo spessore davanti
-    top_y, bot_y = 112, 176
+    # il campo di vetro: lastra in prospettiva con lo spessore davanti
+    top_y, bot_y = 114, 176
     tl, tr, bl, br = (98, top_y), (222, top_y), (36, bot_y), (284, bot_y)
     glass = p.mask_poly([tl, tr, br, bl])
     p.dither(glass, 0.5, 5)
@@ -344,10 +456,11 @@ def intro_arena() -> Pic:
     p.line([tl, bl], 7)
     p.line([tr, br], 7)
     p.line([bl, br], 8)
-    # riflessi obliqui sul vetro
+    # il pianeta e le stelle riflessi nel vetro del campo
     for xs, w in ((70, 6), (90, 2), (214, 5), (232, 2)):
         m = p.mask_poly([(xs + 40, top_y + 1), (xs + 40 + w, top_y + 1), (xs + w, bot_y - 1), (xs, bot_y - 1)]) & glass
         p.dither(m, 0.6, 6)
+    p.dither(glass & ((p.xs - 200) ** 2 / 900 + (p.ys - 122) ** 2 / 25 < 1), 0.5, 10)
     # mezzeria tratteggiata, racchette e palla
     for k in range(12):
         t0, t1 = k / 12, (k + 0.5) / 12
@@ -359,30 +472,12 @@ def intro_arena() -> Pic:
     p.rect(196, 140, 199, 143, 15)
     for k in range(1, 5):
         p.buf[141, 196 - 3 * k] = 6
-    # fasci di luce dalla grata del soffitto, con la pioggia che ci cade dentro
+    # fasci di luce dei fari sul campo
     beams = np.zeros((240, 320), dtype=bool)
-    for x0, x1, x2, x3 in ((96, 128, 120, 180), (196, 222, 178, 236)):
-        beams |= p.mask_poly([(x0, 0), (x1, 0), (x3, 200), (x2, 200)])
-    p.dither(beams & np.isin(p.buf, [1, 0, 2]) & (p.ys < 110), 0.20, 2)
-    rain_area = np.isin(p.buf, [0, 1, 2, 9])
-    rng = np.random.default_rng(5)
-    for _ in range(260):
-        x = int(rng.integers(90, 240))
-        y = int(rng.integers(0, 190))
-        for k in range(int(rng.integers(4, 8))):
-            yy, xx = y + k, x
-            if yy < 240 and beams[yy, xx] and rain_area[yy, xx]:
-                p.buf[yy, xx] = 3 if k % 3 else 4
-    # fari sugli angoli in alto e le strisce gialle e nere del bordo del pozzo
-    for cx in (22, 298):
-        p.glow(cx, 8, 26, 12, [(0.0, 0.4, 2), (0.45, 0.6, 3)], only={0, 1})
-        p.rect(cx - 9, 3, cx + 10, 10, 0)
-        for k in range(4):
-            p.rect(cx - 7 + k * 4, 5, cx - 4 + k * 4, 8, 15 if k % 2 == 0 else 8)
-    for x in range(0, 320, 8):
-        p.rect(x, 0, x + 4, 2, 13)
-        p.rect(x + 4, 0, x + 8, 2, 0)
-    p.bottom_fade(steps={8: 7, 7: 6, 6: 5, 5: 1, 2: 1, 9: 1, 11: 10, 10: 9})
+    for x0, x1, x2, x3 in ((90, 96, 96, 150), (226, 232, 172, 226)):
+        beams |= p.mask_poly([(x0, 22), (x1, 22), (x3, 200), (x2, 200)])
+    p.dither(beams & np.isin(p.buf, [1, 2]) & (p.ys > FY0), 0.18, 2)
+    p.bottom_fade(steps={8: 7, 7: 6, 6: 5, 5: 1, 2: 1, 9: 1, 11: 10, 10: 9, 15: 4, 4: 3, 3: 2})
     return p
 
 
@@ -405,6 +500,8 @@ def intro_omega() -> Pic:
     p = Pic(pal)
     group("intro_omega", omega=(1, 8), sky=(8, 12), city=(12, 16))
     sky(p, [0, 8, 8, 9, 10, 11], 0, 200)
+    # in cielo le luci del lato opposto del cilindro della colonia
+    far_side(p, 160, 250, [200, 222, 246], [14, 13, 15], over={0, 8, 9}, seed=8)
     # il monolite: uno schermo enorme sopra la città, con la cornice e i cavi che scendono
     mx0, mx1, my0, my1 = 74, 246, 6, 176
     p.rect(mx0 - 4, my0 - 3, mx1 + 4, my1 + 6, 1)
@@ -533,41 +630,81 @@ def chain(p: Pic, pts: list[tuple[float, float]], idx: int, hi: int, step: float
 
 
 def ending_titan() -> Pic:
+    """Il molo cargo del settore 4: la grande bocca aperta sullo spazio con una navetta che parte,
+    le gru ferme, i container, il ponte con le corsie; TITAN a destra con la catena spezzata."""
     p = Pic(ending_pal("titan", [C["cielo_zenit"], C["cielo_medio"], C["orizzonte_viola"], C["rosso_scuro"],
                                  C["ciano_profondo"], C["grafite_notte"], C["ambra_scuro"], C["cromo_medio"]]))
-    group("ending_titan", pilot=(1, 8), sky=(8, 11), docks=(11, 16))
-    sky(p, [0, 8, 9, 10, 10], 0, 150)
-    # gru del porto in controluce
-    for x, h, arm in ((20, 30, 1), (120, 20, -1), (262, 26, 1)):
+    group("ending_titan", pilot=(1, 8), hall=(8, 11), docks=(11, 16))
+    # la parete del molo
+    p.rect(0, 0, 320, 240, 13)
+    p.vgrad(0, 162, [8, 13, 13])
+    # la bocca del molo, aperta sullo spazio: smussata agli angoli, con il telaio
+    bx0, bx1, by0, by1 = 8, 214, 12, 118
+    bay = [(bx0 + 10, by0), (bx1 - 10, by0), (bx1, by0 + 10), (bx1, by1), (bx0, by1), (bx0, by0 + 10)]
+    frame = [(x + (-5 if x < 100 else 5), y + (-5 if y < 60 else 0)) for x, y in bay]
+    p.poly(frame, 15)
+    hole = p.poly(bay, 0)
+    p.line(bay + [bay[0]], 13)
+    # stelle e il pianeta in fondo, oltre la bocca
+    stars(p, 150, 41, [9, 10, 15, 15, 4], over={0}, y_range=(by0, by1), x_range=(bx0, bx1))
+    pcx, pcy, pr = 60, 210, 120
+    d = np.sqrt((p.xs - pcx) ** 2 + (p.ys - pcy) ** 2)
+    pl = hole & (d <= pr)
+    p.buf[pl] = 9
+    p.dither(pl & ((p.ys // 6) % 2 == 0), 0.4, 10)
+    p.buf[hole & (d > pr - 2) & (d <= pr)] = 12
+    # la navetta che parte: vista da dietro, i motori accesi verso di noi
+    sx, sy = 132, 60
+    p.poly([(sx - 16, sy + 4), (sx + 16, sy + 4), (sx + 12, sy - 4), (sx - 12, sy - 4)], 13)
+    p.line([(sx - 12, sy - 4), (sx + 12, sy - 4)], 15)
+    p.rect(sx - 22, sy + 1, sx - 15, sy + 3, 13)
+    p.rect(sx + 15, sy + 1, sx + 22, sy + 3, 13)
+    for ex in (sx - 7, sx + 7):
+        p.glow(ex, sy + 1, 9, 6, [(0.0, 0.5, 12), (0.5, 0.6, 6)], only={0, 9, 10})
+        p.ellipse(ex, sy + 1, 3, 2, 6)
+        p.rect(ex - 1, sy, ex + 1, sy + 2, 7)
+    p.rect(sx - 22, sy + 1, sx - 21, sy + 2, 11)
+    p.rect(sx + 21, sy + 1, sx + 22, sy + 2, 12)
+    # luci di posizione sul telaio
+    for x in range(bx0 + 14, bx1 - 8, 24):
+        p.rect(x, by0 - 4, x + 3, by0 - 2, 11 if (x // 24) % 2 else 14)
+    # strisce di pericolo sulla soglia
+    for x in range(bx0, bx1, 10):
+        p.poly([(x, by1), (x + 5, by1), (x + 1, by1 + 6), (x - 4, by1 + 6)], 14)
+    p.rect(bx0, by1 + 6, bx1, by1 + 7, 15)
+    # gru del molo in controluce davanti alla bocca
+    for x, h, arm in ((20, 30, 1), (120, 22, -1)):
         p.rect(x, h, x + 4, 150, 13)
         for y in range(h + 4, 150, 8):
-            p.line([(x, y), (x + 4, y + 8)], 13)
+            p.line([(x, y), (x + 4, y + 8)], 15)
         p.rect(x - (60 if arm < 0 else 6), h, x + (10 if arm < 0 else 66), h + 4, 13)
+        p.rect(x - (60 if arm < 0 else 6), h, x + (10 if arm < 0 else 66), h + 1, 15)
         p.rect(x + 1, h - 8, x + 3, h, 13)
-        p.rect(x + 1, h - 9, x + 3, h - 8, 14)
+        p.rect(x + 1, h - 9, x + 3, h - 8, 11)
         cx = x + (40 if arm > 0 else -40)
         p.rect(cx, h + 4, cx + 1, h + 40, 13)
         p.rect(cx - 6, h + 40, cx + 7, h + 46, 11)
-    # container impilati
+    # container impilati sul ponte
     rng = np.random.default_rng(9)
     for x in range(-10, 320, 26):
-        n = int(rng.integers(1, 5))
+        n = int(rng.integers(1, 4))
         for k in range(n):
             y1 = 162 - k * 12
-            c = [11, 12, 13, 11][int(rng.integers(0, 4))]
+            c = [11, 12, 14, 11][int(rng.integers(0, 4))]
             p.rect(x, y1 - 12, x + 25, y1, c)
             for xx in range(x + 2, x + 24, 3):
-                p.rect(xx, y1 - 11, xx + 1, y1 - 1, 0 if c != 13 else 12)
+                p.rect(xx, y1 - 11, xx + 1, y1 - 1, 13)
             p.rect(x, y1 - 12, x + 25, y1 - 11, 15)
-    # acqua ferma del porto con i riflessi
-    p.rect(0, 162, 320, 205, 8)
-    p.vgrad(162, 205, [9, 8, 0], where=p.ys >= 162)
-    for y in range(164, 200, 3):
-        for x in range(0, 320, 2):
-            if (x * 7 + y * 13) % 23 < 3:
-                v = p.buf[2 * 162 - y, x]
-                if v in (11, 12, 14, 15):
-                    p.rect(x, y, x + 3, y + 1, v)
+    # il ponte del molo con le corsie in prospettiva
+    p.rect(0, 162, 320, 205, 13)
+    p.vgrad(162, 205, [8, 13, 0], where=p.ys >= 162)
+    VX = 110
+    for k in range(-6, 7):
+        xb = VX + k * 70
+        for t in np.linspace(0, 1, 9)[::2]:
+            t2 = t + 0.06
+            p.line([(lerp(VX + k * 8, xb, t), lerp(163, 205, t)), (lerp(VX + k * 8, xb, t2), lerp(163, 205, t2))],
+                   14 if k % 3 == 0 else 15)
     # TITAN a destra, la catena spezzata ai suoi piedi
     put_pilot(p, "titan", 128, 22, 196, 190)
     chain(p, [(-4, 182), (40, 188), (84, 178), (110, 186)], 3, 4)
@@ -575,7 +712,6 @@ def ending_titan() -> Pic:
     for x, y in ((114, 182), (118, 190), (122, 178), (126, 186)):
         p.rect(x, y, x + 2, y + 2, 7)
         p.rect(x + 2, y - 2, x + 3, y, 6)
-    p.rain(520, 14, [15, 2], over={0, 8, 9, 10, 11, 12, 13}, length=(4, 8))
     p.bottom_fade(steps={15: 13, 14: 11, 11: 0, 12: 8, 13: 8, 10: 9, 9: 8, 4: 3, 3: 2, 2: 1, 7: 6, 6: 5})
     return p
 
@@ -660,12 +796,24 @@ def ending_twist() -> Pic:
 
 
 def ending_blaster() -> Pic:
+    """Le lampade-sole della colonia che si accendono lungo l'asse: in cielo la città del lato
+    opposto del cilindro, sotto i tetti; BLASTER a sinistra, il fucile abbassato."""
     p = Pic(ending_pal("blaster", [C["cielo_zenit"], C["cielo_bordeaux"], C["smog_cremisi"], C["arancio_segnale"],
                                    C["grafite_notte"], C["orizzonte_viola"], C["ambra_scuro"], C["giallo_core"]]))
     group("ending_blaster", pilot=(1, 8), dawn=(8, 12), city=(12, 14), sun=(14, 16))
-    # l'alba sopra lo smog: la pioggia è finita
-    sky(p, [8, 8, 13, 9, 10, 11], 0, 168)
-    p.glow(206, 160, 120, 34, [(0.0, 0.35, 10), (0.4, 0.5, 11), (0.75, 0.6, 14)], only={10, 9, 13})
+    sky(p, [8, 8, 9, 13, 10, 11], 0, 168)
+    # la città del lato opposto, in cielo: archi di luci attorno al punto di fuga dell'asse
+    far_side(p, 206, 250, [236, 256, 278, 302], [13, 10, 14], over={8, 9}, seed=5)
+    # la lampada-sole lungo l'asse, appena accesa: la riga gialla e l'alone che scende
+    sy = 46
+    p.glow(160, sy, 340, 26, [(0.0, 0.3, 10), (0.4, 0.45, 11), (0.75, 0.6, 14)], only={8, 9, 13, 10})
+    p.rect(-10, sy - 1, 330, sy + 1, 15)
+    p.rect(-10, sy - 2, 330, sy - 1, 14)
+    p.rect(-10, sy + 1, 330, sy + 2, 14)
+    for x in range(0, 320, 40):
+        p.rect(x, sy - 3, x + 2, sy + 3, 12)                     # i sostegni della lampada
+    # la luce calda che arriva all'orizzonte
+    p.glow(206, 168, 140, 30, [(0.0, 0.3, 10), (0.5, 0.5, 11)], only={10, 13, 9})
     tower_row(p, 19, -6, 330, 180, 30, 96, 10, 24, 12, windows=[(14, 0.05), (11, 0.02)], rim=10,
               gap=(0, 4), spires=0.35, spire_idx=11)
     # il tetto, il serbatoio dell'acqua e l'antenna
@@ -676,15 +824,14 @@ def ending_blaster() -> Pic:
     for x in (254, 268, 282, 296):
         p.rect(x, 150, x + 2, 170, 12)
     p.rect(250, 96, 300, 98, 13)
-    p.rect(226, 40, 228, 170, 12)
-    p.rect(222, 60, 232, 62, 12)
-    p.rect(226, 38, 228, 40, 11)
-    # stormo lontano
-    for x, y in ((150, 60), (160, 64), (172, 58), (186, 66), (140, 70)):
-        p.rect(x - 2, y, x, y + 1, 12)
-        p.rect(x, y + 1, x + 1, y + 2, 12)
-        p.rect(x + 1, y, x + 3, y + 1, 12)
-    # BLASTER a sinistra, rivolto all'alba
+    p.rect(226, 60, 228, 170, 12)
+    p.rect(222, 76, 232, 78, 12)
+    p.rect(226, 58, 228, 60, 11)
+    # droni lontani
+    for x, y in ((150, 74), (166, 80), (182, 72), (140, 84)):
+        p.rect(x - 2, y, x + 3, y + 1, 12)
+        p.rect(x, y + 1, x + 1, y + 2, 11)
+    # BLASTER a sinistra, rivolto alla luce
     put_pilot(p, "blaster", -4, 24, 190, 190)
     p.bottom_fade(steps={15: 14, 14: 11, 11: 10, 10: 9, 13: 9, 9: 8, 12: 0, 4: 3, 3: 2, 2: 1, 7: 6, 6: 5})
     return p
@@ -949,7 +1096,7 @@ def preview(name: str, im: Image.Image, lines: list[tuple[str, str]], accent: tu
     rgb = im.convert("RGB")
     d = ImageDraw.Draw(rgb)
     font = ImageFont.truetype(str(FONT), 8)
-    inks = {"white": (255, 255, 255), "yellow": (255, 210, 37), "accent": accent, "omega": (224, 64, 255)}
+    inks = {"white": (255, 255, 255), "yellow": (255, 42, 133), "accent": accent, "omega": (224, 64, 255)}
     y = 206 if len(lines) > 2 else 212
     for ink, text in lines:
         w = d.textlength(text, font=font)

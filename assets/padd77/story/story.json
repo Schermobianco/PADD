@@ -21,7 +21,11 @@
         ],
         [
           "white",
-          "IT HAS NOT STOPPED RAINING IN YEARS."
+          "A CITY SPINNING IN HIGH ORBIT."
+        ],
+        [
+          "white",
+          "INSIDE, IT NEVER STOPS RAINING."
         ]
       ]
     },
@@ -30,7 +34,7 @@
       "lines": [
         [
           "white",
-          "BENEATH THE CITY, IN A GLASS PIT,"
+          "ON THE HULL, UNDER A GLASS DOME,"
         ],
         [
           "yellow",
@@ -47,7 +51,7 @@
         ],
         [
           "omega",
-          "THE MACHINE THAT RUNS THE CITY."
+          "THE MACHINE THAT RUNS THE COLONY."
         ],
         [
           "white",
@@ -79,8 +83,8 @@
       ]
     },
     "titan": {
-      "job": "DOCKYARD LOADER MECH",
-      "home": "PORT SECTOR 4",
+      "job": "CARGO LOADER MECH",
+      "home": "DOCK SECTOR 4",
       "quote": [
         "THEY BUILT ME TO LIFT CARGO.",
         "TONIGHT I LIFT MY OWN CHAINS."
@@ -111,8 +115,8 @@
       ]
     },
     "rush": {
-      "job": "ILLEGAL STREET RACER",
-      "home": "HIGHWAY 9 UNDERPASS",
+      "job": "ILLEGAL RING RACER",
+      "home": "HIGHWAY 9, THE OUTER RING",
       "quote": [
         "THEY REWIRED ME FOR SPEED.",
         "THEY NEVER TAUGHT ME TO STOP."
@@ -127,7 +131,7 @@
       ]
     },
     "omega": {
-      "job": "RUNS THE CITY AND THE GAME",
+      "job": "RUNS THE COLONY AND THE GAME",
       "home": "EVERYWHERE ON THE GRID",
       "quote": [
         "I AM EVERY PILOT YOU BEAT.",
@@ -171,7 +175,7 @@
       ],
       [
         "white",
-        "THE DOCKS STAND STILL TONIGHT."
+        "THE CARGO DOCKS STAND STILL."
       ]
     ],
     "hammer": [
@@ -205,13 +209,17 @@
       ],
       [
         "white",
+        "THE SUN LAMPS CAME ON."
+      ],
+      [
+        "white",
         "FOR ONCE, NOBODY WAS A TARGET."
       ]
     ],
     "rush": [
       [
         "accent",
-        "RUSH CROSSED THE CITY LINE"
+        "RUSH LEFT THE RING FOR GOOD"
       ],
       [
         "white",
@@ -241,7 +249,7 @@
       ],
       [
         "yellow",
-        "PULL THE PLUG. FREE THE CITY!"
+        "PULL THE PLUG. FREE THE COLONY!"
       ]
     ],
     "rack": [
@@ -257,37 +265,51 @@
   },
   "images": {
     "intro_city": {
-      "city": {
+      "space": {
         "range": [
           1,
+          2
+        ],
+        "anim": "none"
+      },
+      "hull": {
+        "range": [
+          2,
+          6
+        ],
+        "anim": "none"
+      },
+      "glass": {
+        "range": [
+          6,
           8
         ],
         "anim": "none"
       },
-      "cyan": {
+      "planet": {
         "range": [
           8,
-          11
+          10
         ],
         "anim": "none"
       },
-      "magenta": {
+      "neon": {
         "range": [
-          11,
-          14
+          10,
+          13
         ],
         "anim": "none"
       },
       "lights": {
         "range": [
-          14,
+          13,
           16
         ],
         "anim": "none"
       }
     },
     "intro_arena": {
-      "pit": {
+      "hull": {
         "range": [
           1,
           5
@@ -301,7 +323,7 @@
         ],
         "anim": "none"
       },
-      "grid": {
+      "planet": {
         "range": [
           9,
           13
@@ -442,7 +464,7 @@
         ],
         "anim": "none"
       },
-      "sky": {
+      "hall": {
         "range": [
           8,
           11
