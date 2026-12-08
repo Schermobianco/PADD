@@ -15,7 +15,10 @@
 //! campo), larghi quanto il campo, sotto tutto il resto; restano scuri e lenti perché palla e
 //! racchette si leggano sempre.
 //!
-//! Con la feature `padd77` ogni avversario ha invece la sua scena di Neo Arcadia (`backdrop77.rs`).
+//! Con la feature `padd77` TWIST, HAMMER e GUARDIAN hanno la stessa scena di PADD (stesso stato,
+//! stesse animazioni e reazioni) ridisegnata in stile Neon Noir (modulo `n77` qui sotto): cielo
+//! indaco a retino, stelle ciano e magenta, le nervature della cupola di vetro della colonia ai lati;
+//! gli altri avversari, per ora, la città di Neo Arcadia (`backdrop77.rs`).
 
 #![cfg_attr(feature = "padd77", allow(dead_code))]
 
@@ -294,73 +297,94 @@ pub struct Backdrop {
     t: f32,
     rng: Rng,
     scene: Scene,
+    /// PADD 77: il cielo indaco a retino sotto le scene spaziali (una volta sola)
+    #[cfg(feature = "padd77")]
+    sky77: Option<Texture2D>,
 }
 
 impl Backdrop {
     /// Sfondo di `theme`, con il seme `seed` (non quello della partita).
     pub fn new(theme: Theme, seed: u32) -> Self {
-        #[cfg_attr(feature = "padd77", allow(unused_mut))]
         let mut rng = Rng::new(seed ^ 0x5F0D_0B0E);
         #[cfg(feature = "padd77")]
-        let scene = Scene::City(crate::backdrop77::City::new(theme));
-        #[cfg(not(feature = "padd77"))]
-        let scene = match theme {
-            Theme::Kind(PaddleKind::Arcade) => Scene::Arcade {
-                layers: [(91, 4.0, 0.3, 1.0), (52, 11.0, 0.55, 1.0), (26, 24.0, 0.9, 2.0)]
-                    .into_iter()
-                    .map(|(n, speed, b, size)| {
-                        let stars = (0..n).map(|_| (rng.next() * W_MAX, rng.next() * H, rng.next() < 0.18)).collect();
-                        (speed, b, size, stars)
-                    })
-                    .collect(),
-            },
-            Theme::Kind(PaddleKind::Twist) => Scene::Twist {
-                stars: make_stars(&mut rng, 90),
-                parts: (0..900)
-                    .map(|i| {
-                        let r = 4.0 + rng.next().powf(0.75) * 105.0;
-                        let arm = if i % 2 == 0 { 0.0 } else { std::f32::consts::PI };
-                        (r, arm + r * 0.055 + (rng.next() - 0.5) * (0.25 + r / 200.0), 0.4 + rng.next() * 0.6)
-                    })
-                    .collect(),
-            },
-            Theme::Kind(PaddleKind::Hammer) => {
-                let stars = make_stars(&mut rng, 70);
-                let rocks = (0..15)
-                    .map(|_| {
-                        let x = rng_x(&mut rng);
-                        Rock::new(&mut rng, x)
-                    })
-                    .collect();
-                Scene::Hammer { stars, glow: hammer_glow(), rocks }
+        let (scene, sky77) = match theme {
+            Theme::Kind(PaddleKind::Twist | PaddleKind::Hammer | PaddleKind::Guardian) => {
+                (padd_scene(theme, &mut rng), Some(n77::sky()))
             }
-            Theme::Kind(PaddleKind::Titan) => {
-                let image = Image::gen_image_color(W_MAX as u16, (H as usize - TITAN_TOP) as u16, BLANK);
-                let texture = Texture2D::from_image(&image);
-                texture.set_filter(FilterMode::Nearest);
-                Scene::Titan { stars: make_stars(&mut rng, 110), image, texture, cells: Vec::new(), cells_w: 0.0 }
-            }
-            Theme::Kind(PaddleKind::Blaster) => {
-                let stars = make_stars(&mut rng, 110);
-                let ships = [true, true, true, false, false].into_iter().map(|far| Ship::new(&mut rng, far)).collect();
-                Scene::Blaster { stars, ships }
-            }
-            Theme::Kind(PaddleKind::Rush) => Scene::Rush {
-                streaks: (0..120)
-                    .map(|_| (rng.next() * std::f32::consts::TAU, rng.next(), 0.5 + rng.next() * 0.6, rng.next()))
-                    .collect(),
-            },
-            Theme::Kind(PaddleKind::Guardian) => Scene::Guardian { ripples: Vec::new() },
-            Theme::Omega => Scene::Omega {
-                stars: make_stars(&mut rng, 60),
-                glitch_at: 2.0,
-                glitch_len: 0.2,
-                morph_at: -9.0,
-            },
+            _ => (Scene::City(crate::backdrop77::City::new(theme)), None),
         };
-        Self { theme, t: 0.0, rng, scene }
+        #[cfg(not(feature = "padd77"))]
+        let scene = padd_scene(theme, &mut rng);
+        Self {
+            theme,
+            t: 0.0,
+            rng,
+            scene,
+            #[cfg(feature = "padd77")]
+            sky77,
+        }
     }
+}
 
+/// La scena di PADD per `theme`, con i suoi oggetti tirati a sorte da `rng`.
+fn padd_scene(theme: Theme, rng: &mut Rng) -> Scene {
+    match theme {
+        Theme::Kind(PaddleKind::Arcade) => Scene::Arcade {
+            layers: [(91, 4.0, 0.3, 1.0), (52, 11.0, 0.55, 1.0), (26, 24.0, 0.9, 2.0)]
+                .into_iter()
+                .map(|(n, speed, b, size)| {
+                    let stars = (0..n).map(|_| (rng.next() * W_MAX, rng.next() * H, rng.next() < 0.18)).collect();
+                    (speed, b, size, stars)
+                })
+                .collect(),
+        },
+        Theme::Kind(PaddleKind::Twist) => Scene::Twist {
+            stars: make_stars(rng, 90),
+            parts: (0..900)
+                .map(|i| {
+                    let r = 4.0 + rng.next().powf(0.75) * 105.0;
+                    let arm = if i % 2 == 0 { 0.0 } else { std::f32::consts::PI };
+                    (r, arm + r * 0.055 + (rng.next() - 0.5) * (0.25 + r / 200.0), 0.4 + rng.next() * 0.6)
+                })
+                .collect(),
+        },
+        Theme::Kind(PaddleKind::Hammer) => {
+            let stars = make_stars(rng, 70);
+            let rocks = (0..15)
+                .map(|_| {
+                    let x = rng_x(rng);
+                    Rock::new(rng, x)
+                })
+                .collect();
+            Scene::Hammer { stars, glow: hammer_glow(), rocks }
+        }
+        Theme::Kind(PaddleKind::Titan) => {
+            let image = Image::gen_image_color(W_MAX as u16, (H as usize - TITAN_TOP) as u16, BLANK);
+            let texture = Texture2D::from_image(&image);
+            texture.set_filter(FilterMode::Nearest);
+            Scene::Titan { stars: make_stars(rng, 110), image, texture, cells: Vec::new(), cells_w: 0.0 }
+        }
+        Theme::Kind(PaddleKind::Blaster) => {
+            let stars = make_stars(rng, 110);
+            let ships = [true, true, true, false, false].into_iter().map(|far| Ship::new(rng, far)).collect();
+            Scene::Blaster { stars, ships }
+        }
+        Theme::Kind(PaddleKind::Rush) => Scene::Rush {
+            streaks: (0..120)
+                .map(|_| (rng.next() * std::f32::consts::TAU, rng.next(), 0.5 + rng.next() * 0.6, rng.next()))
+                .collect(),
+        },
+        Theme::Kind(PaddleKind::Guardian) => Scene::Guardian { ripples: Vec::new() },
+        Theme::Omega => Scene::Omega {
+            stars: make_stars(rng, 60),
+            glitch_at: 2.0,
+            glitch_len: 0.2,
+            morph_at: -9.0,
+        },
+    }
+}
+
+impl Backdrop {
     pub fn theme(&self) -> Theme {
         self.theme
     }
@@ -444,20 +468,37 @@ impl Backdrop {
         let px = Px { u: h / H, wa: w / (h / H) };
         let acc = accent.map(f32::from);
         let t = self.t;
+        #[cfg(feature = "padd77")]
+        if let Some(sky) = &self.sky77 {
+            n77::draw_sky(&px, sky);
+        }
         match &self.scene {
             #[cfg(feature = "padd77")]
             Scene::City(c) => c.draw(px.u),
             Scene::Arcade { layers } => draw_arcade(&px, layers, t, acc),
+            #[cfg(not(feature = "padd77"))]
             Scene::Twist { stars, parts } => draw_twist(&px, stars, parts, t, acc),
+            #[cfg(feature = "padd77")]
+            Scene::Twist { stars, parts } => n77::draw_twist(&px, stars, parts, t, acc),
+            #[cfg(not(feature = "padd77"))]
             Scene::Hammer { stars, glow, rocks } => draw_hammer(&px, stars, glow, rocks, t, acc),
+            #[cfg(feature = "padd77")]
+            Scene::Hammer { stars, glow, rocks } => n77::draw_hammer(&px, stars, glow, rocks, t, acc),
             Scene::Titan { stars, texture, .. } => draw_titan(&px, stars, texture, t),
             Scene::Blaster { stars, ships } => draw_blaster(&px, stars, ships, t, acc),
             Scene::Rush { streaks } => draw_rush(&px, streaks, t, acc),
+            #[cfg(not(feature = "padd77"))]
             Scene::Guardian { ripples } => draw_guardian(&px, ripples, t, acc),
+            #[cfg(feature = "padd77")]
+            Scene::Guardian { ripples } => n77::draw_guardian(&px, ripples, t, acc),
             Scene::Omega { stars, glitch_at, glitch_len, morph_at } => {
                 let random = t >= *glitch_at && t < *glitch_at + *glitch_len;
                 draw_omega(&px, stars, t, acc, t - *morph_at, random);
             }
+        }
+        #[cfg(feature = "padd77")]
+        if self.sky77.is_some() {
+            n77::draw_dome(&px, t);
         }
         if k < 1.0 {
             draw_rectangle(0.0, 0.0, w, h, Color::new(0.0, 0.0, 0.0, 1.0 - k));
@@ -742,6 +783,234 @@ fn draw_omega(px: &Px, stars: &[Star], t: f32, acc: Rgb, since_morph: f32, rando
             let (x, y) = ((hash01(s + 1) * px.wa).floor(), (hash01(s + 2) * H).floor());
             let (w, h) = (4.0 + (hash01(s + 3) * 24.0).floor(), 1.0 + (hash01(s + 4) * 2.0).floor());
             px.rect(x, y, w, h, color(c, 1.0, 0.25 + hash01(s + 5) * 0.35));
+        }
+    }
+}
+
+/// PADD 77: le scene spaziali di PADD ridisegnate in stile Neon Noir. Stesso stato, stesse
+/// animazioni e reazioni delle funzioni di PADD qui sopra; cambiano i colori (tavolozza 77) e
+/// qualche dettaglio: il cielo indaco, le stelle ciano e magenta, la cupola di vetro della colonia.
+/// Tutto a rettangoli, linee e poligoni, come in PADD, per il porting sul MiSTer.
+#[cfg(feature = "padd77")]
+mod n77 {
+    use super::*;
+
+    // tavolozza 77 (test/padd77/strumenti/palette_77.py)
+    const NOTTE: Rgb = [4.0, 5.0, 14.0];
+    const ZENIT: Rgb = [10.0, 11.0, 32.0];
+    const GRAFITE: Rgb = [14.0, 18.0, 38.0];
+    const ACCIAIO_SCURO: Rgb = [29.0, 37.0, 66.0];
+    const CROMO_MEDIO: Rgb = [52.0, 65.0, 102.0];
+    const BIANCO_NEON: Rgb = [248.0, 250.0, 255.0];
+    const CIANO_NEON: Rgb = [24.0, 240.0, 255.0];
+    const CIANO_CORE: Rgb = [182.0, 255.0, 255.0];
+    const MAGENTA_NEON: Rgb = [255.0, 42.0, 133.0];
+    const MAGENTA_CORE: Rgb = [255.0, 176.0, 220.0];
+    const MAGENTA_SCURO: Rgb = [166.0, 20.0, 90.0];
+    const MAGENTA_PROF: Rgb = [74.0, 10.0, 46.0];
+    const ARANCIO: Rgb = [255.0, 90.0, 36.0];
+
+    /// Cielo: indaco in alto che sfuma a retino nel nero della notte, con un velo magenta appena
+    /// sopra le tribune (le luci della colonia sotto la cupola). Largo `W_MAX`, fatto una volta.
+    pub(super) fn sky() -> Texture2D {
+        let mut image = Image::gen_image_color(W_MAX as u16, H as u16, BLANK);
+        for y in 0..H as i32 {
+            for x in 0..W_MAX as i32 {
+                let yf = y as f32;
+                let up = (1.0 - yf / 150.0).clamp(0.0, 1.0);
+                let low = ((yf - 190.0) / 50.0).clamp(0.0, 1.0);
+                let d = bayer(x, y);
+                let c = if up * 3.0 + d > 2.0 {
+                    ZENIT
+                } else if up * 3.0 + d > 1.0 {
+                    mix(NOTTE, ZENIT, 0.5)
+                } else if low * 2.0 + d > 1.75 {
+                    MAGENTA_PROF
+                } else {
+                    NOTTE
+                };
+                image.set_pixel(x as u32, y as u32, color(c, 1.0, 1.0));
+            }
+        }
+        let texture = Texture2D::from_image(&image);
+        texture.set_filter(FilterMode::Nearest);
+        texture
+    }
+
+    pub(super) fn draw_sky(px: &Px, sky: &Texture2D) {
+        draw_texture_ex(
+            sky,
+            0.0,
+            0.0,
+            WHITE,
+            DrawTextureParams { dest_size: Some(vec2(W_MAX * px.u, H * px.u)), ..Default::default() },
+        );
+    }
+
+    /// Stelle della notte 77: la maggior parte bianco neon, qualcuna ciano o magenta; le grandi con
+    /// una piccola croce.
+    fn stars(px: &Px, stars: &[Star], t: f32) {
+        for (i, s) in stars.iter().enumerate().filter(|(_, s)| s.x < px.wa) {
+            let a = s.b * (0.75 + 0.25 * (t * 1.3 + s.tw).sin());
+            let c = match i % 5 {
+                0 => CIANO_CORE,
+                1 => MAGENTA_CORE,
+                _ => BIANCO_NEON,
+            };
+            let (x, y) = (s.x.floor(), s.y.floor());
+            px.rect(x, y, 1.0, 1.0, color(c, 1.0, a));
+            if s.big {
+                for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                    px.rect(x + dx, y + dy, 1.0, 1.0, color(c, 1.0, a * 0.45));
+                }
+            }
+        }
+    }
+
+    /// Un punto della nervatura `k` della cupola (0-3: due a sinistra, due a destra) a `u` (0 in basso,
+    /// 1 in alto): archi che salgono dai lati verso la cima della cupola, fuori dallo schermo.
+    fn rib(px: &Px, k: usize, u: f32) -> Vec2 {
+        let (x0, x1, bend) = match k {
+            0 => (-6.0, 40.0, -14.0),
+            1 => (-30.0, 92.0, -30.0),
+            2 => (px.wa + 6.0, px.wa - 40.0, 14.0),
+            _ => (px.wa + 30.0, px.wa - 92.0, 30.0),
+        };
+        let x = x0 + (x1 - x0) * u * u + bend * u * (1.0 - u) * 2.0;
+        vec2(x, H + 6.0 - u * (H + 26.0))
+    }
+
+    /// La cupola di vetro della colonia: quattro nervature scure ai lati, con luci ciano che salgono
+    /// e un attimo di riflesso magenta che corre lungo il vetro.
+    pub(super) fn draw_dome(px: &Px, t: f32) {
+        const N: usize = 14;
+        for k in 0..4 {
+            let pts: Vec<Vec2> = (0..=N).map(|i| rib(px, k, i as f32 / N as f32)).collect();
+            for w in pts.windows(2) {
+                px.line(w[0], w[1], 2.0, color(GRAFITE, 1.0, 0.95));
+                px.line(w[0], w[1], 1.0, color(CROMO_MEDIO, 1.0, 0.7));
+            }
+            // luci di posizione che salgono lungo la nervatura
+            for j in 0..3 {
+                let u = (t * 0.07 + j as f32 / 3.0 + k as f32 * 0.17).fract();
+                let p = rib(px, k, u);
+                let blink = if ((t * 2.0 + k as f32) as i32 + j) % 4 == 0 { 1.0 } else { 0.55 };
+                px.rect(p.x.round(), p.y.round(), 2.0, 1.0, color(CIANO_NEON, 1.0, 0.9 * blink));
+            }
+            // riflesso: un tratto magenta che percorre la nervatura ogni tanto
+            let sweep = (t * 0.25 + k as f32 * 0.31).fract() * 3.0;
+            if sweep < 1.0 {
+                let (a, b) = (rib(px, k, sweep), rib(px, k, (sweep + 0.06).min(1.0)));
+                px.line(a, b, 1.0, color(MAGENTA_NEON, 1.0, 0.8));
+            }
+        }
+    }
+
+    /// TWIST: la stessa galassia a spirale di PADD, come un ologramma: nucleo magenta, bracci nel
+    /// colore del pilota che sfumano in ciano verso fuori, una riga su tre spenta e una riga di
+    /// scansione chiara che scende piano; ogni tanto una riga scivola di un pixel.
+    pub(super) fn draw_twist(px: &Px, st: &[Star], parts: &[(f32, f32, f32)], t: f32, acc: Rgb) {
+        stars(px, st, t);
+        let (cx, cy) = (px.wa * 0.7, H * 0.34);
+        let core = mix(MAGENTA_NEON, MAGENTA_CORE, 0.5);
+        for i in 0..6 {
+            let r = 26.0 * (1.0 - i as f32 / 6.0);
+            draw_circle(cx * px.u, cy * px.u, r * px.u, color(core, 1.0, 0.1));
+        }
+        let scan = (t * 18.0) % (H + 60.0) - 30.0;
+        let frame = (t * 60.0) as u32;
+        let (ct, st_) = ((-0.35f32).cos(), (-0.35f32).sin());
+        for &(r, th0, b) in parts {
+            let th = th0 + t * 0.35 / (1.0 + r / 20.0);
+            let (x0, y0) = (th.cos() * r, th.sin() * r * 0.45);
+            let y = (cy + x0 * st_ + y0 * ct).floor();
+            if (y as i32).rem_euclid(4) == 0 {
+                continue;
+            }
+            let mut x = (cx + x0 * ct - y0 * st_).floor();
+            if hash01((frame / 6).wrapping_mul(131) ^ y as u32) < 0.02 {
+                x += 2.0;
+            }
+            let c = if r < 26.0 {
+                mix(MAGENTA_CORE, acc, r / 26.0)
+            } else {
+                mix(acc, CIANO_NEON, ((r - 60.0) / 50.0).clamp(0.0, 1.0))
+            };
+            let mut a = ((1.0 - r / 125.0) * 1.05 * b + 0.16).min(1.0);
+            let c = if (y - scan).abs() < 2.0 {
+                a = (a * 2.2).min(1.0);
+                mix(c, CIANO_CORE, 0.6)
+            } else {
+                c
+            };
+            px.rect(x, y, 1.0, 1.0, color(c, 1.0, a));
+            // ammassi di stelle nuove lungo i bracci: due pixel accesi
+            if b > 0.975 && r > 20.0 {
+                let k = if r < 60.0 { MAGENTA_CORE } else { CIANO_CORE };
+                px.rect(x, y, 2.0, 1.0, color(k, 1.0, 0.9));
+            }
+        }
+    }
+
+    /// HAMMER: gli stessi asteroidi alla deriva di PADD nel bagliore della stella, che qui vira al
+    /// magenta; le rocce hanno l'ombra in cromo scuro e il bordo acceso nel colore del pilota, e
+    /// le più grandi un faro di miniera che lampeggia (ciano o arancio).
+    pub(super) fn draw_hammer(px: &Px, st: &[Star], glow: &Texture2D, rocks: &[Rock], t: f32, acc: Rgb) {
+        draw_texture_ex(
+            glow,
+            (px.wa - W_MAX) * px.u,
+            0.0,
+            color(mix(acc, MAGENTA_SCURO, 0.4), 1.0, 1.0),
+            DrawTextureParams { dest_size: Some(vec2(W_MAX * px.u, H * px.u)), ..Default::default() },
+        );
+        stars(px, st, t);
+        for r in rocks {
+            px.poly(&r.points(1.0, 0.0, 0.0), color(mix(acc, ARANCIO, 0.2), 0.95, 1.0));
+            let s = r.shade / 14.0;
+            px.poly(&r.points(0.82, -r.r * 0.2, r.r * 0.08), color(mix(GRAFITE, ACCIAIO_SCURO, s), 1.0, 1.0));
+            if r.r > 6.0 && (t * 1.4 + r.shade).rem_euclid(1.2) < 0.3 {
+                let c = if r.shade > 7.0 { ARANCIO } else { CIANO_NEON };
+                px.rect((r.x - r.r * 0.35).round(), (r.y - r.r * 0.1).round(), 1.0, 1.0, color(c, 1.0, 0.95));
+            }
+        }
+    }
+
+    /// GUARDIAN: lo stesso scudo di esagoni di PADD con l'onda lenta e le onde dei colpi; i bordi
+    /// nel colore del pilota, le celle accese con un velo ciano, il colmo dell'onda in ciano chiaro
+    /// e qualche cella che mostra per un attimo tre punti di dati.
+    pub(super) fn draw_guardian(px: &Px, ripples: &[(f32, f32, f32)], t: f32, acc: Rgb) {
+        const SIZE: f32 = 11.0;
+        let hw = 3f32.sqrt() * SIZE;
+        let r0 = (t * 70.0) % (px.wa + 400.0) - 200.0;
+        let tick = (t * 3.0) as u32;
+        let mut row = -1;
+        while row as f32 * 1.5 * SIZE < H + SIZE {
+            let mut col = -1;
+            while col as f32 * hw < px.wa + hw {
+                let x = col as f32 * hw + if row & 1 == 1 { hw / 2.0 } else { 0.0 };
+                let y = row as f32 * 1.5 * SIZE;
+                let mut b = 0.15 + 0.45 * (-((x - r0) / 26.0).powi(2)).exp();
+                for &(ex, ey, et) in ripples {
+                    let (rr, d) = ((t - et) * 190.0, (x - ex).hypot(y - ey));
+                    b += 0.85 * (-((d - rr) / 13.0).powi(2)).exp() * (1.0 - (t - et) / RIPPLE_LIFE);
+                }
+                let level = (b * 5.0).floor().min(4.0);
+                let (cx, cy, r) = (x * px.u, y * px.u, (SIZE - 0.5) * px.u);
+                if level >= 2.0 {
+                    draw_poly(cx, cy, 6, r, 30.0, color(mix(acc, CIANO_NEON, 0.35), 1.0, (level - 1.0) * 0.07));
+                }
+                let edge = if level >= 4.0 { CIANO_CORE } else { acc };
+                draw_poly_lines(cx, cy, 6, r, 30.0, px.u, color(edge, 1.0, 0.2 + level * 0.2));
+                let cell = ((row + 2) as u32).wrapping_mul(977) ^ ((col + 2) as u32).wrapping_mul(131);
+                if hash01(cell ^ tick.wrapping_mul(7_919)) < 0.06 {
+                    for k in 0..3 {
+                        let c = if k == 1 { CIANO_CORE } else { CIANO_NEON };
+                        px.rect((x - 3.0 + k as f32 * 3.0).round(), y.round(), 1.0, 1.0, color(c, 1.0, 0.8));
+                    }
+                }
+                col += 1;
+            }
+            row += 1;
         }
     }
 }
