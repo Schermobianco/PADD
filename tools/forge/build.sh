@@ -104,13 +104,14 @@ if [ -z "$checkonly" ] && [ -z "$padd77" ] && [ -f "$deck/lite.img" ]; then
         { tail -30 "$HOME/forge/deck.log"; exit 1; }
     grep -E '^pronta' "$HOME/forge/deck.log" | sed 's/^/  /'
     rm -f "$img"
-    rm -rf "$out/deck"
 elif [ -z "$checkonly" ] && [ -z "$padd77" ]; then
     echo
     echo "== immagine del Deck saltata: manca $deck/lite.img"
 fi
 trap - EXIT
 fixown
+# PADD 77 per il Deck (build-all.sh): serviva solo all'immagine; i file sono del container fino a fixown
+rm -rf "$out/deck"
 result riuscita
 echo
 echo "== fatto in $(( ($(date +%s) - started) / 60 )) minuti"
