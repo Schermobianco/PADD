@@ -3228,11 +3228,11 @@ impl Play {
         let over_no_box = over.is_some() && self.over_texts().0.is_none();
         // mezzeria, racchette, palla e punteggi: stanno sul vetro e (con GLASS) ci si
         // riflettono, una seconda volta spostati in basso a destra, scuri e a retino (`Renderer::begin_ghost`)
-        // (la palla no: nel vetro non ha il riflesso)
+        // (la palla no, in nessuna forma: né scie, né cometa, né colpo speciale)
         let ghost_off = vec2(3.0, 4.0) * (h / 240.0);
         let objects = |ghost: bool| {
             if let Some(fx) = &self.fx {
-                fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box && !ghost, !ghost);
+                fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box && !ghost, ghost);
                 if ghost {
                     // il riflesso delle racchette è alto la metà
                     for (side, &at) in pos.iter().take(2).enumerate() {

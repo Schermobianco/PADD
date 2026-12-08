@@ -2195,6 +2195,7 @@ endfunction
 wire [23:0] game_rgb, ui_full, next_rgb;
 wire        next_opaque, game_bg;
 wire        next_label, game_ball, game_top;              // la scritta del bonus di NEXT e la palla che le passa sopra
+wire        next_ball_fx;                                 // scie, cometa e alone della palla di NEXT
 // La scritta del bonus sta sopra la mezzeria. Nella sua fascia (next_band) i pixel di mezzeria di
 // pong_render (game_net) diventano sfondo: si vedono lo sfondo e la scritta, come su PC
 // (`NextFx::label_hole`). In PADD 77 anche il riquadro della fine partita (PERFECT, GAME OVER, CPU
@@ -2337,7 +2338,7 @@ next_render next_draw (
     .bullet(bul_on), .bullet_armed(bul_arm), .bullet_side(bul_side), .bullet_ramp(bul_ramp),
     .ball_hidden(ghost_hidden),
     .bullet_blur(bul_blur),
-    .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .halo(next_halo), .label_band(next_band)
+    .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .ball_fx(next_ball_fx), .halo(next_halo), .label_band(next_band)
 );
 
 
@@ -2562,8 +2563,8 @@ wire [8:0]  hc3 = hc - 9'd3;
 wire [10:0] gr_addr = {rm5, 8'd0} + {2'd0, rm5, 6'd0} + {2'd0, hc3};
 reg  [8:0]  ghost_mem [0:1599];
 reg  [8:0]  ghost_q = 9'd0;
-// la palla non ha il riflesso, e quello delle racchette è alto la metà: nelle colonne di ogni racchetta
-// restano solo le righe fino a un quarto della sua altezza dal centro (le altre non entrano nella
+// la palla non ha il riflesso, in nessuna forma (scie, cometa, alone: next_ball_fx), e quello delle
+// racchette è alto la metà: nelle colonne di ogni racchetta restano solo le righe fino a un quarto della sua altezza dal centro (le altre non entrano nella
 // memoria del riflesso). Centro, colonna e quarto d'altezza si fissano a ogni frame.
 reg signed [10:0] gp_cx0 = 11'sd0, gp_cx1 = 11'sd0, gp_rc0 = 11'sd0, gp_rc1 = 11'sd0, gp_q0 = 11'sd0, gp_q1 = 11'sd0;
 wire signed [31:0] gp_row0 = (P_HEIGHT - pad0_y) >>> 16;
@@ -2591,7 +2592,7 @@ wire        gh_hud = 1'b0;
 `endif
 always @(posedge clk) begin
     if (ce_pix && hc < 9'd320 && vc < 9'd240)
-        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !gh_cut_q && !gh_hud) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
+        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !(next_opaque && next_ball_fx) && !gh_cut_q && !gh_hud) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
     ghost_q <= ghost_mem[gr_addr];
 end
 // luminosità delle tribune: piena, a metà nel bullet time, in 48 frame a zero col GAME OVER

@@ -109,6 +109,9 @@ module next_render (
     output reg         opaque,
     // pixel della scritta del bonus attivato: pong_top ci mette sopra la palla di pong_render
     output reg         label,
+    // pixel della palla in un'altra forma (scie, cometa, righe dello STRAIGHT, alone dello SLOW):
+    // come la palla di pong_render, nel vetro non ha il riflesso
+    output reg         ball_fx,
     // pixel della fascia della scritta del bonus (aperta, o riga e puntino): pong_top ci toglie la
     // mezzeria, così la scritta sta sopra
     output reg         label_band,
@@ -1367,7 +1370,7 @@ function cap_px(input [9:0] px, input [9:0] py, input [9:0] sx, input [9:0] sy, 
     end
 endfunction
 
-reg        on, gray_px, lb;
+reg        on, gray_px, lb, bf;
 reg        lbox, ltext, lcol, ldash;      // scritta del bonus o della mossa
 reg        pad_box;                       // pixel di una racchetta: la scritta passa sotto
 reg [9:0]  ldx;
@@ -1427,6 +1430,7 @@ always @(*) begin
     col = WHITE;
     gray_px = 1'b0;
     lb = 1'b0;
+    bf = 1'b0;
     trow = 5'd0;
     dx = 10'd0;
     dy = 10'd0;
@@ -1870,6 +1874,7 @@ always @(*) begin
         for (k = 1; k < HIST; k = k + 1)
             if (hv[k] && comet && !ghost_on && span(x, hx[k], (bside - k / 2) / 2, bside - k / 2) && span(y, hy[k], (bside - k / 2) / 2, bside - k / 2)) begin
                 on = 1'b1;
+                bf = 1'b1;
                 col = (k < 4) ? ACCENT : GRAY;
             end
         if (!comet && !ghost_on && !(x - (bx - bside / 2) < bside && y - (by - bside / 2) < bside)) begin
@@ -1880,22 +1885,26 @@ always @(*) begin
                     (x == gx[k] - bside / 2 || x == gx[k] - bside / 2 + bside - 1 ||
                      y == gy[k] - bside / 2 || y == gy[k] - bside / 2 + bside - 1)) begin
                     on = 1'b1;
+                    bf = 1'b1;
                     col = GRAY;
                 end
             // la coda lunga del bullet time: le posizioni oltre TRAIL, senza i punti a metà
             for (k = TRAIL_LONG; k > TRAIL; k = k - 1)
                 if (bon && hv[k] && span(x, hx[k], bside / 2, bside) && span(y, hy[k], bside / 2, bside)) begin
                     on = 1'b1;
+                    bf = 1'b1;
                     col = trail_pick(mspf != 2'd0, 1'b1, 2 * k);
                 end
             for (k = TRAIL; k >= 1; k = k - 1)
                 if (hv[k]) begin
                     if (span(x, hx[k], bside / 2, bside) && span(y, hy[k], bside / 2, bside)) begin
                         on = 1'b1;
+                        bf = 1'b1;
                         col = trail_pick(mspf != 2'd0, bon, 2 * k);
                     end
                     if (span(x, mx[k], bside / 2, bside) && span(y, my[k], bside / 2, bside)) begin
                         on = 1'b1;
+                        bf = 1'b1;
                         col = trail_pick(mspf != 2'd0, bon, 2 * k - 1);
                     end
                 end
@@ -1904,11 +1913,13 @@ always @(*) begin
         if (mspf == 2'd1 && !bhide && (y == by - bside / 2 || y == by + bside / 2 - 1) &&
             (!bleft ? (bx - bside / 2 - 2) - x < 26 : x - (bx + bside / 2 + 2) < 26)) begin
             on = 1'b1;
+            bf = 1'b1;
             col = ACCENT;
         end
         // palla cometa (pong_render non la disegna), gialla come ogni palla del SUPER
         if (comet && !bhide && span(x, bx, bside / 2, bside) && span(y, by, bside / 2, bside)) begin
             on = 1'b1;
+            bf = 1'b1;
             col = ACCENT;
         end
         // alone di SLOW
@@ -1916,6 +1927,7 @@ always @(*) begin
             (x == bx - bside * 3 / 2 || x == bx - bside * 3 / 2 + bside * 3 - 1 ||
              y == by - bside * 3 / 2 || y == by - bside * 3 / 2 + bside * 3 - 1)) begin
             on = 1'b1;
+            bf = 1'b1;
             col = GRAY;
         end
     end
@@ -1971,6 +1983,7 @@ always @(posedge clk) begin
     rgb <= pal(col);
     opaque <= on;
     label <= lb;
+    ball_fx <= bf;
     halo <= (in_field && bon && bblur != 2'd0 && cgm <= {2'd0, bblur}) ? cgm[1:0] : 2'd0;
 end
 

@@ -1601,6 +1601,8 @@ impl NextFx {
     /// no (nel bullet time quella di chi l'ha attivato si disegna a parte, nitida: `draw_pad`).
     /// `build`: secondi dall'inizio del conto alla rovescia, mentre c'è (il GUARDIAN costruisce il muro).
     /// `ball`: false con YOU WIN e CPU WINS, dove la palla ferma al centro non va sotto la scritta.
+    /// `reflection`: il riflesso nel vetro (GLASS), senza racchette (le schiaccia chi chiama) e
+    /// senza la palla in nessuna forma: né palla, né scie, né il quadrato del colpo speciale.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_field(
         &self,
@@ -1611,7 +1613,7 @@ impl NextFx {
         skip: Option<usize>,
         build: Option<f32>,
         ball: bool,
-        pads: bool,
+        reflection: bool,
     ) {
         let Some(n) = &game.next else { return };
         let r = &app.renderer;
@@ -1739,7 +1741,7 @@ impl NextFx {
         }
 
         for (side, &at) in pos.iter().take(2).enumerate() {
-            if pads && skip != Some(side) {
+            if !reflection && skip != Some(side) {
                 self.draw_pad(app, game, at, shake, side, build);
             }
         }
@@ -1762,6 +1764,9 @@ impl NextFx {
             draw_capsule(c.bonus, to_f32(c.x) + shake, r.screen_y(to_f32(c.y)), cap_size, u, inverted, color);
         }
 
+        if reflection {
+            return;
+        }
         self.draw_trail(app, game, shake);
         if ball {
             self.draw_ball(app, game, pos[2], shake);
