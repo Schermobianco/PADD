@@ -1206,6 +1206,14 @@ pub struct NextFx {
 /// Scritta del bonus attivato, dall'accensione (`e` secondi): riga che si allarga, immagine che si
 /// apre, ferma, che si richiude, riga che si stringe, puntino. Restituisce (apertura della fascia,
 /// larghezza della riga), da 0 a 1.
+/// Riga (in pixel arcade, su 240) del centro della scritta del bonus: 46 sotto i punteggi dritti; in
+/// PADD 77 con i punteggi rivolti ai giocatori 68, sotto le cifre girate in alto (che arrivano alla
+/// riga 51), come `LABEL_MID_ROT` di mister/rtl/next_render.v. In PADD resta 46 anche con i
+/// punteggi girati.
+fn label_mid(app: &App) -> f32 {
+    if crate::theme::PADD77 && !app.cfg.game.scores_upright { 68.0 } else { 46.0 }
+}
+
 fn label_phase(e: f64) -> (f64, f64) {
     let close = LABEL_SECONDS - 2.0 * CRT_STEP - CRT_DOT;
     if e < CRT_STEP {
@@ -1232,8 +1240,8 @@ impl NextFx {
         let (_, t) = self.label.as_ref()?;
         let (open, _) = label_phase(LABEL_SECONDS - t);
         let u = unit(app);
-        // come in `draw_labels`: centro a 46 pixel arcade, fascia alta fino a 20
-        let y = 46.0 * u;
+        // come in `draw_labels`: centro a `label_mid`, fascia alta fino a 20 pixel arcade
+        let y = label_mid(app) * u;
         let band = if open > 0.0 { (20.0 * u * open as f32).max(2.0 * u) } else { 2.0 * u };
         Some((y - band / 2.0, y + band / 2.0))
     }
@@ -2191,6 +2199,10 @@ impl NextFx {
             // righe su 480) sotto di loro, così il titolo non li copre
             let y = if app.cfg.game.scores_upright {
                 42.0 * h / 480.0 + 50.0 * s
+            } else if crate::theme::PADD77 {
+                // PADD 77, punteggi rivolti ai giocatori: nella riga della scritta del bonus, sotto le
+                // cifre girate in alto (a destra il titolo arriverebbe sopra il punteggio)
+                label_mid(app) * u
             } else {
                 to_f32(p.capsule_margin_top) + 12.0 * u
             };
@@ -2234,9 +2246,9 @@ impl NextFx {
         if let Some((text, t)) = &self.label {
             let (open, line) = label_phase(LABEL_SECONDS - t);
             let font = &app.assets.font_text;
-            // in alto sotto i punteggi, nella stessa posizione del MiSTer (LABEL_MID = 46 su 240,
-            // riquadro alto 20 pixel arcade e largo quanto la scritta con 4 pixel di margine per lato)
-            let y = 46.0 * u;
+            // in alto sotto i punteggi, nella stessa posizione del MiSTer (`label_mid`, riquadro alto
+            // 20 pixel arcade e largo quanto la scritta con 4 pixel di margine per lato)
+            let y = label_mid(app) * u;
             let bw = r.text_width(text, font, r.text_1x()) + 8.0 * u;
             let bh = 20.0 * u;
             let back = Rect::new(w / 2.0 - bw / 2.0, y - bh / 2.0, bw, bh);

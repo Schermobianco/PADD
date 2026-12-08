@@ -814,7 +814,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         pick.demo_state(cursors, chosen, ready, cpu);
         Scene::Pick(pick)
     }
-    let shots: [(&str, MakeScene); 202] = [
+    let shots: [(&str, MakeScene); 204] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -1238,7 +1238,34 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             app.next = false;
             Scene::Game(Box::new(play))
         }),
+        // punteggi rivolti ai giocatori (vista dal tavolo): la scritta del bonus e i titoli delle mosse
+        // non vanno sopra i punteggi; l'opzione la rimette com'è nel file 7_next_steer
+        ("7_next_bullet_facing", |app| {
+            app.cfg.game.scores_upright = false;
+            app.players = 2;
+            app.next = true;
+            let mut play = Play::new(app);
+            play.skip_countdown();
+            play.set_scores([10, 11], 0);
+            play.fill_bullet_demo(false);
+            app.next = false;
+            Scene::Game(Box::new(play))
+        }),
+        ("7_next_super_facing", |app| {
+            app.cfg.game.scores_upright = false;
+            app.players = 2;
+            app.next = true;
+            app.paddles = [Some(K::Rush), Some(K::Arcade)];
+            let mut play = Play::new(app);
+            play.skip_countdown();
+            play.set_scores([10, 11], 0);
+            play.fill_super_demo();
+            app.next = false;
+            app.paddles = [None; 2];
+            Scene::Game(Box::new(play))
+        }),
         ("7_next_steer", |app| {
+            app.cfg.game.scores_upright = config::load(&app.config_path).game.scores_upright;
             app.players = 2;
             app.next = true;
             let mut play = Play::new(app);
