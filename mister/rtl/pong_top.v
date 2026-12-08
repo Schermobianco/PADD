@@ -2586,9 +2586,16 @@ wire        gh_cut = (gh_x >= gp_cx0 - 11'sd20 && gh_x <= gp_cx0 + 11'sd20 && (g
                      (gh_x >= gp_cx1 - 11'sd20 && gh_x <= gp_cx1 + 11'sd20 && (gh_y < gp_rc1 - gp_q1 || gh_y > gp_rc1 + gp_q1));
 reg         gh_cut_q = 1'b0;
 always @(posedge clk) gh_cut_q <= gh_cut;
+`ifdef PADD77
+// PADD 77: come sul PC, l'HUD in alto (riserve e barra del dash) non si riflette nel vetro; altrimenti
+// il suo riflesso resta a pezzi, tagliato nelle colonne delle racchette
+wire        gh_hud = next_opaque && vc < 9'd32;
+`else
+wire        gh_hud = 1'b0;
+`endif
 always @(posedge clk) begin
     if (ce_pix && hc < 9'd320 && vc < 9'd240)
-        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !gh_cut_q) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
+        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !gh_cut_q && !gh_hud) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
     ghost_q <= ghost_mem[gr_addr];
 end
 // luminosità delle tribune: piena, a metà nel bullet time, in 48 frame a zero col GAME OVER
