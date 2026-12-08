@@ -79,6 +79,10 @@ pub struct Game {
     /// vetro nelle partite con lo sfondo (menu GLASS): il riflesso degli oggetti, il passaggio di luce
     /// a inizio partita e la crepa al colpo MAX. Mancante nei file vecchi: vale come `stands`
     pub glass: Option<bool>,
+    /// riflesso degli oggetti nel vetro, quando il vetro è acceso: GLASS FULL con, CRACKS senza
+    /// (crepe e passaggio di luce soli). Sulle schede lente come il Pi 2 è la parte del vetro che
+    /// costa. Mancante nei file vecchi: acceso
+    pub reflection: bool,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e al punto segnato (menu VIDEO)
     pub screen_shake: bool,
     /// contatore dei frame in basso al centro (menu VIDEO, FPS): frame al secondo e frame più lungo
@@ -131,6 +135,7 @@ impl Default for Game {
             laser_field: true,
             stands: true,
             glass: None,
+            reflection: true,
             screen_shake: true,
             show_fps: false,
             game_type: "next".into(),
@@ -149,6 +154,28 @@ impl Game {
     /// di `stands` (STANDS & GLASS).
     pub fn glass_on(&self) -> bool {
         self.glass.unwrap_or(self.stands)
+    }
+
+    /// Riflesso nel vetro (GLASS FULL): il vetro acceso e `reflection`.
+    pub fn reflection_on(&self) -> bool {
+        self.glass_on() && self.reflection
+    }
+
+    /// Voce GLASS del menu: 0 OFF, 1 CRACKS (crepe e passaggio di luce), 2 FULL (anche il riflesso).
+    pub fn glass_level(&self) -> u8 {
+        match (self.glass_on(), self.reflection) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        }
+    }
+
+    /// Imposta la voce GLASS (`glass_level`); con OFF il riflesso resta com'era.
+    pub fn set_glass_level(&mut self, level: u8) {
+        self.glass = Some(level > 0);
+        if level > 0 {
+            self.reflection = level > 1;
+        }
     }
 }
 
@@ -958,6 +985,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "laser_field", cfg.game.laser_field);
     set(&mut data, "game", "stands", cfg.game.stands);
     set(&mut data, "game", "glass", cfg.game.glass_on());
+    set(&mut data, "game", "reflection", cfg.game.reflection);
     set(&mut data, "game", "screen_shake", cfg.game.screen_shake);
     set(&mut data, "game", "show_fps", cfg.game.show_fps);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());
@@ -1024,6 +1052,27 @@ mod tests {
         ] {
             let cfg: Config = serde_json::from_str(json).unwrap();
             assert_eq!((cfg.game.glass_on(), cfg.game.stands), (glass, stands), "{json}");
+        }
+    }
+
+    /// GLASS a tre voci: i file senza `reflection` hanno il vetro com'era (FULL se acceso); OFF non
+    /// dimentica se il riflesso c'era.
+    #[test]
+    fn glass_has_three_levels() {
+        for (json, level) in [
+            (r#"{"game": {"glass": false}}"#, 0),
+            (r#"{"game": {"glass": true}}"#, 2),
+            (r#"{"game": {"glass": true, "reflection": false}}"#, 1),
+            (r#"{"game": {"glass": false, "reflection": false}}"#, 0),
+        ] {
+            let cfg: Config = serde_json::from_str(json).unwrap();
+            assert_eq!(cfg.game.glass_level(), level, "{json}");
+        }
+        let mut game = Game::default();
+        for level in [1, 0, 2, 0, 1] {
+            game.set_glass_level(level);
+            assert_eq!(game.glass_level(), level);
+            assert_eq!(game.reflection_on(), level == 2);
         }
     }
 

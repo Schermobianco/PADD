@@ -706,15 +706,82 @@ pub struct Stands {
     t: f32,
     point: Option<(u32, bool)>,
     final_burst: bool,
-    /// la striscia rifatta a ogni frame (qui si disegna con lo stato in sola lettura)
-    strip: RefCell<(Image, Texture2D)>,
+    /// la striscia rifatta a ogni frame (qui si disegna con lo stato in sola lettura), in
+    /// `STRIP_TEXTURES` texture usate a turno, e quella del prossimo frame
+    strip: RefCell<(Image, Vec<Texture2D>, usize)>,
+    /// il thread che dipinge la striscia (fuori dal browser), acceso al primo disegno
+    painter: RefCell<Option<Painter>>,
 }
+
+/// Una striscia da dipingere: gli argomenti di `Now::new` per un frame.
+#[derive(Clone, Copy)]
+struct Job {
+    wa: i32,
+    f: u32,
+    point: Option<(u32, bool)>,
+    ctx: Context,
+    acc: Rgb8,
+    k16: u32,
+}
+
+impl Job {
+    /// Dipinge la striscia di questo frame in `bytes` (RGBA, larga `wa`, alta `STRIP`).
+    fn paint(&self, bytes: &mut [u8]) {
+        #[cfg(not(feature = "padd77"))]
+        let now = Now::new(self.wa, self.f, self.point, self.ctx, self.acc, self.k16);
+        #[cfg(feature = "padd77")]
+        let now = crate::stands77::Now77::new(self.wa, self.f, self.point, self.ctx, self.acc, self.k16);
+        paint_strip(bytes, self.wa, H - STRIP, |x, y| now.pixel(x, y));
+    }
+}
+
+/// Thread che dipinge la striscia del frame mentre il gioco disegna il resto: a ogni frame si
+/// prende la striscia del frame prima (pronta da un pezzo) e si chiede quella nuova. Sul Pi 2 del
+/// Deck sono quasi 3 ms a frame tolti al thread del gioco; dividere ogni striscia fra più thread
+/// non rendeva niente (avviarli e aspettarli costava quanto il guadagno).
+struct Painter {
+    jobs: std::sync::mpsc::Sender<(Job, Vec<u8>)>,
+    done: std::sync::mpsc::Receiver<(Job, Vec<u8>)>,
+    /// una striscia chiesta e non ancora ripresa
+    pending: bool,
+}
+
+impl Painter {
+    fn spawn() -> Option<Self> {
+        let (jobs, rx) = std::sync::mpsc::channel::<(Job, Vec<u8>)>();
+        let (tx, done) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("stands".into())
+            .spawn(move || {
+                // finisce quando le tribune spariscono (il canale dei lavori si chiude)
+                for (job, mut bytes) in rx {
+                    job.paint(&mut bytes);
+                    if tx.send((job, bytes)).is_err() {
+                        break;
+                    }
+                }
+            })
+            .ok()?;
+        Some(Self { jobs, done, pending: false })
+    }
+}
+
+/// Texture della striscia usate a turno. Riscrivere una texture che la scheda video deve ancora
+/// leggere (quella del frame prima) costringe i driver a tile come vc4 (Raspberry Pi 2 e 3) a
+/// disegnare tutto il frame fin lì e ad aspettare; con tre texture quella da riscrivere è di tre
+/// frame fa, già disegnata.
+const STRIP_TEXTURES: usize = 3;
 
 impl Stands {
     pub fn new() -> Self {
         let image = Image::gen_image_color(1, 1, BLANK);
-        let texture = Texture2D::from_image(&image);
-        Self { t: 0.0, point: None, final_burst: false, strip: RefCell::new((image, texture)) }
+        Self {
+            t: 0.0,
+            point: None,
+            final_burst: false,
+            strip: RefCell::new((image, Vec::new(), 0)),
+            painter: RefCell::new(None),
+        }
     }
 
     /// Frame a 60 Hz dall'inizio della partita.
@@ -743,25 +810,24 @@ impl Stands {
             return;
         }
         let mut strip = self.strip.borrow_mut();
-        let (image, texture) = &mut *strip;
-        if i32::from(image.width) != wa {
+        let (image, textures, next) = &mut *strip;
+        if i32::from(image.width) != wa || textures.is_empty() {
             *image = Image::gen_image_color(wa as u16, STRIP as u16, BLANK);
-            *texture = Texture2D::from_image(image);
-            texture.set_filter(FilterMode::Nearest);
+            *textures = (0..STRIP_TEXTURES)
+                .map(|_| {
+                    let texture = Texture2D::from_image(image);
+                    texture.set_filter(FilterMode::Nearest);
+                    texture
+                })
+                .collect();
         }
+        let texture = &textures[*next];
+        *next = (*next + 1) % STRIP_TEXTURES;
         let ctx = Context { intro_f, match_point, final_burst: self.final_burst };
-        #[cfg(not(feature = "padd77"))]
-        let now = Now::new(wa, self.frame(), self.point, ctx, accent, k16);
-        #[cfg(feature = "padd77")]
-        let now = crate::stands77::Now77::new(wa, self.frame(), self.point, ctx, accent, k16);
+        let job = Job { wa, f: self.frame(), point: self.point, ctx, acc: accent, k16 };
         let top = H - STRIP;
-        for y in 0..STRIP {
-            for x in 0..wa {
-                let c = now.pixel(x, top + y).map_or(BLANK, |c| Color::from_rgba(c[0], c[1], c[2], 255));
-                image.set_pixel(x as u32, y as u32, c);
-            }
-        }
-        texture.update(image);
+        crate::prof::time("stands_paint", || self.paint(job, &mut image.bytes));
+        crate::prof::time("stands_upload", || texture.update(image));
         draw_texture_ex(
             texture,
             0.0,
@@ -772,11 +838,76 @@ impl Stands {
     }
 }
 
+impl Stands {
+    /// Mette in `bytes` la striscia da mostrare per `job`: quella del frame prima dipinta dal
+    /// thread `Painter` (un frame di ritardo, che non si vede), e intanto gli chiede quella di
+    /// `job`. Nel browser, al primo frame, dopo un cambio di misura o una pausa la dipinge qui.
+    fn paint(&self, job: Job, bytes: &mut Vec<u8>) {
+        let mut painter = self.painter.borrow_mut();
+        if painter.is_none() && !crate::platform::WEB {
+            *painter = Painter::spawn();
+        }
+        let Some(p) = painter.as_mut() else {
+            job.paint(bytes);
+            return;
+        };
+        let ready = if std::mem::take(&mut p.pending) {
+            p.done.recv().ok()
+        } else {
+            None
+        };
+        match ready {
+            // la striscia del frame prima (o di due frame fa, con il vsync perso)
+            Some((prev, done)) if prev.wa == job.wa && job.f.wrapping_sub(prev.f) <= 2 => {
+                let spare = std::mem::replace(bytes, done);
+                if p.jobs.send((job, spare)).is_ok() {
+                    p.pending = true;
+                }
+            }
+            other => {
+                job.paint(bytes);
+                let spare = other.map_or_else(|| bytes.clone(), |(_, b)| b);
+                if spare.len() == bytes.len() && p.jobs.send((job, spare)).is_ok() {
+                    p.pending = true;
+                }
+            }
+        }
+    }
+}
+
+/// Riempie la striscia RGBA (`bytes`, larga `wa`, dalla riga `top` dello schermo arcade) con i colori
+/// di `pixel` (trasparente dove non ci sono tribune): quasi 20.000 pixel a ogni frame.
+fn paint_strip(bytes: &mut [u8], wa: i32, top: i32, pixel: impl Fn(i32, i32) -> Option<Rgb8>) {
+    let row_len = wa as usize * 4;
+    for (i, row) in bytes.chunks_exact_mut(row_len).enumerate() {
+        let y = top + i as i32;
+        for (x, px) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            *px = pixel(x as i32, y).map_or([0; 4], |c| [c[0], c[1], c[2], 255]);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const ACC: Rgb8 = [60, 200, 220];
+
+    /// La striscia dipinta è quella fatta pixel per pixel.
+    #[test]
+    fn the_painted_strip_matches_the_pixels() {
+        let wa = 426;
+        let now = Now::new(wa, 700, Some((690, false)), Context::default(), ACC, 16);
+        let mut bytes = vec![7u8; wa as usize * STRIP as usize * 4];
+        paint_strip(&mut bytes, wa, H - STRIP, |x, y| now.pixel(x, y));
+        for y in 0..STRIP {
+            for x in 0..wa {
+                let i = ((y * wa + x) * 4) as usize;
+                let want = now.pixel(x, H - STRIP + y).map_or([0; 4], |c| [c[0], c[1], c[2], 255]);
+                assert_eq!(bytes[i..i + 4], want, "x={x} y={y}");
+            }
+        }
+    }
 
     #[test]
     fn the_stands_fit_the_mister_field_with_a_gap_for_the_centre_line() {

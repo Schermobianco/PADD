@@ -36,6 +36,7 @@ mod online_ui;
 mod paddle_ui;
 mod platform;
 mod portraits;
+mod prof;
 mod render;
 mod scenes;
 mod scope;
@@ -98,7 +99,9 @@ Uso: padd [opzioni]
   --version
 Verifica:
   --screenshot-tour DIR   salva una schermata di ogni scena ed esce
-  --bench SECONDI         gioca da solo per N secondi e stampa le statistiche dei frame
+  --bench SECONDI         gioca da solo per N secondi e stampa le statistiche dei frame, con i
+                          tempi per fase; con --level N (o --omega) CPU contro l'avversario del
+                          livello N, con il suo sfondo (e le tribune, se sono accese)
   --paddle-gallery DIR    salva un'immagine di ogni tipo di racchetta (per il README) ed esce
 Scorciatoie di prova (la configurazione non cambia):
   --level N               la scalata NEXT dal livello N (1-7), come se fosse fatta tutta da lì
@@ -374,6 +377,9 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
     let mut scene = Scene::Attract(Attract::new(&app.attract, app.cfg.game.self_test));
     let mut pacer = Pacer::new(app.cfg.game.vsync, app.cfg.game.fps);
     let mut bench: Option<(Instant, f64, Vec<f64>)> = None;
+    // la partita del banco: l'avversario del livello (da 0) o, senza, EVO a due giocatori
+    let bench_level = args.omega.then_some(paddws_core::challenge::OMEGA_LEVEL).or(args.level.map(|n| n - 1));
+    let mut bench_frames = 0usize;
     let mut first_frame = true;
     // scorciatoie di prova
     if let Some(kind) = args.ending {
@@ -410,11 +416,12 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         scene = Scene::Online(online_ui::Lobby::new(&mut app));
     }
     if let Some(secs) = args.bench {
-        app.evo = true;
-        let mut play = Play::new(&mut app);
-        play.skip_countdown();
-        scene = Scene::Game(Box::new(play));
+        scene = Scene::Game(Box::new(Play::bench(&mut app, bench_level)));
         bench = Some((Instant::now(), secs, Vec::new()));
+        prof::enable();
+        if std::env::var_os("PADDWS_PROF_GPU").is_some() {
+            prof::enable_gpu();
+        }
     }
 
     // Deck: prima la scelta del gioco; per l'altro gioco si esce e lo lancia lo script del Deck
@@ -426,14 +433,28 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
     }
     let mut fps = FpsMeter::default();
     loop {
+        let frame_start = Instant::now();
         let time = pacer.begin_frame();
         let dt = time.sim;
         fps.add(time.raw);
         if let Some((start, secs, frames)) = &mut bench {
             frames.push(time.raw);
-            if start.elapsed().as_secs_f64() >= *secs {
+            let elapsed = start.elapsed().as_secs_f64();
+            // come in `print_frame_stats`, i primi 2 secondi non contano
+            if elapsed < 2.0 {
+                prof::reset();
+                bench_frames = 0;
+            } else {
+                bench_frames += 1;
+            }
+            if elapsed >= *secs {
                 print_frame_stats(frames, pacer.refresh);
+                println!("{} gpu_sync={}", prof::report(bench_frames), pacer.gpu_sync);
                 break;
+            }
+            // la partita del banco non finisce: se la scena cambia se ne comincia un'altra
+            if !matches!(scene, Scene::Game(_)) {
+                scene = Scene::Game(Box::new(Play::bench(&mut app, bench_level)));
             }
         }
 
@@ -444,12 +465,14 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         if is_key_pressed(KeyCode::C) && !scene.uses_bonus_keys() {
             app.toggle_crt();
         }
-        // encoder del cabinato o mouse come spinner: eventi del frame per la scena
-        let mouse = app.mouse.frame(app.mouse_mice());
-        app.knob_events = app.encoders.as_mut().map(|e| e.poll(get_time(), mouse)).unwrap_or_default();
-        // si gioca con il touch (non con il mouse): niente scritte dei tasti, comandi da toccare
-        app.touch |= !touches().is_empty();
-        touch::poll(&app.renderer);
+        prof::time("input", || {
+            // encoder del cabinato o mouse come spinner: eventi del frame per la scena
+            let mouse = app.mouse.frame(app.mouse_mice());
+            app.knob_events = app.encoders.as_mut().map(|e| e.poll(get_time(), mouse)).unwrap_or_default();
+            // si gioca con il touch (non con il mouse): niente scritte dei tasti, comandi da toccare
+            app.touch |= !touches().is_empty();
+            touch::poll(&app.renderer);
+        });
         // gamepad: i loro comandi come tasti per la scena, e quale controllo si è usato per ultimo
         app.pads.poll(get_time());
         input::set_pads(&app.pads, &scene.pad_keys(&app));
@@ -483,7 +506,7 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
                 });
             }
         }
-        if !portrait && let Some(next) = scene.update(&mut app, dt) {
+        if !portrait && let Some(next) = prof::time("update", || scene.update(&mut app, dt)) {
             // una partita lasciata per il menu resta da riprendere (RESUME)
             if let Scene::Game(play) = std::mem::replace(&mut scene, next)
                 && play.suspend
@@ -503,25 +526,34 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
             break;
         }
 
-        app.renderer.update_layout(&app.cfg.crt_effects);
-        app.renderer.begin();
-        if portrait {
-            draw_rotate(&app);
-        } else {
-            scene.draw(&app);
-        }
-        if app.cfg.game.show_fps {
-            fps.draw(&app);
-        }
-        app.renderer.end(app.cfg.game.white_level);
+        prof::time("draw", || {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            if !portrait {
+                scene.prepare(&app);
+            }
+            app.renderer.begin();
+            if portrait {
+                draw_rotate(&app);
+            } else {
+                scene.draw(&app);
+            }
+            if app.cfg.game.show_fps {
+                fps.draw(&app);
+            }
+            prof::time("end", || app.renderer.end(app.cfg.game.white_level));
+        });
 
         pacer.wait();
+        let present = Instant::now();
         next_frame().await;
+        prof::add("present", present.elapsed().as_secs_f64());
         if first_frame {
             platform::startup_mark("primo fotogramma");
             first_frame = false;
         }
-        pacer.after_present();
+        prof::time("gpu_finish", || pacer.after_present());
+        // tutto il giro (con `--bench`): quello che manca alle voci sopra è fuori dalle misure
+        prof::add("loop", frame_start.elapsed().as_secs_f64());
     }
 }
 
@@ -2034,7 +2066,13 @@ struct Pacer {
     snap: bool,
     /// differenza accumulata tra tempo reale e tempo agganciato
     debt: f64,
+    /// con `gpu_sync`, dopo la verifica iniziale: frame e loro somma da `GPU_SYNC_WINDOW` frame
+    /// in qua (la verifica iniziale si fa nei menu, leggeri: le partite possono pesare di più)
+    late: (u32, f64),
 }
+
+/// Frame su cui si rifà il conto per spegnere `gpu_sync` durante il gioco.
+const GPU_SYNC_WINDOW: u32 = 180;
 
 struct FrameTime {
     /// tempo reale misurato
@@ -2061,10 +2099,12 @@ impl Pacer {
             refresh,
             snap: false,
             debt: 0.0,
+            late: (0, 0.0),
         }
     }
 
     fn remeasure(&mut self) {
+        self.late = (0, 0.0);
         self.samples.clear();
         self.checked = false;
         self.snap = false;
@@ -2076,6 +2116,7 @@ impl Pacer {
         let raw = self.last.map_or(0.0, |t| (now - t).as_secs_f64());
         self.last = Some(now);
         self.check(raw);
+        self.check_gpu_sync(raw);
         FrameTime {
             raw,
             sim: self.snapped(raw),
@@ -2151,6 +2192,28 @@ impl Pacer {
             self.remeasure();
         } else {
             self.snap = true;
+        }
+    }
+
+    /// Attendere la scheda video a fine frame (`after_present`) fa lavorare processore e scheda
+    /// video uno dopo l'altro: dà la risposta più pronta finché il frame ci sta, ma quando non ci
+    /// sta più (sul Pi 2 del Deck le partite con vetro e tribune) fa perdere un vsync su due. Se
+    /// su `GPU_SYNC_WINDOW` frame la media supera il periodo del 5% l'attesa si spegne per sempre.
+    fn check_gpu_sync(&mut self, dt: f64) {
+        let (true, true, Some(refresh)) = (self.gpu_sync, self.snap, self.refresh) else { return };
+        if dt <= 0.0 {
+            return;
+        }
+        self.late.0 += 1;
+        self.late.1 += dt;
+        if self.late.0 < GPU_SYNC_WINDOW {
+            return;
+        }
+        let mean = self.late.1 / f64::from(self.late.0);
+        self.late = (0, 0.0);
+        if mean > 1.05 / refresh {
+            println!("frames late with GPU sync ({:.1} fps on {refresh:.0} Hz): disabling it", 1.0 / mean);
+            self.gpu_sync = false;
         }
     }
 

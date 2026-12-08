@@ -371,6 +371,8 @@ pub struct Renderer {
     shake: Cell<Vec2>,
     /// siamo dentro `begin_blur`..`end_blur` (così `set_shake` aggiorna la telecamera giusta)
     in_blur: Cell<bool>,
+    /// `ghost_squash` ha messo la sua matrice del modello (da togliere al prossimo cambio)
+    squashed: Cell<bool>,
 }
 
 /// Sfocatura di uno strato del campo (il bullet time): si disegna lo strato in `scene`, grande
@@ -432,6 +434,16 @@ impl Renderer {
             sheen: None,
             shake: Cell::new(Vec2::ZERO),
             in_blur: Cell::new(false),
+            squashed: Cell::new(false),
+        }
+    }
+
+    /// Grandezza in pixel del bersaglio in cui si disegna il campo: il buffer del CRT o lo schermo
+    /// nel letterbox.
+    fn target_size(&self) -> Vec2 {
+        match &self.crt {
+            Some(crt) => crt.out_size,
+            None => vec2(self.viewport_px.2 as f32, self.viewport_px.3 as f32),
         }
     }
 
@@ -474,10 +486,7 @@ impl Renderer {
 
     /// Pixel fisici per unità del campo.
     pub fn pixels_per_unit(&self) -> f32 {
-        match &self.crt {
-            Some(crt) => crt.out_size.x / self.world_w, // si disegna nel buffer del CRT
-            None => self.viewport_px.2 as f32 / self.world_w,
-        }
+        self.target_size().x / self.world_w
     }
 
     /// Punto dello schermo (coordinate logiche di macroquad, come mouse e touch) in coordinate
@@ -540,8 +549,7 @@ impl Renderer {
             None
         };
         // la sfocatura lavora alla risoluzione del bersaglio del campo
-        let target = self.crt.as_ref().map_or(vec2(vw, vh), |c| c.out_size);
-        self.blur = BlurPass::new(target);
+        self.blur = BlurPass::new(self.target_size());
         if self.ghost.is_none() {
             self.ghost = ghost_material();
         }
@@ -624,6 +632,24 @@ impl Renderer {
         self.use_scene_material();
     }
 
+    /// Disegna con `f` nel buffer `rt` di `size` pixel (pulito di nero, y verso il basso come nel
+    /// campo, senza lo scambio dei colori: lo fa poi il disegno del buffer sul campo), poi torna alla
+    /// telecamera e al materiale di prima. Il buffer va disegnato con `flip_y`.
+    pub fn draw_offscreen(&self, rt: &RenderTarget, size: Vec2, f: impl FnOnce()) {
+        push_camera_state();
+        set_camera(&Camera2D {
+            target: size / 2.0,
+            zoom: vec2(2.0 / size.x, -2.0 / size.y),
+            render_target: Some(rt.clone()),
+            ..Default::default()
+        });
+        gl_use_default_material();
+        clear_background(BLACK);
+        f();
+        pop_camera_state();
+        self.use_scene_material();
+    }
+
     fn world_camera(&self, render_target: Option<RenderTarget>) -> Camera2D {
         let viewport = if render_target.is_some() {
             None
@@ -666,7 +692,7 @@ impl Renderer {
         camera.target -= offset;
         set_camera(&camera);
         // un pixel arcade in pixel del bersaglio (il buffer del CRT o lo schermo)
-        let rows = self.crt.as_ref().map_or(self.viewport_px.3 as f32, |c| c.out_size.y);
+        let rows = self.target_size().y;
         ghost.set_uniform("Cell", (rows / 240.0).max(1.0));
         gl_use_material(ghost);
         true
@@ -675,18 +701,28 @@ impl Renderer {
     /// Dentro il riflesso (`begin_ghost`, con lo stesso `offset`): da qui si disegna schiacciato in
     /// verticale del fattore `k` attorno alla riga `cy` (coordinate del campo, y verso il basso), per
     /// il riflesso più corto delle racchette; con `None` si torna alla scala piena.
-    pub fn ghost_squash(&self, offset: Vec2, squash: Option<(f32, f32)>) {
-        let mut camera = self.world_camera(self.world_target());
-        camera.target -= offset;
-        if let Some((cy, k)) = squash {
-            camera.target.y = cy - (cy - camera.target.y) / k;
-            camera.zoom.y *= k;
+    /// Lo schiacciamento è una matrice del modello (i vertici trasformati sul processore), non una
+    /// telecamera: cambiare telecamera manda alla scheda video tutti i disegni preparati, e sul Pi
+    /// ogni invio costa (`offset` resta per simmetria con `begin_ghost`).
+    pub fn ghost_squash(&self, _offset: Vec2, squash: Option<(f32, f32)>) {
+        // SAFETY: solo la matrice del modello di macroquad, dal thread del gioco
+        let gl = unsafe { get_internal_gl() }.quad_gl;
+        if self.squashed.replace(false) {
+            gl.pop_model_matrix();
         }
-        set_camera(&camera);
+        if let Some((cy, k)) = squash {
+            // y' = cy + (y - cy) k, x invariato
+            let m = Mat4::from_translation(vec3(0.0, cy, 0.0))
+                * Mat4::from_scale(vec3(1.0, k, 1.0))
+                * Mat4::from_translation(vec3(0.0, -cy, 0.0));
+            gl.push_model_matrix(m);
+            self.squashed.set(true);
+        }
     }
 
     /// Chiude il riflesso di `begin_ghost`: si torna a disegnare sul campo.
     pub fn end_ghost(&self) {
+        self.ghost_squash(Vec2::ZERO, None);
         set_camera(&self.world_camera(self.world_target()));
         self.use_scene_material();
     }
@@ -709,9 +745,9 @@ impl Renderer {
         self.in_blur.set(false);
         set_default_camera();
         clear_background(BLACK);
-        match &self.crt {
-            Some(crt) => {
-                set_camera(&self.world_camera(Some(crt.world.clone())));
+        match self.world_target() {
+            Some(rt) => {
+                set_camera(&self.world_camera(Some(rt)));
                 clear_background(BLACK);
             }
             None => set_camera(&self.world_camera(None)),
@@ -851,13 +887,8 @@ impl Renderer {
     /// Pixel fisici per unità del campo in orizzontale e in verticale, nel bersaglio in cui si
     /// disegna il campo (lo schermo nel letterbox o il buffer del CRT).
     fn physical_per_unit(&self) -> Vec2 {
-        match &self.crt {
-            Some(crt) => vec2(crt.out_size.x / self.world_w, crt.out_size.y / self.world_h),
-            None => vec2(
-                self.viewport_px.2 as f32 / self.world_w,
-                self.viewport_px.3 as f32 / self.world_h,
-            ),
-        }
+        let size = self.target_size();
+        vec2(size.x / self.world_w, size.y / self.world_h)
     }
 
     /// Il punto del campo più vicino a `p` che cade sull'angolo di un pixel fisico: il bersaglio

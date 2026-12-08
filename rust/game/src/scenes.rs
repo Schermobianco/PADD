@@ -697,6 +697,16 @@ impl Scene {
         }
     }
 
+    /// Prima di cominciare il frame (`Renderer::begin`): i buffer a parte da rifare (lo sfondo
+    /// della partita), così il disegno dello schermo non si interrompe (vedi `Backdrop::prepare`).
+    pub fn prepare(&self, app: &App) {
+        match self {
+            Scene::Game(s) => s.prepare(app),
+            Scene::Demo(s) => s.play.prepare(app),
+            _ => {}
+        }
+    }
+
     pub fn draw(&self, app: &App) {
         match self {
             Scene::Attract(s) => s.draw(&app.attract, &app.renderer, app.hud()),
@@ -1284,7 +1294,7 @@ impl Menu {
                 level => format!("BACKGROUND : {level}%"),
             },
             Item::LaserField => format!("LASER FIELD : {}", on_off(app.cfg.game.laser_field)),
-            Item::Glass => format!("GLASS : {}", on_off(app.cfg.game.glass_on())),
+            Item::Glass => format!("GLASS : {}", ["OFF", "CRACKS", "FULL"][usize::from(app.cfg.game.glass_level())]),
             Item::Stands => format!("STANDS : {}", on_off(app.cfg.game.stands)),
             Item::ScreenShake => format!("SCREEN SHAKE : {}", on_off(app.cfg.game.screen_shake)),
             Item::Fps => format!("FPS : {}", on_off(app.cfg.game.show_fps)),
@@ -1383,8 +1393,8 @@ impl Menu {
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Zoom => {
-                // 100 -> 125 -> 150 -> 175 -> 200 -> 100; vale dalla prossima partita (quella
-                // lasciata per il menu tiene i suoi parametri) e subito nelle demo
+                // 100 -> 125 -> 150 -> 175 -> 200 -> 100; vale subito nelle demo e nella partita
+                // lasciata per il menu, quando si riprende (`Item::Resume`)
                 let i = ZOOM_LEVELS
                     .iter()
                     .position(|&z| z == app.cfg.game.zoom)
@@ -1402,7 +1412,9 @@ impl Menu {
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Glass => {
-                app.cfg.game.glass = Some(!app.cfg.game.glass_on());
+                // OFF -> CRACKS (crepe e passaggio di luce) -> FULL (anche il riflesso) -> OFF
+                let level = app.cfg.game.glass_level();
+                app.cfg.game.set_glass_level(if step < 0 { (level + 2) % 3 } else { (level + 1) % 3 });
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Stands => {
@@ -1473,6 +1485,11 @@ impl Menu {
                 // il menu ha usato gli encoder (e il mouse come spinner) per le sue voci: si
                 // rimettono per la partita, altrimenti la racchetta resterebbe quasi ferma
                 play.knobs_ready = false;
+                // lo ZOOM cambiato nel menu vale anche qui (non online: i due lati devono avere
+                // gli stessi parametri)
+                if play.online.is_none() {
+                    play.game.set_sizes(&app.params);
+                }
                 Scene::Game(play)
             }),
             // NEXT: la scalata, o l'allenamento contro l'avversario di OPPONENT; prima la
@@ -2317,6 +2334,28 @@ impl Play {
     /// caso (racchetta, bonus, CPU e velocità della palla del livello). Le mosse speciali seguono
     /// l'opzione del menu (le CPU le usano da sole).
     pub fn demo(app: &mut App, mode: DemoMode) -> Self {
+        Self::demo_with(app, mode, None)
+    }
+
+    /// Partita di `--bench`: con `level` (da 0, anche `OMEGA_LEVEL`) la demo della scalata contro
+    /// l'avversario di quel livello, con il suo sfondo; senza, EVO a due giocatori come sempre.
+    pub fn bench(app: &mut App, level: Option<usize>) -> Self {
+        let Some(level) = level else {
+            (app.evo, app.next) = (true, false);
+            let mut play = Play::new(app);
+            play.skip_countdown();
+            return play;
+        };
+        let mut play = Self::demo_with(app, DemoMode::Challenge, Some(level));
+        if level == OMEGA_LEVEL {
+            play.game.set_morph(Side::Right);
+            play.backdrop = Some(Backdrop::new(Theme::Omega, app.seed >> 7));
+        }
+        play
+    }
+
+    /// `demo` con l'avversario della scalata scelto (`rung`, livello da 0) invece che a caso.
+    fn demo_with(app: &mut App, mode: DemoMode, rung: Option<usize>) -> Self {
         next_seed(app);
         let mut rng = Rng::new(app.seed ^ 0xDE30_5EED);
         let tuning = Tuning {
@@ -2330,7 +2369,10 @@ impl Play {
             let mut loadouts = [random_loadout(&mut rng), random_loadout(&mut rng)];
             let mut kinds = [random_kind(&mut rng), random_kind(&mut rng)];
             if mode == DemoMode::Challenge {
-                let rung = RUNGS[rng.below(RUNGS.len() as u32) as usize];
+                let rung = match rung {
+                    Some(level) => *challenge_ui::rung(level),
+                    None => RUNGS[rng.below(RUNGS.len() as u32) as usize],
+                };
                 params = Params::new(&Tuning {
                     difficulty: rung.speed_at(DEMO_DIFFICULTY),
                     ..tuning
@@ -2752,7 +2794,7 @@ impl Play {
         if let Some(theme) = self.backdrop.as_ref().map(Backdrop::theme) {
             let accent = self.backdrop_accent(app, theme);
             if let Some(b) = &mut self.backdrop {
-                b.update(dt as f32, app.renderer.world_w / u, accent);
+                crate::prof::time("backdrop_upd", || b.update(dt as f32, app.renderer.world_w / u, accent));
             }
         }
         if let Some(s) = &mut self.stands {
@@ -3148,6 +3190,16 @@ impl Play {
         pos
     }
 
+    /// Rifà il buffer dello sfondo prima del frame (`Scene::prepare`).
+    fn prepare(&self, app: &App) {
+        if let Some(b) = &self.backdrop
+            && app.cfg.game.background > 0
+        {
+            let r = &app.renderer;
+            crate::prof::time("backdrop_prep", || b.prepare(r, r.world_w, r.world_h, self.backdrop_accent(app, b.theme())));
+        }
+    }
+
     fn draw(&self, app: &App) {
         let r = &app.renderer;
         let colors = &app.cfg.colors;
@@ -3192,7 +3244,7 @@ impl Play {
             let k = if bullet.is_some() { k * 0.5 } else { k };
             let k = k * (1.0 - field_off.map_or(0.0, attract::net_off));
             if k > 0.0 {
-                b.draw(w, h, self.backdrop_accent(app, b.theme()), k);
+                crate::prof::time("backdrop", || b.draw(r, w, h, self.backdrop_accent(app, b.theme()), k));
             }
         }
         // tribune sotto il vetro (STANDS, dove c'è lo sfondo): alla luce piena anche con
@@ -3206,7 +3258,7 @@ impl Play {
                 (((COUNTDOWN_TIME - self.countdown).max(0.0) * 60.0).floor() as u32).min(127)
             };
             let match_point = !self.demo && self.game_over.is_none() && self.tempo(app).0;
-            s.draw(w, h, self.backdrop_accent(app, b.theme()), glass_k, intro_f, match_point);
+            crate::prof::time("stands", || s.draw(w, h, self.backdrop_accent(app, b.theme()), glass_k, intro_f, match_point));
         }
         // mezzeria e punteggi: nel colore dell'avversario con LASER FIELD (grigi nel bullet time),
         // composti dalla penna laser nel conto alla rovescia, con il lampo finale
@@ -3232,16 +3284,23 @@ impl Play {
         let ghost_off = vec2(3.0, 4.0) * (h / 240.0);
         let objects = |ghost: bool| {
             if let Some(fx) = &self.fx {
-                fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box && !ghost, ghost);
+                let field = || fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box && !ghost, ghost);
+                if ghost {
+                    crate::prof::time("ghost_field", field);
+                } else {
+                    field();
+                }
                 if ghost {
                     // il riflesso delle racchette è alto la metà
-                    for (side, &at) in pos.iter().take(2).enumerate() {
-                        if bullet.map(|b| b.side) != Some(side) {
-                            r.ghost_squash(ghost_off, Some((r.screen_y(at.1), 0.5)));
-                            fx.draw_pad(app, &self.game, at, shake, side, self.wall_build());
+                    crate::prof::time("ghost_pads", || {
+                        for (side, &at) in pos.iter().take(2).enumerate() {
+                            if bullet.map(|b| b.side) != Some(side) {
+                                r.ghost_squash(ghost_off, Some((r.screen_y(at.1), 0.5)));
+                                fx.draw_pad(app, &self.game, at, shake, side, self.wall_build());
+                            }
                         }
-                    }
-                    r.ghost_squash(ghost_off, None);
+                        r.ghost_squash(ghost_off, None);
+                    });
                 }
             }
             for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos).filter(|_| self.fx.is_none()) {
@@ -3390,11 +3449,11 @@ impl Play {
             }
         };
         // il riflesso prima, sotto (non nel bullet time, che disegna in uno strato suo)
-        if glass && !blurred && glass_k > 0.0 && r.begin_ghost(ghost_off) {
-            objects(true);
+        if glass && app.cfg.game.reflection_on() && !blurred && glass_k > 0.0 && r.begin_ghost(ghost_off) {
+            crate::prof::time("ghost", || objects(true));
             r.end_ghost();
         }
-        objects(false);
+        crate::prof::time("objects", || objects(false));
         // crepe bianche a raggiera sul vetro (colpi MAX, con vetro acceso): restano fino a fine partita
         if glass && !blurred && bullet.is_none() {
             let wa = (w / u).floor() as i32;

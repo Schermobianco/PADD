@@ -22,8 +22,13 @@
 
 #![cfg_attr(feature = "padd77", allow(dead_code))]
 
+use std::cell::RefCell;
+
 use macroquad::prelude::*;
 use paddws_core::PaddleKind;
+
+use crate::platform::Instant;
+use crate::render::Renderer;
 
 /// Righe del campo in pixel arcade, e larghezza su cui nascono stelle e oggetti (oltre il campo più
 /// largo, a 2,2:1).
@@ -32,6 +37,14 @@ const W_MAX: f32 = 540.0;
 /// Durata di un'onda dello scudo del GUARDIAN e del guasto di OMEGA quando cambia forma (s).
 const RIPPLE_LIFE: f32 = 2.6;
 const MORPH_GLITCH: f32 = 0.45;
+/// Il disegno dello sfondo nel suo buffer: se costa più di `SLOW_COST` secondi (media mobile) lo si
+/// rifà un frame sì e uno no (`SLOW_PERIOD`), come sul Pi 2 del Deck; sotto `FAST_COST` a ogni frame.
+const SLOW_COST: f64 = 0.0012;
+const FAST_COST: f64 = 0.0006;
+const SLOW_PERIOD: f32 = 1.0 / 30.0 - 0.004;
+/// Le bande del pianeta del TITAN si ridipingono al più 20 volte al secondo: scorrono di pochi pixel
+/// al secondo.
+const TITAN_PERIOD: f32 = 1.0 / 20.0;
 
 /// Di chi è lo sfondo: un avversario della scalata o OMEGA.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +123,7 @@ fn make_stars(rng: &mut Rng, n: usize) -> Vec<Star> {
 }
 
 /// Disegno in pixel arcade: `u` unità del campo per pixel arcade, `wa` larghezza del campo in pixel.
+#[derive(Clone, Copy)]
 struct Px {
     u: f32,
     wa: f32,
@@ -157,6 +171,66 @@ impl Px {
                 self.rect((cx + x as f32).round(), (cy + y as f32).round(), 1.0, 1.0, color(c, q, 1.0));
             }
         }
+    }
+}
+
+/// Contorni degli esagoni del GUARDIAN, tutti con la stessa misura: gli stessi vertici di
+/// `draw_poly_lines(x, y, 6, radius, 30.0, thickness, c)` di macroquad, ma con gli scostamenti dal
+/// centro calcolati una volta (macroquad rifà 24 seni e coseni per esagono) e mandati a gruppi, un
+/// disegno per gruppo dentro i limiti di macroquad (5000 indici).
+struct HexLines {
+    off: [Vec2; 24],
+    vertices: Vec<macroquad::models::Vertex>,
+    indices: Vec<u16>,
+}
+
+impl HexLines {
+    const MAX_INDICES: usize = 4800;
+
+    fn new(radius: f32, thickness: f32) -> Self {
+        // come `draw_arc` con 6 lati, rotazione 30 gradi e arco di 360
+        let (rot, span) = (30f32.to_radians(), 360f32.to_radians() / 6.0);
+        let mut off = [Vec2::ZERO; 24];
+        for i in 0..6 {
+            let start = i as f32 * span + rot;
+            let end = start + span;
+            for (k, (angle, r)) in [(start, radius), (start, radius + thickness), (end, radius), (end, radius + thickness)].into_iter().enumerate() {
+                off[i * 4 + k] = r * Vec2::from_angle(angle);
+            }
+        }
+        Self { off, vertices: Vec::new(), indices: Vec::new() }
+    }
+
+    /// Il contorno dell'esagono con centro (x, y) nel colore `c`.
+    fn push(&mut self, x: f32, y: f32, c: Color) {
+        if self.indices.len() + 36 > Self::MAX_INDICES {
+            self.flush();
+        }
+        let centre = Vec2::new(x, y);
+        for i in 0..6 {
+            let base = self.vertices.len() as u16;
+            self.indices.extend([0, 1, 2, 2, 1, 3].map(|k| k + base));
+            for o in &self.off[i * 4..i * 4 + 4] {
+                let p = centre + *o;
+                self.vertices.push(macroquad::models::Vertex::new(p.x, p.y, 0.0, 0.0, 0.0, c));
+            }
+        }
+    }
+
+    /// Disegna i contorni raccolti.
+    fn flush(&mut self) {
+        if self.indices.is_empty() {
+            return;
+        }
+        let mesh = macroquad::models::Mesh {
+            vertices: std::mem::take(&mut self.vertices),
+            indices: std::mem::take(&mut self.indices),
+            texture: None,
+        };
+        macroquad::models::draw_mesh(&mesh);
+        (self.vertices, self.indices) = (mesh.vertices, mesh.indices);
+        self.vertices.clear();
+        self.indices.clear();
     }
 }
 
@@ -230,14 +304,47 @@ impl Ship {
     }
 }
 
-/// Un pixel del pianeta del TITAN: posto nell'immagine, latitudine, longitudine e luce (calcolati
-/// una volta per larghezza del campo).
+/// Un pixel del pianeta del TITAN: posto nell'immagine, latitudine, longitudine, luce, luce a retino
+/// (`q`, sesti) e seno e coseno della fase delle nubi a t = 0 (calcolati una volta per larghezza del
+/// campo: a ogni frame restano solo moltiplicazioni, vedi `Cell::band`).
 struct Cell {
     i: usize,
     lat: f32,
+    // longitudine e luce servono solo alle luci delle città di PADD 77 (e alla prova delle bande)
+    #[cfg_attr(not(any(feature = "padd77", test)), allow(dead_code))]
     lon: f32,
+    #[cfg_attr(not(feature = "padd77"), allow(dead_code))]
     light: f32,
-    dither: f32,
+    q: f32,
+    sin0: f32,
+    cos0: f32,
+}
+
+impl Cell {
+    /// Banda di nubi del pixel al tempo con `wave` = (seno, coseno) di 0,25 t: 2 chiara, 1 media,
+    /// 0 scura. È `sin(lat * 60 + 0,9 sin(lon * 5 + lat * 8 + 0,25 t))` confrontato con 0,25 e
+    /// -0,35, senza seni: quello dentro si ricava dalla somma degli angoli, quello fuori dalla
+    /// posizione dell'angolo nel giro (sin x > s quando x è fra asin s e pi - asin s).
+    fn band(&self, wave: (f32, f32)) -> u8 {
+        use std::f32::consts::{PI, TAU};
+        const HI: f32 = 0.252_680_26; // asin(0,25)
+        const LO: f32 = 0.357_571_1; // asin(0,35)
+        let inner = self.sin0 * wave.1 + self.cos0 * wave.0;
+        let x = self.lat * 60.0 + 0.9 * inner;
+        let r = x - (x / TAU).floor() * TAU;
+        if r > HI && r < PI - HI {
+            2
+        } else if r > PI + LO && r < TAU - LO {
+            0
+        } else {
+            1
+        }
+    }
+}
+
+/// (seno, coseno) di 0,25 t, la parte della fase delle nubi che cambia col tempo (`Cell::band`).
+fn titan_wave(t: f32) -> (f32, f32) {
+    (t * 0.25).sin_cos()
 }
 
 /// Pianeta del TITAN: centro e raggio in pixel arcade, con il campo largo `wa`.
@@ -297,6 +404,21 @@ pub struct Backdrop {
     /// PADD 77: il cielo indaco a retino sotto la scena (fatto una volta sola)
     #[cfg(feature = "padd77")]
     sky77: Texture2D,
+    /// l'ultima volta che si sono dipinte le bande del TITAN
+    titan_at: f32,
+    /// lo sfondo già disegnato (`draw`)
+    cache: RefCell<Option<Cache>>,
+}
+
+/// Lo sfondo già disegnato a pixel arcade: il buffer e la sua misura, il tempo e il colore con cui è
+/// stato fatto, il costo medio del disegno e se lo si rifà solo a frame alterni.
+struct Cache {
+    rt: RenderTarget,
+    size: (u32, u32),
+    t: f32,
+    accent: [u8; 3],
+    cost: f64,
+    slow: bool,
 }
 
 impl Backdrop {
@@ -311,6 +433,8 @@ impl Backdrop {
             scene,
             #[cfg(feature = "padd77")]
             sky77: n77::sky(),
+            titan_at: f32::NEG_INFINITY,
+            cache: RefCell::new(None),
         }
     }
 }
@@ -395,11 +519,15 @@ impl Backdrop {
                 }
             }
             Scene::Titan { image, texture, cells, cells_w, .. } => {
-                if (wa - *cells_w).abs() > 0.5 {
+                let resized = (wa - *cells_w).abs() > 0.5;
+                if resized {
                     *cells = titan_cells(wa);
                     *cells_w = wa;
                     image.bytes.fill(0);
+                } else if t - self.titan_at < TITAN_PERIOD {
+                    return;
                 }
+                self.titan_at = t;
                 #[cfg(not(feature = "padd77"))]
                 titan_paint(image, cells, t, accent.map(f32::from));
                 #[cfg(feature = "padd77")]
@@ -443,12 +571,64 @@ impl Backdrop {
 
     /// Disegna lo sfondo sul campo di `w` x `h` unità nel colore `accent` (per OMEGA quello della
     /// forma che ha), con l'intensità `k` (0-1): il resto lo scurisce un velo nero.
-    pub fn draw(&self, w: f32, h: f32, accent: [u8; 3], k: f32) {
+    ///
+    /// Lo sfondo si disegna in un buffer a pixel arcade (240 righe, largo quanto il campo) e il
+    /// buffer si posa sul campo: un pixel per pixel arcade invece di quattro o più. Se il disegno
+    /// costa troppo (il Pi 2 del Deck) il buffer si rifà un frame sì e uno no; si rifà sempre quando
+    /// cambiano misura o colore.
+    pub fn draw(&self, r: &Renderer, w: f32, h: f32, accent: [u8; 3], k: f32) {
         if k <= 0.0 {
             return;
         }
-        let px = Px { u: h / H, wa: w / (h / H) };
-        let acc = accent.map(f32::from);
+        self.prepare(r, w, h, accent);
+        let cache = self.cache.borrow();
+        let Some(c) = cache.as_ref() else { return };
+        let size = c.size;
+        // il buffer sul campo, scurito dall'intensità (sotto c'è il nero del campo)
+        let u = h / H;
+        draw_texture_ex(
+            &c.rt.texture,
+            0.0,
+            0.0,
+            Color::new(k, k, k, 1.0),
+            DrawTextureParams {
+                dest_size: Some(vec2(size.0 as f32 * u, h)),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+    }
+
+    /// Rifà il buffer dello sfondo se serve (una volta per tempo dello sfondo). Chiamato prima di
+    /// cominciare il frame (`Play::prepare`), il buffer si disegna senza interrompere il disegno
+    /// dello schermo: sui driver a tile come vc4 (Pi 2 e 3) passare a un altro bersaglio a metà
+    /// frame costringe a salvare e ricaricare tutto lo schermo. `draw` lo chiama comunque.
+    pub fn prepare(&self, r: &Renderer, w: f32, h: f32, accent: [u8; 3]) {
+        let wa = w / (h / H);
+        let size = (wa.ceil().max(1.0) as u32, H as u32);
+        let mut cache = self.cache.borrow_mut();
+        if cache.as_ref().is_none_or(|c| c.size != size) {
+            let rt = render_target(size.0, size.1);
+            rt.texture.set_filter(FilterMode::Nearest);
+            *cache = Some(Cache { rt, size, t: f32::NEG_INFINITY, accent, cost: 0.0, slow: false });
+        }
+        let c = cache.as_mut().expect("buffer dello sfondo");
+        let period = if c.slow { SLOW_PERIOD } else { 0.0 };
+        // allo stesso tempo il buffer è già quello giusto
+        if c.accent != accent || self.t < c.t || (self.t > c.t && self.t - c.t >= period) {
+            let start = Instant::now();
+            let dims = vec2(size.0 as f32, size.1 as f32);
+            r.draw_offscreen(&c.rt, dims, || self.draw_scene(&Px { u: 1.0, wa }, accent.map(f32::from)));
+            let cost = start.elapsed().as_secs_f64();
+            c.cost = if c.t.is_finite() { c.cost * 0.9 + cost * 0.1 } else { cost };
+            c.slow = if c.slow { c.cost > FAST_COST } else { c.cost > SLOW_COST };
+            (c.t, c.accent) = (self.t, accent);
+        }
+    }
+
+    /// La scena nel buffer a pixel arcade (`px.u` = 1), sopra il nero.
+    fn draw_scene(&self, px: &Px, acc: Rgb) {
+        let px = *px;
         let t = self.t;
         #[cfg(feature = "padd77")]
         n77::draw(&px, &self.scene, &self.sky77, t, acc);
@@ -465,9 +645,6 @@ impl Backdrop {
                 let random = t >= *glitch_at && t < *glitch_at + *glitch_len;
                 draw_omega(&px, stars, t, acc, t - *morph_at, random);
             }
-        }
-        if k < 1.0 {
-            draw_rectangle(0.0, 0.0, w, h, Color::new(0.0, 0.0, 0.0, 1.0 - k));
         }
     }
 }
@@ -564,12 +741,16 @@ fn titan_cells(wa: f32) -> Vec<Cell> {
             }
             let nz = q2.sqrt();
             let l = ((nx * light[0] + ny * light[1] + nz * light[2]).max(0.0) * 0.55 + 0.07) * nz.powf(0.35);
+            let (lat, lon) = ((-ny).asin(), nx.atan2(nz));
+            let (sin0, cos0) = (lon * 5.0 + lat * 8.0).sin_cos();
             cells.push(Cell {
                 i: ((y - TITAN_TOP) * W_MAX as usize + x) * 4,
-                lat: (-ny).asin(),
-                lon: nx.atan2(nz),
+                lat,
+                lon,
                 light: l,
-                dither: bayer(x as i32, y as i32),
+                q: (l * 6.0 + bayer(x as i32, y as i32)).floor() / 6.0,
+                sin0,
+                cos0,
             });
         }
     }
@@ -580,17 +761,10 @@ fn titan_cells(wa: f32) -> Vec<Cell> {
 fn titan_paint(image: &mut Image, cells: &[Cell], t: f32, acc: Rgb) {
     let dark = mix(acc, [60.0, 20.0, 10.0], 0.55);
     let mid = mix(acc, dark, 0.5);
+    let wave = titan_wave(t);
     for c in cells {
-        let lon = c.lon + t * 0.02;
-        let band = (c.lat * 60.0 + 0.9 * (lon * 5.0 + t * 0.15 + c.lat * 8.0).sin()).sin();
-        let base = if band > 0.25 {
-            acc
-        } else if band > -0.35 {
-            mid
-        } else {
-            dark
-        };
-        let q = (c.light * 6.0 + c.dither).floor() / 6.0;
+        let base = [dark, mid, acc][usize::from(c.band(wave))];
+        let q = c.q;
         image.bytes[c.i..c.i + 4].copy_from_slice(&[(base[0] * q) as u8, (base[1] * q) as u8, (base[2] * q) as u8, 255]);
     }
 }
@@ -689,6 +863,7 @@ fn draw_guardian(px: &Px, ripples: &[(f32, f32, f32)], t: f32, acc: Rgb) {
     const SIZE: f32 = 11.0;
     let hw = 3f32.sqrt() * SIZE;
     let r0 = (t * 70.0) % (px.wa + 400.0) - 200.0;
+    let mut lines = HexLines::new((SIZE - 0.5) * px.u, px.u);
     let mut row = -1;
     while row as f32 * 1.5 * SIZE < H + SIZE {
         let mut col = -1;
@@ -705,11 +880,12 @@ fn draw_guardian(px: &Px, ripples: &[(f32, f32, f32)], t: f32, acc: Rgb) {
             if level >= 2.0 {
                 draw_poly(cx, cy, 6, r, 30.0, color(acc, 1.0, (level - 1.0) * 0.07));
             }
-            draw_poly_lines(cx, cy, 6, r, 30.0, px.u, color(acc, 1.0, 0.16 + level * 0.2));
+            lines.push(cx, cy, color(acc, 1.0, 0.16 + level * 0.2));
             col += 1;
         }
         row += 1;
     }
+    lines.flush();
 }
 
 fn draw_omega(px: &Px, stars: &[Star], t: f32, acc: Rgb, since_morph: f32, random: bool) {
@@ -1005,17 +1181,11 @@ mod n77 {
     pub(super) fn titan_paint(image: &mut Image, cells: &[Cell], t: f32, acc: Rgb) {
         let dark = mix(acc, MAGENTA_PROF, 0.6);
         let mid = mix(acc, MAGENTA_SCURO, 0.45);
+        let wave = titan_wave(t);
         for c in cells {
             let lon = c.lon + t * 0.02;
-            let band = (c.lat * 60.0 + 0.9 * (lon * 5.0 + t * 0.15 + c.lat * 8.0).sin()).sin();
-            let base = if band > 0.25 {
-                acc
-            } else if band > -0.35 {
-                mid
-            } else {
-                dark
-            };
-            let q = ((c.light * 6.0 + c.dither).floor() / 6.0 * 1.4).min(1.0);
+            let base = [dark, mid, acc][usize::from(c.band(wave))];
+            let q = (c.q * 1.4).min(1.0);
             let mut p = mix(CIELO_MEDIO, base, q);
             // luci delle città nella notte: girano con il pianeta
             if c.light < 0.12 {
@@ -1138,6 +1308,9 @@ mod n77 {
         let hw = 3f32.sqrt() * SIZE;
         let r0 = (t * 70.0) % (px.wa + 400.0) - 200.0;
         let tick = (t * 3.0) as u32;
+        let mut lines = HexLines::new((SIZE - 0.5) * px.u, px.u);
+        // i tre punti di dati vanno sopra i contorni, che si disegnano tutti alla fine
+        let mut dots = Vec::new();
         let mut row = -1;
         while row as f32 * 1.5 * SIZE < H + SIZE {
             let mut col = -1;
@@ -1155,17 +1328,21 @@ mod n77 {
                     draw_poly(cx, cy, 6, r, 30.0, color(mix(acc, CIANO_NEON, 0.35), 1.0, (level - 1.0) * 0.07));
                 }
                 let edge = if level >= 4.0 { CIANO_CORE } else { acc };
-                draw_poly_lines(cx, cy, 6, r, 30.0, px.u, color(edge, 1.0, 0.2 + level * 0.2));
+                lines.push(cx, cy, color(edge, 1.0, 0.2 + level * 0.2));
                 let cell = ((row + 2) as u32).wrapping_mul(977) ^ ((col + 2) as u32).wrapping_mul(131);
                 if hash01(cell ^ tick.wrapping_mul(7_919)) < 0.06 {
-                    for k in 0..3 {
-                        let c = if k == 1 { CIANO_CORE } else { CIANO_NEON };
-                        px.rect((x - 3.0 + k as f32 * 3.0).round(), y.round(), 1.0, 1.0, color(c, 1.0, 0.8));
-                    }
+                    dots.push((x, y));
                 }
                 col += 1;
             }
             row += 1;
+        }
+        lines.flush();
+        for (x, y) in dots {
+            for k in 0..3 {
+                let c = if k == 1 { CIANO_CORE } else { CIANO_NEON };
+                px.rect((x - 3.0 + k as f32 * 3.0).round(), y.round(), 1.0, 1.0, color(c, 1.0, 0.8));
+            }
         }
     }
 
@@ -1244,6 +1421,33 @@ mod tests {
         assert!(values.iter().all(|v| (0.0..1.0).contains(v)));
         assert!(values.windows(2).any(|w| w[0] != w[1]));
         assert!((0..1000).map(hash01).all(|v| (0.0..1.0).contains(&v)));
+    }
+
+    /// Le bande del TITAN senza seni (`Cell::band`) sono quelle calcolate con i seni, a parte i
+    /// pixel proprio sul confine fra due bande.
+    #[test]
+    fn titan_bands_without_sines_match_the_formula() {
+        let cells = titan_cells(426.0);
+        assert!(cells.len() > 5000);
+        for t in [0.0f32, 3.7, 41.0, 300.5] {
+            let wave = titan_wave(t);
+            let wrong = cells
+                .iter()
+                .filter(|c| {
+                    let lon = c.lon + t * 0.02;
+                    let band = (c.lat * 60.0 + 0.9 * (lon * 5.0 + t * 0.15 + c.lat * 8.0).sin()).sin();
+                    let want = if band > 0.25 {
+                        2
+                    } else if band > -0.35 {
+                        1
+                    } else {
+                        0
+                    };
+                    c.band(wave) != want
+                })
+                .count();
+            assert!(wrong * 1000 < cells.len(), "t={t}: {wrong} pixel diversi su {}", cells.len());
+        }
     }
 
     /// Il retino ordinato copre le sue 16 soglie, tutte dentro (0, 1).

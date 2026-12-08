@@ -89,8 +89,9 @@ The game is in `/opt/paddws` (read-only), its configuration in `/data/padd_confi
 `deck_config.json` next to the executable is the starting one, put back if the file in `/data` is
 damaged: 600-pulse encoders (with `e1_clock_pin` and `e1_data_pin` swapped compared to the wiring
 diagram, for the direction of player 1's knob), CRT filter off (and light when turned on:
-**CRT TYPE : LIGHT**) and ZOOM at 125% (thicker ball and paddles, can be
-changed in the menu). Game log: `/media/paddws-run/early.log` (the first instance, started before
+**CRT TYPE : LIGHT**), ZOOM at 125% (thicker ball and paddles, can be
+changed in the menu), **GLASS : FULL** and **STANDS : ON** (the Pi 2 holds 60 fps
+with them too). Game log: `/media/paddws-run/early.log` (the first instance, started before
 systemd) and `journalctl -u paddws` (the following ones).
 
 PADD 77 is in `/opt/padd77`, with `/data/padd77_config.json` and the same Deck configuration. At

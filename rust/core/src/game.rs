@@ -355,6 +355,33 @@ impl Match {
         m
     }
 
+    /// Spessori di palla e racchette presi da `p` a partita in corso: lo ZOOM del gioco per PC,
+    /// cambiato dal menu con la partita lasciata da riprendere. Cambia solo i raggi della palla e la
+    /// larghezza delle racchette, nei parametri e nello stato (la palla resta nella sua misura:
+    /// normale, potenziata o avanzata). Le tracce, il MiSTer e il C64 non la usano.
+    pub fn set_sizes(&mut self, p: &Params) {
+        let old = &self.params;
+        let r = self.ball.radius;
+        self.ball.radius = if r == old.ball_radius_boost {
+            p.ball_radius_boost
+        } else if r == old.ball_radius_boost_fwd {
+            p.ball_radius_boost_fwd
+        } else if r == old.ball_radius {
+            p.ball_radius
+        } else {
+            r
+        };
+        for pad in &mut self.paddles {
+            if pad.width == old.pad_width {
+                pad.width = p.pad_width;
+            }
+        }
+        self.params.ball_radius = p.ball_radius;
+        self.params.ball_radius_boost = p.ball_radius_boost;
+        self.params.ball_radius_boost_fwd = p.ball_radius_boost_fwd;
+        self.params.pad_width = p.pad_width;
+    }
+
     pub const fn max_ball_speed(&self) -> Fx {
         if self.next.is_some() {
             self.params.max_ball_speed_next

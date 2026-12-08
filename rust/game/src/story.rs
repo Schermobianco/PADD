@@ -455,7 +455,7 @@ impl CardScene {
         r.fill(BLACK);
         let k = f32::from(app.cfg.game.background.min(100)) / 100.0;
         if k > 0.0 {
-            self.backdrop.draw(r.world_w, r.world_h, accent, k);
+            self.backdrop.draw(r, r.world_w, r.world_h, accent, k);
         }
         let u = unit(app);
         let story = &app.assets.story;

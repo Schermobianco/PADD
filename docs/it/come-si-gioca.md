@@ -182,7 +182,8 @@ penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla vol
 Sul PC e nel browser con **GLASS** acceso, sul MiSTer con *Glass* nell'OSD (e uno sfondo), il campo
 è una lastra di vetro nello spazio: a inizio partita, alla fine del conto alla rovescia, un riflesso
 di luce diagonale lo attraversa una volta, e mezzeria, racchette, palla e punteggi ci si riflettono,
-tenui e a retino. Con **STANDS** (*Stands* sul MiSTer), anche senza il vetro, lungo il bordo in basso, nella scalata, nelle
+tenui e a retino. GLASS ha tre valori: **OFF**, **CRACKS** (solo il passaggio di luce e le crepe dei
+colpi MAX, senza riflessi: per le schede lente come il Raspberry Pi 2) e **FULL** (tutto). Con **STANDS** (*Stands* sul MiSTer), anche senza il vetro, lungo il bordo in basso, nella scalata, nelle
 sfide, nelle partite online e nella demo di NEXT galleggiano due navi tribuna col pubblico, tenute
 in posizione da piccoli razzi di manovra; a ogni punto il pubblico esulta con un boato e fa la ola
 dal lato di chi ha segnato. Le partite NEXT a due giocatori fuori dalla scalata hanno lo sfondo, la

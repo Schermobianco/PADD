@@ -279,7 +279,7 @@ impl Jukebox {
         let rgb = self.accent(app);
         let accent = Color::from_rgba(rgb[0], rgb[1], rgb[2], 255);
         if let Some(b) = &self.backdrop {
-            b.draw(r.world_w, r.world_h, self.backdrop_accent(app), 0.8);
+            b.draw(r, r.world_w, r.world_h, self.backdrop_accent(app), 0.8);
         }
         let font = &app.assets.font_text;
         let text = |s: &str, x: f32, y: f32, color: Color| {

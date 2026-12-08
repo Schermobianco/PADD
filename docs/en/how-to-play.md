@@ -184,7 +184,9 @@ column at a time, then the flash.
 On PC and in the browser with **GLASS** on, on the MiSTer with *Glass* in the OSD (and a
 background), the field is a glass plate in space: at the start of each match, at the end of the
 countdown, a diagonal glint of light sweeps across it once, and centre line, paddles, ball and
-scores are reflected in it, faint and dithered. With **STANDS** (*Stands* on the MiSTer), with or
+scores are reflected in it, faint and dithered. GLASS has three values: **OFF**, **CRACKS** (only
+the light sweep and the cracks of MAX hits, no reflections: for slow boards such as the Raspberry
+Pi 2) and **FULL** (everything). With **STANDS** (*Stands* on the MiSTer), with or
 without the glass, along the bottom edge, in the ladder, duels,
 online matches and the NEXT demo two stand ships full of spectators float in space, kept in place by
 small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's

@@ -316,6 +316,33 @@ fn arcade_resolution_keeps_distinct_ball_sizes() {
     );
 }
 
+/// Lo ZOOM cambiato a partita in corso: palla e racchette prendono le misure nuove, la palla
+/// potenziata resta potenziata, il resto della partita non cambia.
+#[test]
+fn set_sizes_changes_only_ball_and_paddle_thickness() {
+    let mut m = make(2, true);
+    idle(&mut m, 100);
+    m.ball.radius = m.params.ball_radius_boost;
+    let zoomed = Params::new(&Tuning {
+        serve_delay: 0.0,
+        ball_radius: 10.0,
+        ball_radius_boost: 16.0,
+        ball_radius_boost_fwd: 12.0,
+        pad_width: 20.0,
+        ..Tuning::default()
+    });
+    let before = m.clone();
+    m.set_sizes(&zoomed);
+    assert_eq!(m.ball.radius, zoomed.ball_radius_boost);
+    assert!(m.paddles.iter().all(|pad| pad.width == zoomed.pad_width));
+    // gli altri parametri vengono dalla stessa configurazione: ora sono uguali in tutto
+    assert_eq!(m.params, zoomed);
+    assert_eq!((m.ball.x, m.ball.y, m.ball.vx, m.score, m.tick), (before.ball.x, before.ball.y, before.ball.vx, before.score, before.tick));
+    // di nuovo alle misure di prima: tutto come prima
+    m.set_sizes(&before.params);
+    assert_eq!(m, before);
+}
+
 #[test]
 fn c64_preset_scales_time_to_one_tick_per_frame() {
     let c64 = Params::new(&Tuning::c64());

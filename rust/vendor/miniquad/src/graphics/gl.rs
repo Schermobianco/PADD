@@ -30,6 +30,8 @@ struct Buffer {
     // used only as a type argument for glDrawElements and can be
     // 1, 2 or 4
     index_type: Option<u32>,
+    // PADD: serve a `buffer_update` per riallocare i buffer Stream invece di riscriverli
+    usage: BufferUsage,
 }
 
 #[derive(Debug)]
@@ -1378,6 +1380,7 @@ impl RenderingBackend for GlContext {
             buffer_type: type_,
             size,
             index_type,
+            usage,
         };
 
         BufferId(self.buffers.add(buffer))
@@ -1404,7 +1407,16 @@ impl RenderingBackend for GlContext {
         self.cache.store_buffer_binding(gl_target);
         self.cache
             .bind_buffer(gl_target, buffer.gl_buf, buffer.index_type);
-        unsafe { glBufferSubData(gl_target, 0, size as _, data.ptr as _) };
+        // PADD: un buffer Stream (i lotti di macroquad, riusati dopo ogni cambio di telecamera o di
+        // bersaglio) si rialloca con glBufferData invece di riscriverlo con glBufferSubData. Se la
+        // GPU deve ancora leggerlo, i driver a tile come vc4 (Raspberry Pi 2 e 3) prima di
+        // riscriverlo disegnano tutto il frame fin qui e aspettano: con il riflesso del vetro erano
+        // oltre 15 ms a frame. Con una memoria nuova il driver non aspetta.
+        if buffer.usage == BufferUsage::Stream {
+            unsafe { glBufferData(gl_target, size as _, data.ptr as _, gl_usage(&buffer.usage)) };
+        } else {
+            unsafe { glBufferSubData(gl_target, 0, size as _, data.ptr as _) };
+        }
         self.cache.restore_buffer_binding(gl_target);
     }
 

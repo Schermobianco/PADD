@@ -74,7 +74,8 @@ if [ -n "$GAME77" ]; then
 fi
 # configurazione del Deck, per tutti e due i giochi: encoder ottici da 600 impulsi, filtro CRT
 # spento e, se si accende, quello leggero (quello completo sul VideoCore IV va a scatti),
-# pallina e racchette al 125% (ZOOM: sul 7" a 100% la pallina è di 2 mm). Sul Deck la manopola
+# pallina e racchette al 125% (ZOOM: sul 7" a 100% la pallina è di 2 mm), vetro con riflesso
+# (GLASS FULL) e tribune, che il Pi 2 tiene a 60 fps. Sul Deck la manopola
 # del giocatore 1 gira al contrario con CLK e DT dello schema: si scambiano i due pin
 for g in paddws/padd padd77/padd77; do
     [ -f "$R/opt/${g}_config.json" ] || continue
@@ -85,6 +86,7 @@ cfg["encoder"].update(enabled=True, pulses_per_revolution=600, debounce_us=0,
                       e1_clock_pin=6, e1_data_pin=5)
 cfg["crt_effects"].update(enabled=False, light=True)
 cfg["game"]["zoom"] = 125
+cfg["game"].update(glass=True, reflection=True, stands=True)
 cfg["game"]["fullscreen"] = True
 with open(sys.argv[2], "w") as f:
     json.dump(cfg, f, indent=4)
