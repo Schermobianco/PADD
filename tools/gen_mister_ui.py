@@ -1122,10 +1122,6 @@ def story_consts() -> list[str]:
         # PADD 77: la città e l'arena al posto del vetro (le illustrazioni nell'ordine di story.json)
         names = list(spec["images"])
         assert names[-len(STORY_KINDS):] == [f"ending_{k}" for k in STORY_KINDS], names
-        # e le città dietro il campo (assets/padd77/backdrops, il livello fermo di backdrop77.rs: test
-        # mister_stills_77), nell'ordine di PaddleKind e poi OMEGA, da story::CITY
-        city0 = len(names)
-        names += [f"city_{k}" for k in STORY_KINDS + ["omega"]]
 
     def text(s: str) -> str:
         assert len(s) <= 36 and all(" " <= c <= "Z" or c in "'!?.,:%-" for c in s), s
@@ -1144,7 +1140,7 @@ def story_consts() -> list[str]:
     # illustrazioni
     total = 0
     for idx, name in enumerate(names):
-        im = Image.open(theme.asset(f"backdrops/{name[5:]}.png" if name.startswith("city_") else f"story/{name}.png"))
+        im = Image.open(theme.asset(f"story/{name}.png"))
         assert im.mode == "P" and im.size == (320, 240), name
         px = list(im.getdata())
         assert max(px) < 16, name
@@ -1163,10 +1159,6 @@ def story_consts() -> list[str]:
         for k in range(0, len(data), 24):
             out.append("        " + " ".join(f"{b}," for b in data[k:k + 24]))
         out.append("    ];")
-    if theme.P77:
-        out.append("    /// PADD 77: prima delle città dietro il campo (PaddleKind, poi OMEGA): i colori 8, 9 e 10 sono i")
-        out.append("    /// tre toni dell'accento (4, 8 e 13 sedicesimi, `Acc` di backdrop77.rs)")
-        out.append(f"    pub const CITY: usize = {city0};")
     out.append(f"    /// le illustrazioni: dati compressi ({total} byte in tutto), tavolozza e gruppi di colori animati")
     out.append("    pub type Image = (&'static [u8], [u32; 16], &'static [(u8, u8, u8)]);")
     out.append("    pub static IMAGES: [Image; %d] = [" % len(names))

@@ -23,6 +23,11 @@
 //! Solo grafica, con un generatore casuale suo. L'intensità dell'OSD scala la tavolozza (in quarti,
 //! 0 = nessuno sfondo); con l'easter egg tutto rosso. Aritmetica intera: il firmware non ha la virgola
 //! mobile.
+//!
+//! Con la feature `padd77` le stesse scene ridisegnate in stile Neon Noir (`bg77.rs`): le funzioni dei
+//! temi di PADD qui sotto lì non servono.
+
+#![cfg_attr(feature = "padd77", allow(dead_code))]
 
 use crate::assets::bg as tab;
 use crate::assets::unplug as art;
@@ -48,6 +53,10 @@ const OMEGA: u8 = 7;
 const OVER_NET: i32 = 48;
 
 include!("sin.rs");
+
+#[cfg(feature = "padd77")]
+#[path = "bg77.rs"]
+mod n77;
 
 /// 0,9 rad per il seno, in 256esimi di giro (SIN * 37 / 128): il termine interno delle bande del TITAN.
 static SIN37: [i8; 256] = {
@@ -353,7 +362,6 @@ impl Bg {
             self.theme = 255;
             return;
         }
-        #[cfg(not(feature = "padd77"))]
         self.pic.drop();
         // nel JUKEBOX lo sfondo del brano c'è sempre, a tre quarti (come sul PC)
         let jukebox = field(r.w[45], 8, 1) != 0;
@@ -364,8 +372,6 @@ impl Bg {
         let closes = r.mode == regs::M_GAME_OVER && field(r.w[28], 15, 2) == 0;
         let left = if closes { (OVER_NET - r.frame).max(0) as u32 } else { OVER_NET as u32 };
         let Some(th) = theme_of(r).filter(|_| level > 0 && left > 0) else {
-            #[cfg(feature = "padd77")]
-            self.pic.drop();
             if self.on {
                 p.write(map::BG_CTRL, 0);
                 self.on = false;
@@ -392,17 +398,12 @@ impl Bg {
         };
         #[cfg(feature = "padd77")]
         {
-            // PADD 77: la città dell'avversario (il livello fermo di rust/game/src/backdrop77.rs, senza il
-            // livello animato), con i tre toni dell'accento nei colori 8-10 e la luce dell'OSD
-            let img = crate::assets::story::CITY + th as usize;
-            let mut pal = crate::assets::story::IMAGES[img].1;
-            for (j, k16) in [(8, 4), (9, 8), (10, 13)] {
-                pal[j] = scale(acc, k16, 16);
-            }
-            for c in pal.iter_mut() {
-                *c = scale(*c, level * left, 4 * OVER_NET as u32);
-            }
-            self.on = self.pic.show_city(img, &pal, p);
+            let mut d = Pen { p: &mut *p, dens: 16 };
+            self.draw77(th, r, &mut d);
+            d.dither(16);
+            p.write_block(map::BG_PAL, &n77::palette(th, acc, level * left, 4 * OVER_NET as u32));
+            p.write(map::BG_CTRL, 3);
+            self.on = true;
             return;
         }
         #[cfg_attr(feature = "padd77", allow(unreachable_code))]

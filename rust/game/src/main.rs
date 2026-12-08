@@ -10,8 +10,6 @@ mod theme;
 mod arcade_ui;
 mod attract;
 mod backdrop;
-#[cfg(feature = "padd77")]
-mod backdrop77;
 mod challenge_ui;
 mod config;
 mod encoder;
