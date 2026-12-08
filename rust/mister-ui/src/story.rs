@@ -134,39 +134,6 @@ impl Unpack {
         p.write(map::BG_CTRL, 1);
         true
     }
-
-    /// PADD 77: la città `img` dietro il campo (bg.rs) con la tavolozza `pal`, come `show`.
-    #[cfg(feature = "padd77")]
-    #[inline(never)]
-    pub fn show_city(&mut self, img: usize, pal: &[u32; 16], p: &mut dyn Port) -> bool {
-        let data = s::IMAGES[img].0;
-        if self.img != img as u8 {
-            *self = Self { img: img as u8, ..Self::new() };
-        }
-        if !self.ready {
-            let row = (self.out / W as u32) as i32;
-            p.write(map::BG_CUR, (row as u32) << 9);
-            let end = ((row + ROWS_PER_FRAME).min(H) * W) as u32;
-            while self.out < end {
-                let mut w = 0u32;
-                for j in 0..8 {
-                    w |= u32::from(self.pixel(data)) << (4 * j);
-                }
-                p.write(map::BG_PX8, w);
-            }
-            if self.out < (W * H) as u32 {
-                p.write(map::BG_CTRL, 0);
-                return false;
-            }
-            self.ready = true;
-            p.write_block(map::BG_PAL, pal);
-            p.write(map::BG_CTRL, 3);
-            return true;
-        }
-        p.write_block(map::BG_PAL, pal);
-        p.write(map::BG_CTRL, 1);
-        true
-    }
 }
 
 /// `a` verso `b` di `k`/256, canale per canale.
