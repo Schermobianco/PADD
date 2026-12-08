@@ -51,6 +51,7 @@ different aspect ratio, black bars appear (`game.keep_aspect`) instead of stretc
 | `game.stands` | `true` | stands in NEXT matches with a background (menu **STANDS**), in the ladder, duels, online and demo: the stand ships with the crowd under the field, camera flashes and the roar at every point |
 | `game.laser_field` | `true` | laser field in NEXT matches (menu **LASER FIELD**): centre line and scores in the opponent's colour (or the random theme's), composed by a laser pen during the countdown; with `false` they stay white |
 | `game.screen_shake` | `true` | screen shake on strong hits: MAX special moves, points and SMASH (menu **SCREEN SHAKE** in the **VIDEO** page); the top HUD band and the arcade score stay steady |
+| `game.show_fps` | `false` | frame counter at the bottom centre (menu **FPS** in the **VIDEO** page): frames per second and longest frame in milliseconds |
 | `game.scores_upright` | `true` | scores upright at the top (menu **SCORES: UPRIGHT**); with `false` they face the players sitting at the sides of a table (**FACING**) |
 | `colors.accent` | `[255, 210, 37]` | accent colour (the attract yellow): the selected menu item; in NEXT only: menu title, title and cursor of the picks, name of the activated power-up, reserve arrow, TELEPORT portals, STEER wheel and limit marks, SUPER capsule and ball, BULLET capsule and the paddle border of whoever armed it |
 | `mouse.spinner` | `false` | the mouse as the left player's spinner (menu **MOUSE SPINNER**); ignored with the cabinet encoders |

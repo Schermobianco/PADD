@@ -894,6 +894,8 @@ enum Item {
     Stands,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti (menu VIDEO)
     ScreenShake,
+    /// contatore dei frame (menu VIDEO)
+    Fps,
     Fullscreen,
     Crt,
     /// nella pagina CRT EFFECTS: filtro completo o leggero
@@ -1068,7 +1070,7 @@ impl Menu {
                 if app.next {
                     items.extend([Item::Background, Item::LaserField, Item::Glass, Item::Stands]);
                 }
-                items.extend([Item::ScreenShake, Item::Fullscreen, Item::Scores, Item::Back]);
+                items.extend([Item::ScreenShake, Item::Fullscreen, Item::Scores, Item::Fps, Item::Back]);
                 return items;
             }
             Page::Crt => {
@@ -1285,6 +1287,7 @@ impl Menu {
             Item::Glass => format!("GLASS : {}", on_off(app.cfg.game.glass_on())),
             Item::Stands => format!("STANDS : {}", on_off(app.cfg.game.stands)),
             Item::ScreenShake => format!("SCREEN SHAKE : {}", on_off(app.cfg.game.screen_shake)),
+            Item::Fps => format!("FPS : {}", on_off(app.cfg.game.show_fps)),
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
             Item::CrtType => format!("CRT TYPE : {}", if app.cfg.crt_effects.light { "LIGHT" } else { "FULL" }),
@@ -1410,6 +1413,10 @@ impl Menu {
             }
             Item::ScreenShake => {
                 app.cfg.game.screen_shake = !app.cfg.game.screen_shake;
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
+            Item::Fps => {
+                app.cfg.game.show_fps = !app.cfg.game.show_fps;
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Fullscreen => app.toggle_fullscreen(),

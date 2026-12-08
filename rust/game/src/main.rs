@@ -26,6 +26,7 @@ mod stands77;
 mod story;
 mod input;
 mod jukebox;
+mod launcher;
 mod laser;
 mod mouse;
 mod moves_ui;
@@ -94,6 +95,8 @@ Uso: padd [opzioni]
   --crt | --no-crt        filtro CRT
   --width N               larghezza del campo (0 = proporzioni del monitor)
   --height N              altezza del campo (es. --width 320 --height 240: risoluzione del core MiSTer)
+  --launcher FILE         all'avvio la scelta tra PADD e PADD 77 (Deck); FILE tiene l'ultima scelta.
+                          Per l'altro gioco esce con il suo codice: 70 PADD, 77 PADD 77
   --version
 Verifica:
   --screenshot-tour DIR   salva una schermata di ogni scena ed esce
@@ -117,6 +120,8 @@ struct Args {
     screenshot_tour: Option<PathBuf>,
     bench: Option<f64>,
     paddle_gallery: Option<PathBuf>,
+    /// scelta del gioco all'avvio (Deck), con il file dell'ultima scelta
+    launcher: Option<PathBuf>,
     /// scorciatoie di prova: scalata da un livello (da 1), OMEGA, JUKEBOX
     level: Option<usize>,
     omega: bool,
@@ -144,6 +149,7 @@ fn parse_args() -> Args {
             "--screenshot-tour" => args.screenshot_tour = Some(value().into()),
             "--bench" => args.bench = value().parse().ok(),
             "--paddle-gallery" => args.paddle_gallery = Some(value().into()),
+            "--launcher" => args.launcher = Some(value().into()),
             "--level" => {
                 let n: usize = value().parse().unwrap_or(0);
                 if !(1..=paddws_core::challenge::LEVELS).contains(&n) {
@@ -413,9 +419,18 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         bench = Some((Instant::now(), secs, Vec::new()));
     }
 
+    // Deck: prima la scelta del gioco; per l'altro gioco si esce e lo lancia lo script del Deck
+    if let Some(file) = &args.launcher {
+        let game = launcher::run(&mut app, file).await;
+        if game != launcher::Game::this() {
+            std::process::exit(game.exit_code());
+        }
+    }
+    let mut fps = FpsMeter::default();
     loop {
         let time = pacer.begin_frame();
         let dt = time.sim;
+        fps.add(time.raw);
         if let Some((start, secs, frames)) = &mut bench {
             frames.push(time.raw);
             if start.elapsed().as_secs_f64() >= *secs {
@@ -497,6 +512,9 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         } else {
             scene.draw(&app);
         }
+        if app.cfg.game.show_fps {
+            fps.draw(&app);
+        }
         app.renderer.end(app.cfg.game.white_level);
 
         pacer.wait();
@@ -506,6 +524,48 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
             first_frame = false;
         }
         pacer.after_present();
+    }
+}
+
+/// Contatore dei frame (menu VIDEO, FPS): frame al secondo e frame più lungo, misurati sul tempo
+/// reale tra un frame e l'altro e aggiornati due volte al secondo.
+#[derive(Default)]
+struct FpsMeter {
+    frames: u32,
+    time: f64,
+    worst: f64,
+    /// ultimo valore mostrato: frame al secondo e frame più lungo in millisecondi
+    shown: Option<(u32, u32)>,
+}
+
+impl FpsMeter {
+    fn add(&mut self, dt: f64) {
+        if dt <= 0.0 {
+            return;
+        }
+        self.frames += 1;
+        self.time += dt;
+        self.worst = self.worst.max(dt);
+        if self.time >= 0.5 {
+            let shown = ((self.frames as f64 / self.time).round() as u32, (self.worst * 1000.0).round() as u32);
+            *self = Self {
+                shown: Some(shown),
+                ..Default::default()
+            };
+        }
+    }
+
+    /// In basso al centro, su una targa nera, sopra tutto quello che c'è nel campo.
+    fn draw(&self, app: &App) {
+        let Some((fps, worst)) = self.shown else { return };
+        let r = &app.renderer;
+        let (w, h, s) = (r.world_w, r.world_h, app.scale());
+        let text = format!("{fps} FPS  MAX {worst} MS");
+        let half = r.text_width(&text, &app.assets.font_text, r.text_1x()) / 2.0 + 2.0 * s;
+        let cy = h - 8.0 * s;
+        draw_rectangle(w / 2.0 - half, cy - 6.0 * s, 2.0 * half, 12.0 * s, BLACK);
+        let white = App::color(app.cfg.colors.white);
+        r.text_centered(&text, &app.assets.font_text, r.text_1x(), w / 2.0, cy, 0.0, white);
     }
 }
 
@@ -539,6 +599,23 @@ fn draw_rotate(app: &App) {
 async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
     let _ = std::fs::create_dir_all(dir);
     let suffix = if app.cfg.crt_effects.enabled { "_crt" } else { "" };
+    // la scelta del gioco del Deck (--launcher), con l'uno e con l'altro evidenziato
+    for selected in 0..2 {
+        for _ in 0..3 {
+            app.renderer.update_layout(&app.cfg.crt_effects);
+            app.renderer.begin();
+            launcher::draw_shot(app, selected);
+            app.renderer.end(app.cfg.game.white_level);
+            next_frame().await;
+        }
+        app.renderer.begin();
+        launcher::draw_shot(app, selected);
+        app.renderer.end(app.cfg.game.white_level);
+        let path = dir.join(format!("0_launcher_{selected}{suffix}.png"));
+        get_screen_data().export_png(&path.to_string_lossy());
+        println!("{}", path.display());
+        next_frame().await;
+    }
     type MakeScene = fn(&mut App) -> Scene;
     // l'attract viene portato al frame voluto; il ciclo qui sotto aggiunge altri 30 frame
     fn attract_at(app: &mut App, self_test: bool, frames: u32) -> Scene {
@@ -1597,6 +1674,14 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         }
         app.renderer.begin();
         scene.draw(app);
+        if app.cfg.game.show_fps {
+            // valori fissi: nel giro i frame non hanno il ritmo vero
+            FpsMeter {
+                shown: Some((60, 17)),
+                ..Default::default()
+            }
+            .draw(app);
+        }
         app.renderer.end(app.cfg.game.white_level);
         let path = dir.join(format!("{name}{suffix}.png"));
         get_screen_data().export_png(&path.to_string_lossy());

@@ -4,6 +4,9 @@
 # file salvati (prepare, lanciato in parallelo da early; nei riavvii successivi li fa qui) e
 # l'audio: il gioco apre l'uscita audio una volta sola, all'avvio. Se /data non c'è (partizione
 # rovinata) si gioca con la configurazione del Deck, in sola lettura.
+# Con PADD 77 nell'immagine (/opt/padd77) PADD mostra prima la scelta del gioco (--launcher, ultima
+# scelta in /data/deck_game): con PADD continua lui, con PADD 77 esce con il codice 77 e qui si
+# lancia padd77.
 
 R=/media/paddws-run
 [ -e $R/cage.pid ] || [ -e $R/prepared ] || /usr/local/lib/paddws/prepare
@@ -22,7 +25,14 @@ while ! { { [ -e $R/prepared ] || [ ! -e $R/cage.pid ]; } && audio_ready; }; do
     sleep 0.02
 done
 
-if [ -s /data/padd_config.json ]; then
-    cd /data && exec /opt/paddws/padd --fullscreen --config /data/padd_config.json
+# configurazione di un gioco: quella in /data o, se non c'è, quella del Deck (in sola lettura)
+config() {
+    if [ -s "/data/$1_config.json" ]; then echo "/data/$1_config.json"; else echo "/opt/$2/deck_config.json"; fi
+}
+if [ -s /data/padd_config.json ]; then cd /data; else cd /tmp; fi
+if [ -x /opt/padd77/padd77 ]; then
+    /opt/paddws/padd --fullscreen --config "$(config padd paddws)" --launcher /data/deck_game
+    [ $? -eq 77 ] || exit 0
+    exec /opt/padd77/padd77 --fullscreen --config "$(config padd77 padd77)"
 fi
-cd /tmp && exec /opt/paddws/padd --fullscreen --config /opt/paddws/deck_config.json
+exec /opt/paddws/padd --fullscreen --config "$(config padd paddws)"

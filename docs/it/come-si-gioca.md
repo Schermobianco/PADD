@@ -27,7 +27,7 @@ alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASS
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
 c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT, il tipo,
 completo o LIGHT per le schede più lente, e le sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS e STANDS, SCREEN SHAKE, schermo
-intero, punteggi) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
+intero, punteggi, FPS) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
 **RESUME** la riprende.

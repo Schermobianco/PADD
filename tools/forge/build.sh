@@ -87,7 +87,8 @@ if [ -z "$checkonly" ] && [ -z "$nomister" ]; then
     rm -rf "$sd"
     echo "  $out/$pkg"
 fi
-# immagine della SD del Deck (deploy/raspberry/deck) dal pacchetto linux-armv7 appena fatto. La
+# immagine della SD del Deck (deploy/raspberry/deck) dal pacchetto linux-armv7 appena fatto, con
+# PADD 77 (out/deck, da build-all.sh) e la scelta del gioco all'avvio. La
 # Lite, Mesa senza LLVM e il kernel del Deck si preparano una volta in ~/forge/deck-cache
 # (lite.img, mesa.tar, kernel.tar): senza la cartella l'immagine si salta
 deck=$HOME/forge/deck-cache
@@ -98,10 +99,12 @@ if [ -z "$checkonly" ] && [ -z "$padd77" ] && [ -f "$deck/lite.img" ]; then
     set -- "$deck/lite.img" "$out/padd-$version-linux-armv7.tar.gz" "$img"
     if [ -f "$deck/mesa.tar" ]; then set -- "$@" "$deck/mesa.tar"; else set -- "$@" -; fi
     [ -f "$deck/kernel.tar" ] && set -- "$@" "$deck/kernel.tar"
-    sudo bash "$src/deploy/raspberry/deck/build-image.sh" "$@" > "$HOME/forge/deck.log" 2>&1 ||
+    sudo GAME77="$out/deck/padd77-linux-armv7.tar.gz" bash "$src/deploy/raspberry/deck/build-image.sh" "$@" \
+        > "$HOME/forge/deck.log" 2>&1 ||
         { tail -30 "$HOME/forge/deck.log"; exit 1; }
     grep -E '^pronta' "$HOME/forge/deck.log" | sed 's/^/  /'
     rm -f "$img"
+    rm -rf "$out/deck"
 elif [ -z "$checkonly" ] && [ -z "$padd77" ]; then
     echo
     echo "== immagine del Deck saltata: manca $deck/lite.img"

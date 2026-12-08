@@ -11,7 +11,9 @@ whole() {
     [ -s "$1" ] && tail -c 16 "$1" | tr -d ' \t\r\n' | grep -q '[]}]$'
 }
 
-for f in padd_config.json padd_scores.json; do
+for f in padd_config.json padd_scores.json padd77_config.json padd77_scores.json; do
+    # i file di PADD 77 solo se c'è il gioco
+    case $f in padd77_*) [ -d /opt/padd77 ] || continue ;; esac
     if whole "$D/$f"; then
         if ! cmp -s "$D/$f" "$D/$f.bak"; then
             cp "$D/$f" "$D/$f.new" && mv "$D/$f.new" "$D/$f.bak"
@@ -20,9 +22,11 @@ for f in padd_config.json padd_scores.json; do
         cp "$D/$f.bak" "$D/$f.new" && mv "$D/$f.new" "$D/$f"
     elif [ "$f" = padd_config.json ]; then
         cp /opt/paddws/deck_config.json "$D/$f.new" && mv "$D/$f.new" "$D/$f"
+    elif [ "$f" = padd77_config.json ]; then
+        cp /opt/padd77/deck_config.json "$D/$f.new" && mv "$D/$f.new" "$D/$f"
     else
         rm -f "$D/$f"
     fi
 done
-chown pi:pi "$D" "$D"/padd_* 2>/dev/null
+chown pi:pi "$D" "$D"/padd_* "$D"/padd77_* "$D"/deck_game 2>/dev/null
 exit 0

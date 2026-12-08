@@ -161,6 +161,19 @@ glibc arm-linux-gnueabihf-objdump rust/target/armv7-unknown-linux-gnueabihf/rele
 stage linux-armv7 rust/target/armv7-unknown-linux-gnueabihf/release/padd padd_config.json $licenses
 tardir "padd-$version-linux-armv7"
 
+# PADD 77 per l'immagine del Deck, che li ha tutti e due (scelta all'avvio): in /out/deck, non
+# tra i pacchetti di PADD (PADD 77 non si pubblica con PADD)
+step "PADD 77 Linux armv7 per il Deck"
+(cd rust && PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabihf/pkgconfig \
+    cargo build --release -q -p paddws --features padd77 --bin padd77 --target armv7-unknown-linux-gnueabihf)
+glibc arm-linux-gnueabihf-objdump rust/target/armv7-unknown-linux-gnueabihf/release/padd77
+game=padd77
+stage linux-armv7 rust/target/armv7-unknown-linux-gnueabihf/release/padd77 padd77_config.json $licenses
+game=padd
+mkdir -p /out/deck
+(cd /tmp/pkg && tar czf /out/deck/padd77-linux-armv7.tar.gz "padd77-$version-linux-armv7")
+echo "  /out/deck/padd77-linux-armv7.tar.gz"
+
 step "web"
 CI=1 pwsh -NoProfile -File tools/build-web.ps1 > /tmp/web.log 2>&1 || { tail -20 /tmp/web.log; exit 1; }
 stage web rust/target/web/. $licenses

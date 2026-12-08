@@ -81,6 +81,9 @@ pub struct Game {
     pub glass: Option<bool>,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e al punto segnato (menu VIDEO)
     pub screen_shake: bool,
+    /// contatore dei frame in basso al centro (menu VIDEO, FPS): frame al secondo e frame più lungo
+    /// in millisecondi, per vedere se la macchina (il Pi del Deck) tiene il ritmo
+    pub show_fps: bool,
     /// GAME TYPE dell'ultima scelta nel menu: "classic", "evo" o "next" (di default NEXT, la
     /// scalata contro le CPU)
     pub game_type: String,
@@ -129,6 +132,7 @@ impl Default for Game {
             stands: true,
             glass: None,
             screen_shake: true,
+            show_fps: false,
             game_type: "next".into(),
             players: "two".into(),
             training: false,
@@ -955,6 +959,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "stands", cfg.game.stands);
     set(&mut data, "game", "glass", cfg.game.glass_on());
     set(&mut data, "game", "screen_shake", cfg.game.screen_shake);
+    set(&mut data, "game", "show_fps", cfg.game.show_fps);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());
     set(&mut data, "game", "players", cfg.game.players.as_str());
     set(&mut data, "game", "training", cfg.game.training);

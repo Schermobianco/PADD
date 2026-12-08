@@ -14,6 +14,23 @@ crea il commit e il tag `vX.Y.Z`.
 
 ## [Non rilasciato]
 
+### Aggiunto
+- PC, web e Raspberry Pi, nella pagina **VIDEO** la voce **FPS**: in basso al centro i frame al
+  secondo e il frame più lungo in millisecondi, per vedere se la scheda tiene il ritmo.
+- Deck, all'accensione la scelta tra PADD e PADD 77, che ora sono tutti e due nell'immagine: la
+  manopola sceglie, il click conferma, e dopo 5 secondi senza comandi parte l'ultimo scelto. QUIT
+  nel menu torna alla scelta.
+
+### Modificato
+- PC, web, Raspberry Pi e MiSTer, **STANDS & GLASS** diventa due voci, **GLASS** e **STANDS**: le
+  tribune si possono tenere senza il vetro e il vetro senza le tribune.
+- Raspberry Pi, i fronti degli encoder si leggono a blocchi invece che uno per volta.
+
+### Corretto
+- PC, web, Raspberry Pi e MiSTer, la mezzeria si interrompe sotto la scritta del bonus invece di
+  attraversarla. PC, web e Raspberry Pi, con i punteggi rivolti ai giocatori la scritta del bonus e
+  il titolo della mossa speciale stanno sotto le cifre invece di coprirle.
+
 ## [4.9.0] - 2026-12-07
 
 ### Aggiunto

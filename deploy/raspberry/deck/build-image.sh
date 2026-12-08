@@ -9,6 +9,8 @@
 # da kernel/build-kernel.sh) è il kernel del Deck: diventa quello di avvio (kernel= in
 # config.txt), il kernel di Raspberry Pi OS resta come riserva. Al posto di MESA.tar, "-" per
 # non metterlo. Oltre a USCITA.img si scrive USCITA.img.xz, da pubblicare.
+# Con GAME77=PADD77-linux-armv7.tar.gz nell'ambiente c'è anche PADD 77 (/opt/padd77): all'avvio
+# PADD mostra la scelta tra i due giochi (--launcher, vedi rootfs/usr/local/lib/paddws/session).
 #
 # L'immagine ha tre partizioni:
 #   1 boot  (FAT, 128 MB)  firmware, kernel, config.txt, cmdline.txt, secret/ (wifi.txt, ssh.txt)
@@ -22,6 +24,7 @@ set -euo pipefail
 LITE=$(readlink -f "$1"); GAME=$(readlink -f "$2"); OUT=$(readlink -f "$3")
 MESA=; [ -n "${4:-}" ] && [ "$4" != - ] && MESA=$(readlink -f "$4")
 KERNEL=${5:+$(readlink -f "$5")}
+GAME77=${GAME77:+$(readlink -f "$GAME77")}
 HERE=$(dirname "$(readlink -f "$0")")
 DISKID=50414444          # "PADD": le partizioni sono PARTUUID=50414444-0N
 BOOT_MB=128
@@ -65,11 +68,17 @@ cp -L /etc/resolv.conf $R/etc/resolv.conf
     find . -type f -exec install -m 644 "{}" "$R/{}" \;)
 mkdir -p $R/opt/paddws
 tar xzf "$GAME" -C $R/opt/paddws --strip-components=1 --no-same-owner
-# configurazione del Deck: encoder ottici da 600 impulsi, filtro CRT spento e, se si accende,
-# quello leggero (quello completo sul VideoCore IV va a scatti),
+if [ -n "$GAME77" ]; then
+    mkdir -p $R/opt/padd77
+    tar xzf "$GAME77" -C $R/opt/padd77 --strip-components=1 --no-same-owner
+fi
+# configurazione del Deck, per tutti e due i giochi: encoder ottici da 600 impulsi, filtro CRT
+# spento e, se si accende, quello leggero (quello completo sul VideoCore IV va a scatti),
 # pallina e racchette al 125% (ZOOM: sul 7" a 100% la pallina è di 2 mm). Sul Deck la manopola
 # del giocatore 1 gira al contrario con CLK e DT dello schema: si scambiano i due pin
-python3 - "$R/opt/paddws/padd_config.json" "$R/opt/paddws/deck_config.json" <<'EOF'
+for g in paddws/padd padd77/padd77; do
+    [ -f "$R/opt/${g}_config.json" ] || continue
+python3 - "$R/opt/${g}_config.json" "$R/opt/${g%/*}/deck_config.json" <<'EOF'
 import json, sys
 cfg = json.load(open(sys.argv[1]))
 cfg["encoder"].update(enabled=True, pulses_per_revolution=600, debounce_us=0,
@@ -81,6 +90,7 @@ with open(sys.argv[2], "w") as f:
     json.dump(cfg, f, indent=4)
     f.write("\n")
 EOF
+done
 [ -n "$MESA" ] && install -m 644 "$MESA" $R/tmp/mesa.tar
 install -m 755 "$HERE/setup-chroot.sh" $R/tmp/setup-chroot.sh
 # identità dell'immagine: rende vecchio l'elenco della lettura anticipata di un'immagine precedente
@@ -159,6 +169,9 @@ cp -r $B/. $N/boot/
 rsync -aHAXx --numeric-ids $R/ $N/root/
 PI=$(stat -c %u:%g $R/home/pi)
 install -m 644 -o "${PI%:*}" -g "${PI#*:}" $R/opt/paddws/deck_config.json $N/data/padd_config.json
+if [ -f $R/opt/padd77/deck_config.json ]; then
+    install -m 644 -o "${PI%:*}" -g "${PI#*:}" $R/opt/padd77/deck_config.json $N/data/padd77_config.json
+fi
 chown "$PI" $N/data
 sync
 umount $N/boot $N/root $N/data

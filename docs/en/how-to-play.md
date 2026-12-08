@@ -26,7 +26,7 @@ with the OSD options); each match costs one credit, even with two players. The m
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
 difficulty and the other options, grouped in three pages: **CRT EFFECTS** (the CRT filter, its type,
-full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS and STANDS, SCREEN SHAKE, full screen, scores)
+full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS and STANDS, SCREEN SHAKE, full screen, scores, FPS)
 and **AUDIO** (music and effects volumes, attract sound); BACK or Esc go back to the menu. The
 choices are kept for next time. The first time, the
 game starts in NEXT (on the C64 at every power-on). If you go back to the menu during a match,

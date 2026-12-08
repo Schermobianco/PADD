@@ -16,7 +16,7 @@ the code.
 |---|---|---|
 | 1 `BOOTFS` (FAT, 128 MB) | firmware, kernel, `config.txt`, `cmdline.txt`, `secret/wifi.txt`, `secret/ssh.txt` | not mounted; only read briefly for the network |
 | 2 `rootfs` (ext4) | Raspberry Pi OS Lite Trixie 32-bit, slimmed down | always **read-only**: a RAM overlay sits on top |
-| 3 `paddws-data` (ext4, 64 MB) | `/data`: `padd_config.json`, `padd_scores.json`, the Deck's ssh keys, `readahead.list` | the only one written to, with data journaling too |
+| 3 `paddws-data` (ext4, 64 MB) | `/data`: `padd_config.json`, `padd_scores.json`, the PADD 77 ones, `deck_game`, the Deck's ssh keys, `readahead.list` | the only one written to, with data journaling too |
 
 - **Pulling the plug**: the kernel mounts the system read-only and `paddws-init` (in place of
   `init`) puts a RAM overlay on top, so nothing is ever written to the system partition. The game
@@ -92,6 +92,11 @@ diagram, for the direction of player 1's knob), CRT filter off (and light when t
 **CRT TYPE : LIGHT**) and ZOOM at 125% (thicker ball and paddles, can be
 changed in the menu). Game log: `/media/paddws-run/early.log` (the first instance, started before
 systemd) and `journalctl -u paddws` (the following ones).
+
+PADD 77 is in `/opt/padd77`, with `/data/padd77_config.json` and the same Deck configuration. At
+startup PADD shows the game choice (`--launcher`): the knob chooses, the click confirms, and after
+5 seconds without input the last choice starts (`/data/deck_game`). For PADD 77, PADD exits with
+code 77 and `session` starts `padd77`. QUIT in the menu closes the game and goes back to the choice.
 
 ## Building the image
 

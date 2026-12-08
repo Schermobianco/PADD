@@ -408,8 +408,13 @@ mod gpio {
         /// restituisce anche il livello iniziale di ognuna.
         pub fn open(pins: &[u32], debounce_us: u32) -> Result<(Self, Vec<bool>), String> {
             let mut builder = Request::builder();
-            // un 600 impulsi per giro girato forte manda migliaia di fronti al secondo
-            builder.with_consumer("paddws").with_kernel_event_buffer_size(1024);
+            // un 600 impulsi per giro girato forte manda migliaia di fronti al secondo: il kernel ne
+            // tiene fino a 1024 e il thread li legge a blocchi di 64 per chiamata (di base uno solo,
+            // una chiamata di sistema per fronte)
+            builder
+                .with_consumer("paddws")
+                .with_kernel_event_buffer_size(1024)
+                .with_user_event_buffer_size(64);
             // (pin BCM, offset sul chip): sul Pi coincidono, ma l'offset si legge dal nome
             let mut offsets = Vec::new();
             for &pin in pins {
