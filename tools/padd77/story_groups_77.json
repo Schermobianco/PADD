@@ -1,97 +1,27 @@
 {
   "images": {
     "intro_city": {
-      "space": {
+      "painted": {
         "range": [
           1,
-          2
-        ],
-        "anim": "none"
-      },
-      "hull": {
-        "range": [
-          2,
-          6
-        ],
-        "anim": "none"
-      },
-      "glass": {
-        "range": [
-          6,
-          8
-        ],
-        "anim": "none"
-      },
-      "planet": {
-        "range": [
-          8,
-          10
-        ],
-        "anim": "none"
-      },
-      "neon": {
-        "range": [
-          10,
-          13
-        ],
-        "anim": "none"
-      },
-      "lights": {
-        "range": [
-          13,
           16
         ],
         "anim": "none"
       }
     },
     "intro_arena": {
-      "hull": {
+      "painted": {
         "range": [
           1,
-          5
-        ],
-        "anim": "none"
-      },
-      "glass": {
-        "range": [
-          5,
-          9
-        ],
-        "anim": "none"
-      },
-      "planet": {
-        "range": [
-          9,
-          13
-        ],
-        "anim": "none"
-      },
-      "lights": {
-        "range": [
-          13,
           16
         ],
         "anim": "none"
       }
     },
     "intro_omega": {
-      "omega": {
+      "painted": {
         "range": [
           1,
-          8
-        ],
-        "anim": "none"
-      },
-      "sky": {
-        "range": [
-          8,
-          12
-        ],
-        "anim": "none"
-      },
-      "city": {
-        "range": [
-          12,
           16
         ],
         "anim": "none"

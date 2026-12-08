@@ -5,11 +5,11 @@ formati: PNG a tavolozza 320x240, al massimo 16 colori, indice 0 nero (sul MiSTe
 sfondo"), disegno fino alla riga 203 e nero sotto, dove vanno le righe del testo.
 
   story/intro_city.png      Neo Arcadia 2077: la colonia a cilindro in orbita, vista dallo spazio
-                            (nome nuovo, al posto di intro_glass)
+                            (nome nuovo, al posto di intro_glass); dall'immagine dipinta arcadia.jpeg
   story/intro_arena.png     il campo di vetro della Grid League sotto la cupola sullo scafo, con lo
-                            spazio sopra (nome nuovo)
+                            spazio sopra (nome nuovo); dall'immagine dipinta arena.jpeg
   story/intro_omega.png     OMEGA, la macchina che governa la colonia (in cielo il lato opposto del
-                            cilindro)
+                            cilindro); dall'immagine dipinta omega.jpeg
   story/ending_<pilota>.png i sette finali: il pilota esce libero (testi di story_77.json)
   ending/omega_plug.png     la spina strappata: colori 11-15 scintilla e spia (PLUG_SPARK di ending_ui.rs)
   ending/omega_rack.png     il rack di OMEGA che si spegne: 10-12 circuiti e luci della città che si
@@ -20,7 +20,10 @@ intro_group è della parte A (dall'immagine di gruppo approvata). I gruppi di co
 story.rs vuole solo "none").
 
 Sorgenti: la tavolozza e la conversione dei piloti di test/padd77/strumenti (vedi art_77.py); le
-scene sono disegnate a codice. Anteprime in review/C (fuori dal repository) con i testi di
+scene sono disegnate a codice, tranne intro_city, intro_arena e intro_omega, convertite dalle immagini dipinte
+(4:3, nero sotto l'85% dell'altezza) in C:/DEV/PongWS/assets77 (fuori da git; la cartella si può
+cambiare con la variabile PADD77_PAINTED): `painted` sceglie i 15 colori della tavolozza 77 che le
+rendono meglio, più il nero, e le porta a 320x240 con un retino Bayer leggero. Anteprime in review/C (fuori dal repository) con i testi di
 story_77.json (C:/DEV/PongWS/test/padd77/testi/story_77.json).
 
 Uso:  C:\\DEV\\PongWS\\.venv\\Scripts\\python tools\\padd77\\gen_story_77.py
@@ -30,6 +33,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -42,6 +46,7 @@ STORY_TEXT = Path(r"C:\DEV\PongWS\test\padd77\testi\story_77.json")
 FONT = ROOT / "assets" / "fonts" / "PressStart2P-Regular.ttf"
 
 GROUPS: dict[str, dict[str, dict]] = {}
+PAINTED = Path(os.environ.get("PADD77_PAINTED", "C:/DEV/PongWS/assets77"))
 
 
 def group(name: str, **ranges: tuple[int, int]) -> None:
@@ -1088,6 +1093,81 @@ def omega_rack() -> Pic:
     return p
 
 
+# ==================================================================== immagini dipinte
+
+# pesi dei canali nella distanza fra colori (l'occhio vede più il verde, meno il blu)
+RGB_W = np.array([2.0, 4.0, 3.0])
+SCENE_SKIP = ("pelle_", "verde_", "arancio_", "rosso_", "bronzo_")
+
+
+def painted(src: str, name: str, keep: list[str | tuple[int, int, int]], colors: int = 15,
+            dither: float = 26.0, saturation: float = 1.3) -> Pic:
+    """Un'immagine dipinta a 4:3 portata a illustrazione della storia: 320x240 (media dei pixel),
+    i `colors` colori della tavolozza 77 che la rendono meglio più il nero all'indice 0, retino Bayer
+    4x4 di ampiezza `dither` (in livelli RGB), nero dalla riga 204. Prima i colori di `keep` (i
+    neon: occupano pochi pixel e la scelta automatica li perderebbe; per nome della tavolozza 77 o
+    come RGB, per i viola di OMEGA che nella tavolozza non ci sono), poi gli altri uno alla volta,
+    ogni volta quello che riduce di più l'errore. La saturazione si alza di `saturation` prima
+    della conversione: la riduzione mescola le righe al neon con il buio intorno e le spegne."""
+    rgb = np.asarray(Image.open(PAINTED / src).convert("RGB").resize((320, 240), Image.BOX), dtype=float)
+    grey = rgb.mean(axis=-1, keepdims=True)
+    rgb = np.clip(grey + (rgb - grey) * saturation, 0, 255)
+    art = rgb[:ART_BOTTOM].reshape(-1, 3)
+    # solo i colori delle scene di Neo Arcadia: niente pelle, verdi, arancio e rossi, che la media dei
+    # neon sottili (rosa e ciano scuriti dalla riduzione) altrimenti tirerebbe verso il marrone
+    extra = {c for c in keep if isinstance(c, tuple)}
+    cand = np.array(sorted(({tuple(int(v) for v in c) for k, c in C.items() if not k.startswith(SCENE_SKIP)}
+                            | extra) - {(0, 0, 0)}), dtype=float)
+
+    def dist(px: np.ndarray, c: np.ndarray) -> np.ndarray:
+        return (((px - c) ** 2) * RGB_W).sum(axis=-1)
+
+    best = dist(art, np.zeros(3))
+    index = {tuple(c): i for i, c in enumerate(cand.astype(int).tolist())}
+    chosen: list[int] = [index[k if isinstance(k, tuple) else tuple(C[k])] for k in keep]
+    for i in chosen:
+        best = np.minimum(best, dist(art, cand[i]))
+    while len(chosen) < colors:
+        errs = [np.minimum(best, dist(art, c)).sum() if i not in chosen else np.inf for i, c in enumerate(cand)]
+        i = int(np.argmin(errs))
+        chosen.append(i)
+        best = np.minimum(best, dist(art, cand[i]))
+    # tavolozza dal più scuro al più chiaro, il nero prima
+    pal = [(0, 0, 0)] + sorted((tuple(int(v) for v in cand[i]) for i in chosen),
+                               key=lambda c: 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2])
+    p = Pic(pal)
+    pa = np.array(pal, dtype=float)
+    noisy = rgb + (p.th[..., None] - 0.5) * dither
+    d = (((noisy[:, :, None, :] - pa[None, None]) ** 2) * RGB_W).sum(axis=-1)
+    p.buf = d.argmin(axis=-1).astype(np.uint8)
+    p.buf[ART_BOTTOM:] = 0
+    group(name, painted=(1, len(pal)))
+    print(f"  {name}: " + ", ".join(next((k for k, v in C.items() if tuple(v) == c), str(c)) for c in pal[1:]))
+    return p
+
+
+def intro_city_painted() -> Pic:
+    """Neo Arcadia vista dallo spazio, dall'immagine dipinta: il cilindro con la città sotto la
+    pioggia dietro le finestre, il porto acceso sul tappo con le navette, il pianeta sotto."""
+    return painted("arcadia.jpeg", "intro_city", ["magenta_neon", "ciano_neon"])
+
+
+def intro_arena_painted() -> Pic:
+    """Il campo della Grid League sotto la cupola, dall'immagine dipinta: la griglia con la
+    mezzeria, le tribune piene, il pianeta oltre il vetro."""
+    return painted("arena.jpeg", "intro_arena", ["magenta_neon", "ciano_neon", "ciano_scuro"])
+
+
+def intro_omega_painted() -> Pic:
+    """OMEGA sullo schermo gigante appeso sopra la città sotto la pioggia, dall'immagine dipinta: in
+    cielo le luci dell'altro lato del cilindro."""
+    return painted("omega.jpeg", "intro_omega", list(OMEGA_VIOLET) + ["ciano_scuro"])
+
+
+# i viola di OMEGA (come in intro_omega disegnata a codice e nel ritratto)
+OMEGA_VIOLET = ((123, 35, 140), (224, 64, 255), (255, 214, 255))
+
+
 # ==================================================================== uscite
 
 
@@ -1110,9 +1190,9 @@ def preview(name: str, im: Image.Image, lines: list[tuple[str, str]], accent: tu
 
 
 SCENES = {
-    "story/intro_city": intro_city,
-    "story/intro_arena": intro_arena,
-    "story/intro_omega": intro_omega,
+    "story/intro_city": intro_city_painted,
+    "story/intro_arena": intro_arena_painted,
+    "story/intro_omega": intro_omega_painted,
     "story/ending_arcade": ending_arcade,
     "story/ending_titan": ending_titan,
     "story/ending_hammer": ending_hammer,
