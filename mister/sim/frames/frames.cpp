@@ -425,7 +425,10 @@ int main(int argc, char** argv) {
     top.jukebox = jb_test;
     top.bg_level = 3;                         // OSD: sfondo al 75% e campo al laser (i default)
     top.laser_field = 1;
-    top.stands_on = 1;                        // OSD: tribune e vetro accesi (il default)
+    // OSD: tribune e vetro accesi (il default); PONG_NO_GLASS=1 spegne il vetro, PONG_NO_STANDS=1
+    // le tribune
+    top.stands_on = std::getenv("PONG_NO_STANDS") == nullptr;
+    top.glass_en = std::getenv("PONG_NO_GLASS") == nullptr;
     top.screen_shake = 1;                     // OSD: scossa dello schermo accesa (il default)
     top.upright = upright || arg == "up" || arg == "cdup" || arg == "winup" || arg == "perfectup";
     top.joy0 = top.joy1 = 0;

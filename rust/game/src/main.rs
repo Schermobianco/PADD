@@ -814,7 +814,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
         pick.demo_state(cursors, chosen, ready, cpu);
         Scene::Pick(pick)
     }
-    let shots: [(&str, MakeScene); 200] = [
+    let shots: [(&str, MakeScene); 202] = [
         ("1_demo_classic", |app| demo_at(app, DemoMode::Classic)),
         ("1_demo_evo", |app| demo_at(app, DemoMode::Evo)),
         ("1_demo_next", |app| demo_at(app, DemoMode::Next)),
@@ -830,8 +830,18 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             play.fill_challenge_demo();
             Scene::Game(Box::new(play))
         }),
+        // GLASS spento e STANDS acceso: le tribune senza il vetro; la schermata dopo rimette l'opzione
+        ("8_challenge_game_no_glass", |app| {
+            challenge(app, 2);
+            app.cfg.game.glass = Some(false);
+            let mut play = Play::challenge(app);
+            play.skip_countdown();
+            play.fill_challenge_demo();
+            Scene::Game(Box::new(play))
+        }),
         // touch: P2 HOLD HERE nella metà della CPU, con la scritta del conto alla rovescia
         ("8_challenge_countdown_touch", |app| {
+            app.cfg.game.glass = config::load(&app.config_path).game.glass;
             challenge(app, 2);
             app.touch = true;
             Scene::Game(Box::new(Play::challenge(app)))
@@ -1038,7 +1048,17 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
             menu.show_item(app, "BACKGROUND");
             Scene::Menu(menu)
         }),
-        ("2_menu_audio", |app| Scene::Menu(menu_page(app, Page::Audio))),
+        // la stessa pagina sulle voci GLASS (spenta) e STANDS (la schermata dopo rimette l'opzione)
+        ("2_menu_graphics_glass", |app| {
+            app.cfg.game.glass = Some(false);
+            let mut menu = menu_page(app, Page::Graphics);
+            menu.show_item(app, "GLASS");
+            Scene::Menu(menu)
+        }),
+        ("2_menu_audio", |app| {
+            app.cfg.game.glass = config::load(&app.config_path).game.glass;
+            Scene::Menu(menu_page(app, Page::Audio))
+        }),
         ("3_game_evo", |app| {
             app.players = 2;
             app.evo = true;

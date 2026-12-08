@@ -26,7 +26,7 @@ opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comin
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
 c'è), difficoltà e le altre opzioni, raggruppate in tre pagine: **CRT EFFECTS** (il filtro CRT, il tipo,
-completo o LIGHT per le schede più lente, e le sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD e STANDS & GLASS, SCREEN SHAKE, schermo
+completo o LIGHT per le schede più lente, e le sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS e STANDS, SCREEN SHAKE, schermo
 intero, punteggi) e **AUDIO** (volumi della musica e degli effetti, suoni dell'attract); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
 gioco parte in NEXT (sul C64 a ogni accensione). Se si torna al menu durante una partita,
@@ -179,10 +179,10 @@ mosse restano bianchi. Spento, il campo resta bianco come sempre. Sul C64 c'è i
 (**LASER FIELD** nella pagina **GRAPHICS** del menu) ma non gli sfondi, e il campo si compone senza
 penna: la mezzeria compare una cella alla volta, i punteggi una colonna alla volta, poi il lampo.
 
-Sul PC e nel browser con **STANDS & GLASS** acceso, sul MiSTer con *Stands & glass* nell'OSD (e uno
-sfondo), il campo è una lastra di vetro nello spazio: a inizio partita, alla fine del conto alla
-rovescia, un riflesso di luce diagonale lo attraversa una volta, e mezzeria, racchette, palla e
-punteggi ci si riflettono, tenui e a retino. Sotto, lungo il bordo in basso, nella scalata, nelle
+Sul PC e nel browser con **GLASS** acceso, sul MiSTer con *Glass* nell'OSD (e uno sfondo), il campo
+è una lastra di vetro nello spazio: a inizio partita, alla fine del conto alla rovescia, un riflesso
+di luce diagonale lo attraversa una volta, e mezzeria, racchette, palla e punteggi ci si riflettono,
+tenui e a retino. Con **STANDS** (*Stands* sul MiSTer), anche senza il vetro, lungo il bordo in basso, nella scalata, nelle
 sfide, nelle partite online e nella demo di NEXT galleggiano due navi tribuna col pubblico, tenute
 in posizione da piccoli razzi di manovra; a ogni punto il pubblico esulta con un boato e fa la ola
 dal lato di chi ha segnato. Le partite NEXT a due giocatori fuori dalla scalata hanno lo sfondo, la

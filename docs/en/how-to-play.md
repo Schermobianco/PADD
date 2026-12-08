@@ -26,7 +26,7 @@ with the OSD options); each match costs one credit, even with two players. The m
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
 difficulty and the other options, grouped in three pages: **CRT EFFECTS** (the CRT filter, its type,
-full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD and STANDS & GLASS, SCREEN SHAKE, full screen, scores)
+full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS and STANDS, SCREEN SHAKE, full screen, scores)
 and **AUDIO** (music and effects volumes, attract sound); BACK or Esc go back to the menu. The
 choices are kept for next time. The first time, the
 game starts in NEXT (on the C64 at every power-on). If you go back to the menu during a match,
@@ -181,10 +181,11 @@ has the laser field (**LASER FIELD** in the **GRAPHICS** page of the menu) but n
 the field is composed without the pen: the centre line appears one cell at a time, the scores one
 column at a time, then the flash.
 
-On PC and in the browser with **STANDS & GLASS** on, on the MiSTer with *Stands & glass* in the OSD
-(and a background), the field is a glass plate in space: at the start of each match, at the end of
-the countdown, a diagonal glint of light sweeps across it once, and centre line, paddles, ball and
-scores are reflected in it, faint and dithered. Below, along the bottom edge, in the ladder, duels,
+On PC and in the browser with **GLASS** on, on the MiSTer with *Glass* in the OSD (and a
+background), the field is a glass plate in space: at the start of each match, at the end of the
+countdown, a diagonal glint of light sweeps across it once, and centre line, paddles, ball and
+scores are reflected in it, faint and dithered. With **STANDS** (*Stands* on the MiSTer), with or
+without the glass, along the bottom edge, in the ladder, duels,
 online matches and the NEXT demo two stand ships full of spectators float in space, kept in place by
 small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's
 side. Two-player NEXT matches outside the ladder get a random opponent's background, theme music,

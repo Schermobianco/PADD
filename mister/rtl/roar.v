@@ -1,4 +1,4 @@
-// Boato del pubblico a ogni punto (con le tribune, STANDS & GLASS) sulle tre voci del secondo SID:
+// Boato del pubblico a ogni punto (con le tribune, STANDS) sulle tre voci del secondo SID:
 // port di rust/sid/src/roar.rs, con le stesse scritture nello stesso ordine. Un passo ogni
 // ROAR_STEP clk (1 kHz a 20 MHz): nel ciclo del passo si calcola tutto lo stato nuovo e quali gruppi
 // di scritture servono, poi le scritture escono una per ciclo (`k`), in ordine fisso, sul bus del

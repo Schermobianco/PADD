@@ -888,7 +888,9 @@ enum Item {
     Background,
     /// solo in NEXT: mezzeria e punteggi nel colore dell'avversario, composti al laser
     LaserField,
-    /// solo in NEXT: tribune e vetro nelle partite con lo sfondo dell'avversario
+    /// solo in NEXT: vetro nelle partite con lo sfondo dell'avversario
+    Glass,
+    /// solo in NEXT: tribune nelle partite con lo sfondo dell'avversario
     Stands,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti (menu VIDEO)
     ScreenShake,
@@ -1064,7 +1066,7 @@ impl Menu {
                 let mut items = vec![Item::WhiteLevel, Item::Zoom];
                 // sfondi, campo al laser e tribune ci sono solo nella scalata di NEXT
                 if app.next {
-                    items.extend([Item::Background, Item::LaserField, Item::Stands]);
+                    items.extend([Item::Background, Item::LaserField, Item::Glass, Item::Stands]);
                 }
                 items.extend([Item::ScreenShake, Item::Fullscreen, Item::Scores, Item::Back]);
                 return items;
@@ -1280,7 +1282,8 @@ impl Menu {
                 level => format!("BACKGROUND : {level}%"),
             },
             Item::LaserField => format!("LASER FIELD : {}", on_off(app.cfg.game.laser_field)),
-            Item::Stands => format!("STANDS & GLASS : {}", on_off(app.cfg.game.stands)),
+            Item::Glass => format!("GLASS : {}", on_off(app.cfg.game.glass_on())),
+            Item::Stands => format!("STANDS : {}", on_off(app.cfg.game.stands)),
             Item::ScreenShake => format!("SCREEN SHAKE : {}", on_off(app.cfg.game.screen_shake)),
             Item::Fullscreen => format!("FULLSCREEN : {}", on_off(app.fullscreen())),
             Item::Crt => format!("CRT FILTER : {}", on_off(app.cfg.crt_effects.enabled)),
@@ -1395,7 +1398,13 @@ impl Menu {
                 app.cfg.game.laser_field = !app.cfg.game.laser_field;
                 config::save_preferences(&app.config_path, &app.cfg);
             }
+            Item::Glass => {
+                app.cfg.game.glass = Some(!app.cfg.game.glass_on());
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
             Item::Stands => {
+                // il vetro resta com'era: nei file vecchi seguiva STANDS & GLASS
+                app.cfg.game.glass = Some(app.cfg.game.glass_on());
                 app.cfg.game.stands = !app.cfg.game.stands;
                 config::save_preferences(&app.config_path, &app.cfg);
             }
@@ -1955,7 +1964,7 @@ pub struct Play {
     /// (`backdrop`), anche con BACKGROUND a 0 (così si accende subito se lo si cambia dal menu)
     backdrop: Option<Backdrop>,
     /// tribune (`stands`), dove ci sono (scalata, sfida, online, demo NEXT; non nelle partite NEXT a
-    /// due fuori dalla scalata), anche con STANDS & GLASS spento per accenderle subito dal menu
+    /// due fuori dalla scalata), anche con STANDS spento per accenderle subito dal menu
     stands: Option<Stands>,
     /// scintille della penna del campo al laser (`laser`)
     sparks: laser::Sparks,
@@ -2144,7 +2153,7 @@ impl Play {
             .collect();
         let mut play = Self::with_match(app, game, cpus);
         // NEXT a due fuori dalla scalata: sfondo e campo al laser del tema a caso che suona, vetro se
-        // STANDS & GLASS è acceso, ma senza tribune né il loro boato (`stands` resta None)
+        // GLASS è acceso, ma senza tribune né il loro boato (`stands` resta None)
         play.backdrop = play.backdrop_theme().map(|theme| Backdrop::new(theme, app.seed >> 7));
         play
     }
@@ -3179,11 +3188,11 @@ impl Play {
                 b.draw(w, h, self.backdrop_accent(app, b.theme()), k);
             }
         }
-        // tribune sotto il vetro (STANDS & GLASS, dove c'è lo sfondo): alla luce piena anche con
+        // tribune sotto il vetro (STANDS, dove c'è lo sfondo): alla luce piena anche con
         // BACKGROUND basso, più tenui nel bullet time, spente col campo a GAME OVER come lo sfondo
         let glass = self.glass_on(app);
         let glass_k = if bullet.is_some() { 0.5 } else { 1.0 } * (1.0 - field_off.map_or(0.0, attract::net_off));
-        if let (true, Some(s), Some(b)) = (glass, &self.stands, &self.backdrop) {
+        if let (true, Some(s), Some(b)) = (self.stands_on(app), &self.stands, &self.backdrop) {
             let intro_f = if self.demo || self.game.score != [0, 0] || self.countdown <= 0.0 {
                 127
             } else {
@@ -3210,7 +3219,7 @@ impl Play {
         // YOU WIN e CPU WINS non hanno il riquadro nero: la palla ferma al centro, rimasta dopo l'ultimo
         // punto, non deve restare sotto la scritta (quella che salta è la palla dell'animazione)
         let over_no_box = over.is_some() && self.over_texts().0.is_none();
-        // mezzeria, racchette, palla e punteggi: stanno sul vetro e (con STANDS & GLASS) ci si
+        // mezzeria, racchette, palla e punteggi: stanno sul vetro e (con GLASS) ci si
         // riflettono, una seconda volta spostati in basso a destra, scuri e a retino (`Renderer::begin_ghost`)
         // (la palla no: nel vetro non ha il riflesso)
         let ghost_off = vec2(3.0, 4.0) * (h / 240.0);
@@ -3535,16 +3544,17 @@ impl Play {
         (*level != OMEGA_LEVEL).then(|| RUNGS[*level].kind)
     }
 
-    /// Vetro acceso (riflesso degli oggetti e passaggio di luce a inizio partita): STANDS & GLASS
-    /// nel menu, una partita con lo sfondo e BACKGROUND non spento. Separato dalle tribune (`stands_on`),
-    /// così le partite NEXT a due fuori dalla scalata hanno vetro e sfondo senza tribune.
+    /// Vetro acceso (riflesso degli oggetti e passaggio di luce a inizio partita): GLASS nel menu, una
+    /// partita con lo sfondo e BACKGROUND non spento. Separato dalle tribune (`stands_on`), così le
+    /// partite NEXT a due fuori dalla scalata hanno vetro e sfondo senza tribune.
     fn glass_on(&self, app: &App) -> bool {
-        self.backdrop.is_some() && app.cfg.game.stands && app.cfg.game.background > 0
+        self.backdrop.is_some() && app.cfg.game.glass_on() && app.cfg.game.background > 0
     }
 
-    /// Tribune accese (e il loro boato): dove ci sono le tribune (`self.stands`) e il vetro è acceso.
+    /// Tribune accese (e il loro boato): STANDS nel menu, dove ci sono le tribune (`self.stands`) e lo
+    /// sfondo, con o senza il vetro.
     fn stands_on(&self, app: &App) -> bool {
-        self.stands.is_some() && self.glass_on(app)
+        self.stands.is_some() && self.backdrop.is_some() && app.cfg.game.stands && app.cfg.game.background > 0
     }
 
     /// Posizione della fascia di luce sul vetro (`d = 2*x + y - pos`) in questa partita, se il

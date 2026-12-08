@@ -73,7 +73,8 @@ localparam CONF_STR = {
 	"P1O[10],Scores,Upright,Facing players;",
 	"P1O[45:43],Background,75%,100%,50%,25%,Off;",
 	"P1O[46],Laser field,On,Off;",
-	"P1O[47],Stands & glass,On,Off;",
+	"P1O[49],Glass,On,Off;",
+	"P1O[47],Stands,On,Off;",
 	"P1O[48],Screen shake,On,Off;",
 	"P2,Audio;",
 	"P2O[31:28],Music volume,100%,90%,80%,70%,60%,50%,40%,30%,20%,10%,0%;",
@@ -190,8 +191,10 @@ wire [2:0] bg_sel = status[45:43];
 wire [2:0] bg_level = (bg_sel == 3'd0) ? 3'd3 : (bg_sel == 3'd1) ? 3'd4 : (bg_sel == 3'd2) ? 3'd2 :
                       (bg_sel == 3'd3) ? 3'd1 : 3'd0;   // quarti: 4 = 100% .. 0 = nessuno sfondo
 wire laser_field = !status[46];
-// tribune e vetro nelle partite con lo sfondo (bit 47): 0 accesi (default), 1 spenti
+// tribune (bit 47, fino alla 4.9 Stands & glass, tribune e vetro insieme) e vetro (bit 49) nelle
+// partite con lo sfondo, indipendenti: 0 accesi (default), 1 spenti
 wire stands_on = !status[47];
+wire glass_en = !status[49];
 // scossa del campo sui colpi forti e sui punti (bit 48): 0 accesa (default), 1 spenta
 wire screen_shake = !status[48];
 // volumi della musica e degli effetti (voci comprese): il passo, 0 = 100% .. 10 = 0% (pong_sid). Il
@@ -241,6 +244,7 @@ pong_top pong
 	.bg_level(bg_level),
 	.laser_field(laser_field),
 	.stands_on(stands_on),
+	.glass_en(glass_en),
 	.screen_shake(screen_shake),
 	.music_vol(music_vol),
 	.fx_vol(fx_vol),

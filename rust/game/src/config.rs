@@ -72,9 +72,13 @@ pub struct Game {
     /// campo al laser nella scalata di NEXT (menu LASER FIELD): mezzeria e punteggi nel colore
     /// dell'avversario, composti da una penna laser nel conto alla rovescia; false = bianchi
     pub laser_field: bool,
-    /// tribune e vetro nelle partite con lo sfondo dell'avversario (menu STANDS & GLASS): le navi
-    /// tribuna col pubblico sotto il campo, il bordo della lastra, i riflessi e la luce della palla
+    /// tribune nelle partite con lo sfondo dell'avversario (menu STANDS): le navi tribuna col pubblico
+    /// sotto il campo, la ola e il boato a ogni punto. Fino alla 4.9 era STANDS & GLASS, tribune e
+    /// vetro insieme: un file senza `glass` dà al vetro lo stesso valore (`glass_on`)
     pub stands: bool,
+    /// vetro nelle partite con lo sfondo (menu GLASS): il riflesso degli oggetti, il passaggio di luce
+    /// a inizio partita e la crepa al colpo MAX. Mancante nei file vecchi: vale come `stands`
+    pub glass: Option<bool>,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e al punto segnato (menu VIDEO)
     pub screen_shake: bool,
     /// GAME TYPE dell'ultima scelta nel menu: "classic", "evo" o "next" (di default NEXT, la
@@ -123,6 +127,7 @@ impl Default for Game {
             background: 75,
             laser_field: true,
             stands: true,
+            glass: None,
             screen_shake: true,
             game_type: "next".into(),
             players: "two".into(),
@@ -132,6 +137,14 @@ impl Default for Game {
             nickname: String::new(),
             country: String::new(),
         }
+    }
+}
+
+impl Game {
+    /// Vetro acceso (menu GLASS): la chiave `glass`, o nei file di prima della 4.10, senza, il valore
+    /// di `stands` (STANDS & GLASS).
+    pub fn glass_on(&self) -> bool {
+        self.glass.unwrap_or(self.stands)
     }
 }
 
@@ -940,6 +953,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "background", cfg.game.background);
     set(&mut data, "game", "laser_field", cfg.game.laser_field);
     set(&mut data, "game", "stands", cfg.game.stands);
+    set(&mut data, "game", "glass", cfg.game.glass_on());
     set(&mut data, "game", "screen_shake", cfg.game.screen_shake);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());
     set(&mut data, "game", "players", cfg.game.players.as_str());
@@ -992,6 +1006,21 @@ fn write_json(path: &Path, value: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_stands_and_glass_sets_both() {
+        // fino alla 4.9 `stands` era STANDS & GLASS: senza `glass` il vetro lo segue
+        for (json, glass, stands) in [
+            (r#"{"game": {"stands": false}}"#, false, false),
+            (r#"{"game": {"stands": true}}"#, true, true),
+            (r#"{"game": {}}"#, true, true),
+            (r#"{"game": {"stands": true, "glass": false}}"#, false, true),
+            (r#"{"game": {"stands": false, "glass": true}}"#, true, false),
+        ] {
+            let cfg: Config = serde_json::from_str(json).unwrap();
+            assert_eq!((cfg.game.glass_on(), cfg.game.stands), (glass, stands), "{json}");
+        }
+    }
 
     #[test]
     fn auto_width_follows_screen_aspect() {

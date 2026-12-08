@@ -1,4 +1,4 @@
-// Tribune del core MiSTer (STANDS & GLASS, come rust/game/src/stands.rs): nelle partite con lo sfondo
+// Tribune del core MiSTer (STANDS, come rust/game/src/stands.rs): nelle partite con lo sfondo
 // dell'avversario, lungo il bordo in basso, due navi tribuna uguali (22 righe, 3 file di pubblico)
 // sotto il vetro del campo. Paraurti a strisce, ponte di comando, luci di bordo, movimento sfasato
 // su tutti gli assi (su/giù ±2, destra/sinistra ±1, avvicinamento 3D larghezza ±4 e profondità ±1),

@@ -1,4 +1,4 @@
-//! PADD 77: le tribune (STANDS & GLASS) come balconate dell'arena sotterranea della Grid League, al
+//! PADD 77: le tribune (STANDS) come balconate dell'arena sotterranea della Grid League, al
 //! posto delle navi tribuna di `stands.rs`. Il campo è il fondo di vetro di un pozzo; lungo il bordo
 //! in basso due balconate uguali (stessa misura e stesso varco per la mezzeria delle navi):
 //! - davanti il parapetto scuro con la striscia al neon verso il campo (ciano a sinistra, nel colore

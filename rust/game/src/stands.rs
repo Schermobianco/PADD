@@ -1,4 +1,4 @@
-//! Tribune e vetro (menu VIDEO, STANDS & GLASS) nelle partite con lo sfondo dell'avversario: il
+//! Tribune e vetro (menu VIDEO, STANDS e GLASS) nelle partite con lo sfondo dell'avversario: il
 //! campo è una lastra di vetro nello spazio e sotto, lungo il bordo in basso, galleggiano due navi
 //! tribuna uguali (22 righe, 3 file di pubblico ciascuna).
 //! - Le navi: scafo, ponti col pubblico (alieni e caschi; quella di destra coi colori

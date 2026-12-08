@@ -82,7 +82,8 @@ module pong_top #(
     input  wire        attract_mute,   // attract e demo senza suoni (gettone e Start si sentono)
     input  wire [2:0]  bg_level,       // sfondi degli avversari: intensità in quarti (4 = 100%, 0 = nessuno)
     input  wire        laser_field,    // campo al laser nella scalata di NEXT contro la CPU
-    input  wire        stands_on,      // tribune e vetro nelle partite con lo sfondo (OSD Stands & glass)
+    input  wire        stands_on,      // tribune nelle partite con lo sfondo (OSD Stands)
+    input  wire        glass_en,       // vetro nelle partite con lo sfondo (OSD Glass)
     input  wire        screen_shake,   // scossa dello schermo sui colpi forti (OSD Screen shake)
     input  wire [3:0]  music_vol,      // volume della musica: passo dell'OSD, 0 = 100% .. 10 = 0% (nessuna canzone)
     input  wire [3:0]  fx_vol,         // volume degli effetti e delle voci, come music_vol
@@ -2546,17 +2547,18 @@ wire        wins_over = mode == M_GAME_OVER && duel && over_age >= 8'd60 && (ove
 reg flash_q = 1'b0;
 always @(posedge clk) flash_q <= flash_count != 2'd0 || hit_flash;
 
-// Tribune e vetro (OSD Stands & glass, come rust/game/src/stands.rs): dove c'è lo sfondo, le navi
+// Tribune e vetro (OSD Stands e Glass, come rust/game/src/stands.rs): dove c'è lo sfondo, le navi
 // tribuna in basso (stands_render, più sotto) e il riflesso degli oggetti nel vetro, in stile Neo Geo:
 // mezzeria, racchette, palla e punteggi di 4 righe sopra e 3 pixel a sinistra, scuri e a scacchi, sui
 // pixel di sfondo. Una memoria di 5 righe col colore degli oggetti (3 bit per canale, 0 = niente): si
 // scrive alla fine del pixel (ce_pix) e si legge all'inizio, 4 righe prima (la riga dopo nel giro).
 wire        st_px;
 wire [23:0] st_rgb;
-// vetro acceso dove c'è lo sfondo; tribune e boato solo nella scalata (sfida compresa) e nella demo
-// NEXT, non nelle partite NEXT fuori dalla scalata
-wire        glass_on = stands_on && bg_active && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
-wire        stands_show = glass_on && (ch_active || demo_next);
+// vetro (OSD Glass) dove c'è lo sfondo; tribune e boato (OSD Stands, con o senza il vetro) solo
+// nella scalata (sfida compresa) e nella demo NEXT, non nelle partite NEXT fuori dalla scalata
+wire        glass_field = bg_active && (mode == M_GAME || mode == M_GAME_OVER || demo_next);
+wire        glass_on = glass_en && glass_field;
+wire        stands_show = stands_on && glass_field && (ch_active || demo_next);
 wire        obj_on = (next_opaque && !over_off) || !game_bg_v;
 wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb_v;
 wire [2:0]  vm5 = vc % 9'd5;

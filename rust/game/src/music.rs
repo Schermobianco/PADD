@@ -190,7 +190,7 @@ impl SidMusic {
         self.send(Cmd::Effect(events, slow));
     }
 
-    /// Un punto con le tribune (STANDS & GLASS): il boato del pubblico, al volume degli effetti.
+    /// Un punto con le tribune (STANDS): il boato del pubblico, al volume degli effetti.
     pub fn crowd(&self) {
         self.send(Cmd::Crowd);
     }
