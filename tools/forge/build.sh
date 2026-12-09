@@ -82,7 +82,7 @@ if [ -z "$checkonly" ] && [ -z "$nomister" ]; then
     cp "$src/mister/rtl/sid/LICENSE-CERN-OHL-S-2.0.txt" "$src/THIRD_PARTY.md" "$src/assets/fonts/OFL-PressStart2P.txt" "$lic/"
     cp "$src/mister/rtl/vexriscv/LICENSE" "$lic/LICENSE-VexRiscv-MIT.txt"
     pkg=PADD_MiSTer_$day.zip
-    [ -n "$padd77" ] && pkg=padd77-$version-mister.zip
+    [ -n "$padd77" ] && pkg=PADD77_MiSTer_$day.zip
     docker run --rm -v "$sd:/sd" -v "$out:/out" -w /sd paddws-build zip -qr -X "/out/$pkg" _Arcade games
     rm -rf "$sd"
     echo "  $out/$pkg"

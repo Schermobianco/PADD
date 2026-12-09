@@ -84,7 +84,7 @@ Rules, power-ups, paddles, moves and controls: **[How to play](docs/en/how-to-pl
 | **Rust** (macroquad), a single executable | Windows, Linux x86_64, Raspberry Pi (Linux ARM64 and 32-bit ARM) | `padd-X.Y.Z-windows-x86_64.zip`, `-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-linux-armv7.tar.gz`: runs straight away |
 | **MiSTer core** FPGA, 320×240 at 15 kHz | DE10-Nano with MiSTer | `PADD_MiSTer_YYYYMMDD.zip`: unzip it into the root of the SD card (`/media/fat`), it shows up among the arcade titles; or with update_all ([how](mister/README.en.md#installation)) |
 | **Commodore 64** (PAL and NTSC), 6502 assembly | C64, C64 Ultimate, VICE | `padd-X.Y.Z-c64.zip`: the EasyFlash cartridges `padd-horizontal-pal.crt` and `padd-horizontal-ntsc.crt`, and the rotated-field ones, `padd-vertical-pal.crt` and `padd-vertical-ntsc.crt` |
-| **PADD 77**, the same game in Neon Noir style | web, Windows, Linux, Raspberry Pi, MiSTer (not C64 or Python) | play [online](https://schermobianco.github.io/PADD/77/?go), or `padd77-X.Y.Z-*` like the PADD packages; the MiSTer core is `padd77-X.Y.Z-mister.zip` (`PADD77.mra`), also with update_all |
+| **PADD 77**, the same game in Neon Noir style | web, Windows, Linux, Raspberry Pi, MiSTer (not C64 or Python) | play [online](https://schermobianco.github.io/PADD/77/?go), or `padd77-X.Y.Z-*` like the PADD packages; the MiSTer core is `PADD77_MiSTer_YYYYMMDD.zip` (`PADD77.mra`), also with update_all |
 | **Python** (Arcade 3.3), the first version | Windows, Linux, macOS, Raspberry Pi | `padd-X.Y.Z-python.zip`: `pip install -r python/requirements.txt`, then `python python/main.py` |
 
 Everything is in the [releases](https://github.com/Schermobianco/PADD/releases). The Python

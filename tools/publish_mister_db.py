@@ -7,7 +7,7 @@ Chi ha un MiSTer aggiunge in fondo a /media/fat/downloader.ini:
 
 e update_all (o downloader) installa e aggiorna PADD e PADD 77 in _Arcade, togliendo i .rbf vecchi.
 
-Lo script prende dist/PADD_MiSTer_*.zip (build_onforge.bat) e dist77/padd77-*-mister.zip
+Lo script prende dist/PADD_MiSTer_*.zip (build_onforge.bat) e dist77/PADD77_MiSTer_*.zip
 (build_onforge.bat -Padd77: PADD77.mra, il suo .rbf e games/mame/padd77.zip, file che non si
 sovrappongono a quelli di PADD) e li pubblica insieme nel ramo db di GitHub:
 un commit con i file del core alle stesse posizioni che hanno sulla SD, e sopra un commit che
@@ -84,9 +84,9 @@ def main() -> None:
     zips = sorted(DIST.glob("PADD_MiSTer_*.zip"))
     if len(zips) != 1:
         sys.exit(f"ERRORE: in {DIST} serve uno e un solo PADD_MiSTer_*.zip (trovati {len(zips)})")
-    zips77 = sorted(DIST77.glob("padd77-*-mister.zip"))
+    zips77 = sorted(DIST77.glob("PADD77_MiSTer_*.zip"))
     if len(zips77) != 1:
-        sys.exit(f"ERRORE: in {DIST77} serve uno e un solo padd77-*-mister.zip (trovati {len(zips77)})")
+        sys.exit(f"ERRORE: in {DIST77} serve uno e un solo PADD77_MiSTer_*.zip (trovati {len(zips77)})")
     work = Path(tempfile.mkdtemp(prefix="paddws-db-"))
     try:
         files_dir = work / "sd"

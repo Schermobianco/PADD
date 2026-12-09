@@ -19,7 +19,7 @@
 #   -WorkingTree i file come sono ora, modifiche e file nuovi compresi, senza commit: solo i
 #                controlli (check_onforge.bat), lontano dall'antivirus di questo PC
 #   -Synth       con -WorkingTree anche la sintesi del core MiSTer (ALM e slack), senza pacchetti
-#   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux, web e il core MiSTer PADD77)
+#   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux e web; PADD77_MiSTer_AAAAMMGG.zip)
 #                invece di quelli di PADD, in dist77\ (dist\ resta com'è); li pubblica -PublishOnly
 #                insieme a quelli di PADD (release su GitHub, sottocartella 77/ di Pages e core
 #                PADD77 nel ramo db)
