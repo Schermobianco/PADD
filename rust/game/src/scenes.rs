@@ -2225,6 +2225,9 @@ const CRACK_SHAPES: [&[u32; 25]; 8] = [
     &CRACK_MESH,
     &CRACK_BOLT,
 ];
+/// Riflesso delle racchette nel vetro: quanto (pixel arcade) torna indietro verso la racchetta
+/// rispetto a quello degli altri oggetti, spostato di (3, 4): resta (2, 2), profondo la metà.
+const PAD_GHOST_BACK: Vec2 = vec2(1.0, 2.0);
 /// Grigio delle crepe rispetto al bianco del campo (160 su 255, come sul MiSTer).
 const CRACK_GRAY: f32 = 160.0 / 255.0;
 /// Crepe sul vetro: oltre questo numero la più vecchia viene tolta.
@@ -3477,6 +3480,9 @@ impl Play {
         // riflettono, una seconda volta spostati in basso a destra, scuri e a retino (`Renderer::begin_ghost`)
         // (la palla no, in nessuna forma: né scie, né cometa, né colpo speciale)
         let ghost_off = vec2(3.0, 4.0) * (h / 240.0);
+        // il riflesso delle racchette è profondo la metà: spostato di 2 pixel arcade in tutti e due i
+        // versi (come la memoria delle racchette di pong_top.v)
+        let pad_back = PAD_GHOST_BACK * (h / 240.0);
         let objects = |ghost: bool| {
             if let Some(fx) = &self.fx {
                 let field = || fx.draw_field(app, &self.game, &pos, shake, bullet.map(|b| b.side), self.wall_build(), !over_no_box && !ghost, ghost);
@@ -3486,21 +3492,21 @@ impl Play {
                     field();
                 }
                 if ghost {
-                    // il riflesso delle racchette è alto la metà
+                    // il riflesso delle racchette è profondo la metà
                     crate::prof::time("ghost_pads", || {
+                        r.ghost_shift(Some(pad_back));
                         for (side, &at) in pos.iter().take(2).enumerate() {
                             if bullet.map(|b| b.side) != Some(side) {
-                                r.ghost_squash(ghost_off, Some((r.screen_y(at.1), 0.5)));
                                 fx.draw_pad(app, &self.game, at, shake, side, self.wall_build());
                             }
                         }
-                        r.ghost_squash(ghost_off, None);
+                        r.ghost_shift(None);
                     });
                 }
             }
             for (pad, &(x, y)) in self.game.paddles.iter().zip(&pos).filter(|_| self.fx.is_none()) {
                 if ghost {
-                    r.ghost_squash(ghost_off, Some((r.screen_y(y), 0.5)));
+                    r.ghost_shift(Some(pad_back));
                 }
                 r.rect_centered(x, y, to_f32(pad.width), to_f32(pad.height), white);
                 if self.game.evo {
@@ -3513,7 +3519,7 @@ impl Play {
                     );
                 }
                 if ghost {
-                    r.ghost_squash(ghost_off, None);
+                    r.ghost_shift(None);
                 }
             }
             if self.fx.is_none() && !over_no_box && !ghost {

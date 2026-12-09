@@ -27,10 +27,13 @@ crea il commit e il tag `vX.Y.Z`.
 - PC, web, Raspberry Pi e MiSTer, le crepe sul vetro ai colpi MAX: otto forme invece di tre, due
   sole a raggiera (le altre: frattura diagonale, Y, arco, zig-zag, reticolo, fulmine), scelte a caso
   e a caso capovolte, e grigie invece che bianche.
+- PC, web, Raspberry Pi e MiSTer, il riflesso delle racchette nel vetro: intero invece che alto la
+  metà, e profondo la metà (spostato di 2 pixel invece che di 3 e 4 come gli altri oggetti).
 
 ### Corretto
-- MiSTer, PADD e PADD 77: con il vetro, il riflesso dei punteggi spariva nelle colonne della
-  racchetta di sinistra quando avanzava (la prima cifra, con il RUSH tutte e due).
+- MiSTer, PADD e PADD 77: con il vetro, l'accorciamento del riflesso delle racchette tagliava anche
+  quello degli altri oggetti nelle loro colonne: i punteggi con la racchetta avanzata (con il RUSH
+  tutte e due le cifre), i bonus in riserva e la barra della mossa con la racchetta arretrata.
 - Raspberry Pi e Deck: i pulsanti (scatto, SELEZIONA, USA) hanno un antirimbalzo loro,
   `encoder.button_debounce_us` (10 ms), che resta anche con gli encoder ottici (`debounce_us: 0`).
   Sul Deck un rimbalzo dava due click: lo scatto in avanti tornava subito indietro.

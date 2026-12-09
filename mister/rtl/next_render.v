@@ -112,6 +112,8 @@ module next_render (
     // pixel della palla in un'altra forma (scie, cometa, righe dello STRAIGHT, alone dello SLOW):
     // come la palla di pong_render, nel vetro non ha il riflesso
     output reg         ball_fx,
+    // pixel della forma di una racchetta dei personaggi: nel vetro il suo riflesso è meno profondo
+    output reg         pad,
     // pixel della fascia della scritta del bonus (aperta, o riga e puntino): pong_top ci toglie la
     // mezzeria, così la scritta sta sopra
     output reg         label_band,
@@ -1370,7 +1372,7 @@ function cap_px(input [9:0] px, input [9:0] py, input [9:0] sx, input [9:0] sy, 
     end
 endfunction
 
-reg        on, gray_px, lb, bf;
+reg        on, gray_px, lb, bf, pd;
 reg        lbox, ltext, lcol, ldash;      // scritta del bonus o della mossa
 reg        pad_box;                       // pixel di una racchetta: la scritta passa sotto
 reg [9:0]  ldx;
@@ -1431,6 +1433,7 @@ always @(*) begin
     gray_px = 1'b0;
     lb = 1'b0;
     bf = 1'b0;
+    pd = 1'b0;
     trow = 5'd0;
     dx = 10'd0;
     dy = 10'd0;
@@ -1623,6 +1626,7 @@ always @(*) begin
             // mossa di livello 2 armata la racchetta è gialla (anche senza tipo)
             if ((kd[p] != K_NONE || mmax[p] || spin[p] || (wv && wsd == p)) && kcp[p] != KR_NONE) begin
                 on = 1'b1;
+                pd = 1'b1;
                 col = kr_col(kcp[p], p);
             end
             // BLASTER: i colpi in volo — colpi singoli (2 fasci verdi dai cannoni alari) o raggio
@@ -1984,6 +1988,7 @@ always @(posedge clk) begin
     opaque <= on;
     label <= lb;
     ball_fx <= bf;
+    pad <= pd;
     halo <= (in_field && bon && bblur != 2'd0 && cgm <= {2'd0, bblur}) ? cgm[1:0] : 2'd0;
 end
 

@@ -371,8 +371,8 @@ pub struct Renderer {
     shake: Cell<Vec2>,
     /// siamo dentro `begin_blur`..`end_blur` (così `set_shake` aggiorna la telecamera giusta)
     in_blur: Cell<bool>,
-    /// `ghost_squash` ha messo la sua matrice del modello (da togliere al prossimo cambio)
-    squashed: Cell<bool>,
+    /// `ghost_shift` ha messo la sua matrice del modello (da togliere al prossimo cambio)
+    shifted: Cell<bool>,
 }
 
 /// Sfocatura di uno strato del campo (il bullet time): si disegna lo strato in `scene`, grande
@@ -434,7 +434,7 @@ impl Renderer {
             sheen: None,
             shake: Cell::new(Vec2::ZERO),
             in_blur: Cell::new(false),
-            squashed: Cell::new(false),
+            shifted: Cell::new(false),
         }
     }
 
@@ -698,31 +698,27 @@ impl Renderer {
         true
     }
 
-    /// Dentro il riflesso (`begin_ghost`, con lo stesso `offset`): da qui si disegna schiacciato in
-    /// verticale del fattore `k` attorno alla riga `cy` (coordinate del campo, y verso il basso), per
-    /// il riflesso più corto delle racchette; con `None` si torna alla scala piena.
-    /// Lo schiacciamento è una matrice del modello (i vertici trasformati sul processore), non una
+    /// Dentro il riflesso (`begin_ghost`): da qui si disegna riportato indietro di `back` (unità del
+    /// campo) verso l'oggetto, per il riflesso meno profondo delle racchette; con `None` si torna allo
+    /// spostamento pieno di `begin_ghost`.
+    /// Lo spostamento è una matrice del modello (i vertici trasformati sul processore), non una
     /// telecamera: cambiare telecamera manda alla scheda video tutti i disegni preparati, e sul Pi
-    /// ogni invio costa (`offset` resta per simmetria con `begin_ghost`).
-    pub fn ghost_squash(&self, _offset: Vec2, squash: Option<(f32, f32)>) {
+    /// ogni invio costa.
+    pub fn ghost_shift(&self, back: Option<Vec2>) {
         // SAFETY: solo la matrice del modello di macroquad, dal thread del gioco
         let gl = unsafe { get_internal_gl() }.quad_gl;
-        if self.squashed.replace(false) {
+        if self.shifted.replace(false) {
             gl.pop_model_matrix();
         }
-        if let Some((cy, k)) = squash {
-            // y' = cy + (y - cy) k, x invariato
-            let m = Mat4::from_translation(vec3(0.0, cy, 0.0))
-                * Mat4::from_scale(vec3(1.0, k, 1.0))
-                * Mat4::from_translation(vec3(0.0, -cy, 0.0));
-            gl.push_model_matrix(m);
-            self.squashed.set(true);
+        if let Some(back) = back {
+            gl.push_model_matrix(Mat4::from_translation(vec3(-back.x, -back.y, 0.0)));
+            self.shifted.set(true);
         }
     }
 
     /// Chiude il riflesso di `begin_ghost`: si torna a disegnare sul campo.
     pub fn end_ghost(&self) {
-        self.ghost_squash(Vec2::ZERO, None);
+        self.ghost_shift(None);
         set_camera(&self.world_camera(self.world_target()));
         self.use_scene_material();
     }

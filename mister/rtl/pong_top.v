@@ -2196,6 +2196,7 @@ wire [23:0] game_rgb, ui_full, next_rgb;
 wire        next_opaque, game_bg;
 wire        next_label, game_ball, game_top;              // la scritta del bonus di NEXT e la palla che le passa sopra
 wire        next_ball_fx;                                 // scie, cometa e alone della palla di NEXT
+wire        next_pad, game_pad;                           // pixel delle racchette (riflesso meno profondo)
 // La scritta del bonus sta sopra la mezzeria. Nella sua fascia (next_band) i pixel di mezzeria di
 // pong_render (game_net) diventano sfondo: si vedono lo sfondo e la scritta, come su PC
 // (`NextFx::label_hole`). In PADD 77 anche il riquadro della fine partita (PERFECT, GAME OVER, CPU
@@ -2303,7 +2304,7 @@ pong_render render (
     .pad_hide(pad_spin | warp_hide | typed_kind), .pad_gray(pad_gray), .dash_off(dash_off), .field_gray(bul_on),
     .blur(bul_blur), .blur_pads(bul_cold),
     .ui_c(ui_idx != 8'd0 && ui_class == 2'd2), .ui_c_rgb(ui_rgb),
-    .rgb(game_rgb), .bg(game_bg), .ball(game_ball), .top(game_top), .net(game_net)
+    .rgb(game_rgb), .bg(game_bg), .ball(game_ball), .top(game_top), .net(game_net), .pad(game_pad)
 );
 
 // TELEPORT che tiene la racchetta sul punto d'arrivo (come next::teleport_holds del core: armato,
@@ -2338,7 +2339,7 @@ next_render next_draw (
     .bullet(bul_on), .bullet_armed(bul_arm), .bullet_side(bul_side), .bullet_ramp(bul_ramp),
     .ball_hidden(ghost_hidden),
     .bullet_blur(bul_blur),
-    .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .ball_fx(next_ball_fx), .halo(next_halo), .label_band(next_band)
+    .rgb(next_rgb), .opaque(next_opaque), .label(next_label), .ball_fx(next_ball_fx), .pad(next_pad), .halo(next_halo), .label_band(next_band)
 );
 
 
@@ -2544,9 +2545,12 @@ always @(posedge clk) flash_q <= flash_count != 2'd0 || hit_flash;
 
 // Tribune e vetro (OSD Stands e Glass, come rust/game/src/stands.rs): dove c'è lo sfondo, le navi
 // tribuna in basso (stands_render, più sotto) e il riflesso degli oggetti nel vetro, in stile Neo Geo:
-// mezzeria, racchette, palla e punteggi di 4 righe sopra e 3 pixel a sinistra, scuri e a scacchi, sui
-// pixel di sfondo. Una memoria di 5 righe col colore degli oggetti (3 bit per canale, 0 = niente): si
-// scrive alla fine del pixel (ce_pix) e si legge all'inizio, 4 righe prima (la riga dopo nel giro).
+// mezzeria, racchette e punteggi spostati in basso a destra, scuri e a scacchi, sui pixel di sfondo.
+// Due memorie col colore degli oggetti (3 bit per canale, 0 = niente), scritte alla fine del pixel
+// (ce_pix) e lette all'inizio: quella degli oggetti di 5 righe, letta 4 righe prima e 3 pixel a
+// sinistra (la riga dopo nel giro), e quella delle racchette di 3 righe, letta 2 righe prima e 2
+// pixel a sinistra: il riflesso delle racchette è profondo la metà (come `PAD_GHOST_BACK` di
+// scenes.rs). Dove si sovrappongono vince quello della racchetta.
 wire        st_px;
 wire [23:0] st_rgb;
 // vetro (OSD Glass) dove c'è lo sfondo; tribune e boato (OSD Stands, con o senza il vetro) solo
@@ -2556,6 +2560,8 @@ wire        glass_on = glass_en && glass_field;
 wire        stands_show = stands_on && glass_field && (ch_active || demo_next);
 wire        obj_on = (next_opaque && !over_off) || !game_bg_v;
 wire [23:0] obj_rgb = next_opaque ? next_rgb : game_rgb_v;
+// il pixel che si vede è di una racchetta (nave di next_render o rettangolo di pong_render)
+wire        obj_pad = next_opaque ? next_pad : (game_pad && !game_top);
 wire [2:0]  vm5 = vc % 9'd5;
 wire [10:0] gw_addr = {vm5, 8'd0} + {2'd0, vm5, 6'd0} + {2'd0, hc};          // riga * 320 + colonna
 wire [2:0]  rm5 = (vm5 == 3'd4) ? 3'd0 : vm5 + 3'd1;
@@ -2563,46 +2569,38 @@ wire [8:0]  hc3 = hc - 9'd3;
 wire [10:0] gr_addr = {rm5, 8'd0} + {2'd0, rm5, 6'd0} + {2'd0, hc3};
 reg  [8:0]  ghost_mem [0:1599];
 reg  [8:0]  ghost_q = 9'd0;
-// la palla non ha il riflesso, in nessuna forma (scie, cometa, alone: next_ball_fx), e quello delle
-// racchette è alto la metà: nelle colonne di ogni racchetta restano solo le righe fino a un quarto della sua altezza dal centro (le altre non entrano nella
-// memoria del riflesso). Centro, colonna e quarto d'altezza si fissano a ogni frame. Il taglio vale
-// solo per le racchette: mezzeria e punteggi (game_top) si riflettono interi anche nelle loro colonne,
-// dove finiscono quando la racchetta avanza (le cifre di P1, con il RUSH tutte e due).
-reg signed [10:0] gp_cx0 = 11'sd0, gp_cx1 = 11'sd0, gp_rc0 = 11'sd0, gp_rc1 = 11'sd0, gp_q0 = 11'sd0, gp_q1 = 11'sd0;
-wire signed [31:0] gp_row0 = (P_HEIGHT - pad0_y) >>> 16;
-wire signed [31:0] gp_row1 = (P_HEIGHT - pad1_y) >>> 16;
-always @(posedge clk) if (frame_start) begin
-    gp_cx0 <= show0_x[26:16];
-    gp_cx1 <= show1_x[26:16];
-    gp_rc0 <= gp_row0[10:0];
-    gp_rc1 <= gp_row1[10:0];
-    gp_q0 <= pad0_h[28:18];
-    gp_q1 <= pad1_h[28:18];
-end
-wire signed [10:0] gh_x = $signed({2'b0, hc});
-wire signed [10:0] gh_y = $signed({2'b0, vc});
-wire        gh_cut = (gh_x >= gp_cx0 - 11'sd20 && gh_x <= gp_cx0 + 11'sd20 && (gh_y < gp_rc0 - gp_q0 || gh_y > gp_rc0 + gp_q0)) ||
-                     (gh_x >= gp_cx1 - 11'sd20 && gh_x <= gp_cx1 + 11'sd20 && (gh_y < gp_rc1 - gp_q1 || gh_y > gp_rc1 + gp_q1));
-reg         gh_cut_q = 1'b0;
-always @(posedge clk) gh_cut_q <= gh_cut;
+wire [1:0]  vm3 = vc % 9'd3;
+wire [9:0]  pw_addr = {vm3, 8'd0} + {1'd0, vm3, 6'd0} + {1'd0, hc};
+wire [1:0]  rm3 = (vm3 == 2'd2) ? 2'd0 : vm3 + 2'd1;
+wire [8:0]  hc2 = hc - 9'd2;
+wire [9:0]  pr_addr = {rm3, 8'd0} + {1'd0, rm3, 6'd0} + {1'd0, hc2};
+reg  [8:0]  pad_mem [0:959];
+reg  [8:0]  pad_q = 9'd0;
 `ifdef PADD77
-// PADD 77: come sul PC, l'HUD in alto (riserve e barra del dash) non si riflette nel vetro; altrimenti
-// il suo riflesso resta a pezzi, tagliato nelle colonne delle racchette
+// PADD 77: come sul PC, l'HUD in alto (riserve e barra del dash) non si riflette nel vetro
 wire        gh_hud = next_opaque && vc < 9'd32;
 `else
 wire        gh_hud = 1'b0;
 `endif
+// la palla non ha il riflesso, in nessuna forma (scie, cometa, alone: next_ball_fx)
+wire        obj_ghost = obj_on && obj_rgb != 24'd0 && !game_ball && !(next_opaque && next_ball_fx) && !gh_hud;
+wire [8:0]  obj_q = {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]};
 always @(posedge clk) begin
-    if (ce_pix && hc < 9'd320 && vc < 9'd240)
-        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !(next_opaque && next_ball_fx) && !(gh_cut_q && !game_top) && !gh_hud) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
+    if (ce_pix && hc < 9'd320 && vc < 9'd240) begin
+        ghost_mem[gw_addr] <= (obj_ghost && !obj_pad) ? obj_q : 9'd0;
+        pad_mem[pw_addr] <= (obj_ghost && obj_pad) ? obj_q : 9'd0;
+    end
     ghost_q <= ghost_mem[gr_addr];
+    pad_q <= pad_mem[pr_addr];
 end
 // luminosità delle tribune: piena, a metà nel bullet time, in 48 frame a zero col GAME OVER
 wire [4:0]  st_over = (mframe >= 11'd48) ? 5'd0 : 5'd16 - mframe[5:0] / 6'd3;
 wire [4:0]  st_base = over_closes ? st_over : 5'd16;
 wire [4:0]  st_fade = bul_on ? {1'b0, st_base[4:1]} : st_base;
-wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && vc >= 9'd4 && hc >= 9'd3 &&
-                       (hc[0] ^ vc[0]) && ghost_q != 9'd0;
+wire        ghost_obj = vc >= 9'd4 && hc >= 9'd3 && ghost_q != 9'd0;
+wire        ghost_pad = vc >= 9'd2 && hc >= 9'd2 && pad_q != 9'd0;
+wire [8:0]  ghost_c = ghost_pad ? pad_q : ghost_q;
+wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && (hc[0] ^ vc[0]) && (ghost_obj || ghost_pad);
 // il riflesso si somma a quello che c'è sotto il vetro (tribune, sfondo dell'avversario o campo nero):
 // il colore dell'oggetto a circa 0,11 (3 bit per canale per 4), con saturazione. Non lo copre come sul
 // PC: sopra lo sfondo i pixel scuri del riflesso facevano buchi ben visibili, tanto più quanto era
@@ -2615,8 +2613,8 @@ function [7:0] glass_add(input [7:0] under, input [2:0] obj);
         glass_add = s[8] ? 8'hFF : s[7:0];
     end
 endfunction
-wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_q[8:6]), glass_add(glass_under[15:8], ghost_q[5:3]),
-                         glass_add(glass_under[7:0], ghost_q[2:0])};
+wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_c[8:6]), glass_add(glass_under[15:8], ghost_c[5:3]),
+                         glass_add(glass_under[7:0], ghost_c[2:0])};
 
 // Crepe sul vetro ai colpi di mossa MAX (come GlassCrack / CRACK_SHAPES di scenes.rs): piccole crepe
 // grigie (25x25, raggio ~12 px) nel punto dell'impatto, che restano fino a fine partita. Tre posti

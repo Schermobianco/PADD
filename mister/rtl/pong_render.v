@@ -68,7 +68,9 @@ module pong_render (
     output reg         ball,            // pixel della palla: sta sopra alla scritta del bonus di NEXT
     output reg         top,             // pixel di mezzeria o dello schermo a oggetti: sta sopra palla e racchette (anche quelle di NEXT)
     // pixel di mezzeria (pong_top la toglie sotto la scritta del bonus di NEXT)
-    output reg         net
+    output reg         net,
+    // pixel di una racchetta o della sua area boost: nel vetro il suo riflesso è meno profondo
+    output reg         pad
 );
 
 `include "pong_params.vh"
@@ -410,6 +412,8 @@ always @(posedge clk) begin
     ball <= !flash_q && ball_in;
     top <= !flash_q && (ui_c || line_px || net_acc);
     net <= !flash_q && !ui_c && (line_px || net_acc);
+    pad <= !flash_q && !ui_c && !line_px && !net_acc && !ball_in &&
+           (pad_in(2, x, y) || pad_in(3, x, y) || (pad_in(0, x, y) && !pad_hide[0]) || (pad_in(1, x, y) && !pad_hide[1]));
 end
 
 endmodule
