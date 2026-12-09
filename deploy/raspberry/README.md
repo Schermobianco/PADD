@@ -83,7 +83,8 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 |---|---|---|
 | `pulses_per_revolution` | `20` | impulsi per giro: fino a 30 l'encoder è a scatti (KY-040), oltre conta ogni transizione |
 | `turns_per_travel` | `1.0` | giri di manopola per portare la racchetta da un bordo all'altro (`0.5` = mezzo giro) |
-| `debounce_us` | `500` | antirimbalzo in microsecondi; `0` per gli encoder ottici |
+| `debounce_us` | `500` | antirimbalzo delle linee della manopola in microsecondi; `0` per gli encoder ottici |
+| `button_debounce_us` | `10000` | antirimbalzo dei pulsanti (SW, SELEZIONA, USA) in microsecondi, anche con gli encoder ottici |
 
 ### Comandi
 

@@ -85,7 +85,8 @@ The wiring diagrams are labelled in Italian: SELEZIONA is SELECT, USA is USE, SC
 |---|---|---|
 | `pulses_per_revolution` | `20` | pulses per turn: up to 30 the encoder has detents (KY-040), above that every transition counts |
 | `turns_per_travel` | `1.0` | knob turns to move the paddle from one edge to the other (`0.5` = half a turn) |
-| `debounce_us` | `500` | debounce in microseconds; `0` for optical encoders |
+| `debounce_us` | `500` | debounce of the knob lines in microseconds; `0` for optical encoders |
+| `button_debounce_us` | `10000` | debounce of the buttons (SW, SELECT, USE) in microseconds, also with optical encoders |
 
 ### Controls
 

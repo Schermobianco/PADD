@@ -257,7 +257,10 @@ impl Default for Boost {
 /// Encoder con pulsante del cabinato Raspberry Pi, numeri GPIO (BCM), come nella versione Python;
 /// in più i pulsanti SELEZIONA e USA del bonus di NEXT (un numero negativo = pulsante assente).
 /// Tipo di encoder: impulsi per giro (20 = KY-040 a scatti; 360 o 600 = ottici, senza scatti),
-/// giri di manopola per attraversare il campo e antirimbalzo (0 per gli ottici).
+/// giri di manopola per attraversare il campo e antirimbalzo delle linee della manopola (0 per gli
+/// ottici). I pulsanti (SW, SELEZIONA, USA) hanno un antirimbalzo loro, `button_debounce_us`, che
+/// resta anche con gli encoder ottici: senza, un rimbalzo dava due click (lo scatto avanti e subito
+/// indietro, sul Deck).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Encoder {
@@ -275,6 +278,7 @@ pub struct Encoder {
     pub pulses_per_revolution: u32,
     pub turns_per_travel: f64,
     pub debounce_us: u32,
+    pub button_debounce_us: u32,
 }
 
 impl Default for Encoder {
@@ -294,6 +298,7 @@ impl Default for Encoder {
             pulses_per_revolution: 20,
             turns_per_travel: 1.0,
             debounce_us: 500,
+            button_debounce_us: 10_000,
         }
     }
 }

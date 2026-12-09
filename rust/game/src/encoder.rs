@@ -281,7 +281,18 @@ impl Encoders {
         }
         let lines = pins(cfg);
         let offsets: Vec<u32> = lines.iter().map(|l| l.0).collect();
-        match gpio::Lines::open(&offsets, cfg.debounce_us) {
+        // antirimbalzo: quello della manopola su clk e dt, quello dei pulsanti sugli altri
+        let request: Vec<(u32, u32)> = lines
+            .iter()
+            .map(|&(pin, _, role)| {
+                let us = match role {
+                    Role::Clock | Role::Data => cfg.debounce_us,
+                    _ => cfg.button_debounce_us,
+                };
+                (pin, us)
+            })
+            .collect();
+        match gpio::Lines::open(&request) {
             Ok((gpio, levels)) => {
                 println!(
                     "Encoders on GPIO {offsets:?}, {} pulses per revolution",
@@ -404,9 +415,9 @@ mod gpio {
     }
 
     impl Lines {
-        /// Richiede le linee `GPIO<n>` come ingressi con pull-up, antirimbalzo (0 = nessuno) e fronti;
-        /// restituisce anche il livello iniziale di ognuna.
-        pub fn open(pins: &[u32], debounce_us: u32) -> Result<(Self, Vec<bool>), String> {
+        /// Richiede le linee `GPIO<n>` come ingressi con pull-up, fronti e l'antirimbalzo di ognuna
+        /// (pin, microsecondi; 0 = nessuno); restituisce anche il livello iniziale di ognuna.
+        pub fn open(pins: &[(u32, u32)]) -> Result<(Self, Vec<bool>), String> {
             let mut builder = Request::builder();
             // un 600 impulsi per giro girato forte manda migliaia di fronti al secondo: il kernel ne
             // tiene fino a 1024 e il thread li legge a blocchi di 64 per chiamata (di base uno solo,
@@ -417,7 +428,7 @@ mod gpio {
                 .with_user_event_buffer_size(64);
             // (pin BCM, offset sul chip): sul Pi coincidono, ma l'offset si legge dal nome
             let mut offsets = Vec::new();
-            for &pin in pins {
+            for &(pin, debounce_us) in pins {
                 let found =
                     gpiocdev::find_named_line(&format!("GPIO{pin}")).ok_or_else(|| format!("GPIO{pin} non trovato"))?;
                 offsets.push((pin, found.info.offset));
@@ -463,7 +474,7 @@ mod gpio {
     pub struct Lines;
 
     impl Lines {
-        pub fn open(_pins: &[u32], _debounce_us: u32) -> Result<(Self, Vec<bool>), String> {
+        pub fn open(_pins: &[(u32, u32)]) -> Result<(Self, Vec<bool>), String> {
             Err("GPIO disponibili solo su Linux (Raspberry Pi)".into())
         }
 
