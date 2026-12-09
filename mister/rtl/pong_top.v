@@ -2565,7 +2565,9 @@ reg  [8:0]  ghost_mem [0:1599];
 reg  [8:0]  ghost_q = 9'd0;
 // la palla non ha il riflesso, in nessuna forma (scie, cometa, alone: next_ball_fx), e quello delle
 // racchette è alto la metà: nelle colonne di ogni racchetta restano solo le righe fino a un quarto della sua altezza dal centro (le altre non entrano nella
-// memoria del riflesso). Centro, colonna e quarto d'altezza si fissano a ogni frame.
+// memoria del riflesso). Centro, colonna e quarto d'altezza si fissano a ogni frame. Il taglio vale
+// solo per le racchette: mezzeria e punteggi (game_top) si riflettono interi anche nelle loro colonne,
+// dove finiscono quando la racchetta avanza (le cifre di P1, con il RUSH tutte e due).
 reg signed [10:0] gp_cx0 = 11'sd0, gp_cx1 = 11'sd0, gp_rc0 = 11'sd0, gp_rc1 = 11'sd0, gp_q0 = 11'sd0, gp_q1 = 11'sd0;
 wire signed [31:0] gp_row0 = (P_HEIGHT - pad0_y) >>> 16;
 wire signed [31:0] gp_row1 = (P_HEIGHT - pad1_y) >>> 16;
@@ -2592,7 +2594,7 @@ wire        gh_hud = 1'b0;
 `endif
 always @(posedge clk) begin
     if (ce_pix && hc < 9'd320 && vc < 9'd240)
-        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !(next_opaque && next_ball_fx) && !gh_cut_q && !gh_hud) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
+        ghost_mem[gw_addr] <= (obj_on && obj_rgb != 24'd0 && !game_ball && !(next_opaque && next_ball_fx) && !(gh_cut_q && !game_top) && !gh_hud) ? {obj_rgb[23:21], obj_rgb[15:13], obj_rgb[7:5]} : 9'd0;
     ghost_q <= ghost_mem[gr_addr];
 end
 // luminosità delle tribune: piena, a metà nel bullet time, in 48 frame a zero col GAME OVER
