@@ -1,0 +1,18 @@
+{
+    "id": "./",
+    "name": "PADD 77",
+    "short_name": "PADD 77",
+    "description": "Arcade Pong: Classic, EVO and NEXT with bonuses",
+    "lang": "en",
+    "categories": ["games"],
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "landscape",
+    "background_color": "#000000",
+    "theme_color": "#000000",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    ]
+}
