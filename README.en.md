@@ -25,7 +25,8 @@ voices and the roar of the crowd.
 **<https://schermobianco.github.io/PADD/>**: in the browser, on a computer, a phone or a tablet
 (in landscape). On the phone the paddle follows your finger; on the computer you play with the
 keyboard, a gamepad or the mouse. You can also install it as an app, which starts full screen and
-works offline: **<https://schermobianco.github.io/PADD/install.html>**.
+works offline: **<https://schermobianco.github.io/PADD/install.html>**. On opening you choose
+between PADD and PADD 77, the same game in Neon Noir style.
 
 ## Screenshots
 

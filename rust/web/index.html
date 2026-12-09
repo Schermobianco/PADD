@@ -104,7 +104,11 @@
 <script src="fullscreen.js"></script>
 <script src="net.js"></script>
 <script>
-    load("padd.wasm");
+    // la scelta del gioco (rust/game/src/launcher.rs) solo se accanto c'è anche l'altro gioco, come
+    // sul sito (PADD nella cartella, PADD 77 in 77/); in uno zip con un gioco solo non compare
+    fetch("77/index.html", { method: "HEAD", cache: "no-store" })
+        .then((r) => { window.paddws_other_game = r.ok; }, () => { window.paddws_other_game = false; })
+        .finally(() => load("padd.wasm"));
     document.getElementById("glcanvas").focus();
     // niente menu del tasto destro né pressione lunga sulla tela
     document.addEventListener("contextmenu", (e) => e.preventDefault());

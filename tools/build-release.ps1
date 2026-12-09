@@ -9,9 +9,10 @@
 #                ha un "-"): serve il tag vX.Y.Z sul commit attuale, già inviato (tools/release.py e
 #                git push); poi la versione web su GitHub Pages (tools\publish-pages.ps1) e il core
 #                MiSTer nel ramo db, per update_all (tools\publish_mister_db.py)
-#   -PublishOnly pubblica come -Publish i pacchetti già in dist\ (di una build senza -Publish, provati
-#                prima), senza accendere forge né ricostruire: la release in due tempi è
-#                tools/release.py, build_onforge.bat, le prove, git push --follow-tags, -PublishOnly
+#   -PublishOnly pubblica come -Publish i pacchetti già in dist\ e quelli di PADD 77 in dist77\ (di
+#                build senza -Publish, provati prima), senza accendere forge né ricostruire: la release
+#                in due tempi è tools/release.py, build_onforge.bat, build_onforge.bat -Padd77, le
+#                prove, git push --follow-tags, -PublishOnly
 #   -NoCheck     senza i controlli; -CheckOnly solo i controlli (build_ongithub.bat)
 #   -SkipMister  senza la sintesi del core MiSTer (circa 16 minuti)
 #   -KeepVm      lascia forge accesa anche se l'ha accesa questo script
@@ -19,8 +20,9 @@
 #                controlli (check_onforge.bat), lontano dall'antivirus di questo PC
 #   -Synth       con -WorkingTree anche la sintesi del core MiSTer (ALM e slack), senza pacchetti
 #   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux, web e il core MiSTer PADD77)
-#                invece di quelli di PADD, in dist77\ (dist\ resta com'è); non si pubblicano (né -Publish
-#                né -PublishOnly)
+#                invece di quelli di PADD, in dist77\ (dist\ resta com'è); li pubblica -PublishOnly
+#                insieme a quelli di PADD (release su GitHub e sottocartella 77/ di Pages), non il
+#                core PADD77 nel ramo db
 # Configurazione in forge.local.psd1 (non versionato), per esempio:
 #   @{ Host = 'forge'; Vmx = 'D:\VM\forge\forge.vmx' }
 # Host è il nome ssh di forge (~/.ssh/config); senza Vmx forge va accesa a mano.
@@ -75,7 +77,15 @@ if ($PublishOnly) {
     $other = @(Get-ChildItem $dist -File | Where-Object { $_.Name -like "padd-*" -and $_.Name -notlike "padd-$version-*" })
     if ($other.Count -gt 0) { Fail "in $dist ci sono pacchetti di un'altra versione: $($other.Name -join ', ')" }
     $p77 = @(Get-ChildItem $dist -File | Where-Object { $_.Name -like "padd77-*" })
-    if ($p77.Count -gt 0) { Fail "in $dist ci sono pacchetti di PADD 77, che non si pubblicano con PADD: $($p77.Name -join ', ')" }
+    if ($p77.Count -gt 0) { Fail "in $dist ci sono pacchetti di PADD 77, che stanno in dist77: $($p77.Name -join ', ')" }
+}
+# PADD 77 si pubblica insieme a PADD: i suoi pacchetti della stessa versione in dist77
+$dist77 = Join-Path $root "dist77"
+if ($Publish) {
+    $mine77 = @(Get-ChildItem $dist77 -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "padd77-$version-*" })
+    if ($mine77.Count -eq 0) { Fail "in $dist77 non ci sono i pacchetti di PADD 77 della ${version}: prima build_onforge.bat -Padd77" }
+    $other77 = @(Get-ChildItem $dist77 -File | Where-Object { $_.Name -like "padd77-*" -and $_.Name -notlike "padd77-$version-*" })
+    if ($other77.Count -gt 0) { Fail "in $dist77 ci sono pacchetti di un'altra versione: $($other77.Name -join ', ')" }
 }
 if ($Publish) {
     $at = git rev-list -n 1 $tag 2>$null
@@ -100,7 +110,7 @@ function FollowIp {
 $started = $false
 if ($PublishOnly) {
     Step "pacchetti già in $dist"
-    Get-ChildItem $dist -File | ForEach-Object { "  {0,-45} {1,10:N0} byte" -f $_.Name, $_.Length }
+    @(Get-ChildItem $dist -File) + @(Get-ChildItem $dist77 -File) | ForEach-Object { "  {0,-45} {1,10:N0} byte" -f $_.Name, $_.Length }
 } elseif (-not (Reachable)) {
     if (-not $cfg.Vmx) { Fail "forge ($vm) non risponde e forge.local.psd1 non dice dov'è la VM (Vmx): va accesa a mano" }
     if (-not (Test-Path $vmrun)) { Fail "manca $vmrun (VMware Workstation)" }
@@ -179,8 +189,8 @@ if (-not $ok) { exit 1 }
 
 if ($Publish) {
     Step "release $tag su GitHub"
-    # solo i file: le cartelle (un pacchetto estratto per provarlo) restano fuori
-    $files = (Get-ChildItem $dist -File).FullName
+    # solo i file: le cartelle (un pacchetto estratto per provarlo) restano fuori; con PADD 77
+    $files = @((Get-ChildItem $dist -File).FullName) + @((Get-ChildItem $dist77 -File).FullName)
     # note dal CHANGELOG (tools/release_notes.py): per le anteprime le voci nuove dal tag precedente
     $python = Join-Path $root ".venv\Scripts\python.exe"
     if (-not (Test-Path $python)) { $python = "python" }

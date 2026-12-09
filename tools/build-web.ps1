@@ -59,7 +59,7 @@ try {
         # la pagina di PADD con il nome, il wasm e la cache di PADD 77 (UTF-8 senza BOM)
         $utf8 = New-Object System.Text.UTF8Encoding $false
         $swaps = @(
-            @("index.html", @(@('load("padd.wasm")', 'load("padd77.wasm")'), @("<title>PADD</title>", "<title>PADD 77</title>"), @('content="PADD"', 'content="PADD 77"'))),
+            @("index.html", @(@('load("padd.wasm")', 'load("padd77.wasm")'), @('fetch("77/index.html"', 'fetch("../index.html"'), @("<title>PADD</title>", "<title>PADD 77</title>"), @('content="PADD"', 'content="PADD 77"'))),
             @("install.html", @(@("<title>PADD - installa</title>", "<title>PADD 77 - installa</title>"), @('content="PADD"', 'content="PADD 77"'), @("<h1>PADD</h1>", "<h1>PADD 77</h1>"), @(": PADD compare", ": PADD 77 compare"), @(": PADD appears", ": PADD 77 appears"), @('"PADD - installa"', '"PADD 77 - installa"'), @('"PADD - install"', '"PADD 77 - install"'))),
             @("manifest.webmanifest", @(@('"name": "PADD"', '"name": "PADD 77"'), @('"short_name": "PADD"', '"short_name": "PADD 77"'))),
             @("sw.js", @(@('"padd.wasm"', '"padd77.wasm"'), @('const CACHE = "padd-" + VERSION;', 'const CACHE = "padd77-" + VERSION;'), @('(key.startsWith("padd-") || key.startsWith("paddws-"))', 'key.startsWith("padd77-")')))

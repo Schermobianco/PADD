@@ -92,8 +92,11 @@ ONLINE item does not appear. The link is in [`rust/web/net.js`](../../rust/web/n
 and correction of the inputs in the [`rust/net`](../../rust/net/) crate.
 
 It is online on GitHub Pages, <https://schermobianco.github.io/PADD/>, from the `gh-pages`
-branch: after the release, `build_onforge.bat -Publish` puts the contents of the web zip there
+branch: after the release, `build_onforge.bat -PublishOnly` puts the contents of the PADD web zip
+there and, in the `77/` subfolder, the PADD 77 one
 ([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), which can also be run on its own).
+When the other game is next to it, the page asks which one to play on opening
+([`launcher.rs`](../../rust/game/src/launcher.rs)); `?go` in the address skips the choice.
 
 ## Tests and checks
 

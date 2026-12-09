@@ -1,8 +1,10 @@
 # Pubblica la versione web su GitHub Pages (https://schermobianco.github.io/PADD/): il contenuto
-# di dist\padd-X.Y.Z-web.zip diventa un commit nuovo del ramo gh-pages, figlio del precedente, e
-# si invia. Il commit si costruisce con un indice temporaneo: il ramo attuale e i file di lavoro non
-# cambiano. La prima volta attiva anche Pages sul ramo gh-pages. Lo chiama build_onforge.bat -Publish dopo
-# la release; si può lanciare anche da solo, con lo zip della versione attuale in dist\.
+# di dist\padd-X.Y.Z-web.zip, con quello di dist77\padd77-X.Y.Z-web.zip nella sottocartella 77/
+# (all'apertura il gioco chiede quale dei due), diventa un commit nuovo del ramo gh-pages, figlio
+# del precedente, e si invia. Il commit si costruisce con un indice temporaneo: il ramo attuale e
+# i file di lavoro non cambiano. La prima volta attiva anche Pages sul ramo gh-pages. Lo chiama
+# build_onforge.bat -PublishOnly dopo la release; si può lanciare anche da solo, con gli zip della
+# versione attuale in dist\ e dist77\.
 # Uso:  powershell -File tools\publish-pages.ps1
 
 $ErrorActionPreference = "Continue"   # git e gh scrivono su stderr anche quando va tutto bene
@@ -15,6 +17,8 @@ Set-Location $root
 $version = (Select-String -Path "$root\rust\Cargo.toml" -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 $zip = Join-Path $root "dist\padd-$version-web.zip"
 if (-not (Test-Path $zip)) { Fail "$zip non c'è (build_onforge.bat)" }
+$zip77 = Join-Path $root "dist77\padd77-$version-web.zip"
+if (-not (Test-Path $zip77)) { Fail "$zip77 non c'è (build_onforge.bat -Padd77)" }
 
 # il sito: i file dello zip (che stanno in una cartella padd-X.Y.Z-web) più .nojekyll, perché
 # GitHub serva i file così come sono
@@ -24,6 +28,14 @@ Expand-Archive $zip -DestinationPath $site
 $inner = Get-ChildItem $site -Directory | Select-Object -First 1
 if (-not $inner -or -not (Test-Path (Join-Path $inner.FullName "index.html"))) { Fail "nello zip non c'è index.html" }
 $tree = $inner.FullName
+# PADD 77 nella sottocartella 77/
+$site77 = Join-Path $env:TEMP "paddws-pages77"
+if (Test-Path $site77) { Remove-Item -Recurse -Force $site77 }
+Expand-Archive $zip77 -DestinationPath $site77
+$inner77 = Get-ChildItem $site77 -Directory | Select-Object -First 1
+if (-not $inner77 -or -not (Test-Path (Join-Path $inner77.FullName "index.html"))) { Fail "nello zip di PADD 77 non c'è index.html" }
+Move-Item $inner77.FullName (Join-Path $tree "77")
+Remove-Item -Recurse -Force $site77
 New-Item -ItemType File (Join-Path $tree ".nojekyll") | Out-Null
 
 # commit dal contenuto di $tree, figlio dell'ultimo gh-pages su GitHub se c'è già

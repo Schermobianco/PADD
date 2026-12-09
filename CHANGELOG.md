@@ -21,6 +21,10 @@ crea il commit e il tag `vX.Y.Z`.
   storia (Neo Arcadia, colonia orbitale, e la Grid League su un pavimento di vetro) e musica nuovi,
   con le stesse regole di PADD. Pacchetti `padd77-X.Y.Z` per Windows, Linux (x86_64, aarch64,
   armv7) e web, e il core MiSTer PADD77; niente C64.
+- Web, sul sito la scelta tra PADD e PADD 77 all'apertura, come sul Deck: con un tocco o un click
+  sulla fascia, i tasti o il gamepad. PADD 77 sta nella sottocartella `77/`, l'ultima scelta resta
+  nel browser e QUIT nel menu torna alla scelta. Negli zip web, che hanno un gioco solo, la scelta
+  non c'è.
 - PC, web e Raspberry Pi, nella pagina **VIDEO** la voce **FPS**: in basso al centro i frame al
   secondo e il frame più lungo in millisecondi, per vedere se la scheda tiene il ritmo.
 - Deck, all'accensione la scelta tra PADD e PADD 77, che ora sono tutti e due nell'immagine: la

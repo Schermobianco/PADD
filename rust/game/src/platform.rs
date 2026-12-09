@@ -73,6 +73,13 @@ mod web_storage {
         fn paddws_storage_get(key: *const u8, key_len: u32, out: *mut u8, out_len: u32) -> i32;
         /// Salva il valore; false se il browser lo rifiuta (navigazione privata, spazio finito).
         fn paddws_storage_set(key: *const u8, key_len: u32, value: *const u8, value_len: u32) -> bool;
+        /// L'indirizzo della pagina ha il parametro (`?go`, `?room=...`).
+        pub fn paddws_page_has_param(name: *const u8, name_len: u32) -> bool;
+        /// Apre l'indirizzo (relativo alla pagina), o con `replace` lo mette al posto di quello
+        /// mostrato senza ricaricare.
+        pub fn paddws_page_open(url: *const u8, url_len: u32, replace: bool);
+        /// Accanto alla pagina c'è anche l'altro gioco (sul sito sì, in uno zip da solo no).
+        pub fn paddws_page_other_game() -> bool;
     }
 
     /// Chiave del file: il suo nome, con il prefisso del gioco (es. `paddws/padd_config.json`).
@@ -104,6 +111,57 @@ mod web_storage {
     pub extern "C" fn paddws_storage_crate_version() -> u32 {
         1
     }
+}
+
+/// Nel browser: valore di una chiave del `localStorage` comune ai due giochi (senza il prefisso del
+/// gioco, come la scelta del gioco). Fuori dal browser None.
+pub fn web_shared_get(key: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    return web_storage::get(key);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = key;
+        None
+    }
+}
+
+/// Nel browser: salva una chiave del `localStorage` comune ai due giochi (vedi `web_shared_get`).
+pub fn web_shared_set(key: &str, value: &str) {
+    #[cfg(target_arch = "wasm32")]
+    let _ = web_storage::set(key, value.as_bytes());
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (key, value);
+}
+
+/// Nel browser: l'indirizzo della pagina ha il parametro `name` (`?name` o `?name=...`).
+pub fn web_page_param(name: &str) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return unsafe { web_storage::paddws_page_has_param(name.as_ptr(), name.len() as u32) };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
+/// Nel browser: accanto alla pagina c'è anche l'altro gioco (PADD nella cartella del sito, PADD 77
+/// nella sottocartella `77/`). Fuori dal browser false.
+pub fn web_other_game() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return unsafe { web_storage::paddws_page_other_game() };
+    #[cfg(not(target_arch = "wasm32"))]
+    false
+}
+
+/// Nel browser: apre l'indirizzo `url` (relativo alla pagina) al posto del gioco; con `replace`
+/// cambia solo l'indirizzo mostrato, senza ricaricare (resta per il prossimo ricaricamento).
+pub fn web_open_page(url: &str, replace: bool) {
+    #[cfg(target_arch = "wasm32")]
+    unsafe {
+        web_storage::paddws_page_open(url.as_ptr(), url.len() as u32, replace)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (url, replace);
 }
 
 /// Nel browser: la pagina è a schermo intero (anche aperta da "Aggiungi a Home"). Fuori dal

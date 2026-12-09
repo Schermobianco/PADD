@@ -15,6 +15,7 @@ use crate::attract::{self, Attract, AttractArt, Hud};
 use crate::backdrop::{Backdrop, Theme};
 use crate::stands::Stands;
 use crate::laser;
+use crate::launcher;
 use crate::multimouse;
 use crate::challenge_ui::{self, Challenger, Clear, Continue, Initials, Intro, Run, Scores, Warning};
 use crate::config::{self, Config, CrtKnob, Rgb};
@@ -1113,8 +1114,10 @@ impl Menu {
         if app.cfg.game.jukebox {
             items.push(Item::Jukebox);
         }
-        if !platform::WEB {
-            items.push(Item::Quit); // nel browser si chiude la pagina
+        // nel browser QUIT torna alla scelta del gioco, se c'è anche l'altro (altrimenti si chiude la
+        // pagina)
+        if !platform::WEB || platform::web_other_game() {
+            items.push(Item::Quit);
         }
         if app.on_raspberry {
             items.push(Item::Shutdown);
@@ -1516,6 +1519,10 @@ impl Menu {
                 Some(Scene::Online(Lobby::new(app)))
             }
             Item::Jukebox => Some(Scene::Jukebox(Jukebox::new())),
+            Item::Quit if platform::WEB => {
+                launcher::web_back_to_choice();
+                None
+            }
             Item::Quit => {
                 app.quit = true;
                 None

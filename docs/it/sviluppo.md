@@ -87,8 +87,11 @@ Il collegamento è in [`rust/web/net.js`](../../rust/web/net.js), previsione e c
 nel crate [`rust/net`](../../rust/net/).
 
 Online è su GitHub Pages, <https://schermobianco.github.io/PADD/>, dal ramo `gh-pages`:
-`build_onforge.bat -Publish` ci mette, dopo la release, il contenuto dello zip web
-([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), lanciabile anche da solo).
+`build_onforge.bat -PublishOnly` ci mette, dopo la release, il contenuto dello zip web di PADD e,
+nella sottocartella `77/`, quello di PADD 77
+([`tools/publish-pages.ps1`](../../tools/publish-pages.ps1), lanciabile anche da solo). Quando
+accanto c'è l'altro gioco, la pagina all'apertura chiede quale dei due
+([`launcher.rs`](../../rust/game/src/launcher.rs)); `?go` nell'indirizzo salta la scelta.
 
 ## Test e verifiche
 

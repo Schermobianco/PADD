@@ -95,7 +95,8 @@ Uso: padd [opzioni]
   --width N               larghezza del campo (0 = proporzioni del monitor)
   --height N              altezza del campo (es. --width 320 --height 240: risoluzione del core MiSTer)
   --launcher FILE         all'avvio la scelta tra PADD e PADD 77 (Deck); FILE tiene l'ultima scelta.
-                          Per l'altro gioco esce con il suo codice: 70 PADD, 77 PADD 77
+                          Per l'altro gioco esce con il suo codice: 70 PADD, 77 PADD 77 (nel
+                          browser la scelta c'è sempre, se l'indirizzo non ha ?go)
   --version
 Verifica:
   --screenshot-tour DIR   salva una schermata di ogni scena ed esce
@@ -424,12 +425,11 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         }
     }
 
-    // Deck: prima la scelta del gioco; per l'altro gioco si esce e lo lancia lo script del Deck
-    if let Some(file) = &args.launcher {
-        let game = launcher::run(&mut app, file).await;
-        if game != launcher::Game::this() {
-            std::process::exit(game.exit_code());
-        }
+    // Deck e browser: prima la scelta del gioco; per l'altro gioco sul Deck si esce e lo lancia lo
+    // script del Deck, nel browser si apre la sua pagina
+    if let Some(memory) = launcher::Memory::at_start(args.launcher.as_deref()) {
+        let game = launcher::run(&mut app, &memory).await;
+        launcher::start(game).await;
     }
     let mut fps = FpsMeter::default();
     loop {

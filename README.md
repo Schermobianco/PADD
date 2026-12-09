@@ -25,7 +25,8 @@ boato del pubblico.
 **<https://schermobianco.github.io/PADD/>**: nel browser, dal computer, dal telefono o dal tablet
 (in orizzontale). Sul telefono la racchetta segue il dito; sul computer si gioca con tastiera,
 gamepad o mouse. Si può anche installare come app, che parte a schermo intero e funziona senza
-rete: **<https://schermobianco.github.io/PADD/install.html>**.
+rete: **<https://schermobianco.github.io/PADD/install.html>**. All'apertura si sceglie tra PADD e
+PADD 77, lo stesso gioco in stile Neon Noir.
 
 ## Schermate
 

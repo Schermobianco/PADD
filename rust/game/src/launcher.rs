@@ -3,15 +3,22 @@
 //! conferma; se nessuno tocca niente, dopo `WAIT` secondi parte l'ultimo gioco scelto, scritto in
 //! FILE. Se si sceglie il gioco di questo eseguibile si continua qui, senza ripartire; per l'altro
 //! si esce con il suo codice (`exit_code`) e lo script del Deck (`session`) lancia l'altro eseguibile.
+//!
+//! Nel browser la scelta compare all'apertura del sito: PADD sta nella sua cartella, PADD 77 nella
+//! sottocartella `77/`, e per l'altro gioco si apre la sua pagina con `?go`, che salta la scelta
+//! (come `?room=`, il link di una partita online). Lì non c'è il conto alla rovescia: si sceglie
+//! con un tocco o un click sulla fascia, i tasti o il gamepad. L'ultima scelta sta nel
+//! `localStorage`, comune ai due giochi. QUIT nel menu torna alla scelta.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use macroquad::prelude::*;
 use serde_json::Value;
 
 use crate::encoder::Action;
+use crate::gamepad::Control;
 use crate::scenes::App;
-use crate::theme;
+use crate::{platform, theme, touch};
 
 /// Secondi prima che parta da solo l'ultimo gioco scelto.
 const WAIT: f64 = 5.0;
@@ -24,6 +31,82 @@ const BAND_H: f32 = 84.0;
 const BAND_Y: [f32; 2] = [30.0, 126.0];
 /// Luminosità della fascia non scelta.
 const DIM: f32 = 0.35;
+/// Nel browser: chiave del `localStorage` con l'ultima scelta e parametro che salta la scelta.
+const WEB_KEY: &str = "padd/game";
+const WEB_GO: &str = "go";
+
+/// Dove sta l'ultima scelta: il file del Deck o il `localStorage` del browser.
+pub enum Memory {
+    File(PathBuf),
+    Web,
+}
+
+impl Memory {
+    /// La scelta all'avvio: con `--launcher FILE`, o nel browser se c'è anche l'altro gioco e
+    /// l'indirizzo non la salta (`?go` dopo una scelta, `?room=` per una partita online).
+    pub fn at_start(file: Option<&Path>) -> Option<Self> {
+        match file {
+            Some(f) => Some(Memory::File(f.to_path_buf())),
+            None if platform::web_other_game()
+                && !platform::web_page_param(WEB_GO)
+                && !platform::web_page_param("room") =>
+            {
+                Some(Memory::Web)
+            }
+            None => None,
+        }
+    }
+
+    fn load(&self) -> String {
+        match self {
+            Memory::File(f) => std::fs::read_to_string(f).unwrap_or_default(),
+            Memory::Web => platform::web_shared_get(WEB_KEY).unwrap_or_default(),
+        }
+    }
+
+    fn save(&self, key: &str) {
+        match self {
+            Memory::File(f) => {
+                let _ = std::fs::write(f, key);
+            }
+            Memory::Web => platform::web_shared_set(WEB_KEY, key),
+        }
+    }
+}
+
+/// Indirizzo della pagina di `game` vista da quella di questo gioco (nel browser).
+fn web_page(game: Game) -> &'static str {
+    match (Game::this(), game) {
+        (Game::Padd, Game::Padd77) => "77/?go",
+        (Game::Padd77, Game::Padd) => "../?go",
+        _ => "./?go",
+    }
+}
+
+/// Dopo la scelta: per il gioco di questo eseguibile si continua; per l'altro, sul Deck si esce
+/// con il suo codice, nel browser si apre la sua pagina (e intanto lo schermo resta nero).
+pub async fn start(game: Game) {
+    if game == Game::this() {
+        if platform::WEB {
+            // ricaricando la pagina si resta nel gioco
+            platform::web_open_page(web_page(game), true);
+        }
+        return;
+    }
+    if !platform::WEB {
+        std::process::exit(game.exit_code());
+    }
+    platform::web_open_page(web_page(game), false);
+    loop {
+        clear_background(BLACK);
+        next_frame().await;
+    }
+}
+
+/// QUIT del menu nel browser: si torna alla scelta del gioco (la pagina senza `?go`).
+pub fn web_back_to_choice() {
+    platform::web_open_page("./", false);
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Game {
@@ -137,18 +220,22 @@ impl View {
 }
 
 /// Mostra la scelta finché non si conferma (o finisce l'attesa) e restituisce il gioco scelto,
-/// salvato in `file` per la volta dopo.
-pub async fn run(app: &mut App, file: &Path) -> Game {
+/// salvato in `memory` per la volta dopo.
+pub async fn run(app: &mut App, memory: &Memory) -> Game {
     let titles = titles();
-    let last = std::fs::read_to_string(file).unwrap_or_default();
+    let last = memory.load();
     let mut selected = Game::ALL.iter().position(|g| g.key() == last.trim()).unwrap_or(0);
     let start = get_time();
-    // il conto alla rovescia si ferma al primo comando: da lì si aspetta la conferma
-    let mut waiting = true;
+    // il conto alla rovescia si ferma al primo comando: da lì si aspetta la conferma; nel browser
+    // non c'è
+    let mut waiting = !platform::WEB;
     let mut knobs_ready = false;
     loop {
         let mouse = app.mouse.frame(app.mouse_mice());
         let events = app.encoders.as_mut().map(|e| e.poll(get_time(), mouse)).unwrap_or_default();
+        app.touch |= !touches().is_empty();
+        touch::poll(&app.renderer);
+        app.pads.poll(get_time());
         if let Some(enc) = &mut app.encoders
             && !std::mem::replace(&mut knobs_ready, true)
         {
@@ -163,13 +250,24 @@ pub async fn run(app: &mut App, file: &Path) -> Game {
                 _ => {}
             }
         }
-        if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) {
+        let pad = |c: Control| (0..2).any(|slot| app.pads.nav_pressed(slot, c));
+        if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W) || pad(Control::Up) {
             moved = Some(0);
         }
-        if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) {
+        if is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S) || pad(Control::Down) {
             moved = Some(1);
         }
         confirm |= [KeyCode::Enter, KeyCode::KpEnter, KeyCode::Space].iter().any(|&k| is_key_pressed(k));
+        confirm |= pad(Control::A) || pad(Control::Start);
+        // un tocco (o un click) su una fascia sceglie quel gioco e parte
+        let view = View::of(app);
+        for p in touch::taps() {
+            let y = p.y / view.k;
+            if let Some(i) = BAND_Y.iter().position(|&y0| (y0..y0 + BAND_H).contains(&y)) {
+                moved = Some(i);
+                confirm = true;
+            }
+        }
         if let Some(i) = moved {
             waiting = false;
             if i != selected {
@@ -183,7 +281,7 @@ pub async fn run(app: &mut App, file: &Path) -> Game {
         if confirm || (waiting && left <= 0.0) {
             let game = Game::ALL[selected];
             if last.trim() != game.key() {
-                let _ = std::fs::write(file, game.key());
+                memory.save(game.key());
             }
             return game;
         }
@@ -252,6 +350,7 @@ fn draw(app: &App, titles: &[Title; 2], selected: usize, left: Option<f64>) {
     }
     let footer = match left {
         Some(s) => format!("{} STARTS IN {}", Game::ALL[selected].name(), s.ceil().max(1.0) as u32),
+        None if app.touch => "TAP A GAME TO PLAY".into(),
         None => "PRESS TO PLAY".into(),
     };
     text(&footer, 226.0);
