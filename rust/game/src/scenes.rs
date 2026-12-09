@@ -1778,6 +1778,20 @@ mod menu_tests {
     use super::*;
 
     #[test]
+    fn cracks_take_every_shape_and_both_vertical_flips() {
+        let mut seen = [[false; 2]; CRACK_SHAPES.len()];
+        for seed in 0..400 {
+            let (shape, vflip) = crack_pick(seed * 7 + 3);
+            seen[shape as usize][usize::from(vflip)] = true;
+        }
+        assert!(seen.iter().flatten().all(|&s| s), "{seen:?}");
+        // ogni forma ha il punto del colpo, o un pixel accanto, acceso
+        for rows in CRACK_SHAPES {
+            assert!((11..=13).any(|y| (rows[y] >> 11) & 0b111 != 0));
+        }
+    }
+
+    #[test]
     fn sensitivity_steps_stop_at_the_ends_and_confirm_wraps_around() {
         // un giro (il default) è il terzo posto; un valore scritto a mano va al più vicino
         assert_eq!(sensitivity_index(1.0), 2);
@@ -2113,10 +2127,10 @@ pub struct Play {
     online: Option<Online>,
     /// scossa del campo (frame rimasti a 60 Hz, 0..=8): su colpi MAX, SMASH e punti
     field_shake: f64,
-    /// crepa nel vetro sul colpo di una mossa MAX (una per volta, sparisce in 30 frame = 0,5 s)
+    /// crepe nel vetro ai colpi delle mosse MAX (fino a `CRACK_MAX`, restano fino a fine partita)
     cracks: Vec<GlassCrack>,
-    /// crepe messe finora (sceglie la forma della prossima)
-    crack_n: u8,
+    /// crepe messe finora (con il tick e il punto del colpo sceglie a caso la forma della prossima)
+    crack_n: u32,
 }
 
 /// Scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti, in pixel arcade (x, y),
@@ -2133,37 +2147,101 @@ const SHAKE_OFF: [(i32, i32); 8] = [
     (2, 1),
 ];
 
-/// Crepa bianca a raggiera sul vetro al colpo di una mossa MAX: bitmap 25x25 in pixel arcade
-/// (bit `ux` acceso per colonna `0..=24`, centro in `(12, 12)`, raggio ~10-12 px), uguale a
-/// `crack_row` di `mister/rtl/pong_top.v`.
-const CRACK_ROWS: [u32; 25] = [
+/// Crepe grigie sul vetro al colpo di una mossa MAX: bitmap 25x25 in pixel arcade (bit `ux` acceso
+/// per colonna `0..=24`, centro in `(12, 12)` = punto del colpo), uguali a `crack_row` di
+/// `mister/rtl/pong_top.v`. Otto forme, due sole a raggiera; la forma e il ribaltamento in
+/// verticale si scelgono a caso (`crack_pick`), quello in orizzontale segue il lato del colpo.
+/// Crepa a raggiera.
+const CRACK_SPIDER_A: [u32; 25] = [
     0x0000800, 0x0000800, 0x0081000, 0x0041000, 0x0021010,
     0x0090820, 0x00688C0, 0x0019100, 0x0005200, 0x0005200,
     0x0003400, 0x0003C30, 0x031FFCC, 0x04E3C00, 0x0006600,
     0x0004100, 0x0008180, 0x0018240, 0x0020220, 0x0020210,
     0x0040408, 0x0080400, 0x0000400, 0x0000800, 0x0000000,
 ];
-/// Altre due forme di crepa (stessa griglia 25x25 e stesso centro): le crepe restano sul vetro fino
-/// a fine partita e si alternano fra le tre.
-const CRACK_ROWS_B: [u32; 25] = [
-    0x0000400, 0x0000400, 0x0000200, 0x0100200, 0x00C2400,
-    0x0021400, 0x0020800, 0x0040800, 0x0040400, 0x0030400,
-    0x0008838, 0x00078C6, 0x0803F00, 0x063F800, 0x01C2400,
-    0x0204300, 0x02040C0, 0x0404020, 0x0002016, 0x0002008,
-    0x0004000, 0x0008000, 0x0010000, 0x0008000, 0x0008000,
-];
-const CRACK_ROWS_C: [u32; 25] = [
+/// Crepa a raggiera, più rada.
+const CRACK_SPIDER_B: [u32; 25] = [
     0x0001000, 0x0001000, 0x0002000, 0x0002000, 0x0002000,
     0x0002200, 0x0001C1C, 0x0001020, 0x1801020, 0x0631040,
     0x01CD180, 0x0003640, 0x0003840, 0x0007030, 0x001880E,
     0x0020800, 0x0040400, 0x0040400, 0x0080300, 0x0180080,
     0x0E40080, 0x0040040, 0x0020040, 0x0000040, 0x0000000,
 ];
-const CRACK_SHAPES: [&[u32; 25]; 3] = [&CRACK_ROWS, &CRACK_ROWS_B, &CRACK_ROWS_C];
+/// Crepa frattura diagonale lunga con due rametti.
+const CRACK_DIAGONAL: [u32; 25] = [
+    0x0000000, 0x0000000, 0x0000001, 0x0000106, 0x0000138,
+    0x0000140, 0x0000180, 0x0000100, 0x0000200, 0x0000400,
+    0x0000800, 0x0000800, 0x0001000, 0x0006000, 0x0088000,
+    0x0068000, 0x0030000, 0x00C0000, 0x0100000, 0x0100000,
+    0x0200000, 0x0400000, 0x0800000, 0x1000000, 0x0000000,
+];
+/// Crepa biforcazione a Y.
+const CRACK_FORK: [u32; 25] = [
+    0x0000000, 0x1000000, 0x0800000, 0x0800000, 0x0600000,
+    0x0100000, 0x0080000, 0x0040000, 0x0030000, 0x0048000,
+    0x0044000, 0x0002600, 0x000199C, 0x0006063, 0x0078000,
+    0x0080000, 0x0080000, 0x0100000, 0x0200000, 0x0400000,
+    0x0800000, 0x0000000, 0x0000000, 0x0000000, 0x0000000,
+];
+/// Crepa arco a mezzaluna attorno al segno del colpo.
+const CRACK_ARC: [u32; 25] = [
+    0x0000000, 0x0004000, 0x0004000, 0x0004000, 0x0008000,
+    0x0030000, 0x0040000, 0x0180000, 0x0100000, 0x01C0000,
+    0x0238000, 0x0207800, 0x0201800, 0x0202000, 0x0204000,
+    0x0108000, 0x0100000, 0x0080000, 0x0080000, 0x0040000,
+    0x0030000, 0x000F000, 0x0001000, 0x0001000, 0x0000000,
+];
+/// Crepa zig-zag orizzontale con un ramo.
+const CRACK_ZIGZAG: [u32; 25] = [
+    0x0000000, 0x0000000, 0x0000000, 0x0000000, 0x0008000,
+    0x0008000, 0x0010000, 0x0010000, 0x0010020, 0x0008020,
+    0x0008040, 0x06160A1, 0x19A1916, 0x0040608, 0x0000000,
+    0x0000000, 0x0000000, 0x0000000, 0x0000000, 0x0000000,
+    0x0000000, 0x0000000, 0x0000000, 0x0000000, 0x0000000,
+];
+/// Crepa reticolo di vetro rotto attorno all'impatto.
+const CRACK_MESH: [u32; 25] = [
+    0x0000000, 0x0080000, 0x0060000, 0x0010000, 0x0008000,
+    0x0008000, 0x0006000, 0x0009800, 0x0010600, 0x0020180,
+    0x0E40380, 0x01F0C80, 0x004F080, 0x0042100, 0x0022100,
+    0x0024100, 0x0014300, 0x001BC80, 0x000C040, 0x0010020,
+    0x0010010, 0x0020010, 0x0020008, 0x0000000, 0x0000000,
+];
+/// Crepa fulmine verticale con due rami.
+const CRACK_BOLT: [u32; 25] = [
+    0x0000800, 0x0001000, 0x0001000, 0x0002000, 0x0001000,
+    0x0001300, 0x0000CC0, 0x0001000, 0x0001000, 0x0002000,
+    0x0002000, 0x0001000, 0x0001000, 0x0006800, 0x0008800,
+    0x0010400, 0x0010800, 0x0020800, 0x0021000, 0x0040800,
+    0x0080800, 0x0000400, 0x0000400, 0x0000800, 0x0000800,
+];
+const CRACK_SHAPES: [&[u32; 25]; 8] = [
+    &CRACK_SPIDER_A,
+    &CRACK_SPIDER_B,
+    &CRACK_DIAGONAL,
+    &CRACK_FORK,
+    &CRACK_ARC,
+    &CRACK_ZIGZAG,
+    &CRACK_MESH,
+    &CRACK_BOLT,
+];
+/// Grigio delle crepe rispetto al bianco del campo (160 su 255, come sul MiSTer).
+const CRACK_GRAY: f32 = 160.0 / 255.0;
 /// Crepe sul vetro: oltre questo numero la più vecchia viene tolta.
 const CRACK_MAX: usize = 9;
 /// Età (in frame a 60 Hz) a cui la crepa è tutta piena: da qui non cambia più.
 const CRACK_FULL: f32 = 11.0;
+
+/// Forma (`CRACK_SHAPES`) e ribaltamento in verticale di una crepa nuova, mescolando `seed`: a caso
+/// per chi guarda, ma uguali a ogni ripetizione della stessa partita (giro delle schermate). Una
+/// forma diversa da quella della crepa precedente non è garantita, come sul MiSTer.
+fn crack_pick(seed: u32) -> (u8, bool) {
+    let mut x = seed.wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7FEB_352D);
+    x ^= x >> 15;
+    ((x % CRACK_SHAPES.len() as u32) as u8, x & 0x100 != 0)
+}
 
 #[derive(Clone, Copy)]
 struct GlassCrack {
@@ -2172,7 +2250,9 @@ struct GlassCrack {
     cy: i32,
     /// specchiata in orizzontale (colpo della racchetta destra)
     flip: bool,
-    /// forma (0..3, `CRACK_SHAPES`)
+    /// capovolta in verticale (a caso)
+    vflip: bool,
+    /// forma (`CRACK_SHAPES`, a caso)
     shape: u8,
     /// età in frame a 60 Hz (si ferma a `CRACK_FULL`: la crepa resta)
     age: f32,
@@ -2191,8 +2271,8 @@ impl GlassCrack {
             return false;
         }
         let ux = if self.flip { 12 - dx } else { 12 + dx } as u32;
-        let uy = (12 + dy) as usize;
-        if (CRACK_SHAPES[self.shape as usize % 3][uy] >> ux) & 1 == 0 {
+        let uy = if self.vflip { 12 - dy } else { 12 + dy } as usize;
+        if (CRACK_SHAPES[self.shape as usize % CRACK_SHAPES.len()][uy] >> ux) & 1 == 0 {
             return false;
         }
         let r = dx.abs().max(dy.abs());
@@ -3569,11 +3649,12 @@ impl Play {
             r.end_ghost();
         }
         crate::prof::time("objects", || objects(false));
-        // crepe bianche a raggiera sul vetro (colpi MAX, con vetro acceso): restano fino a fine partita
+        // crepe grigie sul vetro (colpi MAX, con vetro acceso): restano fino a fine partita
         if glass && !blurred && bullet.is_none() {
             let wa = (w / u).floor() as i32;
+            let gray = Color::new(white.r * CRACK_GRAY, white.g * CRACK_GRAY, white.b * CRACK_GRAY, white.a);
             for crack in &self.cracks {
-                crack.draw(u, wa, white);
+                crack.draw(u, wa, gray);
             }
         }
         // penna laser e scintille (della penna e degli impatti)
@@ -4168,14 +4249,17 @@ impl Play {
         vec2(dx as f32 * u, dy as f32 * u)
     }
 
-    /// Aggiunge una crepa sul vetro, centrata in `(cx, cy)` pixel arcade: la forma si alterna fra le tre
-    /// e resta fino a fine partita (la più vecchia va via dopo `CRACK_MAX`).
+    /// Aggiunge una crepa sul vetro, centrata in `(cx, cy)` pixel arcade: forma e ribaltamento in
+    /// verticale a caso (`crack_pick`); resta fino a fine partita (la più vecchia va via dopo
+    /// `CRACK_MAX`).
     fn add_crack(&mut self, cx: i32, cy: i32, flip: bool) {
         if self.cracks.len() >= CRACK_MAX {
             self.cracks.remove(0);
         }
         self.crack_n = self.crack_n.wrapping_add(1);
-        self.cracks.push(GlassCrack { cx, cy, flip, shape: self.crack_n % 3, age: 0.0 });
+        let seed = (self.game.tick as u32) ^ ((cx as u32) << 8) ^ ((cy as u32) << 18) ^ self.crack_n.wrapping_mul(0x9E37_79B9);
+        let (shape, vflip) = crack_pick(seed);
+        self.cracks.push(GlassCrack { cx, cy, flip, vflip, shape, age: 0.0 });
     }
 
     /// Per la verifica automatica: fa partire scossa, crepa nel vetro e scintille d'impatto.

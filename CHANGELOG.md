@@ -21,6 +21,11 @@ crea il commit e il tag `vX.Y.Z`.
   con il mouse come spinner dal 50% al 400%. Si salva in `encoder.turns_per_travel` e
   `mouse.travel_pixels`.
 
+### Modificato
+- PC, web, Raspberry Pi e MiSTer, le crepe sul vetro ai colpi MAX: otto forme invece di tre, due
+  sole a raggiera (le altre: frattura diagonale, Y, arco, zig-zag, reticolo, fulmine), scelte a caso
+  e a caso capovolte, e grigie invece che bianche.
+
 ### Corretto
 - MiSTer, PADD e PADD 77: con il vetro, il riflesso dei punteggi spariva nelle colonne della
   racchetta di sinistra quando avanzava (la prima cifra, con il RUSH tutte e due).

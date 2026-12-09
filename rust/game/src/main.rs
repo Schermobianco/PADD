@@ -1883,7 +1883,7 @@ async fn screenshot_tour(app: &mut App, dir: &std::path::Path) {
 
     // sequenza di fotogrammi degli effetti grafici 4.9.0-beta.2 (per montare le GIF di verifica)
     if std::env::var_os("PADDWS_FX_FRAMES").is_some() {
-        // 1) Colpo MAX: screen shake + crepa bianca sul vetro + esplosione di 16 scintille
+        // 1) Colpo MAX: screen shake + crepa grigia sul vetro + esplosione di 16 scintille
         (app.touch, app.pad_used, app.next) = (touch, false, false);
         app.set_egg(false);
         challenge(app, 6);

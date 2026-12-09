@@ -2619,11 +2619,16 @@ wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_q[8:6]), glass_add(
                          glass_add(glass_under[7:0], ghost_q[2:0])};
 
 // Crepe sul vetro ai colpi di mossa MAX (come GlassCrack / CRACK_SHAPES di scenes.rs): piccole crepe
-// bianche radiali (25x25, raggio ~12 px) nel punto dell'impatto, che restano fino a fine partita. Tre
-// posti, uno per forma (crack_slot): il colpo nuovo prende il posto seguente, quindi la quarta crepa
-// sostituisce la prima. Solo con il vetro acceso.
+// grigie (25x25, raggio ~12 px) nel punto dell'impatto, che restano fino a fine partita. Tre posti
+// (crack_slot): il colpo nuovo prende il posto seguente, quindi la quarta crepa sostituisce la prima.
+// Forma (8, due sole a raggiera) e ribaltamento in verticale a caso, da un LFSR che gira a ogni
+// clock: il colpo arriva in un clock che dipende dai giocatori. Solo con il vetro acceso.
+reg [15:0] crack_lfsr = 16'hACE1;
+always @(posedge clk) crack_lfsr <= {crack_lfsr[14:0], crack_lfsr[15] ^ crack_lfsr[13] ^ crack_lfsr[12] ^ crack_lfsr[10]};
 reg [2:0]  crack_on = 3'b000;
 reg [2:0]  crack_flip = 3'b000;
+reg [2:0]  crack_vflip = 3'b000;
+reg [2:0]  crack_sh0 = 3'd0, crack_sh1 = 3'd0, crack_sh2 = 3'd0;
 reg [1:0]  crack_n = 2'd0;
 reg [8:0]  crack_x0 = 9'd160, crack_x1 = 9'd160, crack_x2 = 9'd160;
 reg [7:0]  crack_y0 = 8'd120, crack_y1 = 8'd120, crack_y2 = 8'd120;
@@ -2633,18 +2638,21 @@ always @(posedge clk) begin
         crack_n <= 2'd0;
     end else if (sound_trigger && sup && sound_events[12] && super0[13] && glass_on) begin
         case (crack_n)
-            2'd0: begin crack_on[0] <= 1'b1; crack_flip[0] <= ball_vx < 0; crack_x0 <= ball_x[24:16]; crack_y0 <= ball_y_scr; end
-            2'd1: begin crack_on[1] <= 1'b1; crack_flip[1] <= ball_vx < 0; crack_x1 <= ball_x[24:16]; crack_y1 <= ball_y_scr; end
-            default: begin crack_on[2] <= 1'b1; crack_flip[2] <= ball_vx < 0; crack_x2 <= ball_x[24:16]; crack_y2 <= ball_y_scr; end
+            2'd0: begin crack_on[0] <= 1'b1; crack_flip[0] <= ball_vx < 0; crack_x0 <= ball_x[24:16]; crack_y0 <= ball_y_scr;
+                        crack_sh0 <= crack_lfsr[2:0]; crack_vflip[0] <= crack_lfsr[7]; end
+            2'd1: begin crack_on[1] <= 1'b1; crack_flip[1] <= ball_vx < 0; crack_x1 <= ball_x[24:16]; crack_y1 <= ball_y_scr;
+                        crack_sh1 <= crack_lfsr[2:0]; crack_vflip[1] <= crack_lfsr[7]; end
+            default: begin crack_on[2] <= 1'b1; crack_flip[2] <= ball_vx < 0; crack_x2 <= ball_x[24:16]; crack_y2 <= ball_y_scr;
+                        crack_sh2 <= crack_lfsr[2:0]; crack_vflip[2] <= crack_lfsr[7]; end
         endcase
         crack_n <= (crack_n == 2'd2) ? 2'd0 : crack_n + 2'd1;
     end
 end
 wire        crack_en = glass_on && !f_oob;
 wire [2:0]  crack_px;
-crack_slot #(.SHAPE(0)) crack_s0 (.clk(clk), .en(crack_en && crack_on[0]), .flip(crack_flip[0]), .x(crack_x0), .y(crack_y0), .hc(f_hc), .vc(f_vc), .px(crack_px[0]));
-crack_slot #(.SHAPE(1)) crack_s1 (.clk(clk), .en(crack_en && crack_on[1]), .flip(crack_flip[1]), .x(crack_x1), .y(crack_y1), .hc(f_hc), .vc(f_vc), .px(crack_px[1]));
-crack_slot #(.SHAPE(2)) crack_s2 (.clk(clk), .en(crack_en && crack_on[2]), .flip(crack_flip[2]), .x(crack_x2), .y(crack_y2), .hc(f_hc), .vc(f_vc), .px(crack_px[2]));
+crack_slot crack_s0 (.clk(clk), .en(crack_en && crack_on[0]), .flip(crack_flip[0]), .vflip(crack_vflip[0]), .shape(crack_sh0), .x(crack_x0), .y(crack_y0), .hc(f_hc), .vc(f_vc), .px(crack_px[0]));
+crack_slot crack_s1 (.clk(clk), .en(crack_en && crack_on[1]), .flip(crack_flip[1]), .vflip(crack_vflip[1]), .shape(crack_sh1), .x(crack_x1), .y(crack_y1), .hc(f_hc), .vc(f_vc), .px(crack_px[1]));
+crack_slot crack_s2 (.clk(clk), .en(crack_en && crack_on[2]), .flip(crack_flip[2]), .vflip(crack_vflip[2]), .shape(crack_sh2), .x(crack_x2), .y(crack_y2), .hc(f_hc), .vc(f_vc), .px(crack_px[2]));
 wire        crack_px_q = |crack_px;
 
 wire [23:0] halo_rgb = (next_halo == 2'd1) ? 24'h6E6E6E : (next_halo == 2'd2) ? 24'h404040 : 24'h1E1E1E;
@@ -2660,7 +2668,7 @@ assign rgb_mix = (mode <= M_TITLE || mode >= M_PICK && mode != M_ENDING) ?
                  // (A sopra tutto tranne il lampo, B sopra le aggiunte di NEXT, C dentro pong_render)
                  (ui_on_a && !flash_q) ? ui_rgb :
                  (ui_on_b && !ui_hole) ? ui_rgb :
-                 (crack_px_q && !flash_q && !over_off) ? 24'hFFFFFF :
+                 (crack_px_q && !flash_q && !over_off) ? 24'hA0A0A0 :
                  // mezzeria e schermo a oggetti del campo (punteggi) sopra palla e racchette, anche quelle di NEXT
                  (game_top && !net_cut && !flash_q) ? game_rgb :
                  (next_opaque && !(next_label && game_ball) && !flash_q && !over_off) ? next_rgb :
@@ -3341,103 +3349,194 @@ end
 endmodule
 
 // Una crepa sul vetro (pong_top, `crack_slot`): il pixel (hc, vc) è acceso se cade nella griglia 25x25
-// centrata in (x, y) e il bit della forma SHAPE (0, 1, 2 come CRACK_ROWS, _B, _C di scenes.rs) è 1;
-// `flip` la specchia in orizzontale. Il risultato è registrato come prima.
-module crack_slot #(parameter SHAPE = 0) (
+// centrata in (x, y) e il bit della forma `shape` (0-7, come CRACK_SHAPES di scenes.rs: due a
+// raggiera, diagonale, Y, arco, zig-zag, reticolo, fulmine) è 1; `flip` la specchia in orizzontale,
+// `vflip` in verticale. Il risultato è registrato come prima.
+module crack_slot (
     input  wire        clk,
     input  wire        en,
     input  wire        flip,
+    input  wire        vflip,
+    input  wire [2:0]  shape,
     input  wire [8:0]  x,
     input  wire [7:0]  y,
     input  wire [8:0]  hc,
     input  wire [8:0]  vc,
     output reg         px = 1'b0
 );
-function [24:0] row_a(input [4:0] uy);
-    case (uy)
-        5'd0: row_a = 25'h0000800;
-        5'd1: row_a = 25'h0000800;
-        5'd2: row_a = 25'h0081000;
-        5'd3: row_a = 25'h0041000;
-        5'd4: row_a = 25'h0021010;
-        5'd5: row_a = 25'h0090820;
-        5'd6: row_a = 25'h00688C0;
-        5'd7: row_a = 25'h0019100;
-        5'd8: row_a = 25'h0005200;
-        5'd9: row_a = 25'h0005200;
-        5'd10: row_a = 25'h0003400;
-        5'd11: row_a = 25'h0003C30;
-        5'd12: row_a = 25'h031FFCC;
-        5'd13: row_a = 25'h04E3C00;
-        5'd14: row_a = 25'h0006600;
-        5'd15: row_a = 25'h0004100;
-        5'd16: row_a = 25'h0008180;
-        5'd17: row_a = 25'h0018240;
-        5'd18: row_a = 25'h0020220;
-        5'd19: row_a = 25'h0020210;
-        5'd20: row_a = 25'h0040408;
-        5'd21: row_a = 25'h0080400;
-        5'd22: row_a = 25'h0000400;
-        5'd23: row_a = 25'h0000800;
-        default: row_a = 25'h0000000;
-    endcase
-endfunction
-function [24:0] row_b(input [4:0] uy);
-    case (uy)
-        5'd0: row_b = 25'h0000400;
-        5'd1: row_b = 25'h0000400;
-        5'd2: row_b = 25'h0000200;
-        5'd3: row_b = 25'h0100200;
-        5'd4: row_b = 25'h00C2400;
-        5'd5: row_b = 25'h0021400;
-        5'd6: row_b = 25'h0020800;
-        5'd7: row_b = 25'h0040800;
-        5'd8: row_b = 25'h0040400;
-        5'd9: row_b = 25'h0030400;
-        5'd10: row_b = 25'h0008838;
-        5'd11: row_b = 25'h00078C6;
-        5'd12: row_b = 25'h0803F00;
-        5'd13: row_b = 25'h063F800;
-        5'd14: row_b = 25'h01C2400;
-        5'd15: row_b = 25'h0204300;
-        5'd16: row_b = 25'h02040C0;
-        5'd17: row_b = 25'h0404020;
-        5'd18: row_b = 25'h0002016;
-        5'd19: row_b = 25'h0002008;
-        5'd20: row_b = 25'h0004000;
-        5'd21: row_b = 25'h0008000;
-        5'd22: row_b = 25'h0010000;
-        5'd23: row_b = 25'h0008000;
-        default: row_b = 25'h0008000;
-    endcase
-endfunction
-function [24:0] row_c(input [4:0] uy);
-    case (uy)
-        5'd0: row_c = 25'h0001000;
-        5'd1: row_c = 25'h0001000;
-        5'd2: row_c = 25'h0002000;
-        5'd3: row_c = 25'h0002000;
-        5'd4: row_c = 25'h0002000;
-        5'd5: row_c = 25'h0002200;
-        5'd6: row_c = 25'h0001C1C;
-        5'd7: row_c = 25'h0001020;
-        5'd8: row_c = 25'h1801020;
-        5'd9: row_c = 25'h0631040;
-        5'd10: row_c = 25'h01CD180;
-        5'd11: row_c = 25'h0003640;
-        5'd12: row_c = 25'h0003840;
-        5'd13: row_c = 25'h0007030;
-        5'd14: row_c = 25'h001880E;
-        5'd15: row_c = 25'h0020800;
-        5'd16: row_c = 25'h0040400;
-        5'd17: row_c = 25'h0040400;
-        5'd18: row_c = 25'h0080300;
-        5'd19: row_c = 25'h0180080;
-        5'd20: row_c = 25'h0E40080;
-        5'd21: row_c = 25'h0040040;
-        5'd22: row_c = 25'h0020040;
-        5'd23: row_c = 25'h0000040;
-        default: row_c = 25'h0000000;
+function [24:0] crack_row(input [2:0] sh, input [4:0] uy);
+    case ({sh, uy})
+        {3'd0, 5'd0}: crack_row = 25'h0000800;
+        {3'd0, 5'd1}: crack_row = 25'h0000800;
+        {3'd0, 5'd2}: crack_row = 25'h0081000;
+        {3'd0, 5'd3}: crack_row = 25'h0041000;
+        {3'd0, 5'd4}: crack_row = 25'h0021010;
+        {3'd0, 5'd5}: crack_row = 25'h0090820;
+        {3'd0, 5'd6}: crack_row = 25'h00688C0;
+        {3'd0, 5'd7}: crack_row = 25'h0019100;
+        {3'd0, 5'd8}: crack_row = 25'h0005200;
+        {3'd0, 5'd9}: crack_row = 25'h0005200;
+        {3'd0, 5'd10}: crack_row = 25'h0003400;
+        {3'd0, 5'd11}: crack_row = 25'h0003C30;
+        {3'd0, 5'd12}: crack_row = 25'h031FFCC;
+        {3'd0, 5'd13}: crack_row = 25'h04E3C00;
+        {3'd0, 5'd14}: crack_row = 25'h0006600;
+        {3'd0, 5'd15}: crack_row = 25'h0004100;
+        {3'd0, 5'd16}: crack_row = 25'h0008180;
+        {3'd0, 5'd17}: crack_row = 25'h0018240;
+        {3'd0, 5'd18}: crack_row = 25'h0020220;
+        {3'd0, 5'd19}: crack_row = 25'h0020210;
+        {3'd0, 5'd20}: crack_row = 25'h0040408;
+        {3'd0, 5'd21}: crack_row = 25'h0080400;
+        {3'd0, 5'd22}: crack_row = 25'h0000400;
+        {3'd0, 5'd23}: crack_row = 25'h0000800;
+        {3'd1, 5'd0}: crack_row = 25'h0001000;
+        {3'd1, 5'd1}: crack_row = 25'h0001000;
+        {3'd1, 5'd2}: crack_row = 25'h0002000;
+        {3'd1, 5'd3}: crack_row = 25'h0002000;
+        {3'd1, 5'd4}: crack_row = 25'h0002000;
+        {3'd1, 5'd5}: crack_row = 25'h0002200;
+        {3'd1, 5'd6}: crack_row = 25'h0001C1C;
+        {3'd1, 5'd7}: crack_row = 25'h0001020;
+        {3'd1, 5'd8}: crack_row = 25'h1801020;
+        {3'd1, 5'd9}: crack_row = 25'h0631040;
+        {3'd1, 5'd10}: crack_row = 25'h01CD180;
+        {3'd1, 5'd11}: crack_row = 25'h0003640;
+        {3'd1, 5'd12}: crack_row = 25'h0003840;
+        {3'd1, 5'd13}: crack_row = 25'h0007030;
+        {3'd1, 5'd14}: crack_row = 25'h001880E;
+        {3'd1, 5'd15}: crack_row = 25'h0020800;
+        {3'd1, 5'd16}: crack_row = 25'h0040400;
+        {3'd1, 5'd17}: crack_row = 25'h0040400;
+        {3'd1, 5'd18}: crack_row = 25'h0080300;
+        {3'd1, 5'd19}: crack_row = 25'h0180080;
+        {3'd1, 5'd20}: crack_row = 25'h0E40080;
+        {3'd1, 5'd21}: crack_row = 25'h0040040;
+        {3'd1, 5'd22}: crack_row = 25'h0020040;
+        {3'd1, 5'd23}: crack_row = 25'h0000040;
+        {3'd2, 5'd2}: crack_row = 25'h0000001;
+        {3'd2, 5'd3}: crack_row = 25'h0000106;
+        {3'd2, 5'd4}: crack_row = 25'h0000138;
+        {3'd2, 5'd5}: crack_row = 25'h0000140;
+        {3'd2, 5'd6}: crack_row = 25'h0000180;
+        {3'd2, 5'd7}: crack_row = 25'h0000100;
+        {3'd2, 5'd8}: crack_row = 25'h0000200;
+        {3'd2, 5'd9}: crack_row = 25'h0000400;
+        {3'd2, 5'd10}: crack_row = 25'h0000800;
+        {3'd2, 5'd11}: crack_row = 25'h0000800;
+        {3'd2, 5'd12}: crack_row = 25'h0001000;
+        {3'd2, 5'd13}: crack_row = 25'h0006000;
+        {3'd2, 5'd14}: crack_row = 25'h0088000;
+        {3'd2, 5'd15}: crack_row = 25'h0068000;
+        {3'd2, 5'd16}: crack_row = 25'h0030000;
+        {3'd2, 5'd17}: crack_row = 25'h00C0000;
+        {3'd2, 5'd18}: crack_row = 25'h0100000;
+        {3'd2, 5'd19}: crack_row = 25'h0100000;
+        {3'd2, 5'd20}: crack_row = 25'h0200000;
+        {3'd2, 5'd21}: crack_row = 25'h0400000;
+        {3'd2, 5'd22}: crack_row = 25'h0800000;
+        {3'd2, 5'd23}: crack_row = 25'h1000000;
+        {3'd3, 5'd1}: crack_row = 25'h1000000;
+        {3'd3, 5'd2}: crack_row = 25'h0800000;
+        {3'd3, 5'd3}: crack_row = 25'h0800000;
+        {3'd3, 5'd4}: crack_row = 25'h0600000;
+        {3'd3, 5'd5}: crack_row = 25'h0100000;
+        {3'd3, 5'd6}: crack_row = 25'h0080000;
+        {3'd3, 5'd7}: crack_row = 25'h0040000;
+        {3'd3, 5'd8}: crack_row = 25'h0030000;
+        {3'd3, 5'd9}: crack_row = 25'h0048000;
+        {3'd3, 5'd10}: crack_row = 25'h0044000;
+        {3'd3, 5'd11}: crack_row = 25'h0002600;
+        {3'd3, 5'd12}: crack_row = 25'h000199C;
+        {3'd3, 5'd13}: crack_row = 25'h0006063;
+        {3'd3, 5'd14}: crack_row = 25'h0078000;
+        {3'd3, 5'd15}: crack_row = 25'h0080000;
+        {3'd3, 5'd16}: crack_row = 25'h0080000;
+        {3'd3, 5'd17}: crack_row = 25'h0100000;
+        {3'd3, 5'd18}: crack_row = 25'h0200000;
+        {3'd3, 5'd19}: crack_row = 25'h0400000;
+        {3'd3, 5'd20}: crack_row = 25'h0800000;
+        {3'd4, 5'd1}: crack_row = 25'h0004000;
+        {3'd4, 5'd2}: crack_row = 25'h0004000;
+        {3'd4, 5'd3}: crack_row = 25'h0004000;
+        {3'd4, 5'd4}: crack_row = 25'h0008000;
+        {3'd4, 5'd5}: crack_row = 25'h0030000;
+        {3'd4, 5'd6}: crack_row = 25'h0040000;
+        {3'd4, 5'd7}: crack_row = 25'h0180000;
+        {3'd4, 5'd8}: crack_row = 25'h0100000;
+        {3'd4, 5'd9}: crack_row = 25'h01C0000;
+        {3'd4, 5'd10}: crack_row = 25'h0238000;
+        {3'd4, 5'd11}: crack_row = 25'h0207800;
+        {3'd4, 5'd12}: crack_row = 25'h0201800;
+        {3'd4, 5'd13}: crack_row = 25'h0202000;
+        {3'd4, 5'd14}: crack_row = 25'h0204000;
+        {3'd4, 5'd15}: crack_row = 25'h0108000;
+        {3'd4, 5'd16}: crack_row = 25'h0100000;
+        {3'd4, 5'd17}: crack_row = 25'h0080000;
+        {3'd4, 5'd18}: crack_row = 25'h0080000;
+        {3'd4, 5'd19}: crack_row = 25'h0040000;
+        {3'd4, 5'd20}: crack_row = 25'h0030000;
+        {3'd4, 5'd21}: crack_row = 25'h000F000;
+        {3'd4, 5'd22}: crack_row = 25'h0001000;
+        {3'd4, 5'd23}: crack_row = 25'h0001000;
+        {3'd5, 5'd4}: crack_row = 25'h0008000;
+        {3'd5, 5'd5}: crack_row = 25'h0008000;
+        {3'd5, 5'd6}: crack_row = 25'h0010000;
+        {3'd5, 5'd7}: crack_row = 25'h0010000;
+        {3'd5, 5'd8}: crack_row = 25'h0010020;
+        {3'd5, 5'd9}: crack_row = 25'h0008020;
+        {3'd5, 5'd10}: crack_row = 25'h0008040;
+        {3'd5, 5'd11}: crack_row = 25'h06160A1;
+        {3'd5, 5'd12}: crack_row = 25'h19A1916;
+        {3'd5, 5'd13}: crack_row = 25'h0040608;
+        {3'd6, 5'd1}: crack_row = 25'h0080000;
+        {3'd6, 5'd2}: crack_row = 25'h0060000;
+        {3'd6, 5'd3}: crack_row = 25'h0010000;
+        {3'd6, 5'd4}: crack_row = 25'h0008000;
+        {3'd6, 5'd5}: crack_row = 25'h0008000;
+        {3'd6, 5'd6}: crack_row = 25'h0006000;
+        {3'd6, 5'd7}: crack_row = 25'h0009800;
+        {3'd6, 5'd8}: crack_row = 25'h0010600;
+        {3'd6, 5'd9}: crack_row = 25'h0020180;
+        {3'd6, 5'd10}: crack_row = 25'h0E40380;
+        {3'd6, 5'd11}: crack_row = 25'h01F0C80;
+        {3'd6, 5'd12}: crack_row = 25'h004F080;
+        {3'd6, 5'd13}: crack_row = 25'h0042100;
+        {3'd6, 5'd14}: crack_row = 25'h0022100;
+        {3'd6, 5'd15}: crack_row = 25'h0024100;
+        {3'd6, 5'd16}: crack_row = 25'h0014300;
+        {3'd6, 5'd17}: crack_row = 25'h001BC80;
+        {3'd6, 5'd18}: crack_row = 25'h000C040;
+        {3'd6, 5'd19}: crack_row = 25'h0010020;
+        {3'd6, 5'd20}: crack_row = 25'h0010010;
+        {3'd6, 5'd21}: crack_row = 25'h0020010;
+        {3'd6, 5'd22}: crack_row = 25'h0020008;
+        {3'd7, 5'd0}: crack_row = 25'h0000800;
+        {3'd7, 5'd1}: crack_row = 25'h0001000;
+        {3'd7, 5'd2}: crack_row = 25'h0001000;
+        {3'd7, 5'd3}: crack_row = 25'h0002000;
+        {3'd7, 5'd4}: crack_row = 25'h0001000;
+        {3'd7, 5'd5}: crack_row = 25'h0001300;
+        {3'd7, 5'd6}: crack_row = 25'h0000CC0;
+        {3'd7, 5'd7}: crack_row = 25'h0001000;
+        {3'd7, 5'd8}: crack_row = 25'h0001000;
+        {3'd7, 5'd9}: crack_row = 25'h0002000;
+        {3'd7, 5'd10}: crack_row = 25'h0002000;
+        {3'd7, 5'd11}: crack_row = 25'h0001000;
+        {3'd7, 5'd12}: crack_row = 25'h0001000;
+        {3'd7, 5'd13}: crack_row = 25'h0006800;
+        {3'd7, 5'd14}: crack_row = 25'h0008800;
+        {3'd7, 5'd15}: crack_row = 25'h0010400;
+        {3'd7, 5'd16}: crack_row = 25'h0010800;
+        {3'd7, 5'd17}: crack_row = 25'h0020800;
+        {3'd7, 5'd18}: crack_row = 25'h0021000;
+        {3'd7, 5'd19}: crack_row = 25'h0040800;
+        {3'd7, 5'd20}: crack_row = 25'h0080800;
+        {3'd7, 5'd21}: crack_row = 25'h0000400;
+        {3'd7, 5'd22}: crack_row = 25'h0000400;
+        {3'd7, 5'd23}: crack_row = 25'h0000800;
+        {3'd7, 5'd24}: crack_row = 25'h0000800;
+        default: crack_row = 25'h0000000;
     endcase
 endfunction
 wire signed [10:0] dx = $signed({2'b0, hc}) - $signed({2'b0, x});
@@ -3446,7 +3545,8 @@ wire signed [10:0] ux_s = dx + 11'sd12;
 wire signed [10:0] uy_s = dy + 11'sd12;
 wire        in_box = en && ux_s >= 11'sd0 && ux_s < 11'sd25 && uy_s >= 11'sd0 && uy_s < 11'sd25;
 wire [4:0]  ux = flip ? (5'd24 - ux_s[4:0]) : ux_s[4:0];
-wire [24:0] bits = (SHAPE == 0) ? row_a(uy_s[4:0]) : (SHAPE == 1) ? row_b(uy_s[4:0]) : row_c(uy_s[4:0]);
+wire [4:0]  uy = vflip ? (5'd24 - uy_s[4:0]) : uy_s[4:0];
+wire [24:0] bits = crack_row(shape, uy);
 always @(posedge clk)
     px <= in_box && bits[ux];
 endmodule
