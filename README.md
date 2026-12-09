@@ -26,7 +26,8 @@ boato del pubblico.
 (in orizzontale). Sul telefono la racchetta segue il dito; sul computer si gioca con tastiera,
 gamepad o mouse. Si può anche installare come app, che parte a schermo intero e funziona senza
 rete: **<https://schermobianco.github.io/PADD/install.html>**. All'apertura si sceglie tra PADD e
-PADD 77, lo stesso gioco in stile Neon Noir.
+PADD 77, lo stesso gioco in stile Neon Noir. Senza la scelta: PADD
+<https://schermobianco.github.io/PADD/?go>, PADD 77 <https://schermobianco.github.io/PADD/77/?go>.
 
 ## Schermate
 
@@ -83,6 +84,7 @@ Regole, bonus, racchette, mosse e comandi: **[Come si gioca](docs/it/come-si-gio
 | **Rust** (macroquad), un eseguibile | Windows, Linux x86_64, Raspberry Pi (Linux ARM64 e ARM a 32 bit) | `padd-X.Y.Z-windows-x86_64.zip`, `-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-linux-armv7.tar.gz`: si avvia direttamente |
 | **Core MiSTer** FPGA, 320×240 a 15 kHz | DE10-Nano con MiSTer | `PADD_MiSTer_AAAAMMGG.zip`: si scompatta nella radice della SD (`/media/fat`), compare tra i titoli arcade; oppure con update_all ([come](mister/README.md#installazione)) |
 | **Commodore 64** (PAL e NTSC), assembly 6502 | C64, C64 Ultimate, VICE | `padd-X.Y.Z-c64.zip`: le cartucce EasyFlash `padd-horizontal-pal.crt` e `padd-horizontal-ntsc.crt`, e quelle con il campo girato, `padd-vertical-pal.crt` e `padd-vertical-ntsc.crt` |
+| **PADD 77**, lo stesso gioco in stile Neon Noir | web, Windows, Linux, Raspberry Pi, MiSTer (non C64 né Python) | si gioca [online](https://schermobianco.github.io/PADD/77/?go), oppure `padd77-X.Y.Z-*` come i pacchetti di PADD; il core MiSTer è `padd77-X.Y.Z-mister.zip` (`PADD77.mra`), anche con update_all |
 | **Python** (Arcade 3.3), la prima versione | Windows, Linux, macOS, Raspberry Pi | `padd-X.Y.Z-python.zip`: `pip install -r python/requirements.txt`, poi `python python/main.py` |
 
 Tutto è nelle [release](https://github.com/Schermobianco/PADD/releases). La versione Python è

@@ -20,7 +20,8 @@ crea il commit e il tag `vX.Y.Z`.
 - **PADD 77**, lo stesso gioco in stile Neon Noir: grafiche, ritratti, astronavi, scritte, colori,
   storia (Neo Arcadia, colonia orbitale, e la Grid League su un pavimento di vetro) e musica nuovi,
   con le stesse regole di PADD. Pacchetti `padd77-X.Y.Z` per Windows, Linux (x86_64, aarch64,
-  armv7) e web, e il core MiSTer PADD77; niente C64.
+  armv7) e web, e il core MiSTer PADD77 (anche con update_all, nello stesso database di PADD);
+  niente C64.
 - Web, sul sito la scelta tra PADD e PADD 77 all'apertura, come sul Deck: con un tocco o un click
   sulla fascia, i tasti o il gamepad. PADD 77 sta nella sottocartella `77/`, l'ultima scelta resta
   nel browser e QUIT nel menu torna alla scelta. Negli zip web, che hanno un gioco solo, la scelta

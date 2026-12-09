@@ -21,8 +21,8 @@
 #   -Synth       con -WorkingTree anche la sintesi del core MiSTer (ALM e slack), senza pacchetti
 #   -Padd77      i pacchetti di PADD 77 (padd77-X.Y.Z-*: Windows, Linux, web e il core MiSTer PADD77)
 #                invece di quelli di PADD, in dist77\ (dist\ resta com'è); li pubblica -PublishOnly
-#                insieme a quelli di PADD (release su GitHub e sottocartella 77/ di Pages), non il
-#                core PADD77 nel ramo db
+#                insieme a quelli di PADD (release su GitHub, sottocartella 77/ di Pages e core
+#                PADD77 nel ramo db)
 # Configurazione in forge.local.psd1 (non versionato), per esempio:
 #   @{ Host = 'forge'; Vmx = 'D:\VM\forge\forge.vmx' }
 # Host è il nome ssh di forge (~/.ssh/config); senza Vmx forge va accesa a mano.

@@ -29,7 +29,8 @@ non parte. Il gioco compare tra i titoli arcade.
 
 Con update_all (o downloader) il core si installa e si aggiorna da solo: basta aggiungere in fondo a
 `/media/fat/downloader.ini` queste due righe, poi lanciare update_all come al solito. A ogni nuova
-versione il `.rbf` vecchio viene sostituito.
+versione il `.rbf` vecchio viene sostituito. Arriva anche PADD 77 (`PADD77.mra`), lo stesso gioco in
+stile Neon Noir.
 
 ```ini
 [Schermobianco/PaddWS]

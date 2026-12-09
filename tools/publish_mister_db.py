@@ -5,9 +5,11 @@ Chi ha un MiSTer aggiunge in fondo a /media/fat/downloader.ini:
     [Schermobianco/PaddWS]
     db_url = https://raw.githubusercontent.com/Schermobianco/PADD/db/db.json.zip
 
-e update_all (o downloader) installa e aggiorna PADD in _Arcade, togliendo il .rbf vecchio.
+e update_all (o downloader) installa e aggiorna PADD e PADD 77 in _Arcade, togliendo i .rbf vecchi.
 
-Lo script prende dist/PADD_MiSTer_*.zip (build_onforge.bat) e lo pubblica nel ramo db di GitHub:
+Lo script prende dist/PADD_MiSTer_*.zip (build_onforge.bat) e dist77/padd77-*-mister.zip
+(build_onforge.bat -Padd77: PADD77.mra, il suo .rbf e games/mame/padd77.zip, file che non si
+sovrappongono a quelli di PADD) e li pubblica insieme nel ramo db di GitHub:
 un commit con i file del core alle stesse posizioni che hanno sulla SD, e sopra un commit che
 aggiunge db.json.zip (formato: docs/custom-databases.md di MiSTer-devel/Downloader_MiSTer). Il
 database punta ai file del primo commit, che non cambia più (come fa il modello DB-Template_MiSTer).
@@ -35,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
+DIST77 = ROOT / "dist77"
 # non cambiarlo mai: Downloader lega a questo nome i file che ha installato (e la loro pulizia),
 # e la sezione di downloader.ini deve essere uguale
 DB_ID = "Schermobianco/PaddWS"
@@ -81,11 +84,20 @@ def main() -> None:
     zips = sorted(DIST.glob("PADD_MiSTer_*.zip"))
     if len(zips) != 1:
         sys.exit(f"ERRORE: in {DIST} serve uno e un solo PADD_MiSTer_*.zip (trovati {len(zips)})")
+    zips77 = sorted(DIST77.glob("padd77-*-mister.zip"))
+    if len(zips77) != 1:
+        sys.exit(f"ERRORE: in {DIST77} serve uno e un solo padd77-*-mister.zip (trovati {len(zips77)})")
     work = Path(tempfile.mkdtemp(prefix="paddws-db-"))
     try:
         files_dir = work / "sd"
-        with zipfile.ZipFile(zips[0]) as z:
-            z.extractall(files_dir)
+        seen: set[str] = set()
+        for path in (zips[0], zips77[0]):
+            with zipfile.ZipFile(path) as z:
+                names = {n for n in z.namelist() if not n.endswith("/")}
+                if names & seen:
+                    sys.exit(f"ERRORE: {path.name} ha file anche dell'altro core: {sorted(names & seen)[:3]}")
+                seen |= names
+                z.extractall(files_dir)
         day = zips[0].stem.split("_")[-1]          # la data del .rbf
 
         # 1) i file del core, alle posizioni della SD
