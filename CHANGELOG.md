@@ -14,6 +14,13 @@ crea il commit e il tag `vX.Y.Z`.
 
 ## [Non rilasciato]
 
+### Aggiunto
+- PC, web e Raspberry Pi, nel menu la pagina **CONTROLS**: MOUSE SPINNER e SWAP MICE passano qui
+  dal menu principale, e la voce nuova **SENSITIVITY** sceglie la corsa della manopola per portare la
+  racchetta da un bordo all'altro: con gli encoder del cabinato (il Deck) da 2 giri a 1/4 di giro,
+  con il mouse come spinner dal 50% al 400%. Si salva in `encoder.turns_per_travel` e
+  `mouse.travel_pixels`.
+
 ### Corretto
 - MiSTer, PADD e PADD 77: con il vetro, il riflesso dei punteggi spariva nelle colonne della
   racchetta di sinistra quando avanzava (la prima cifra, con il RUSH tutte e due).

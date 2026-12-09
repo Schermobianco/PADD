@@ -18,10 +18,10 @@ in the current folder and in its parent; the Python version in the folder that c
 ignored (the Python version reports them in the log); the Rust version adds new keys to the file,
 with their defaults.
 Sizes and speeds are given for the 800×480 reference resolution and scaled to `resolution`. The
-menu changes and saves mode and players, difficulty, mouse as a spinner and, in its pages, white
+menu changes and saves mode and players, difficulty and, in its pages, white
 level, zoom, backgrounds and laser field (in NEXT), full screen and scores (**VIDEO** page), CRT
 filter and its parameters (**CRT EFFECTS** page), music and effects volumes and attract sound
-(**AUDIO** page).
+(**AUDIO** page), mouse as a spinner and knob sensitivity (**CONTROLS** page).
 
 With `resolution.width = 0` (the default) the playfield takes the monitor's aspect ratio at the
 given height: 640×480 on 4:3, 853×480 on 16:9, 800×480 on the Pi display, so there are no black
@@ -57,7 +57,8 @@ different aspect ratio, black bars appear (`game.keep_aspect`) instead of stretc
 | `colors.accent` | `[255, 210, 37]` | accent colour (the attract yellow): the selected menu item; in NEXT only: menu title, title and cursor of the picks, name of the activated power-up, reserve arrow, TELEPORT portals, STEER wheel and limit marks, SUPER capsule and ball, BULLET capsule and the paddle border of whoever armed it |
 | `mouse.spinner` | `false` | the mouse as the left player's spinner (menu **MOUSE SPINNER**); ignored with the cabinet encoders |
 | `mouse.two_mice` | `false` | with the spinner on, two mice (or trackpad and mouse), one per player (**MOUSE SPINNER: DOUBLE**; Windows and Linux PCs, not in the browser) |
-| `mouse.travel_pixels` | `1000` | mouse movement in pixels to take the paddle from one edge to the other |
+| `mouse.travel_pixels` | `1000` | mouse movement in pixels to take the paddle from one edge to the other (menu **SENSITIVITY**: 100% = 1000, 200% = 500) |
+| `encoder.turns_per_travel` | `1.0` | turns of the cabinet knob to take the paddle from one edge to the other (menu **SENSITIVITY**, from 2 turns to 1/4 turn) |
 | `game.vsync`, `game.keep_aspect`, `game.serve_delay` | | vertical sync, black bars, wait before the serve |
 | `crt_effects.resolution_scale` | `2.5` | Rust version: lines emulated by the CRT filter: 3 × playfield height / value (576 at 480 lines; menu **LINES**: 240, 288, 360, 480, 576, 720). The old default, `1.0`, is changed to `2.5` automatically |
 | `crt_effects.hard_scan`, `hard_pix` | `-8`, `-3` | Rust version: scanline hardness and horizontal sharpness (menu **SCANLINES** and **SHARPNESS**, in percent of the default: 25-300) |

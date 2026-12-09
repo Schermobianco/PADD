@@ -18,10 +18,10 @@ nella cartella corrente e in quella superiore; la versione Python nella cartella
 quelle sconosciute vengono ignorate (la versione Python le segnala nel log); la versione Rust
 aggiunge al file le chiavi nuove, con i loro default.
 Dimensioni e velocità sono espresse per la risoluzione di riferimento 800×480 e scalate su
-`resolution`. Dal menu si cambiano e si salvano modalità e giocatori, difficoltà, mouse come
-spinner e, nelle sue pagine, luminosità del bianco, zoom, sfondi e campo al laser (in NEXT), schermo
+`resolution`. Dal menu si cambiano e si salvano modalità e giocatori, difficoltà e, nelle sue pagine, luminosità del bianco, zoom, sfondi e campo al laser (in NEXT), schermo
 intero e punteggi (pagina **VIDEO**), filtro CRT e i suoi parametri (pagina **CRT EFFECTS**),
-volumi della musica e degli effetti e suoni dell'attract (pagina **AUDIO**).
+volumi della musica e degli effetti e suoni dell'attract (pagina **AUDIO**), mouse come spinner e
+sensibilità della manopola (pagina **CONTROLS**).
 
 Con `resolution.width = 0` (default) il campo prende le proporzioni del monitor con l'altezza
 indicata: 640×480 su 4:3, 853×480 su 16:9, 800×480 sul display del Pi, quindi niente bande nere.
@@ -57,7 +57,8 @@ proporzioni diverse compaiono le bande nere (`game.keep_aspect`) invece della de
 | `colors.accent` | `[255, 210, 37]` | colore di accento (il giallo dell'attract): la voce scelta del menu; solo in NEXT: titolo del menu, titolo e cursore della scelta, scritta del bonus attivato, freccetta della riserva, portali di TELEPORT, volante e segni del limite di STEER, capsula e palla del SUPER, capsula del BULLET e bordo della racchetta di chi lo ha armato |
 | `mouse.spinner` | `false` | il mouse come spinner del giocatore di sinistra (menu **MOUSE SPINNER**); con gli encoder del cabinato non conta |
 | `mouse.two_mice` | `false` | con lo spinner acceso, due mouse (o trackpad e mouse), uno per giocatore (**MOUSE SPINNER: DOUBLE**; PC Windows e Linux, non nel browser) |
-| `mouse.travel_pixels` | `1000` | pixel di movimento del mouse per portare la racchetta da un bordo all'altro |
+| `mouse.travel_pixels` | `1000` | pixel di movimento del mouse per portare la racchetta da un bordo all'altro (menu **SENSITIVITY**: 100% = 1000, 200% = 500) |
+| `encoder.turns_per_travel` | `1.0` | giri della manopola del cabinato per portare la racchetta da un bordo all'altro (menu **SENSITIVITY**, da 2 giri a 1/4 di giro) |
 | `game.vsync`, `game.keep_aspect`, `game.serve_delay` | | sincronia verticale, bande nere, attesa alla battuta |
 | `crt_effects.resolution_scale` | `2.5` | versione Rust: righe emulate dal filtro CRT: 3 × altezza del campo / valore (576 a 480 righe; menu **LINES**: 240, 288, 360, 480, 576, 720). Il default di prima, `1.0`, passa da solo a `2.5` |
 | `crt_effects.hard_scan`, `hard_pix` | `-8`, `-3` | versione Rust: durezza delle scanline e nitidezza orizzontale (menu **SCANLINES** e **SHARPNESS**, in percento del default: 25-300) |

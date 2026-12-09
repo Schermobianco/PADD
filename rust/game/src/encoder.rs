@@ -336,6 +336,21 @@ impl Encoders {
         self.knobs[player].configure(min, max, scale, start);
     }
 
+    /// Nuova sensibilità (voce SENSITIVITY): `turns` giri di manopola per tutta la corsa con gli
+    /// encoder del cabinato, `mouse_pixels` pixel di movimento con il mouse come spinner. Vale dalla
+    /// prossima `configure` (la partita reimposta le manopole quando riparte).
+    pub fn set_travel(&mut self, turns: f64, mouse_pixels: f64) {
+        if self.is_mouse() {
+            // il mouse è una manopola da un "giro" per corsa: cambia quanti pixel fanno una tacca
+            let notch = ((mouse_pixels / NOTCHES_PER_TURN as f64).round() as i32).max(1);
+            for knob in &mut self.knobs {
+                (knob.notch, knob.steps) = (notch, 0);
+            }
+        } else {
+            self.turns_per_travel = turns;
+        }
+    }
+
     /// Pixel per tacca della racchetta, con una corsa `travel` (pixel) per `turns_per_travel` giri.
     pub fn travel_scale(&self, travel: i32) -> i32 {
         travel_scale(travel, self.turns_per_travel)
@@ -611,6 +626,26 @@ mod tests {
         let actions: Vec<Action> = enc.poll(0.0, one(pressed)).into_iter().map(|e| e.action).collect();
         assert_eq!(actions, [Action::Click, Action::Activate]);
         assert!(enc.is_mouse() && enc.has_knob(0) && !enc.has_knob(1) && enc.mice() == 1);
+    }
+
+    #[test]
+    fn sensitivity_changes_the_travel_of_the_mouse_and_of_the_knobs() {
+        // mouse: da 1000 a 500 pixel per tutta la corsa, 25 pixel per tacca (20 pixel di racchetta)
+        let mut enc = Encoders::mouse(1000.0, false);
+        enc.set_travel(2.0, 500.0);
+        let scale = enc.travel_scale(400);
+        enc.configure(0, 400, scale, 200);
+        let moved = MouseFrame {
+            dy: 25.0,
+            ..Default::default()
+        };
+        let events = enc.poll(0.0, [moved, MouseFrame::default()]);
+        assert_eq!(events, [Event { player: 0, action: Action::Rotate(220) }]);
+        // encoder del cabinato: mezzo giro per tutta la corsa, 40 pixel per tacca
+        let mut enc = Encoders::mouse(1000.0, false);
+        enc.mouse_rest = None;
+        enc.set_travel(0.5, 1000.0);
+        assert_eq!(enc.travel_scale(400), 40);
     }
 
     #[test]

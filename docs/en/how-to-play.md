@@ -25,9 +25,10 @@ With a coin, or in Free Play, Start opens the menu (on the MiSTer it starts the 
 with the OSD options); each match costs one credit, even with two players. The match begins after a
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
-difficulty and the other options, grouped in three pages: **CRT EFFECTS** (the CRT filter, its type,
+difficulty and the other options, grouped in pages: **CRT EFFECTS** (the CRT filter, its type,
 full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS and STANDS, SCREEN SHAKE, full screen, scores, FPS)
-and **AUDIO** (music and effects volumes, attract sound); BACK or Esc go back to the menu. The
+**AUDIO** (music and effects volumes, attract sound) and, where there is a mouse or the cabinet
+encoders, **CONTROLS** (MOUSE SPINNER, SWAP MICE and SENSITIVITY); BACK or Esc go back to the menu. The
 choices are kept for next time. The first time, the
 game starts in NEXT (on the C64 at every power-on). If you go back to the menu during a match,
 **RESUME** picks it up again.
@@ -362,7 +363,8 @@ have no analog stick, work too (see [rust/README.en.md](../../rust/README.en.md#
 configuration, off by default): the mouse becomes the left player's knob, like the cabinet's
 encoder. The cursor stays captured in the window (on Windows it is released when the window goes to
 the background) and the vertical movement takes the paddle to the matching height:
-`mouse.travel_pixels` pixels of mouse for the whole travel. Left click = forward dash (and Start,
+`mouse.travel_pixels` pixels of mouse for the whole travel (**SENSITIVITY** in the CONTROLS page:
+100% is 1000 pixels, 200% half of it). Left click = forward dash (and Start,
 confirm in the menu), wheel = select the power-up (one notch or one swipe is one step), right (or
 middle) = use the power-up; special moves
 as with the spinner. In the menus the movement picks the item and the click uses it. The right

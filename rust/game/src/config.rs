@@ -1017,6 +1017,9 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     }
     set(&mut data, "mouse", "spinner", cfg.mouse.spinner);
     set(&mut data, "mouse", "two_mice", cfg.mouse.two_mice);
+    // la sensibilità della manopola e del mouse come spinner (CONTROLS, voce SENSITIVITY)
+    set(&mut data, "mouse", "travel_pixels", cfg.mouse.travel_pixels);
+    set(&mut data, "encoder", "turns_per_travel", cfg.encoder.turns_per_travel);
     write_json(path, &data);
 }
 

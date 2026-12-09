@@ -810,6 +810,40 @@ const DIFFICULTY_NAMES: [&str; DIFFICULTY_LEVELS as usize] = ["EASY", "NORMAL", 
 const WHITE_LEVELS: [u8; 4] = [100, 87, 75, 62];
 /// Spessori di pallina e racchette proposti dal menu ZOOM, in percento (`Game::zoom`).
 const ZOOM_LEVELS: [u16; 5] = [100, 125, 150, 175, 200];
+/// Corse proposte dalla voce SENSITIVITY, dalla meno sensibile: giri di manopola per portare la
+/// racchetta da un bordo all'altro, con la scritta. Con il mouse come spinner la corsa è
+/// `MOUSE_TRAVEL` pixel per giro e la scritta è in percento (100% = un giro).
+const SENSITIVITY: [(f64, &str); 8] = [
+    (2.0, "2 TURNS"),
+    (1.5, "1 1/2 TURNS"),
+    (1.0, "1 TURN"),
+    (0.75, "3/4 TURN"),
+    (2.0 / 3.0, "2/3 TURN"),
+    (0.5, "1/2 TURN"),
+    (1.0 / 3.0, "1/3 TURN"),
+    (0.25, "1/4 TURN"),
+];
+/// Pixel di mouse per un giro di SENSITIVITY (il `mouse.travel_pixels` di default).
+const MOUSE_TRAVEL: f64 = 1000.0;
+
+/// Posto in `SENSITIVITY` della corsa più vicina a `turns` giri (anche scritta a mano nel file).
+fn sensitivity_index(turns: f64) -> usize {
+    let far = |t: f64| (t.max(0.01).ln() - turns.max(0.01).ln()).abs();
+    (0..SENSITIVITY.len())
+        .min_by(|&a, &b| far(SENSITIVITY[a].0).total_cmp(&far(SENSITIVITY[b].0)))
+        .unwrap_or(2)
+}
+
+/// SENSITIVITY dopo un passo: destra più sensibile, sinistra meno, fermandosi agli estremi; con la
+/// conferma più sensibile e dopo l'ultima da capo.
+fn step_sensitivity(i: usize, step: i8) -> usize {
+    match step {
+        s if s < 0 => i.saturating_sub(1),
+        s if s > 0 => (i + 1).min(SENSITIVITY.len() - 1),
+        _ => (i + 1) % SENSITIVITY.len(),
+    }
+}
+
 /// Intensità degli sfondi degli avversari proposte dal menu BACKGROUND (`Game::background`).
 const BACKGROUND_LEVELS: [u8; 5] = [0, 25, 50, 75, 100];
 
@@ -930,6 +964,11 @@ enum Item {
     MouseSpinner,
     /// con due mouse: scambia quello del giocatore 1 con quello del giocatore 2
     MouseSwap,
+    /// nella pagina CONTROLS: la corsa della manopola (encoder del cabinato o mouse come spinner)
+    /// per portare la racchetta da un bordo all'altro
+    Sensitivity,
+    /// apre la pagina CONTROLS (mouse come spinner e sensibilità della manopola)
+    Controls,
     /// riprende la partita lasciata per il menu (`App::suspended`)
     Resume,
     Play,
@@ -1000,6 +1039,8 @@ pub enum Page {
     Crt,
     /// volumi di musica ed effetti, suoni dell'attract
     Audio,
+    /// mouse come spinner e sensibilità della manopola (encoder del cabinato o mouse)
+    Controls,
 }
 
 impl Page {
@@ -1010,6 +1051,7 @@ impl Page {
             Page::Graphics => Some(Item::Graphics),
             Page::Crt => Some(Item::CrtSettings),
             Page::Audio => Some(Item::Audio),
+            Page::Controls => Some(Item::Controls),
         }
     }
 
@@ -1020,6 +1062,7 @@ impl Page {
             Page::Graphics => "VIDEO",
             Page::Crt => "CRT EFFECTS",
             Page::Audio => "AUDIO",
+            Page::Controls => "CONTROLS",
         }
     }
 }
@@ -1095,14 +1138,17 @@ impl Menu {
                 return items;
             }
             Page::Audio => return vec![Item::MusicVolume, Item::EffectsVolume, Item::AttractSound, Item::Back],
+            Page::Controls => {
+                let mut items = Self::control_items(app);
+                items.push(Item::Back);
+                return items;
+            }
         }
         let mut items = mode_items(app.next, app.cfg.game.training);
         items.extend([Item::Difficulty, Item::CrtSettings, Item::Graphics, Item::Audio]);
-        if !app.touch && (app.encoders.is_none() || app.mouse_spinner()) {
-            items.push(Item::MouseSpinner);
-            if app.mouse_mice() == 2 {
-                items.push(Item::MouseSwap);
-            }
+        // CONTROLS solo se ha qualcosa da regolare (non con il solo touch)
+        if !Self::control_items(app).is_empty() {
+            items.push(Item::Controls);
         }
         if resume {
             items.push(Item::Resume);
@@ -1121,6 +1167,22 @@ impl Menu {
         }
         if app.on_raspberry {
             items.push(Item::Shutdown);
+        }
+        items
+    }
+
+    /// Voci della pagina CONTROLS, senza BACK: MOUSE SPINNER (non con il touch né con gli encoder del
+    /// cabinato), SWAP MICE con due mouse, SENSITIVITY con una manopola (encoder o mouse).
+    fn control_items(app: &App) -> Vec<Item> {
+        let mut items = Vec::new();
+        if !app.touch && (app.encoders.is_none() || app.mouse_spinner()) {
+            items.push(Item::MouseSpinner);
+            if app.mouse_mice() == 2 {
+                items.push(Item::MouseSwap);
+            }
+        }
+        if app.encoders.is_some() {
+            items.push(Item::Sensitivity);
         }
         items
     }
@@ -1325,6 +1387,17 @@ impl Menu {
                 format!("MOUSE SPINNER : {}", ["OFF", "SINGLE", "DOUBLE"][usize::from(app.mouse_mice())])
             }
             Item::MouseSwap => "SWAP MICE".into(),
+            Item::Sensitivity if app.mouse_spinner() => {
+                format!("SENSITIVITY : {}%", (100.0 * MOUSE_TRAVEL / app.cfg.mouse.travel_pixels.max(1.0)).round())
+            }
+            Item::Sensitivity => {
+                let turns = app.cfg.encoder.turns_per_travel;
+                match SENSITIVITY.iter().find(|(t, _)| (t - turns).abs() < 0.001) {
+                    Some((_, name)) => format!("SENSITIVITY : {name}"),
+                    None => format!("SENSITIVITY : {turns:.2} TURNS"),
+                }
+            }
+            Item::Controls => "CONTROLS".into(),
             Item::Resume => "RESUME".into(),
             // NEXT con il giocatore 2 già entrato: la scalata comincia con la sfida
             Item::Play if app.next && app.duel_start && !(app.opponent.is_some() && app.cfg.game.training) => {
@@ -1449,6 +1522,26 @@ impl Menu {
                 app.set_mouse_mice(mice as u8);
             }
             Item::MouseSwap => app.mouse.swap(),
+            Item::Sensitivity => {
+                // lo stesso posto in SENSITIVITY per le due corse: si cambia quella della manopola in
+                // uso, l'altra resta com'era
+                let mouse = app.mouse_spinner();
+                let now = if mouse {
+                    app.cfg.mouse.travel_pixels / MOUSE_TRAVEL
+                } else {
+                    app.cfg.encoder.turns_per_travel
+                };
+                let turns = SENSITIVITY[step_sensitivity(sensitivity_index(now), step)].0;
+                if mouse {
+                    app.cfg.mouse.travel_pixels = (turns * MOUSE_TRAVEL).round();
+                } else {
+                    app.cfg.encoder.turns_per_travel = turns;
+                }
+                if let Some(enc) = &mut app.encoders {
+                    enc.set_travel(app.cfg.encoder.turns_per_travel, app.cfg.mouse.travel_pixels);
+                }
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
             _ => return false,
         }
         true
@@ -1461,11 +1554,12 @@ impl Menu {
             return None;
         }
         match item {
-            Item::CrtSettings | Item::Graphics | Item::Audio | Item::Back => {
+            Item::CrtSettings | Item::Graphics | Item::Audio | Item::Controls | Item::Back => {
                 let page = match item {
                     Item::CrtSettings => Page::Crt,
                     Item::Graphics => Page::Graphics,
                     Item::Audio => Page::Audio,
+                    Item::Controls => Page::Controls,
                     _ => Page::Main,
                 };
                 self.open_page(app, page);
@@ -1682,6 +1776,20 @@ impl Menu {
 #[cfg(test)]
 mod menu_tests {
     use super::*;
+
+    #[test]
+    fn sensitivity_steps_stop_at_the_ends_and_confirm_wraps_around() {
+        // un giro (il default) è il terzo posto; un valore scritto a mano va al più vicino
+        assert_eq!(sensitivity_index(1.0), 2);
+        assert_eq!(sensitivity_index(0.8), 3);
+        assert_eq!(sensitivity_index(0.1), SENSITIVITY.len() - 1);
+        assert_eq!(step_sensitivity(0, -1), 0);
+        assert_eq!(step_sensitivity(2, 1), 3);
+        assert_eq!(step_sensitivity(SENSITIVITY.len() - 1, 1), SENSITIVITY.len() - 1);
+        assert_eq!(step_sensitivity(SENSITIVITY.len() - 1, 0), 0);
+        // dalla meno sensibile alla più sensibile: sempre meno giri
+        assert!(SENSITIVITY.windows(2).all(|w| w[1].0 < w[0].0));
+    }
 
     #[test]
     fn songs_are_found_by_name_and_the_ending_falls_back_to_champion() {
