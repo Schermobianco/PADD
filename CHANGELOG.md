@@ -14,6 +14,8 @@ crea il commit e il tag `vX.Y.Z`.
 
 ## [Non rilasciato]
 
+## [4.10.1] - 2026-12-09
+
 ### Aggiunto
 - PC, web e Raspberry Pi, nel menu la pagina **CONTROLS**: MOUSE SPINNER e SWAP MICE passano qui
   dal menu principale, e la voce nuova **SENSITIVITY** sceglie la corsa della manopola per portare la
@@ -2005,7 +2007,8 @@ Ricostruite dalle cartelle di backup in `archive/` (date indicative).
 - **1.5** (2020-08) – versione per Raspberry Pi con encoder rotativi.
 - **1.1 – 1.4** (2020-08) – prime versioni pygame: menu, modalità CLASSIC ed EVO, suoni, splash.
 
-[Non rilasciato]: https://github.com/Schermobianco/PADD/compare/v4.10.0...HEAD
+[Non rilasciato]: https://github.com/Schermobianco/PADD/compare/v4.10.1...HEAD
+[4.10.1]: https://github.com/Schermobianco/PADD/compare/v4.10.0...v4.10.1
 [4.10.0]: https://github.com/Schermobianco/PADD/compare/v4.9.0...v4.10.0
 [4.9.0]: https://github.com/Schermobianco/PADD/compare/v4.9.0-beta.4...v4.9.0
 [4.7.1]: https://github.com/Schermobianco/PaddWS/compare/v4.7.0...v4.7.1
