@@ -84,6 +84,7 @@ module pong_top #(
     input  wire        laser_field,    // campo al laser nella scalata di NEXT contro la CPU
     input  wire        stands_on,      // tribune nelle partite con lo sfondo (OSD Stands)
     input  wire        glass_en,       // vetro nelle partite con lo sfondo (OSD Glass)
+    input  wire [1:0]  glass_reflex,   // intensità del riflesso (OSD Glass reflex): 0 100%, 1 150%, 2 200%, 3 50%
     input  wire        screen_shake,   // scossa dello schermo sui colpi forti (OSD Screen shake)
     input  wire [3:0]  music_vol,      // volume della musica: passo dell'OSD, 0 = 100% .. 10 = 0% (nessuna canzone)
     input  wire [3:0]  fx_vol,         // volume degli effetti e delle voci, come music_vol
@@ -2602,19 +2603,27 @@ wire        ghost_pad = vc >= 9'd2 && hc >= 9'd2 && pad_q != 9'd0;
 wire [8:0]  ghost_c = ghost_pad ? pad_q : ghost_q;
 wire        ghost_px = glass_on && !bul_on && st_fade != 5'd0 && (hc[0] ^ vc[0]) && (ghost_obj || ghost_pad);
 // il riflesso si somma a quello che c'è sotto il vetro (tribune, sfondo dell'avversario o campo nero):
-// il colore dell'oggetto a circa 0,11 (3 bit per canale per 4), con saturazione. Non lo copre come sul
-// PC: sopra lo sfondo i pixel scuri del riflesso facevano buchi ben visibili, tanto più quanto era
-// scuro
+// il colore dell'oggetto a circa 0,11 (3 bit per canale per 4) al 100% di Glass reflex (per 2, 6 e 8
+// al 50, 150 e 200%, come GLASS REFLEX su PC), con saturazione. Non lo copre come sul PC: sopra lo
+// sfondo i pixel scuri del riflesso facevano buchi ben visibili, tanto più quanto era scuro
 wire [23:0] glass_under = st_px ? st_rgb : bg_show ? bg_rgb : game_rgb_v;
-function [7:0] glass_add(input [7:0] under, input [2:0] obj);
+function [7:0] glass_add(input [7:0] under, input [2:0] obj, input [1:0] gain);
     reg [8:0] s;
+    reg [5:0] o;
     begin
-        s = {1'b0, under} + {4'd0, obj, 2'd0};
+        case (gain)
+            2'd1: o = {1'b0, obj, 2'd0} + {2'd0, obj, 1'b0};    // per 6
+            2'd2: o = {obj, 3'd0};                              // per 8
+            2'd3: o = {2'd0, obj, 1'b0};                        // per 2
+            default: o = {1'b0, obj, 2'd0};                     // per 4
+        endcase
+        s = {1'b0, under} + {3'd0, o};
         glass_add = s[8] ? 8'hFF : s[7:0];
     end
 endfunction
-wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_c[8:6]), glass_add(glass_under[15:8], ghost_c[5:3]),
-                         glass_add(glass_under[7:0], ghost_c[2:0])};
+wire [23:0] ghost_rgb = {glass_add(glass_under[23:16], ghost_c[8:6], glass_reflex),
+                         glass_add(glass_under[15:8], ghost_c[5:3], glass_reflex),
+                         glass_add(glass_under[7:0], ghost_c[2:0], glass_reflex)};
 
 // Crepe sul vetro ai colpi di mossa MAX (come GlassCrack / CRACK_SHAPES di scenes.rs): piccole crepe
 // grigie (25x25, raggio ~12 px) nel punto dell'impatto, che restano fino a fine partita. Tre posti

@@ -83,6 +83,9 @@ pub struct Game {
     /// (crepe e passaggio di luce soli). Sulle schede lente come il Pi 2 è la parte del vetro che
     /// costa. Mancante nei file vecchi: acceso
     pub reflection: bool,
+    /// intensità del riflesso nel vetro in percento (menu GLASS REFLEX: 50, 100, 150, 200), rispetto a
+    /// quella di sempre (100)
+    pub reflection_gain: u16,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e al punto segnato (menu VIDEO)
     pub screen_shake: bool,
     /// contatore dei frame in basso al centro (menu VIDEO, FPS): frame al secondo e frame più lungo
@@ -136,6 +139,7 @@ impl Default for Game {
             stands: true,
             glass: None,
             reflection: true,
+            reflection_gain: 100,
             screen_shake: true,
             show_fps: false,
             game_type: "next".into(),
@@ -991,6 +995,7 @@ pub fn save_preferences(path: &Path, cfg: &Config) {
     set(&mut data, "game", "stands", cfg.game.stands);
     set(&mut data, "game", "glass", cfg.game.glass_on());
     set(&mut data, "game", "reflection", cfg.game.reflection);
+    set(&mut data, "game", "reflection_gain", cfg.game.reflection_gain);
     set(&mut data, "game", "screen_shake", cfg.game.screen_shake);
     set(&mut data, "game", "show_fps", cfg.game.show_fps);
     set(&mut data, "game", "game_type", cfg.game.game_type.as_str());

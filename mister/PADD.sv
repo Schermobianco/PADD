@@ -74,6 +74,7 @@ localparam CONF_STR = {
 	"P1O[45:43],Background,75%,100%,50%,25%,Off;",
 	"P1O[46],Laser field,On,Off;",
 	"P1O[49],Glass,On,Off;",
+	"P1O[51:50],Glass reflex,100%,150%,200%,50%;",
 	"P1O[47],Stands,On,Off;",
 	"P1O[48],Screen shake,On,Off;",
 	"P2,Audio;",
@@ -195,6 +196,8 @@ wire laser_field = !status[46];
 // partite con lo sfondo, indipendenti: 0 accesi (default), 1 spenti
 wire stands_on = !status[47];
 wire glass_en = !status[49];
+// intensità del riflesso nel vetro (bit 51:50): 0 100% (default), 1 150%, 2 200%, 3 50%
+wire [1:0] glass_reflex = status[51:50];
 // scossa del campo sui colpi forti e sui punti (bit 48): 0 accesa (default), 1 spenta
 wire screen_shake = !status[48];
 // volumi della musica e degli effetti (voci comprese): il passo, 0 = 100% .. 10 = 0% (pong_sid). Il
@@ -245,6 +248,7 @@ pong_top pong
 	.laser_field(laser_field),
 	.stands_on(stands_on),
 	.glass_en(glass_en),
+	.glass_reflex(glass_reflex),
 	.screen_shake(screen_shake),
 	.music_vol(music_vol),
 	.fx_vol(fx_vol),

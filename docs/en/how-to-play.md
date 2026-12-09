@@ -26,7 +26,7 @@ with the OSD options); each match costs one credit, even with two players. The m
 3-second countdown. The menu sets the mode (**GAME TYPE**: CLASSIC, EVO or NEXT), in CLASSIC and
 EVO the players (**PLAYERS**: TWO and VS CPU, plus ONE in CLASSIC; NEXT has no such entry),
 difficulty and the other options, grouped in pages: **CRT EFFECTS** (the CRT filter, its type,
-full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS and STANDS, SCREEN SHAKE, full screen, scores, FPS)
+full or LIGHT for slower boards, and its settings), **VIDEO** (white level, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS, GLASS REFLEX and STANDS, SCREEN SHAKE, full screen, scores, FPS)
 **AUDIO** (music and effects volumes, attract sound) and, where there is a mouse or the cabinet
 encoders, **CONTROLS** (MOUSE SPINNER, SWAP MICE and SENSITIVITY); BACK or Esc go back to the menu. The
 choices are kept for next time. The first time, the
@@ -187,7 +187,9 @@ background), the field is a glass plate in space: at the start of each match, at
 countdown, a diagonal glint of light sweeps across it once, and centre line, paddles, ball and
 scores are reflected in it, faint and dithered. GLASS has three values: **OFF**, **CRACKS** (only
 the light sweep and the cracks of MAX hits, no reflections: for slow boards such as the Raspberry
-Pi 2) and **FULL** (everything). With **STANDS** (*Stands* on the MiSTer), with or
+Pi 2) and **FULL** (everything).
+**GLASS REFLEX** (*Glass reflex* on the MiSTer) sets how strong the reflection is: 50%, 100%
+(the default), 150% or 200%. With **STANDS** (*Stands* on the MiSTer), with or
 without the glass, along the bottom edge, in the ladder, duels,
 online matches and the NEXT demo two stand ships full of spectators float in space, kept in place by
 small manoeuvring thrusters; at every point the crowd roars and does the wave from the scorer's

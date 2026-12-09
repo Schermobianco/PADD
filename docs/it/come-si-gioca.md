@@ -26,7 +26,7 @@ opzioni dell'OSD); ogni partita costa un credito, anche in due. La partita comin
 alla rovescia di 3 secondi. Dal menu si scelgono modalità (**GAME TYPE**: CLASSIC, EVO o NEXT),
 in CLASSIC ed EVO i giocatori (**PLAYERS**: TWO e VS CPU, più ONE in CLASSIC; in NEXT la voce non
 c'è), difficoltà e le altre opzioni, raggruppate in pagine: **CRT EFFECTS** (il filtro CRT, il tipo,
-completo o LIGHT per le schede più lente, e le sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS e STANDS, SCREEN SHAKE, schermo
+completo o LIGHT per le schede più lente, e le sue regolazioni), **VIDEO** (luminosità del bianco, ZOOM, in NEXT BACKGROUND, LASER FIELD, GLASS, GLASS REFLEX e STANDS, SCREEN SHAKE, schermo
 intero, punteggi, FPS), **AUDIO** (volumi della musica e degli effetti, suoni dell'attract) e, dove ci
 sono il mouse o gli encoder del cabinato, **CONTROLS** (MOUSE SPINNER, SWAP MICE e SENSITIVITY); BACK o Esc
 tornano al menu. Le scelte restano per la volta dopo. La prima volta il
@@ -184,7 +184,9 @@ Sul PC e nel browser con **GLASS** acceso, sul MiSTer con *Glass* nell'OSD (e un
 è una lastra di vetro nello spazio: a inizio partita, alla fine del conto alla rovescia, un riflesso
 di luce diagonale lo attraversa una volta, e mezzeria, racchette, palla e punteggi ci si riflettono,
 tenui e a retino. GLASS ha tre valori: **OFF**, **CRACKS** (solo il passaggio di luce e le crepe dei
-colpi MAX, senza riflessi: per le schede lente come il Raspberry Pi 2) e **FULL** (tutto). Con **STANDS** (*Stands* sul MiSTer), anche senza il vetro, lungo il bordo in basso, nella scalata, nelle
+colpi MAX, senza riflessi: per le schede lente come il Raspberry Pi 2) e **FULL** (tutto).
+**GLASS REFLEX** (*Glass reflex* sul MiSTer) regola l'intensità del riflesso: 50%, 100% (di
+partenza), 150% o 200%. Con **STANDS** (*Stands* sul MiSTer), anche senza il vetro, lungo il bordo in basso, nella scalata, nelle
 sfide, nelle partite online e nella demo di NEXT galleggiano due navi tribuna col pubblico, tenute
 in posizione da piccoli razzi di manovra; a ogni punto il pubblico esulta con un boato e fa la ola
 dal lato di chi ha segnato. Le partite NEXT a due giocatori fuori dalla scalata hanno lo sfondo, la

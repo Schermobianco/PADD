@@ -49,6 +49,7 @@ proporzioni diverse compaiono le bande nere (`game.keep_aspect`) invece della de
 | `game.background` | `75` | intensità degli sfondi degli avversari nelle partite NEXT, in percento (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = nessuno sfondo |
 | `game.glass` | come `game.stands` | vetro nelle partite NEXT con lo sfondo (menu **GLASS**): il riflesso degli oggetti, il passaggio di luce sul vetro a inizio partita e la crepa al colpo MAX; nei file senza questa chiave (fino alla 4.9, menu STANDS & GLASS) vale come `game.stands` |
 | `game.reflection` | `true` | riflesso degli oggetti nel vetro, quando il vetro è acceso: `true` è GLASS **FULL**, `false` è GLASS **CRACKS** (passaggio di luce e crepe senza riflesso) |
+| `game.reflection_gain` | `100` | intensità del riflesso nel vetro in percento (menu **GLASS REFLEX**: 50, 100, 150, 200) |
 | `game.stands` | `true` | tribune nelle partite NEXT con lo sfondo (menu **STANDS**), nella scalata, sfide, online e demo: le navi tribuna col pubblico sotto il campo, i flash fotografici e il boato a ogni punto |
 | `game.laser_field` | `true` | campo al laser nelle partite NEXT (menu **LASER FIELD**): mezzeria e punteggi nel colore dell'avversario (o del tema a caso), composti da una penna laser durante il conto alla rovescia; con `false` restano bianchi |
 | `game.screen_shake` | `true` | scossa dello schermo sui colpi forti: mosse speciali MAX, punti e SMASH (menu **SCREEN SHAKE** nella pagina **VIDEO**); la fascia HUD in alto e il punteggio arcade restano fermi |

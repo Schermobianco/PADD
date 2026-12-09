@@ -59,7 +59,7 @@ reaching the ending; *Secret* is OMEGA, and until it is unlocked it changes noth
 (*Jukebox*, hidden until unlocked; with *On* the core shows only the jukebox), Free Play,
 difficulty and high-score saving. The rest is in four pages: *Graphics* (white level, scores
 upright or facing the players for a table, the opponent's background in NEXT,
-*Background* 25-100% or *Off*, the laser field, *Laser field*, the reflection, initial light sweep and crack on the glass, *Glass*, the stands with the crowd,
+*Background* 25-100% or *Off*, the laser field, *Laser field*, the reflection, initial light sweep and crack on the glass, *Glass*, the strength of the reflection, *Glass reflex*, the stands with the crowd,
 *Stands*, and screen shake on strong hits,
 *Screen shake*), *Audio* (music and effects
 volume, attract sounds, SID 8580 or 6581), *Controls* (joystick, paddle or spinner, and spinner

@@ -844,6 +844,23 @@ fn step_sensitivity(i: usize, step: i8) -> usize {
     }
 }
 
+/// Intensità del riflesso nel vetro proposte dal menu GLASS REFLEX, in percento (come l'opzione
+/// Glass reflex del MiSTer).
+const REFLEX_LEVELS: [u16; 4] = [50, 100, 150, 200];
+
+/// GLASS REFLEX dopo un passo: avanti (destra o conferma) e indietro in giro; un valore fuori dai
+/// passi (dal file) va al passo vicino in quel verso.
+fn step_reflex(level: u16, step: i8) -> u16 {
+    let n = REFLEX_LEVELS.len();
+    let i = REFLEX_LEVELS.iter().position(|&l| l >= level).unwrap_or(n);
+    let exact = REFLEX_LEVELS.get(i) == Some(&level);
+    if step < 0 {
+        REFLEX_LEVELS[(i + n - 1) % n]
+    } else {
+        REFLEX_LEVELS[if exact { (i + 1) % n } else { i % n }]
+    }
+}
+
 /// Intensità degli sfondi degli avversari proposte dal menu BACKGROUND (`Game::background`).
 const BACKGROUND_LEVELS: [u8; 5] = [0, 25, 50, 75, 100];
 
@@ -935,6 +952,8 @@ enum Item {
     LaserField,
     /// solo in NEXT: vetro nelle partite con lo sfondo dell'avversario
     Glass,
+    /// solo in NEXT: intensità del riflesso nel vetro
+    GlassReflex,
     /// solo in NEXT: tribune nelle partite con lo sfondo dell'avversario
     Stands,
     /// scossa del campo sui colpi forti (mosse MAX, SMASH) e sui punti (menu VIDEO)
@@ -1122,7 +1141,7 @@ impl Menu {
                 let mut items = vec![Item::WhiteLevel, Item::Zoom];
                 // sfondi, campo al laser e tribune ci sono solo nella scalata di NEXT
                 if app.next {
-                    items.extend([Item::Background, Item::LaserField, Item::Glass, Item::Stands]);
+                    items.extend([Item::Background, Item::LaserField, Item::Glass, Item::GlassReflex, Item::Stands]);
                 }
                 items.extend([Item::ScreenShake, Item::Fullscreen, Item::Scores, Item::Fps, Item::Back]);
                 return items;
@@ -1360,6 +1379,7 @@ impl Menu {
             },
             Item::LaserField => format!("LASER FIELD : {}", on_off(app.cfg.game.laser_field)),
             Item::Glass => format!("GLASS : {}", ["OFF", "CRACKS", "FULL"][usize::from(app.cfg.game.glass_level())]),
+            Item::GlassReflex => format!("GLASS REFLEX : {}%", app.cfg.game.reflection_gain),
             Item::Stands => format!("STANDS : {}", on_off(app.cfg.game.stands)),
             Item::ScreenShake => format!("SCREEN SHAKE : {}", on_off(app.cfg.game.screen_shake)),
             Item::Fps => format!("FPS : {}", on_off(app.cfg.game.show_fps)),
@@ -1491,6 +1511,10 @@ impl Menu {
                 // OFF -> CRACKS (crepe e passaggio di luce) -> FULL (anche il riflesso) -> OFF
                 let level = app.cfg.game.glass_level();
                 app.cfg.game.set_glass_level(if step < 0 { (level + 2) % 3 } else { (level + 1) % 3 });
+                config::save_preferences(&app.config_path, &app.cfg);
+            }
+            Item::GlassReflex => {
+                app.cfg.game.reflection_gain = step_reflex(app.cfg.game.reflection_gain, step);
                 config::save_preferences(&app.config_path, &app.cfg);
             }
             Item::Stands => {
@@ -1776,6 +1800,15 @@ impl Menu {
 #[cfg(test)]
 mod menu_tests {
     use super::*;
+
+    #[test]
+    fn glass_reflex_goes_round_its_levels() {
+        assert_eq!(step_reflex(100, 1), 150);
+        assert_eq!(step_reflex(200, 0), 50);
+        assert_eq!(step_reflex(50, -1), 200);
+        assert_eq!(step_reflex(120, 1), 150); // dal file, fuori dai passi
+        assert_eq!(step_reflex(120, -1), 100);
+    }
 
     #[test]
     fn cracks_take_every_shape_and_both_vertical_flips() {
@@ -3650,7 +3683,7 @@ impl Play {
             }
         };
         // il riflesso prima, sotto (non nel bullet time, che disegna in uno strato suo)
-        if glass && app.cfg.game.reflection_on() && !blurred && glass_k > 0.0 && r.begin_ghost(ghost_off) {
+        if glass && app.cfg.game.reflection_on() && !blurred && glass_k > 0.0 && r.begin_ghost(ghost_off, f32::from(app.cfg.game.reflection_gain) / 100.0) {
             crate::prof::time("ghost", || objects(true));
             r.end_ghost();
         }

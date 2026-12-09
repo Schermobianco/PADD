@@ -49,6 +49,7 @@ different aspect ratio, black bars appear (`game.keep_aspect`) instead of stretc
 | `game.background` | `75` | intensity of the opponent backgrounds in NEXT matches, in percent (menu **BACKGROUND**: 0, 25, 50, 75, 100); 0 = no background |
 | `game.glass` | as `game.stands` | glass in NEXT matches with a background (menu **GLASS**): object reflections, the initial light sweep on the glass and the glass crack on MAX hits; in files without this key (up to 4.9, menu STANDS & GLASS) it takes the value of `game.stands` |
 | `game.reflection` | `true` | object reflections in the glass, when the glass is on: `true` is GLASS **FULL**, `false` is GLASS **CRACKS** (light sweep and cracks without reflections) |
+| `game.reflection_gain` | `100` | strength of the reflection in the glass, in percent (menu **GLASS REFLEX**: 50, 100, 150, 200) |
 | `game.stands` | `true` | stands in NEXT matches with a background (menu **STANDS**), in the ladder, duels, online and demo: the stand ships with the crowd under the field, camera flashes and the roar at every point |
 | `game.laser_field` | `true` | laser field in NEXT matches (menu **LASER FIELD**): centre line and scores in the opponent's colour (or the random theme's), composed by a laser pen during the countdown; with `false` they stay white |
 | `game.screen_shake` | `true` | screen shake on strong hits: MAX special moves, points and SMASH (menu **SCREEN SHAKE** in the **VIDEO** page); the top HUD band and the arcade score stay steady |

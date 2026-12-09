@@ -22,6 +22,9 @@ crea il commit e il tag `vX.Y.Z`.
   racchetta da un bordo all'altro: con gli encoder del cabinato (il Deck) da 2 giri a 1/4 di giro,
   con il mouse come spinner dal 50% al 400%. Si salva in `encoder.turns_per_travel` e
   `mouse.travel_pixels`.
+- PC, web, Raspberry Pi e MiSTer, nel menu VIDEO (sul MiSTer nella pagina Graphics dell'OSD) la voce
+  **GLASS REFLEX** (*Glass reflex*): l'intensità del riflesso nel vetro, 50%, 100% (quella di
+  prima), 150% o 200%. Su PC si salva in `game.reflection_gain`.
 
 ### Modificato
 - PC, web, Raspberry Pi e MiSTer, le crepe sul vetro ai colpi MAX: otto forme invece di tre, due

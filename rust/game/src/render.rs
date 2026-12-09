@@ -684,9 +684,9 @@ impl Renderer {
     /// Inizia il riflesso degli oggetti nel vetro (le tribune, `stands`): quello che si disegna da qui
     /// a `end_ghost` finisce sul campo spostato di `offset` (unità del campo, verso destra e in
     /// basso), sommato tenue a quello che c'è sotto, a retino a scacchi di pixel arcade (come sul
-    /// Neo Geo). Fuori dalla sfocatura del bullet time. Restituisce false (e non cambia niente)
-    /// se il materiale non c'è.
-    pub fn begin_ghost(&self, offset: Vec2) -> bool {
+    /// Neo Geo), con l'intensità `gain` (1 = quella di sempre, GLASS REFLEX 100%). Fuori dalla
+    /// sfocatura del bullet time. Restituisce false (e non cambia niente) se il materiale non c'è.
+    pub fn begin_ghost(&self, offset: Vec2, gain: f32) -> bool {
         let Some(ghost) = &self.ghost else { return false };
         let mut camera = self.world_camera(self.world_target());
         camera.target -= offset;
@@ -694,6 +694,7 @@ impl Renderer {
         // un pixel arcade in pixel del bersaglio (il buffer del CRT o lo schermo)
         let rows = self.target_size().y;
         ghost.set_uniform("Cell", (rows / 240.0).max(1.0));
+        ghost.set_uniform("Gain", gain);
         gl_use_material(ghost);
         true
     }
@@ -1513,7 +1514,8 @@ fn pass(material: &Material, src: &RenderTarget, dst: &RenderTarget, size: Vec2)
 
 /// Riflesso degli oggetti nel vetro: i pixel arcade (lato `Cell` pixel del bersaglio) a scacchi
 /// sommano a quello che c'è sotto (sfondo, tribune o campo nero) circa 0,11 del colore dell'oggetto
-/// (miscela additiva in `ghost_material`); il resto non si disegna. Coprire lo sfondo con il colore
+/// per `Gain` (GLASS REFLEX: 1 al 100%; miscela additiva in `ghost_material`); il resto non si
+/// disegna. Coprire lo sfondo con il colore
 /// scurito faceva buchi scuri ben visibili.
 const GHOST_FRAGMENT: &str = r#"#version 100
 precision mediump float;
@@ -1521,11 +1523,12 @@ varying lowp vec4 color;
 varying lowp vec2 uv;
 uniform sampler2D Texture;
 uniform float Cell;
+uniform float Gain;
 void main() {
     vec4 c = color * texture2D(Texture, uv);
     vec2 p = floor(gl_FragCoord.xy / Cell);
     if (c.a < 0.5 || mod(p.x + p.y, 2.0) < 1.0) discard;
-    gl_FragColor = vec4(c.rgb * 0.11, 1.0);
+    gl_FragColor = vec4(c.rgb * 0.11 * Gain, 1.0);
 }
 "#;
 
@@ -1591,7 +1594,7 @@ fn ghost_material() -> Option<Material> {
             fragment: GHOST_FRAGMENT,
         },
         MaterialParams {
-            uniforms: vec![UniformDesc::new("Cell", UniformType::Float1)],
+            uniforms: vec![UniformDesc::new("Cell", UniformType::Float1), UniformDesc::new("Gain", UniformType::Float1)],
             // il riflesso si somma a quello che c'è già sotto
             pipeline_params: PipelineParams {
                 color_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
