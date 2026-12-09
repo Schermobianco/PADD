@@ -7,6 +7,10 @@ middle and one station per player at each end (knob, DASH, SELECT, USE). Every p
 colour and prints without supports, except the socket plates; all parts fit on the 256 mm build
 plate.
 
+| | |
+|---|---|
+| ![Photo of the assembled Deck](previews/deck1.jpeg) | ![Photo of one player's station: knob, DASH, SELECT and USE](previews/deck2.jpeg) |
+
 ![Render of the assembled Deck](previews/render.png)
 
 | | |

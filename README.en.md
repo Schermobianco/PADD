@@ -111,7 +111,7 @@ All the controls, including the mouse as a spinner and the cabinet's encoders:
 
 ## A console to print
 
-[![Render of the assembled Deck](hardware/deck/previews/render.png)](hardware/deck/README.en.md)
+[![Photo of the assembled Deck](hardware/deck/previews/deck1.jpeg)](hardware/deck/README.en.md)
 
 The [Deck](hardware/deck/README.en.md) is a 3D-printable table-top console: a Raspberry Pi with
 the official 7" display, a knob on an optical encoder at each end and the DASH, SELECT and USE

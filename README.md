@@ -111,7 +111,7 @@ Tutti i comandi, mouse come spinner ed encoder del cabinato compresi:
 
 ## Console da stampare
 
-[![Render del Deck montato](hardware/deck/previews/render.png)](hardware/deck/README.md)
+[![Foto del Deck montato](hardware/deck/previews/deck1.jpeg)](hardware/deck/README.md)
 
 Il [Deck](hardware/deck/README.md) è una console da tavolo da stampare in 3D: un Raspberry Pi con
 il display ufficiale da 7", una manopola su encoder ottico a ogni capo e i pulsanti DASH, SELECT e

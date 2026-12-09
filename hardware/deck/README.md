@@ -7,6 +7,10 @@ centro e una postazione per giocatore a ogni capo (manopola, DASH, SELECT, USE).
 solo colore e si stampa senza supporti, tranne le placche della presa; tutti i pezzi entrano sul
 piatto da 256 mm.
 
+| | |
+|---|---|
+| ![Foto del Deck montato](previews/deck1.jpeg) | ![Foto della postazione di un giocatore: manopola, DASH, SELECT e USE](previews/deck2.jpeg) |
+
 ![Render del Deck montato](previews/render.png)
 
 | | |
