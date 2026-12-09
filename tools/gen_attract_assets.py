@@ -33,7 +33,7 @@ VERILOG = ROOT / "mister" / "rtl" / "gen" / "pong_attract.vh"
 
 W, H = 320, 240
 
-BOOT_LINES = ["PADD  V4.9", "", "RAM ........ OK", "ROM ........ OK", "VIDEO 240P .. OK", "AUDIO ...... OK"]
+BOOT_LINES = ["PADD  V4.10", "", "RAM ........ OK", "ROM ........ OK", "VIDEO 240P .. OK", "AUDIO ...... OK"]
 # PADD 77: la prima riga dell'auto-test con il suo nome e la stessa versione
 BOOT_LINES_77 = ["PADD 77" + BOOT_LINES[0][4:]] + BOOT_LINES[1:]
 STRINGS = {

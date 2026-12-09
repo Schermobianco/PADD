@@ -11,7 +11,7 @@ che non cambia (scritte in Press Start 2P, NEXT, tempi). Cambiano:
     bit con la sua tavolozza (tools/gen_mister_ui.py); per i rimbalzi della pallina conta l'alfa;
   - le strisce (stripes): le tre del logo A, alte 8, continuate fino ai bordi dello schermo
     nell'acciaio scuro della loro punta; logo.x, left_end, right_start e texts.logo di conseguenza;
-  - boot_0.png: "PADD 77  V4.9" nella schermata di test (texts.boot_0 più larga);
+  - boot_0.png: "PADD 77  V4.10" nella schermata di test (texts.boot_0 più larga);
   - i colori: lo schermo del titolo ("yellow") è il blu notte del cielo (cielo_zenit), il testo
     della schermata di test ("phosphor") il ciano chiaro; nero e bianco restano. In più
     "title77": strisce, scritte in rosa (NEXT e la sua riga, INSERT COIN) e in bianco (crediti,
@@ -40,7 +40,7 @@ from art_77 import C, OUT, REVIEW  # mette anche tools/ nel percorso
 import gen_attract_assets as ga  # noqa: E402
 
 DIR = OUT / "attract"
-VERSION = "V4.9"
+VERSION = "V4.10"
 BOOT_LINES = [f"PADD 77  {VERSION}", "", "RAM ........ OK", "ROM ........ OK", "VIDEO 240P .. OK", "AUDIO ...... OK"]
 COLORS = {"yellow": list(C["cielo_zenit"]), "black": [0, 0, 0], "white": [255, 255, 255],
           "phosphor": list(C["ciano_core"]), "gray": [180, 180, 180]}

@@ -15,6 +15,10 @@ crea il commit e il tag `vX.Y.Z`.
 ## [Non rilasciato]
 
 ### Aggiunto
+- **PADD 77**, lo stesso gioco in stile Neon Noir: grafiche, ritratti, astronavi, scritte, colori,
+  storia (Neo Arcadia, colonia orbitale, e la Grid League su un pavimento di vetro) e musica nuovi,
+  con le stesse regole di PADD. Pacchetti `padd77-X.Y.Z` per Windows, Linux (x86_64, aarch64,
+  armv7) e web, e il core MiSTer PADD77; niente C64.
 - PC, web e Raspberry Pi, nella pagina **VIDEO** la voce **FPS**: in basso al centro i frame al
   secondo e il frame più lungo in millisecondi, per vedere se la scheda tiene il ritmo.
 - Deck, all'accensione la scelta tra PADD e PADD 77, che ora sono tutti e due nell'immagine: la
@@ -25,11 +29,24 @@ crea il commit e il tag `vX.Y.Z`.
 - PC, web, Raspberry Pi e MiSTer, **STANDS & GLASS** diventa due voci, **GLASS** e **STANDS**: le
   tribune si possono tenere senza il vetro e il vetro senza le tribune.
 - Raspberry Pi, i fronti degli encoder si leggono a blocchi invece che uno per volta.
+- PC, web e Raspberry Pi, **GLASS** ha tre valori: **OFF**, **CRACKS** (solo le crepe, senza
+  riflesso; `game.reflection` a `false`) e **FULL** (crepe e riflesso).
+- PC, web e Raspberry Pi, il disegno interrompe meno la scheda video (buffer riallocati invece di
+  riscritti mentre li usa, tribune dipinte da un thread a parte su tre texture a turno, sfondo
+  preparato prima del frame, riflesso schiacciato senza cambiare destinazione) e l'attesa della
+  scheda video dopo ogni frame si spegne da sola quando la partita non ci sta. Sul Deck (Pi 2) si
+  sta a 60 fps con sfondo, vetro completo e tribune, anche con CRT TYPE LIGHT, e l'immagine parte
+  con **GLASS : FULL** e **STANDS : ON**.
+- PC, web e Raspberry Pi, **ZOOM** cambiato dal menu vale subito anche per la partita lasciata in
+  pausa.
 
 ### Corretto
 - PC, web, Raspberry Pi e MiSTer, la mezzeria si interrompe sotto la scritta del bonus invece di
   attraversarla. PC, web e Raspberry Pi, con i punteggi rivolti ai giocatori la scritta del bonus e
   il titolo della mossa speciale stanno sotto le cifre invece di coprirle.
+- PC, web, Raspberry Pi e MiSTer, la palla non si riflette più nel vetro in nessuna forma (scie,
+  cometa, immagini del bullet time, colpo speciale; sul MiSTer anche le righe dello STRAIGHT e
+  l'alone dello SLOW).
 
 ## [4.9.0] - 2026-12-07
 
