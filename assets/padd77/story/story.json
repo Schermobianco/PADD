@@ -1,5 +1,5 @@
 {
-  "comment": "Storia di PADD 77 (tools/padd77/port_story.py): Neo Arcadia, la Grid League di OMEGA. Stessa struttura, tempi e regole di assets/story/story.json; testi di assets77/texts/story_77.json.",
+  "comment": "Storia di PADD 77 (tools/padd77/port_story.py): Neo Arcadia, la Grid League di OMEGA. Stessa struttura, tempi e regole di assets/story/story.json; testi di local/padd77/texts/story_77.json.",
   "char_frames": 2,
   "type_at": 30,
   "card_type_at": 12,

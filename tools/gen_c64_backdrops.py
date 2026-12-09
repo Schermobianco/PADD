@@ -9,7 +9,7 @@ Uso (dalla radice del repository, con il Python di .venv):
 Senza temi li fa tutti e otto (arcade, titan, hammer, twist, blaster, rush, guardian, omega; nel
 gioco il tipo è l'indice in questo ordine, OMEGA = 7). Le scene sono a 3 celle per fascia (formato
 2, vedi la sezione SCENA e "scene a 3 celle" più giù): fogli in assets/backdrops/c64, file per il
-motore in c64/gen/backdrops, anteprime e pagine in test/c64-sfondi/scene3 (index.html con le scene,
+motore in c64/gen/backdrops, anteprime e pagine in local/c64-backdrops/scene3 (index.html con le scene,
 ntsc.html con le disposizioni NTSC). Su NTSC un tema usa alcune fasce della scena PAL ("tv" e
 "ntsc_layouts" nel json).
 
@@ -20,14 +20,14 @@ ntsc.html con le disposizioni NTSC). Su NTSC un tema usa alcune fasce della scen
 - `--check`: simula 60 secondi (o `--seconds N`) con capsule, bonus armati, colpi e cambi di forma
   a caso e fallisce se un tema viola un limite (regola dei punteggi compresa), anche in ogni
   disposizione NTSC.
-- `--scene3`: tutto (fogli, file generati, anteprime, pagine) in test/c64-sfondi/scene3, per le
+- `--scene3`: tutto (fogli, file generati, anteprime, pagine) in local/c64-backdrops/scene3, per le
   prove: i file veri non si toccano. `--out CARTELLA` lo stesso in un'altra cartella.
 
 `--check` dice anche, per tema, le celle che cadono per gli sprite del gioco e gli sprite per
 fascia (massimo e tipico).
 
 L'arte delle scene a 5 celle di prima (formato 1) resta come file in
-test/c64-sfondi/_lavoro/arte_formato1: lo strumento non la rifà più.
+local/c64-backdrops/_lavoro/arte_formato1: lo strumento non la rifà più.
 
 FILE
 ====
@@ -197,7 +197,7 @@ from PIL import Image, ImageDraw, PngImagePlugin
 ROOT = Path(__file__).resolve().parent.parent
 SHEETS = ROOT / "assets" / "backdrops" / "c64"
 GEN = ROOT / "c64" / "gen" / "backdrops"
-PAGES = ROOT / "test" / "c64-sfondi" / "scene3"      # pagine (index.html, ntsc.html, ntsc/)
+PAGES = ROOT / "local" / "c64-backdrops" / "scene3"      # pagine (index.html, ntsc.html, ntsc/)
 PREVIEW = PAGES / "anteprime"
 SHIPS = ROOT / "assets" / "ships" / "sprites" / "c64"
 
@@ -1741,7 +1741,7 @@ def stars3(rng: PyRng, band: int, stars: list[int], col: int, n: int = 3, vx=(0,
     return out
 
 
-# TITAN: la versione 2c del confronto (test/c64-sfondi/scene3/titan_confronto.html), scelta
+# TITAN: la versione 2c del confronto (local/c64-backdrops/scene3/titan_confronto.html), scelta
 # dall'utente: sfera vera a pixel fini abbassata, che affonda sotto il bordo del campo, luce di lato
 # (falce larga a sinistra). Tre pezzi da 24 pixel da x 98, fermi, sulla coppia a contatto 158-178 e
 # 179-199: l'equatore alla riga 186,5 cade a metà fra le righe ripetute (174-178 e 195-199), dove il
@@ -2379,7 +2379,7 @@ def theme3_guardian() -> Theme:
 
 BUILDERS3 = {"arcade": theme3_arcade, "titan": theme3_titan, "hammer": theme3_hammer, "twist": theme3_twist,
              "blaster": theme3_blaster, "rush": theme3_rush, "guardian": theme3_guardian, "omega": theme3_omega}
-SCENE3_DIR = ROOT / "test" / "c64-sfondi" / "scene3"     # uscite di --scene3 (cambia con --out)
+SCENE3_DIR = ROOT / "local" / "c64-backdrops" / "scene3"     # uscite di --scene3 (cambia con --out)
 
 
 def build(name: str) -> Theme:
@@ -3217,7 +3217,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--seconds", type=float, default=60.0)
     ap.add_argument("--scene3", action="store_true",
-                    help="scene a 3 celle di prova: tutte le uscite in test/c64-sfondi/scene3, i file veri non si toccano")
+                    help="scene a 3 celle di prova: tutte le uscite in local/c64-backdrops/scene3, i file veri non si toccano")
     ap.add_argument("--out", type=Path, default=None, metavar="CARTELLA",
                     help="come --scene3 ma in CARTELLA (fogli, gen, anteprime, pagine)")
     args = ap.parse_args()

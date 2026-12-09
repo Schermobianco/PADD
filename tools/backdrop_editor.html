@@ -1698,7 +1698,7 @@ async function openTheme(name) {
     setDoc(d);
     $('#theme').value = name;
     const notes = [];
-    if (inf.scene3) notes.push(`Copia di prova della scena (test/c64-sfondi/scene3): non arriva nel gioco. Scena a 3 celle per fascia (formato 2), pixel fini, al più 3 celle per fascia sugli sprite 5, 6, 7.`);
+    if (inf.scene3) notes.push(`Copia di prova della scena (local/c64-backdrops/scene3): non arriva nel gioco. Scena a 3 celle per fascia (formato 2), pixel fini, al più 3 celle per fascia sugli sprite 5, 6, 7.`);
     else if (scene) notes.push(`Scena a 3 celle per fascia (formato 2), quella del gioco: pixel fini, al più 3 celle per fascia sugli sprite 5, 6, 7; su NTSC le fasce elencate in "tv" del json.`);
     if (d.rgbFile) notes.push('Il PNG non era a palette: si salva a palette.');
     $('#themeNote').textContent = notes.join(' ');

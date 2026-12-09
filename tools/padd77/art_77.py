@@ -1,15 +1,15 @@
 """PADD 77: attrezzi comuni dei generatori delle illustrazioni (parte C).
 
 Le grafiche di PADD 77 si disegnano a codice su una tela a indici (320x240 per la storia) con la
-tavolozza 77 e retini Bayer 4x4, come le prove approvate in test/padd77. I piloti non si
+tavolozza 77 e retini Bayer 4x4, come le prove approvate in local/padd77-work. I piloti non si
 ridisegnano: si convertono dalle illustrazioni sorgenti con la stessa conversione dei ritratti a 8
 colori approvati (`gen_portraits8_77.py`), alla misura che serve alla scena.
 
 Sorgenti (fuori da git, solo sul PC di sviluppo):
-  C:/DEV/PongWS/test/padd77/strumenti/   palette_77.py (36 colori), gen_portraits8_77.py
+  C:/DEV/PongWS/local/padd77-work/strumenti/   palette_77.py (36 colori), gen_portraits8_77.py
                                           (scontorno, inquadrature e quantizzazione dei piloti)
-  C:/DEV/PongWS/test/padd77/ritratti8/sorgenti/*.jpg   le illustrazioni dei piloti (1024x1024)
-  (copia in C:/DEV/PongWS/assets77/: palette/, portraits/sorgenti/, tools/)
+  C:/DEV/PongWS/local/padd77-work/ritratti8/sorgenti/*.jpg   le illustrazioni dei piloti (1024x1024)
+  (copia in C:/DEV/PongWS/local/padd77/: palette/, portraits/sorgenti/, tools/)
 
 Tutto è deterministico: nessun numero casuale senza seme fisso, così ogni esecuzione scrive gli
 stessi file.
@@ -27,7 +27,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 # gli strumenti approvati di PADD 77 (tavolozza e conversione dei ritratti); la cartella si può
 # cambiare con la variabile PADD77_TOOLS
-TOOLS77 = Path(os.environ.get("PADD77_TOOLS", r"C:\DEV\PongWS\test\padd77\strumenti"))
+TOOLS77 = Path(os.environ.get("PADD77_TOOLS", r"C:\DEV\PongWS\local\padd77-work\strumenti"))
 sys.path.insert(0, str(TOOLS77))
 sys.path.insert(0, str(ROOT / "tools"))
 

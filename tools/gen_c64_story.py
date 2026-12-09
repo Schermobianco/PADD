@@ -8,12 +8,12 @@ Due passi:
 
 convert: le illustrazioni in bitmap multicolor 160x176 (pixel doppi: il PNG è largo 320 con le
 coppie uguali, come i ritratti di assets/characters/portraits/c64mc, con il blocco tEXt "c64mode"
-per l'editor del C64), dagli originali grandi (test/story/*.png, test/omega-fine/*.jpg: non sono nel
+per l'editor del C64), dagli originali grandi (local/story/*.png, local/omega-ending/*.jpg: non sono nel
 repository, quindi questo passo si fa solo dove ci sono). Ritaglio "A" scelto con l'utente
 (2026-12-01): tutta la larghezza, tagliate sopra e sotto al rapporto dello schermo (320x176) a
 un'altezza scelta immagine per immagine, poi la metà dei pixel in larghezza; in ogni cella 4x8 il
 nero dello sfondo e al più 3 colori della tavolozza Colodore, con il retino ordinato. Due modi di
-confrontare i colori, scelti immagine per immagine: RGB pesato (come test/story/c64.py) o CIELAB.
+confrontare i colori, scelti immagine per immagine: RGB pesato (come local/story/c64.py) o CIELAB.
 Un PNG ritoccato a mano (blocco tEXt "c64edit") resta com'è.
 
 Il resto (a ogni build): c64/gen/story.bin, i banchi della cartuccia da ST_BANK (src/ef.inc), 16 KB
@@ -66,18 +66,18 @@ MC_MODE = json.dumps({"v": 1, "mode": "mb", "gx": 0, "gy": 0, "cw": 8, "ch": 8, 
 
 # nome: (originale, altezza del taglio da 0 = in alto a 1 = in basso, confronto dei colori)
 IMAGES = {
-    "intro_glass": ("test/story/intro_glass.png", 0.75, "rgb"),
-    "intro_omega": ("test/story/intro_omega.png", 0.5, "lab"),
+    "intro_glass": ("local/story/intro_glass.png", 0.75, "rgb"),
+    "intro_omega": ("local/story/intro_omega.png", 0.5, "lab"),
     "intro_group": ("assets/characters/group_locked.jpg", 0.5, "rgb"),
-    "ending_arcade": ("test/story/ending_arcade.png", 0.25, "lab"),
-    "ending_titan": ("test/story/ending_titan.png", 0.25, "rgb"),
-    "ending_hammer": ("test/story/ending_hammer.png", 0.375, "lab"),
-    "ending_twist": ("test/story/ending_twist.png", 0.375, "rgb"),
-    "ending_blaster": ("test/story/ending_blaster.png", 0.75, "lab"),
-    "ending_rush": ("test/story/ending_rush.png", 0.625, "rgb"),
-    "ending_guardian": ("test/story/ending_guardian.png", 0.75, "rgb"),
-    "omega_plug": ("test/omega-fine/presa_gemini.jpg", 0.5, "lab"),
-    "omega_rack": ("test/omega-fine/rack_acceso_gemini.jpg", 0.5, "lab"),
+    "ending_arcade": ("local/story/ending_arcade.png", 0.25, "lab"),
+    "ending_titan": ("local/story/ending_titan.png", 0.25, "rgb"),
+    "ending_hammer": ("local/story/ending_hammer.png", 0.375, "lab"),
+    "ending_twist": ("local/story/ending_twist.png", 0.375, "rgb"),
+    "ending_blaster": ("local/story/ending_blaster.png", 0.75, "lab"),
+    "ending_rush": ("local/story/ending_rush.png", 0.625, "rgb"),
+    "ending_guardian": ("local/story/ending_guardian.png", 0.75, "rgb"),
+    "omega_plug": ("local/omega-ending/presa_gemini.jpg", 0.5, "lab"),
+    "omega_rack": ("local/omega-ending/rack_acceso_gemini.jpg", 0.5, "lab"),
 }
 KINDS = ["arcade", "titan", "hammer", "twist", "blaster", "rush", "guardian"]   # PaddleKind
 CARDS = KINDS + ["omega"]

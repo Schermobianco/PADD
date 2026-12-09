@@ -19,12 +19,12 @@ intro_group è della parte A (dall'immagine di gruppo approvata). I gruppi di co
 `images` di story.json sono in tools/padd77/story_groups_77.json (scritto qui, tutti "none": oggi
 story.rs vuole solo "none").
 
-Sorgenti: la tavolozza e la conversione dei piloti di test/padd77/strumenti (vedi art_77.py); le
+Sorgenti: la tavolozza e la conversione dei piloti di local/padd77-work/strumenti (vedi art_77.py); le
 scene sono disegnate a codice, tranne intro_city, intro_arena e intro_omega, convertite dalle immagini dipinte
-(4:3, nero sotto l'85% dell'altezza) in C:/DEV/PongWS/assets77 (fuori da git; la cartella si può
+(4:3, nero sotto l'85% dell'altezza) in C:/DEV/PongWS/local/padd77 (fuori da git; la cartella si può
 cambiare con la variabile PADD77_PAINTED): `painted` sceglie i 15 colori della tavolozza 77 che le
 rendono meglio, più il nero, e le porta a 320x240 con un retino Bayer leggero. Anteprime in review/C (fuori dal repository) con i testi di
-story_77.json (C:/DEV/PongWS/test/padd77/testi/story_77.json).
+story_77.json (C:/DEV/PongWS/local/padd77-work/testi/story_77.json).
 
 Uso:  C:\\DEV\\PongWS\\.venv\\Scripts\\python tools\\padd77\\gen_story_77.py
 """
@@ -42,11 +42,11 @@ from PIL import Image, ImageDraw, ImageFont
 from art_77 import (AC, AD, ART_BOTTOM, C, DK, HI, INK, LT, MD, OUT, REVIEW, ROOT, Pic, edge, gp, pilot,
                     story_pack_size, zoom)
 
-STORY_TEXT = Path(r"C:\DEV\PongWS\test\padd77\testi\story_77.json")
+STORY_TEXT = Path(r"C:\DEV\PongWS\local\padd77-work\testi\story_77.json")
 FONT = ROOT / "assets" / "fonts" / "PressStart2P-Regular.ttf"
 
 GROUPS: dict[str, dict[str, dict]] = {}
-PAINTED = Path(os.environ.get("PADD77_PAINTED", "C:/DEV/PongWS/assets77"))
+PAINTED = Path(os.environ.get("PADD77_PAINTED", "C:/DEV/PongWS/local/padd77"))
 
 
 def group(name: str, **ranges: tuple[int, int]) -> None:

@@ -26,7 +26,7 @@ gen_c64_backdrops.py <tema> --preview --check con il Python di .venv. Il tema è
 dell'elenco dello strumento, mai una stringa presa dalla richiesta, e la pagina si apre per tema
 (File, Apri: l'elenco con il percorso del foglio, poi foglio e scena insieme; la scena è un'uscita
 dello strumento e non si sceglie a parte). Le scene sono quelle a 3 celle per fascia (formato 2). Con --backdrop --scene3 lavora sulla copia di prova in
-test/c64-sfondi/scene3 (fogli, gen, anteprime) e rigenera con --scene3: i file veri non si toccano.
+local/c64-backdrops/scene3 (fogli, gen, anteprime) e rigenera con --scene3: i file veri non si toccano.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ _gen_state: dict = {"mod": None, "mtime": None, "built": {}, "scene3": False}
 
 
 def scene3_setup(g) -> None:
-    """Con --scene3: lo strumento sulla copia di prova delle scene in test/c64-sfondi/scene3 (fogli,
+    """Con --scene3: lo strumento sulla copia di prova delle scene in local/c64-backdrops/scene3 (fogli,
     gen, anteprime), come gen_c64_backdrops.py --scene3."""
     g.SHEETS, g.GEN, g.PREVIEW = g.SCENE3_DIR / "fogli", g.SCENE3_DIR / "gen", g.SCENE3_DIR / "anteprime"
 
@@ -133,7 +133,7 @@ def backdrop_themes() -> dict:
     out = []
     for n in theme_names(g):
         if _gen_state["scene3"]:
-            note = "scena a 3 celle, copia di prova (test/c64-sfondi/scene3)"
+            note = "scena a 3 celle, copia di prova (local/c64-backdrops/scene3)"
         else:
             note = "nel gioco (scena a 3 celle; su NTSC le fasce di \"tv\" nel json)"
         out.append({"name": n, "note": note, "sheet": (g.SHEETS / f"{n}.png").relative_to(ROOT).as_posix()})
@@ -407,7 +407,7 @@ def main() -> None:
     ap.add_argument("--backdrop", nargs="?", const="", default=None, metavar="TEMA",
                     help="apri l'editor degli sfondi del C64 (assets/backdrops/c64), sul tema TEMA")
     ap.add_argument("--scene3", action="store_true",
-                    help="con --backdrop: la copia di prova delle scene (test/c64-sfondi/scene3)")
+                    help="con --backdrop: la copia di prova delle scene (local/c64-backdrops/scene3)")
     args = ap.parse_args()
     if args.scene3 and args.backdrop is None:
         ap.error("--scene3 va con --backdrop")

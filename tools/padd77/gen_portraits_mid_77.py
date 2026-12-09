@@ -10,7 +10,7 @@ luce, 5 accento scuro, 6 accento, 7 nucleo; la tavolozza scritta nel PNG è quel
 grande del personaggio (otto voci). Così i medi seguono qualunque traduzione dei ruoli la parte A
 scelga per i grandi.
 
-I medi si convertono dalla sorgente (C:/DEV/PongWS/test/padd77/ritratti8/sorgenti) con la stessa
+I medi si convertono dalla sorgente (C:/DEV/PongWS/local/padd77-work/ritratti8/sorgenti) con la stessa
 conversione e lo stesso ritaglio dei ritratti grandi. Lo sconfitto non ha una sorgente sua: è il
 medio con le luci spente (l'accento scende di un gradino), il segnale che salta in due bande, una
 crepa e qualche scintilla, e la figura abbassata di tre righe. Niente stelline: PADD 77 non scherza.

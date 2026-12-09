@@ -1,9 +1,9 @@
 """PADD 77: testi della storia (assets/padd77/story/story.json) e l'illustrazione dei piloti (intro_group.png).
 
 story.json ha la struttura completa di assets/story/story.json (tempi e campi di PADD, letti dal gioco
-e da tools/gen_mister_ui.py) con i testi di assets77/texts/story_77.json, senza ironia, e le
+e da tools/gen_mister_ui.py) con i testi di local/padd77/texts/story_77.json, senza ironia, e le
 illustrazioni di PADD 77: intro_city, intro_arena, intro_omega, intro_group e i sette ending_*.
-intro_group.png è assets77/group/intro_group_77.png (320x240, 16 colori), già nel formato giusto.
+intro_group.png è local/padd77/group/intro_group_77.png (320x240, 16 colori), già nel formato giusto.
 
 Gruppi di colori delle illustrazioni (`images`): per intro_group i colori dei piloti; per le altre
 (fatte da tools/padd77/gen_*) quelli di `images` in tools/padd77/story_groups_77.json, o del file
@@ -56,7 +56,7 @@ def main() -> None:
     spec = dict(base)
     spec["comment"] = (
         "Storia di PADD 77 (tools/padd77/port_story.py): Neo Arcadia, la Grid League di OMEGA. Stessa struttura, "
-        "tempi e regole di assets/story/story.json; testi di assets77/texts/story_77.json."
+        "tempi e regole di assets/story/story.json; testi di local/padd77/texts/story_77.json."
     )
     for key in TEXT_KEYS:
         assert set(text[key]) == set(base[key]) if isinstance(base[key], dict) else True, key

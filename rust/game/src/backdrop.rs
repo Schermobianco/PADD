@@ -938,7 +938,7 @@ fn draw_omega(px: &Px, stars: &[Star], t: f32, acc: Rgb, since_morph: f32, rando
 mod n77 {
     use super::*;
 
-    // tavolozza 77 (test/padd77/strumenti/palette_77.py)
+    // tavolozza 77 (local/padd77-work/strumenti/palette_77.py)
     const NOTTE: Rgb = [4.0, 5.0, 14.0];
     const ZENIT: Rgb = [10.0, 11.0, 32.0];
     const CIELO_MEDIO: Rgb = [21.0, 20.0, 58.0];

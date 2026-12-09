@@ -1,7 +1,7 @@
 """PADD 77: ritratti grandi (88x104) e piccoli (32x32) degli otto piloti in assets/padd77/characters/portraits,
 con il loro portraits.json.
 
-Partenza: assets77/portraits ({nome}_77.png, {nome}_small_77.png, cast_77.json), ritratti a 8 colori
+Partenza: local/padd77/portraits ({nome}_77.png, {nome}_small_77.png, cast_77.json), ritratti a 8 colori
 già a palette. Indici e tavolozza restano quelli: in PADD 77 ogni personaggio ha la sua tavolozza di
 8 colori (`palettes` di portraits.json, la `palette8_ritratto` del cast) al posto dei ruoli comuni di
 PADD (nero, bianco, tre grigi, il colore del personaggio e lo stesso scurito). Lo stesso file dà

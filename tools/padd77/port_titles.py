@@ -1,8 +1,8 @@
 """PADD 77: nomi dei piloti, VS, PERFECT, HERE COMES A NEW CHALLENGER!, WARNING! e il logo del menu di NEXT
 in assets/padd77/titles, con titles.json e menu_logo.json.
 
-Partenza: assets77/names (name_*_77.png), assets77/titles (vs, perfect, challenger, warning) e
-assets77/logo/menu_logo_77_A.png (variante A, la scelta). Gli indici dei PNG restano i ruoli di
+Partenza: local/padd77/names (name_*_77.png), local/padd77/titles (vs, perfect, challenger, warning) e
+local/padd77/logo/menu_logo_77_A.png (variante A, la scelta). Gli indici dei PNG restano i ruoli di
 titles.json (fino a 8 più il trasparente); i colori di PADD 77 sono quelli delle tavolozze dei PNG e
 vanno in `colors` (un RGB per ruolo, null dove il ruolo non c'è): il gioco li usa al posto dei colori
 dei ruoli (rust/game/src/titles.rs).

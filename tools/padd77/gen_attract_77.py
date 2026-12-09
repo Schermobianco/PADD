@@ -5,7 +5,7 @@ trasparente, colorate al disegno) e attract.json, con tools/gen_attract_assets.p
 che non cambia (scritte in Press Start 2P, NEXT, tempi). Cambiano:
 
   - logo.png: il logo A approvato, A COLORI (PADD giallo, 77 magenta, le strisce corte ai lati;
-    C:/DEV/PongWS/test/padd77/logo/padd77_logo_A.png, 260x64, 14 colori), ritagliato a 256x51:
+    C:/DEV/PongWS/local/padd77-work/logo/padd77_logo_A.png, 260x64, 14 colori), ritagliato a 256x51:
     via le righe vuote e le due colonne esterne di ogni lato, che sono solo strisce (le continua
     attract.json). È l'unica bitmap a colori: il gioco la disegna con i suoi colori, il MiSTer a 4
     bit con la sua tavolozza (tools/gen_mister_ui.py); per i rimbalzi della pallina conta l'alfa;
@@ -50,7 +50,7 @@ TITLE77 = {"stripe": list(C["acciaio_scuro"]), "accent": list(C["magenta_neon"])
            "ball": [255, 255, 255]}
 
 # il logo A approvato, a colori (fuori da git, come le altre sorgenti di art_77)
-LOGO_A = Path(os.environ.get("PADD77_LOGO_A", r"C:\DEV\PongWS\test\padd77\logo\padd77_logo_A.png"))
+LOGO_A = Path(os.environ.get("PADD77_LOGO_A", r"C:\DEV\PongWS\local\padd77-work\logo\padd77_logo_A.png"))
 # ritaglio (x0, y0, x1, y1): 256 colonne (32 parole a 4 bit sul MiSTer) e 51 righe come il logo di PADD
 LOGO_CROP = (2, 7, 258, 58)
 # prima colonna delle lettere nel ritaglio (la riga sotto NEXT arriva fin lì)

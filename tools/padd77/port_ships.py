@@ -1,6 +1,6 @@
 """PADD 77: sprite delle sette racchette in assets/padd77/ships/sprites.
 
-Partenza: assets77/paddles2/{nome}_77.png (compito 31: scafi in cromo scuro con la fascia di stato
+Partenza: local/padd77/paddles2/{nome}_77.png (compito 31: scafi in cromo scuro con la fascia di stato
 più larga). Sono già nel formato del gioco (rust/game/src/ships.rs): indici = ruoli BODY, SHADE,
 MARK..., 16-18 gli agganci, blocco di testo "paddedit" con `front`; la tavolozza del PNG è solo
 un'anteprima. I colori veri vengono dai ruoli: in PADD 77 i grigi, il nero e l'ombra di

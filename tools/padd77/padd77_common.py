@@ -1,7 +1,7 @@
 """Percorsi e funzioni comuni dei generatori di PADD 77 (tools/padd77/port_*.py).
 
-Le grafiche di partenza sono le prove approvate in assets77/ (fuori da git, solo sul PC di
-sviluppo: copia ordinata di test/padd77); si può indicare un'altra cartella con la variabile
+Le grafiche di partenza sono le prove approvate in local/padd77/ (fuori da git, solo sul PC di
+sviluppo: copia ordinata di local/padd77-work); si può indicare un'altra cartella con la variabile
 PADD77_SRC. I generatori scrivono in assets/padd77/, con gli stessi sottopercorsi di assets/: il
 gioco compilato con la feature padd77 usa quei file al posto di quelli di PADD (rust/game/build.rs).
 """
@@ -18,15 +18,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def source_dir() -> Path:
-    """Cartella delle grafiche approvate (assets77/ della copia principale del repository)."""
+    """Cartella delle grafiche approvate (local/padd77/ della copia principale del repository)."""
     env = os.environ.get("PADD77_SRC")
     if env:
         return Path(env)
-    # nei worktree (C:\DEV\padd77-wt\...) assets77 non c'è: si usa quello della copia principale
+    # nei worktree (C:\DEV\padd77-wt\...) local/padd77 non c'è: si usa quello della copia principale
     for base in (ROOT, Path(r"C:\DEV\PongWS")):
-        if (base / "assets77").is_dir():
-            return base / "assets77"
-    raise SystemExit("assets77 non trovato: indicare la cartella con PADD77_SRC")
+        if (base / "local" / "padd77").is_dir():
+            return base / "local" / "padd77"
+    raise SystemExit("local/padd77 non trovato: indicare la cartella con PADD77_SRC")
 
 
 SRC = source_dir()
