@@ -264,7 +264,8 @@ impl Default for Boost {
 /// giri di manopola per attraversare il campo e antirimbalzo delle linee della manopola (0 per gli
 /// ottici). I pulsanti (SW, SELEZIONA, USA) hanno un antirimbalzo loro, `button_debounce_us`, che
 /// resta anche con gli encoder ottici: senza, un rimbalzo dava due click (lo scatto avanti e subito
-/// indietro, sul Deck).
+/// indietro, sul Deck). Non ritarda: il primo fronte vale subito, poi la linea si ignora per quel
+/// tempo (`encoder::Button`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Encoder {
@@ -298,11 +299,11 @@ impl Default for Encoder {
             e1_select_pin: 19,
             e1_activate_pin: 26,
             e2_select_pin: 12,
-            e2_activate_pin: 25,
+            e2_activate_pin: 1,
             pulses_per_revolution: 20,
             turns_per_travel: 1.0,
             debounce_us: 500,
-            button_debounce_us: 10_000,
+            button_debounce_us: 20_000,
         }
     }
 }

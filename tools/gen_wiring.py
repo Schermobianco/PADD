@@ -1,11 +1,15 @@
-"""Genera gli schemi di collegamento di encoder e pulsanti del cabinato Raspberry Pi:
+"""Genera gli schemi di collegamento del cabinato Raspberry Pi e del Deck, come immagini PNG:
 
-- deploy/raspberry/wiring.svg: encoder meccanici KY-040 (con pulsante, 20 scatti per giro);
-- deploy/raspberry/wiring_optical.svg: encoder ottici 360 o 600 P/R (NPN open collector, 5 V),
-  con lo scatto in avanti su un pulsante a parte.
+- deploy/raspberry/wiring.png: encoder meccanici KY-040 (con pulsante, 20 scatti per giro);
+- deploy/raspberry/wiring_optical.png: encoder ottici 360 o 600 P/R (NPN open collector, 5 V),
+  con lo scatto in avanti su un pulsante a parte;
+- hardware/deck/wiring_audio.png: amplificatore PAM8403 e altoparlanti del Deck.
+
+Gli schemi si disegnano in SVG e diventano PNG con Edge, attraverso Playwright (quello portable
+in C:\\DEV\\@Compiler\\playwright).
 
 Uso:
-    python tools/gen_wiring.py
+    C:\\DEV\\@Compiler\\playwright\\venv\\Scripts\\python tools/gen_wiring.py
 
 I pin sono i default della sezione `encoder` di padd_config.json (rust/game/src/config.rs): se
 cambiano, vanno cambiati anche qui. Un colore per segnale, uguale per i due giocatori.
@@ -13,7 +17,7 @@ cambiano, vanno cambiati anche qui. Un colore per segnale, uguale per i due gioc
 
 from pathlib import Path
 
-DIR = Path(__file__).resolve().parent.parent / "deploy" / "raspberry"
+ROOT = Path(__file__).resolve().parent.parent
 
 # connettore a 40 pin: (numero, nome)
 ODD = {1: "3V3", 3: "GPIO2", 5: "GPIO3", 7: "GPIO4", 9: "GND", 11: "GPIO17", 13: "GPIO27", 15: "GPIO22",
@@ -28,11 +32,29 @@ CX, TOP, ROW = 500, 90, 30
 # un colore per segnale, uguale per i due giocatori (come i cavetti di un cablaggio)
 CLK, DT, SW, SEL, USE = "#2e7d32", "#1565c0", "#7b1fa2", "#ef6c00", "#00838f"
 GND, PWR, BOX = "#424242", "#c62828", "#37474f"
+# canali dell'audio: sinistro (giocatore 1) e destro (giocatore 2)
+AUD_L, AUD_R = "#1565c0", "#ef6c00"
 
 
 def pin_xy(n):
     row = (n - 1) // 2
     return (CX - 14 if n % 2 else CX + 14), TOP + row * ROW
+
+
+def header(add, used):
+    """Pin del connettore e i loro nomi, sopra i fili; colorati quelli usati (`used`: pin -> colore)."""
+    for n, name in list(ODD.items()) + list(EVEN.items()):
+        x, y = pin_xy(n)
+        color = used.get(n)
+        fill = color or ("#c62828" if name in ("3V3", "5V") else "#9e9e9e" if name == "GND" else "#cfd8dc")
+        add(f'<circle cx="{x}" cy="{y}" r="7" fill="{fill}" stroke="#000" stroke-width="{2 if color else 0.5}"/>')
+        add(f'<text x="{x}" y="{y + 3}" text-anchor="middle" font-size="8" fill="#fff">{n}</text>')
+        style = f' font-weight="bold" fill="{color}"' if color else ' fill="#9e9e9e"'
+        ty = y - 5 if color else y + 4
+        if n % 2:
+            add(f'<text x="{CX - 42}" y="{ty}" text-anchor="end"{style} font-size="12">{name}</text>')
+        else:
+            add(f'<text x="{CX + 42}" y="{ty}" text-anchor="start"{style} font-size="12">{name}</text>')
 
 
 def draw(optical):
@@ -108,7 +130,7 @@ def draw(optical):
 
         bx2, by2 = 760, 610
         box(bx2, by2, 170, 120, "PULSANTI P2", "NEXT: verso massa", BOX)
-        for i, (label, pin, color) in enumerate([("SELEZIONA", 32, SEL), ("USA", 22, USE)]):
+        for i, (label, pin, color) in enumerate([("SELEZIONA", 32, SEL), ("USA", 28, USE)]):
             ty = by2 + 62 + i * 30
             terminal(bx2, ty, label, "start")
             px, py = pin_xy(pin)
@@ -164,7 +186,7 @@ def draw(optical):
         bx2, by2 = 760, 584
         box(bx2, by2, 190, 150, "PULSANTI P2", "verso massa", BOX)
         # salgono tutti: dall'alto in basso i pin più alti, sulle corsie più esterne
-        buttons2 = [("USA", 22, USE), ("SELEZIONA", 32, SEL), ("SCATTO", 40, SW)]
+        buttons2 = [("USA", 28, USE), ("SELEZIONA", 32, SEL), ("SCATTO", 40, SW)]
         for i, (label, pin, color) in enumerate(buttons2):
             ty = by2 + 62 + i * 28
             terminal(bx2, ty, label, "start")
@@ -175,19 +197,7 @@ def draw(optical):
         wire([(bx2 + 50, by2 + 150), (bx2 + 50, by2 + 170), (608, by2 + 170), (608, gy), (gx + 6, gy)], GND, 30)
         add(f'<text x="{bx2 + 58}" y="{by2 + 166}" fill="{GND}" font-size="11">altro capo -> GND</text>')
 
-    # --- connettore: i pin e i loro nomi sopra i fili
-    for n, name in list(ODD.items()) + list(EVEN.items()):
-        x, y = pin_xy(n)
-        color = used.get(n)
-        fill = color or ("#c62828" if name in ("3V3", "5V") else "#9e9e9e" if name == "GND" else "#cfd8dc")
-        add(f'<circle cx="{x}" cy="{y}" r="7" fill="{fill}" stroke="#000" stroke-width="{2 if color else 0.5}"/>')
-        add(f'<text x="{x}" y="{y + 3}" text-anchor="middle" font-size="8" fill="#fff">{n}</text>')
-        style = f' font-weight="bold" fill="{color}"' if color else ' fill="#9e9e9e"'
-        ty = y - 5 if color else y + 4
-        if n % 2:
-            add(f'<text x="{CX - 42}" y="{ty}" text-anchor="end"{style} font-size="12">{name}</text>')
-        else:
-            add(f'<text x="{CX + 42}" y="{ty}" text-anchor="start"{style} font-size="12">{name}</text>')
+    header(add, used)
 
     # legenda dei colori
     if optical:
@@ -223,7 +233,111 @@ def draw(optical):
     return "\n".join(out) + "\n", len(used)
 
 
-for name, optical in (("wiring.svg", False), ("wiring_optical.svg", True)):
-    svg, pins = draw(optical)
-    (DIR / name).write_text(svg, encoding="utf-8", newline="\n")
-    print(f"{name}: {pins} pin usati")
+def draw_audio():
+    """Deck: amplificatore PAM8403 alimentato dalla GPIO, ingresso dalla presa audio del Pi 2 con un
+    jack a 3 poli, un altoparlante per giocatore (il suono è uguale sui due canali)."""
+    W2, H = 1260, 800
+    used = {}
+    out = []
+    add = out.append
+    add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W2}" height="{H}" viewBox="0 0 {W2} {H}" '
+        'font-family="Helvetica, Arial, sans-serif" font-size="13">')
+    add(f'<rect width="{W2}" height="{H}" fill="#ffffff"/>')
+    add(f'<text x="{W2 / 2}" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD - Deck: amplificatore PAM8403</text>')
+    add(f'<text x="{W2 / 2}" y="56" text-anchor="middle" fill="#555">connettore GPIO a 40 pin visto dall\'alto, pin 1 in alto a sinistra</text>')
+
+    def wire(points, color, pin=None):
+        if pin:
+            used[pin] = color
+        d = " ".join(f"{x},{y}" for x, y in points)
+        add(f'<polyline points="{d}" fill="none" stroke="{color}" stroke-width="2.5" stroke-linejoin="round"/>')
+
+    def box(x, y, w, h, title, sub):
+        add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="#fafafa" stroke="{BOX}" stroke-width="2"/>')
+        add(f'<text x="{x + w / 2}" y="{y + 22}" text-anchor="middle" font-weight="bold" fill="{BOX}">{title}</text>')
+        add(f'<text x="{x + w / 2}" y="{y + 40}" text-anchor="middle" fill="#555" font-size="12">{sub}</text>')
+
+    def terminal(x, y, label, anchor, dy=4):
+        add(f'<circle cx="{x}" cy="{y}" r="4" fill="#fff" stroke="#000"/>')
+        dx = {"end": -8, "start": 8, "middle": 0}[anchor]
+        add(f'<text x="{x + dx}" y="{y + dy}" text-anchor="{anchor}">{label}</text>')
+
+    add(f'<rect x="{CX - 32}" y="{TOP - 16}" width="64" height="{19 * ROW + 32}" rx="4" fill="#263238"/>')
+
+    # amplificatore: alimentazione a sinistra (all'altezza dei pin 4 e 6), ingresso in basso,
+    # uscite a destra
+    ax, ay, aw, ah = 760, 96, 220, 304
+    box(ax, ay, aw, ah, "PAM8403", "amplificatore 2 x 3 W")
+    for label, pin, color in (("+5V", 4, PWR), ("GND", 6, GND)):
+        px, py = pin_xy(pin)
+        terminal(ax, py, label, "start")
+        wire([(px + 6, py), (ax - 4, py)], color, pin)
+
+    inputs = [("L", ax + 50, AUD_L), ("GND", ax + 110, GND), ("R", ax + 170, AUD_R)]
+    jy = 530
+    box(ax, jy, aw, 56, "JACK 3,5 mm a 3 poli", "nella presa audio del Pi 2")
+    plug = {"L": "punta", "GND": "corpo", "R": "anello"}
+    for label, x, color in inputs:
+        terminal(x, ay + ah, label, "middle", -10)
+        add(f'<circle cx="{x}" cy="{jy}" r="4" fill="#fff" stroke="#000"/>')
+        add(f'<text x="{x + 6}" y="{jy - 10}" fill="#333" font-size="12">{plug[label]}</text>')
+        wire([(x, ay + ah + 4), (x, jy - 4)], color)
+
+    outputs = [("L+", 200, AUD_L), ("L-", 230, AUD_L), ("R+", 320, AUD_R), ("R-", 350, AUD_R)]
+    for label, y, color in outputs:
+        terminal(ax + aw, y, label, "end")
+    for i, (title, top, color) in enumerate((("ALTOPARLANTE G1", 170, AUD_L), ("ALTOPARLANTE G2", 290, AUD_R))):
+        sx = 1060
+        box(sx, top, 170, 90, title, "8 Ohm, 2 W")
+        for j, sign in enumerate(("+", "-")):
+            y = outputs[2 * i + j][1]
+            terminal(sx, y, sign, "start")
+            wire([(ax + aw + 4, y), (sx - 4, y)], color)
+
+    header(add, used)
+
+    legend = [("L, giocatore 1", AUD_L), ("R, giocatore 2", AUD_R), ("GND", GND), ("+5V", PWR)]
+    widths = [32 + 9 * len(name) + 24 for name, _ in legend]
+    x = W2 / 2 - sum(widths) / 2
+    ly = H - 98
+    for (name, color), width in zip(legend, widths):
+        add(f'<line x1="{x}" y1="{ly}" x2="{x + 26}" y2="{ly}" stroke="{color}" stroke-width="4"/>')
+        add(f'<text x="{x + 32}" y="{ly + 4}" font-weight="bold" fill="{color}">{name}</text>')
+        x += width
+    notes = [
+        "Il pin 4 (5V) porta due fili: il VCC dell'encoder P2 e il +5V dell'amplificatore (uno sdoppiatore Dupont o una giunta).",
+        "Le uscite sono a ponte: L- e R- non vanno a massa e non si uniscono fra loro. Il suono è uguale sui due canali.",
+        "Il jack è a 3 poli (TRS), non a 4: punta = L, anello = R, corpo = GND.",
+    ]
+    for i, text in enumerate(notes):
+        add(f'<text x="{W2 / 2}" y="{H - 60 + i * 16}" text-anchor="middle" fill="#333" font-size="12">{text}</text>')
+    add("</svg>")
+    return "\n".join(out) + "\n", len(used)
+
+
+def to_png(svg, path):
+    """Converte lo schema in PNG con Edge (Playwright), al doppio della risoluzione."""
+    import re
+
+    from playwright.sync_api import sync_playwright
+
+    w, h = (int(v) for v in re.search(r'width="(\d+)" height="(\d+)"', svg).groups())
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge")
+        page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=2)
+        page.set_content(f'<html><body style="margin:0">{svg}</body></html>')
+        page.screenshot(path=str(path), clip={"x": 0, "y": 0, "width": w, "height": h})
+        browser.close()
+
+
+if __name__ == "__main__":
+    raspberry = ROOT / "deploy" / "raspberry"
+    jobs = [
+        (raspberry / "wiring.png", lambda: draw(False)),
+        (raspberry / "wiring_optical.png", lambda: draw(True)),
+        (ROOT / "hardware" / "deck" / "wiring_audio.png", draw_audio),
+    ]
+    for path, make in jobs:
+        svg, pins = make()
+        to_png(svg, path)
+        print(f"{path.relative_to(ROOT)}: {pins} pin usati")

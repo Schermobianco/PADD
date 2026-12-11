@@ -46,17 +46,19 @@ The wiring diagrams are labelled in Italian: SELEZIONA is SELECT, USA is USE, SC
 
 ### KY-040 encoders
 
-![Wiring of the KY-040 encoders and buttons to the GPIO header](wiring.svg)
+![Wiring of the KY-040 encoders and buttons to the GPIO header](wiring.png)
 
 | | CLK | DT | SW (click) | SELECT | USE | GND | + |
 |---|---|---|---|---|---|---|---|
 | player 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) | pin 39 | 3V3 (pin 17) |
-| player 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO25 (pin 22) | pin 34, 30 | 3V3 (pin 1) |
+| player 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) | pin 34, 30 | 3V3 (pin 1) |
 
 - Encoder: KY-040 module or bare encoder (CLK and DT on the two outer legs, the common one to GND).
   The Rust version turns on the internal pull-ups on all lines, so a bare encoder works too.
 - The KY-040 `+` goes to **3V3, never to 5V**: the Raspberry GPIOs only take 3.3 V.
 - Buttons (encoder SW, SELECT, USE): one leg on the GPIO, the other to GND.
+- Player 2's USE is on GPIO1 (pin 28, next to the button ground on pin 30): it is one of the two
+  pins of the HAT EEPROM, free when no HAT sits on the header.
 - The pins are changed in the `encoder` section of `padd_config.json` (GPIO numbers, that is BCM):
   `e1_clock_pin`, `e1_data_pin`, `e1_switch_pin`, `e2_...` as in the Python version, plus
   `e1_select_pin`, `e1_activate_pin`, `e2_select_pin`, `e2_activate_pin` (Rust only; a negative
@@ -64,12 +66,12 @@ The wiring diagrams are labelled in Italian: SELEZIONA is SELECT, USA is USE, SC
 
 ### Optical encoders 360 / 600 P/R
 
-![Wiring of the optical encoders and buttons to the GPIO header](wiring_optical.svg)
+![Wiring of the optical encoders and buttons to the GPIO header](wiring_optical.png)
 
 | | A (green) | B (white) | VCC (red) | GND (black) | DASH | SELECT | USE |
 |---|---|---|---|---|---|---|---|
 | player 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | 5V (pin 2) | pin 25 (buttons: 39) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) |
-| player 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | 5V (pin 4) | pin 34 (buttons: 30) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO25 (pin 22) |
+| player 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | 5V (pin 4) | pin 34 (buttons: 30) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) |
 
 - Only encoders with **NPN open collector** outputs (for example LPD3806-360BM-G5-24C and
   -600BM-G5-24C; the wire colours are the usual ones for these models): powered at 5 V, the A and
@@ -86,7 +88,7 @@ The wiring diagrams are labelled in Italian: SELEZIONA is SELECT, USA is USE, SC
 | `pulses_per_revolution` | `20` | pulses per turn: up to 30 the encoder has detents (KY-040), above that every transition counts |
 | `turns_per_travel` | `1.0` | knob turns to move the paddle from one edge to the other (`0.5` = half a turn; also from the menu, CONTROLS > SENSITIVITY) |
 | `debounce_us` | `500` | debounce of the knob lines in microseconds; `0` for optical encoders |
-| `button_debounce_us` | `10000` | debounce of the buttons (SW, SELECT, USE) in microseconds, also with optical encoders |
+| `button_debounce_us` | `20000` | debounce of the buttons (SW, SELECT, USE) in microseconds, also with optical encoders: the press counts at once, then bounces are ignored for this long |
 
 ### Controls
 

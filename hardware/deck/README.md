@@ -129,8 +129,18 @@ ricambio sono nascoste, dietro la console.
 | 6 | viti M3 × 10 a testa svasata piana (DIN 965): encoder → piano, dall'alto, a filo del piano; nell'encoder entrano 6 mm |
 | 4 | rondelle M12 (24 × 13 × 2,5), due per manopola: fanno da volano |
 
-Collegamenti e configurazione degli encoder: [deploy/raspberry/README.md](../../deploy/raspberry/README.md),
-schema degli encoder ottici (`pulses_per_revolution: 600`, `debounce_us: 0`).
+## Collegamenti
+
+Encoder e pulsanti come nello schema degli encoder ottici del cabinato
+([deploy/raspberry/README.md](../../deploy/raspberry/README.md), con `pulses_per_revolution: 600` e
+`debounce_us: 0`):
+
+![Schema di collegamento degli encoder ottici e dei pulsanti al connettore GPIO](../../deploy/raspberry/wiring_optical.png)
+
+L'amplificatore prende i 5 V dal pin 4, insieme all'encoder del giocatore 2, e il suono dalla presa
+audio del Pi 2 con il jack a 3 poli; un altoparlante per giocatore.
+
+![Schema di collegamento dell'amplificatore PAM8403 e degli altoparlanti](wiring_audio.png)
 
 ## Montaggio
 

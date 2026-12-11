@@ -8,13 +8,17 @@
 //!
 //! I GPIO si leggono dal dispositivo a caratteri del kernel (`/dev/gpiochip*`, crate gpiocdev):
 //! funziona su Pi 4 e Pi 5 senza il demone pigpio, che sul Pi 5 non c'è. Le linee si cercano per
-//! nome (`GPIO5`...), con pull-up interno e antirimbalzo del kernel; un thread inoltra i fronti al
-//! ciclo di gioco, che li decodifica in `poll`. La decodifica (`Knob`) non dipende dai GPIO.
+//! nome (`GPIO5`...), con pull-up interno; un thread inoltra i fronti al ciclo di gioco, che li
+//! decodifica in `poll`. La decodifica (`Knob`, `Button`) non dipende dai GPIO. L'antirimbalzo del
+//! kernel resta solo sulle linee della manopola: sui pulsanti aspetterebbe che il contatto stia
+//! fermo, e con il timer del kernel a 100 Hz (il Deck) il ritardo si vede; lì c'è `Button`.
 //!
 //! Su PC e nel browser il mouse può fare da spinner del giocatore 1 (`Encoders::mouse`): il suo
 //! movimento verticale gira la manopola di sinistra come un encoder ottico, il sinistro è il
 //! click, la rotella SELEZIONA e il destro USA. Con due mouse (PC) il secondo fa lo stesso con la manopola di
 //! destra. Il mouse lo legge `mouse.rs`; qui arriva solo `MouseFrame`.
+
+use std::time::Instant;
 
 use crate::config;
 
@@ -56,6 +60,8 @@ pub struct Knob {
     notch: i32,
     /// transizioni dall'ultimo scatto (con scatti) o frazione di unità in 1/notch (senza)
     steps: i32,
+    /// conta al contrario (giocatore 2 di fronte, nelle schermate di scelta)
+    reversed: bool,
     pub counter: i32,
     min: i32,
     max: i32,
@@ -74,6 +80,7 @@ impl Knob {
             detents: ppr <= MAX_DETENT_PPR,
             notch: (4 * ppr as i32 / NOTCHES_PER_TURN).max(1),
             steps: 0,
+            reversed: false,
             counter: 0,
             min: 0,
             max: 100,
@@ -115,7 +122,7 @@ impl Knob {
             _ => 0,
         };
         self.state = next;
-        self.advance(delta as i32)
+        self.advance(if self.reversed { -delta } else { delta } as i32)
     }
 
     /// `delta` transizioni in avanti (positive) o indietro; il nuovo valore se il contatore è
@@ -175,6 +182,38 @@ impl Knob {
     }
 }
 
+/// Antirimbalzo di un pulsante: il primo fronte vale subito, poi per `lock` secondi la linea non
+/// cambia più stato (i rimbalzi di pressione e rilascio). Se allo scadere il livello è diverso
+/// dallo stato (un rilascio arrivato durante il blocco), lo prende `settle`.
+#[derive(Clone, Copy, Debug)]
+struct Button {
+    /// stato accettato e ultimo livello letto (true = premuto)
+    down: bool,
+    raw: bool,
+    /// istante (secondi) dell'ultimo cambio di stato
+    since: f64,
+}
+
+impl Button {
+    fn new(down: bool) -> Self {
+        Self { down, raw: down, since: f64::NEG_INFINITY }
+    }
+
+    /// Fronte al tempo `t`: il nuovo stato (true = premuto) se cambia.
+    fn edge(&mut self, down: bool, t: f64, lock: f64) -> Option<bool> {
+        self.raw = down;
+        self.settle(t, lock)
+    }
+
+    /// Fuori dal blocco lo stato segue l'ultimo livello letto: il nuovo stato se cambia.
+    fn settle(&mut self, t: f64, lock: f64) -> Option<bool> {
+        (self.raw != self.down && t - self.since >= lock).then(|| {
+            (self.down, self.since) = (self.raw, t);
+            self.down
+        })
+    }
+}
+
 /// Pixel per tacca perché `turns` giri di manopola portino la racchetta da un bordo all'altro.
 fn travel_scale(travel: i32, turns: f64) -> i32 {
     ((travel as f64 / (turns.max(0.05) * NOTCHES_PER_TURN as f64)).round() as i32).max(1)
@@ -230,6 +269,14 @@ pub struct Encoders {
     /// livello attuale di ogni linea (true = alto), indice come in `lines`
     levels: Vec<bool>,
     lines: Vec<(u32, usize, Role)>,
+    /// antirimbalzo dei pulsanti, indice come in `lines` (inutile su clk e dt), e sua durata
+    buttons: Vec<Button>,
+    lock: f64,
+    /// origine dei tempi dei fronti
+    epoch: Instant,
+    /// giocatori uno di fronte all'altro (SCORES : FACING): nelle schermate di scelta la manopola del
+    /// giocatore 2 conta al contrario, così il cursore va per tutti e due dalla stessa parte
+    facing: bool,
     /// None con il mouse
     gpio: Option<gpio::Lines>,
     /// mouse: frazione di pixel non ancora contata, per manopola
@@ -249,6 +296,10 @@ impl Encoders {
             turns_per_travel: 1.0,
             levels: Vec::new(),
             lines: Vec::new(),
+            buttons: Vec::new(),
+            lock: 0.0,
+            epoch: Instant::now(),
+            facing: false,
             gpio: None,
             mouse_rest: Some([0.0; 2]),
             two_mice,
@@ -281,18 +332,19 @@ impl Encoders {
         }
         let lines = pins(cfg);
         let offsets: Vec<u32> = lines.iter().map(|l| l.0).collect();
-        // antirimbalzo: quello della manopola su clk e dt, quello dei pulsanti sugli altri
+        // antirimbalzo del kernel solo su clk e dt; i pulsanti hanno `Button`
         let request: Vec<(u32, u32)> = lines
             .iter()
             .map(|&(pin, _, role)| {
                 let us = match role {
                     Role::Clock | Role::Data => cfg.debounce_us,
-                    _ => cfg.button_debounce_us,
+                    _ => 0,
                 };
                 (pin, us)
             })
             .collect();
-        match gpio::Lines::open(&request) {
+        let epoch = Instant::now();
+        match gpio::Lines::open(&request, epoch) {
             Ok((gpio, levels)) => {
                 println!(
                     "Encoders on GPIO {offsets:?}, {} pulses per revolution",
@@ -304,6 +356,11 @@ impl Encoders {
                         Knob::new(cfg.pulses_per_revolution),
                     ],
                     turns_per_travel: cfg.turns_per_travel,
+                    // pulsanti verso massa: premuto = livello basso
+                    buttons: levels.iter().map(|&high| Button::new(!high)).collect(),
+                    lock: f64::from(cfg.button_debounce_us) / 1e6,
+                    epoch,
+                    facing: false,
                     levels,
                     lines,
                     gpio: Some(gpio),
@@ -324,16 +381,24 @@ impl Encoders {
         }
     }
 
-    /// Imposta l'intervallo dei contatori di entrambi gli encoder e li porta a `start`.
+    /// Giocatori uno di fronte all'altro (SCORES : FACING): vale dalla prossima `configure`.
+    pub fn set_facing(&mut self, facing: bool) {
+        self.facing = facing;
+    }
+
+    /// Schermate di scelta: imposta l'intervallo dei contatori di entrambi gli encoder e li porta a
+    /// `start`; con i giocatori di fronte la manopola del giocatore 2 conta al contrario.
     pub fn configure(&mut self, min: i32, max: i32, scale: i32, start: i32) {
-        for knob in &mut self.knobs {
+        for (player, knob) in self.knobs.iter_mut().enumerate() {
             knob.configure(min, max, scale, start);
+            knob.reversed = player == 1 && self.facing;
         }
     }
 
-    /// Come `configure`, per la sola manopola di `player`.
+    /// Partita: come `configure`, per la sola manopola di `player`, sempre nel suo verso.
     pub fn configure_one(&mut self, player: usize, min: i32, max: i32, scale: i32, start: i32) {
         self.knobs[player].configure(min, max, scale, start);
+        self.knobs[player].reversed = false;
     }
 
     /// Nuova sensibilità (voce SENSITIVITY): `turns` giri di manopola per tutta la corsa con gli
@@ -391,7 +456,7 @@ impl Encoders {
             return events;
         }
         let edges = self.gpio.as_mut().map(gpio::Lines::edges).unwrap_or_default();
-        for (pin, high) in edges {
+        for (pin, high, t) in edges {
             let Some(i) = self.lines.iter().position(|l| l.0 == pin) else {
                 continue;
             };
@@ -403,36 +468,72 @@ impl Encoders {
                     self.knobs[player].rotate(clk, dt).map(Action::Rotate)
                 }
                 // pulsanti verso massa: premuto = livello basso
-                Role::Switch => self.knobs[player].button(!high, now),
-                Role::Select => (!high).then_some(Action::Select),
-                Role::Activate => (!high).then_some(Action::Activate),
+                _ => {
+                    let lock = self.lock;
+                    self.buttons[i].edge(!high, t, lock).and_then(|down| self.press(i, down, now))
+                }
             };
             events.extend(action.map(|action| Event { player, action }));
+        }
+        // rilasci (o pressioni) arrivati durante il blocco dell'antirimbalzo
+        let t = self.epoch.elapsed().as_secs_f64();
+        for i in 0..self.lines.len() {
+            if matches!(self.lines[i].2, Role::Clock | Role::Data) {
+                continue;
+            }
+            let lock = self.lock;
+            if let Some(action) = self.buttons[i].settle(t, lock).and_then(|down| self.press(i, down, now)) {
+                events.push(Event { player: self.lines[i].1, action });
+            }
         }
         for (player, knob) in self.knobs.iter_mut().enumerate() {
             events.extend(knob.hold(now).map(|action| Event { player, action }));
         }
         events
     }
+
+    /// Pulsante della linea `i` premuto o rilasciato (dopo l'antirimbalzo): l'azione, se c'è.
+    fn press(&mut self, i: usize, down: bool, now: f64) -> Option<Action> {
+        let (_, player, role) = self.lines[i];
+        match role {
+            Role::Switch => self.knobs[player].button(down, now),
+            Role::Select => down.then_some(Action::Select),
+            Role::Activate => down.then_some(Action::Activate),
+            Role::Clock | Role::Data => None,
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
 mod gpio {
     use std::sync::mpsc::{Receiver, channel};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use gpiocdev::Request;
     use gpiocdev::line::{Bias, EdgeDetection, EdgeKind, Value};
 
     /// Fronti delle linee richieste, letti da un thread.
     pub struct Lines {
-        rx: Receiver<(u32, bool)>,
+        rx: Receiver<(u32, bool, f64)>,
+    }
+
+    /// Nomi della linea del GPIO BCM `pin`: `GPIO<n>`, e per i pin 0 e 1 (EEPROM delle HAT) quelli
+    /// che hanno sul Raspberry Pi (ID_SDA e ID_SCL).
+    fn line_names(pin: u32) -> Vec<String> {
+        let mut names = vec![format!("GPIO{pin}")];
+        match pin {
+            0 => names.extend(["ID_SDA".into(), "ID_SD".into()]),
+            1 => names.extend(["ID_SCL".into(), "ID_SC".into()]),
+            _ => {}
+        }
+        names
     }
 
     impl Lines {
         /// Richiede le linee `GPIO<n>` come ingressi con pull-up, fronti e l'antirimbalzo di ognuna
-        /// (pin, microsecondi; 0 = nessuno); restituisce anche il livello iniziale di ognuna.
-        pub fn open(pins: &[(u32, u32)]) -> Result<(Self, Vec<bool>), String> {
+        /// (pin, microsecondi; 0 = nessuno); restituisce anche il livello iniziale di ognuna. I
+        /// fronti hanno il tempo in secondi da `epoch`, preso quando il thread li riceve.
+        pub fn open(pins: &[(u32, u32)], epoch: Instant) -> Result<(Self, Vec<bool>), String> {
             let mut builder = Request::builder();
             // un 600 impulsi per giro girato forte manda migliaia di fronti al secondo: il kernel ne
             // tiene fino a 1024 e il thread li legge a blocchi di 64 per chiamata (di base uno solo,
@@ -444,8 +545,10 @@ mod gpio {
             // (pin BCM, offset sul chip): sul Pi coincidono, ma l'offset si legge dal nome
             let mut offsets = Vec::new();
             for &(pin, debounce_us) in pins {
-                let found =
-                    gpiocdev::find_named_line(&format!("GPIO{pin}")).ok_or_else(|| format!("GPIO{pin} non trovato"))?;
+                let found = line_names(pin)
+                    .iter()
+                    .find_map(|name| gpiocdev::find_named_line(name))
+                    .ok_or_else(|| format!("GPIO{pin} non trovato"))?;
                 offsets.push((pin, found.info.offset));
                 builder
                     .with_found_line(&found)
@@ -468,7 +571,8 @@ mod gpio {
                     let Some(&(pin, _)) = offsets.iter().find(|&&(_, o)| o == edge.offset) else {
                         continue;
                     };
-                    if tx.send((pin, edge.kind == EdgeKind::Rising)).is_err() {
+                    let t = epoch.elapsed().as_secs_f64();
+                    if tx.send((pin, edge.kind == EdgeKind::Rising, t)).is_err() {
                         break; // il gioco è finito
                     }
                 }
@@ -476,8 +580,8 @@ mod gpio {
             Ok((Self { rx }, levels))
         }
 
-        /// Fronti arrivati dall'ultima chiamata: (pin BCM, livello alto).
-        pub fn edges(&mut self) -> Vec<(u32, bool)> {
+        /// Fronti arrivati dall'ultima chiamata: (pin BCM, livello alto, secondi).
+        pub fn edges(&mut self) -> Vec<(u32, bool, f64)> {
             self.rx.try_iter().collect()
         }
     }
@@ -489,11 +593,11 @@ mod gpio {
     pub struct Lines;
 
     impl Lines {
-        pub fn open(_pins: &[(u32, u32)]) -> Result<(Self, Vec<bool>), String> {
+        pub fn open(_pins: &[(u32, u32)], _epoch: std::time::Instant) -> Result<(Self, Vec<bool>), String> {
             Err("GPIO disponibili solo su Linux (Raspberry Pi)".into())
         }
 
-        pub fn edges(&mut self) -> Vec<(u32, bool)> {
+        pub fn edges(&mut self) -> Vec<(u32, bool, f64)> {
             Vec::new()
         }
     }
@@ -662,5 +766,43 @@ mod tests {
         let want = [Action::Rotate(190), Action::Click].map(|action| Event { player: 1, action });
         assert_eq!(events, want);
         assert!(enc.has_knob(1) && enc.mice() == 2 && enc.value(0) == 200);
+    }
+
+    #[test]
+    fn buttons_react_on_the_first_edge_and_ignore_the_bounces() {
+        let lock = 0.01;
+        let mut b = Button::new(false);
+        // pressione subito, i rimbalzi dei 10 ms dopo non contano
+        assert_eq!(b.edge(true, 1.000, lock), Some(true));
+        assert_eq!(b.edge(false, 1.001, lock), None);
+        assert_eq!(b.edge(true, 1.002, lock), None);
+        // rilascio dopo il blocco: subito, con i suoi rimbalzi ignorati
+        assert_eq!(b.edge(false, 1.100, lock), Some(false));
+        assert_eq!(b.edge(true, 1.103, lock), None);
+        assert_eq!(b.edge(false, 1.104, lock), None);
+        assert_eq!(b.settle(1.200, lock), None);
+        // tocco più breve del blocco: il rilascio lo prende settle allo scadere
+        assert_eq!(b.edge(true, 2.000, lock), Some(true));
+        assert_eq!(b.edge(false, 2.005, lock), None);
+        assert_eq!(b.settle(2.008, lock), None);
+        assert_eq!(b.settle(2.011, lock), Some(false));
+    }
+
+    #[test]
+    fn facing_players_turn_the_second_knob_the_other_way_only_in_the_choice_screens() {
+        let mut enc = Encoders::mouse(1000.0, false);
+        enc.mouse_rest = None;
+        enc.knobs = [Knob::new(20), Knob::new(20)];
+        enc.set_facing(true);
+        enc.configure(0, 10, 1, 5);
+        assert_eq!(turn(&mut enc.knobs[0], true, 4), Some(6));
+        assert_eq!(turn(&mut enc.knobs[1], true, 4), Some(4));
+        // in partita ognuno nel suo verso
+        enc.configure_one(1, 0, 10, 1, 5);
+        assert_eq!(turn(&mut enc.knobs[1], true, 4), Some(6));
+        // giocatori affiancati: lo stesso verso anche nelle scelte
+        enc.set_facing(false);
+        enc.configure(0, 10, 1, 5);
+        assert_eq!(turn(&mut enc.knobs[1], true, 4), Some(6));
     }
 }

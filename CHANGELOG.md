@@ -32,14 +32,23 @@ crea il commit e il tag `vX.Y.Z`.
   e a caso capovolte, e grigie invece che bianche.
 - PC, web, Raspberry Pi e MiSTer, il riflesso delle racchette nel vetro: intero invece che alto la
   metà, e profondo la metà (spostato di 2 pixel invece che di 3 e 4 come gli altri oggetti).
+- Raspberry Pi e Deck: il pulsante USA del giocatore 2 passa da GPIO25 (pin 22) a GPIO1 (pin 28,
+  accanto alla massa dei pulsanti sul pin 30), come è cablato il Deck; schemi e README aggiornati.
+  I pin 0 e 1 si trovano anche con i nomi ID_SDA e ID_SCL che hanno sul Raspberry Pi.
+- Schemi di collegamento in PNG invece che in SVG (`tools/gen_wiring.py`), e nel README del Deck la
+  sezione Collegamenti con lo schema nuovo dell'amplificatore PAM8403 e degli altoparlanti.
 
 ### Corretto
 - MiSTer, PADD e PADD 77: con il vetro, l'accorciamento del riflesso delle racchette tagliava anche
   quello degli altri oggetti nelle loro colonne: i punteggi con la racchetta avanzata (con il RUSH
   tutte e due le cifre), i bonus in riserva e la barra della mossa con la racchetta arretrata.
 - Raspberry Pi e Deck: i pulsanti (scatto, SELEZIONA, USA) hanno un antirimbalzo loro,
-  `encoder.button_debounce_us` (10 ms), che resta anche con gli encoder ottici (`debounce_us: 0`).
-  Sul Deck un rimbalzo dava due click: lo scatto in avanti tornava subito indietro.
+  `encoder.button_debounce_us` (20 ms), che resta anche con gli encoder ottici (`debounce_us: 0`).
+  Sul Deck un rimbalzo dava due click: lo scatto in avanti tornava subito indietro. Non ritarda la
+  pressione: il primo fronte vale subito e per quel tempo i rimbalzi si ignorano.
+- Raspberry Pi e Deck, con i giocatori di fronte (SCORES : FACING): nelle schermate di scelta
+  (personaggi, bonus, menu) la manopola del giocatore 2 girava al contrario; ora il cursore va dalla
+  stessa parte per tutti e due. In partita il verso non cambia.
 
 ## [4.10.0] - 2026-12-09
 

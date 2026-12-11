@@ -44,17 +44,19 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 
 ### Encoder KY-040
 
-![Schema di collegamento degli encoder KY-040 e dei pulsanti al connettore GPIO](wiring.svg)
+![Schema di collegamento degli encoder KY-040 e dei pulsanti al connettore GPIO](wiring.png)
 
 | | CLK | DT | SW (click) | SELEZIONA | USA | GND | + |
 |---|---|---|---|---|---|---|---|
 | giocatore 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) | pin 39 | 3V3 (pin 17) |
-| giocatore 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO25 (pin 22) | pin 34, 30 | 3V3 (pin 1) |
+| giocatore 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) | pin 34, 30 | 3V3 (pin 1) |
 
 - Encoder: modulo KY-040 o encoder nudo (CLK e DT ai due capi esterni, il comune a GND). La
   versione Rust attiva i pull-up interni su tutte le linee, quindi anche un encoder nudo funziona.
 - Il `+` del KY-040 va al **3V3, mai al 5V**: i GPIO del Raspberry reggono solo 3,3 V.
 - Pulsanti (SW dell'encoder, SELEZIONA, USA): un capo sul GPIO, l'altro a GND.
+- USA del giocatore 2 è su GPIO1 (pin 28, accanto alla massa dei pulsanti sul pin 30): è uno dei
+  due pin della EEPROM delle HAT, libero se sul connettore non c'è una HAT.
 - I pin si cambiano nella sezione `encoder` di `padd_config.json` (numeri GPIO, cioè BCM):
   `e1_clock_pin`, `e1_data_pin`, `e1_switch_pin`, `e2_...` come nella versione Python, più
   `e1_select_pin`, `e1_activate_pin`, `e2_select_pin`, `e2_activate_pin` (solo Rust; un numero
@@ -62,12 +64,12 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 
 ### Encoder ottici 360 / 600 P/R
 
-![Schema di collegamento degli encoder ottici e dei pulsanti al connettore GPIO](wiring_optical.svg)
+![Schema di collegamento degli encoder ottici e dei pulsanti al connettore GPIO](wiring_optical.png)
 
 | | A (verde) | B (bianco) | VCC (rosso) | GND (nero) | SCATTO | SELEZIONA | USA |
 |---|---|---|---|---|---|---|---|
 | giocatore 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | 5V (pin 2) | pin 25 (pulsanti: 39) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) |
-| giocatore 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | 5V (pin 4) | pin 34 (pulsanti: 30) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO25 (pin 22) |
+| giocatore 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | 5V (pin 4) | pin 34 (pulsanti: 30) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) |
 
 - Solo encoder con uscite **NPN open collector** (per esempio LPD3806-360BM-G5-24C e
   -600BM-G5-24C; i colori dei fili sono quelli tipici di questi modelli): alimentati a 5 V, le
@@ -84,7 +86,7 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 | `pulses_per_revolution` | `20` | impulsi per giro: fino a 30 l'encoder è a scatti (KY-040), oltre conta ogni transizione |
 | `turns_per_travel` | `1.0` | giri di manopola per portare la racchetta da un bordo all'altro (`0.5` = mezzo giro; si sceglie anche dal menu, CONTROLS > SENSITIVITY) |
 | `debounce_us` | `500` | antirimbalzo delle linee della manopola in microsecondi; `0` per gli encoder ottici |
-| `button_debounce_us` | `10000` | antirimbalzo dei pulsanti (SW, SELEZIONA, USA) in microsecondi, anche con gli encoder ottici |
+| `button_debounce_us` | `20000` | antirimbalzo dei pulsanti (SW, SELEZIONA, USA) in microsecondi, anche con gli encoder ottici: la pressione vale subito, poi per questo tempo i rimbalzi si ignorano |
 
 ### Comandi
 

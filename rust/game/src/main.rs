@@ -468,6 +468,10 @@ async fn run(args: Args, mut cfg: Config, config_path: PathBuf) {
         prof::time("input", || {
             // encoder del cabinato o mouse come spinner: eventi del frame per la scena
             let mouse = app.mouse.frame(app.mouse_mice());
+            // giocatori di fronte (il Deck): la manopola del giocatore 2 al contrario nelle scelte
+            if let Some(enc) = &mut app.encoders {
+                enc.set_facing(!app.cfg.game.scores_upright);
+            }
             app.knob_events = app.encoders.as_mut().map(|e| e.poll(get_time(), mouse)).unwrap_or_default();
             // si gioca con il touch (non con il mouse): niente scritte dei tasti, comandi da toccare
             app.touch |= !touches().is_empty();

@@ -131,8 +131,18 @@ hidden behind the console.
 | 6 | M3 × 10 flat countersunk screws (DIN 965): encoders → top plate, from above, flush with the top plate; 6 mm go into the encoder |
 | 4 | M12 washers (24 × 13 × 2.5), two per knob: they act as a flywheel |
 
-Encoder wiring and configuration: [deploy/raspberry/README.en.md](../../deploy/raspberry/README.en.md),
-optical encoder diagram (`pulses_per_revolution: 600`, `debounce_us: 0`).
+## Wiring
+
+Encoders and buttons as in the optical encoder diagram of the cabinet
+([deploy/raspberry/README.en.md](../../deploy/raspberry/README.en.md), with
+`pulses_per_revolution: 600` and `debounce_us: 0`):
+
+![Wiring of the optical encoders and buttons to the GPIO header](../../deploy/raspberry/wiring_optical.png)
+
+The amplifier takes 5 V from pin 4, together with player 2's encoder, and the sound from the Pi 2
+audio socket through the 3-pole jack; one speaker per player.
+
+![Wiring of the PAM8403 amplifier and the speakers](wiring_audio.png)
 
 ## Assembly
 
