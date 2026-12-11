@@ -8,6 +8,8 @@
 Gli schemi si disegnano in SVG e diventano PNG con Edge, attraverso Playwright (quello portable
 in C:\\DEV\\@Compiler\\playwright).
 
+Le scritte degli schemi sono in inglese, come i nomi dei comandi nel gioco (SELECT, USE, DASH).
+
 Uso:
     C:\\DEV\\@Compiler\\playwright\\venv\\Scripts\\python tools/gen_wiring.py
 
@@ -65,9 +67,9 @@ def draw(optical):
     add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
         'font-family="Helvetica, Arial, sans-serif" font-size="13">')
     add(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
-    title = "encoder ottici 360 / 600 P/R" if optical else "cabinato Raspberry Pi 4 / 5"
+    title = "optical encoders 360 / 600 P/R" if optical else "Raspberry Pi 4 / 5 cabinet"
     add(f'<text x="{W / 2}" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD - {title}</text>')
-    add(f'<text x="{W / 2}" y="56" text-anchor="middle" fill="#555">connettore GPIO a 40 pin visto dall\'alto, pin 1 in alto a sinistra (numeri GPIO = BCM)</text>')
+    add(f'<text x="{W / 2}" y="56" text-anchor="middle" fill="#555">40-pin GPIO header seen from above, pin 1 top left (GPIO numbers = BCM)</text>')
 
     def wire(points, color, pin):
         used[pin] = color
@@ -90,7 +92,7 @@ def draw(optical):
     if not optical:
         # --- encoder e pulsanti del giocatore 1 (a sinistra, verso i pin dispari)
         ex, ey = 70, 380
-        box(ex, ey, 170, 190, "ENCODER P1", "modulo KY-040", BOX)
+        box(ex, ey, 170, 190, "ENCODER P1", "KY-040 module", BOX)
         p1 = [("CLK", 29, CLK), ("DT", 31, DT), ("SW", 33, SW), ("+", 17, PWR), ("GND", 39, GND)]
         for i, (label, pin, color) in enumerate(p1):
             ty = ey + 65 + i * 26
@@ -100,8 +102,8 @@ def draw(optical):
             wire([(ex + 170, ty), (lane, ty), (lane, py), (px - 6, py)], color, pin)
 
         bx, by = 70, 610
-        box(bx, by, 170, 120, "PULSANTI P1", "NEXT: verso massa", BOX)
-        for i, (label, pin, color) in enumerate([("SELEZIONA", 35, SEL), ("USA", 37, USE)]):
+        box(bx, by, 170, 120, "BUTTONS P1", "NEXT: to ground", BOX)
+        for i, (label, pin, color) in enumerate([("SELECT", 35, SEL), ("USE", 37, USE)]):
             ty = by + 62 + i * 30
             terminal(bx + 170, ty, label, "end")
             px, py = pin_xy(pin)
@@ -110,11 +112,11 @@ def draw(optical):
         # l'altro capo dei due pulsanti va a massa (pin 39)
         gx, gy = pin_xy(39)
         wire([(bx + 120, by + 120), (bx + 120, by + 140), (394, by + 140), (394, gy), (gx - 6, gy)], GND, 39)
-        add(f'<text x="{bx + 128}" y="{by + 136}" fill="{GND}" font-size="11">altro capo -> GND</text>')
+        add(f'<text x="{bx + 128}" y="{by + 136}" fill="{GND}" font-size="11">other leg -> GND</text>')
 
         # --- encoder e pulsanti del giocatore 2 (a destra, verso i pin pari)
         ex2, ey2 = 760, 380
-        box(ex2, ey2, 170, 190, "ENCODER P2", "modulo KY-040", BOX)
+        box(ex2, ey2, 170, 190, "ENCODER P2", "KY-040 module", BOX)
         p2 = [("CLK", 36, CLK), ("DT", 38, DT), ("SW", 40, SW), ("GND", 34, GND)]
         for i, (label, pin, color) in enumerate(p2):
             ty = ey2 + 65 + i * 26
@@ -129,8 +131,8 @@ def draw(optical):
         wire([(ex2, ty), (750, ty), (750, TOP - 26), (px, TOP - 26), (px, py - 6)], PWR, 1)
 
         bx2, by2 = 760, 610
-        box(bx2, by2, 170, 120, "PULSANTI P2", "NEXT: verso massa", BOX)
-        for i, (label, pin, color) in enumerate([("SELEZIONA", 32, SEL), ("USA", 28, USE)]):
+        box(bx2, by2, 170, 120, "BUTTONS P2", "NEXT: to ground", BOX)
+        for i, (label, pin, color) in enumerate([("SELECT", 32, SEL), ("USE", 28, USE)]):
             ty = by2 + 62 + i * 30
             terminal(bx2, ty, label, "start")
             px, py = pin_xy(pin)
@@ -138,21 +140,21 @@ def draw(optical):
             wire([(bx2, ty), (lane, ty), (lane, py), (px + 6, py)], color, pin)
         gx, gy = pin_xy(30)
         wire([(bx2 + 50, by2 + 120), (bx2 + 50, by2 + 140), (622, by2 + 140), (622, gy), (gx + 6, gy)], GND, 30)
-        add(f'<text x="{bx2 + 58}" y="{by2 + 136}" fill="{GND}" font-size="11">altro capo -> GND</text>')
+        add(f'<text x="{bx2 + 58}" y="{by2 + 136}" fill="{GND}" font-size="11">other leg -> GND</text>')
     else:
         # --- encoder ottici: 4 fili (colori tipici dei cavi LPD3806), alimentati dal 5 V. Ordine dei
         # morsetti e corsie scelti perché i fili dello stesso encoder non si incrocino: VCC in alto
         # sulla corsia più interna (sale sopra il connettore), poi i fili che scendono, con le
         # corsie verso l'esterno man mano che il pin è più in basso
-        sub = "ottico 360 / 600 P/R"
+        sub = "optical 360 / 600 P/R"
         ex, ey = 50, 360
         box(ex, ey, 190, 170, "ENCODER P1", sub, BOX)
         ty = ey + 65
-        terminal(ex + 190, ty, "VCC (rosso)", "end")
+        terminal(ex + 190, ty, "VCC (red)", "end")
         px, py = pin_xy(2)
         wire([(ex + 190, ty), (330, ty), (330, TOP - 26), (px, TOP - 26), (px, py - 6)], PWR, 2)
         # il GND dell'encoder sul pin 25: il 39 resta ai pulsanti, così le due masse non si sovrappongono
-        p1 = [("GND (nero)", 25, GND, 310), ("A (verde)", 29, CLK, 296), ("B (bianco)", 31, DT, 280)]
+        p1 = [("GND (black)", 25, GND, 310), ("A (green)", 29, CLK, 296), ("B (white)", 31, DT, 280)]
         for i, (label, pin, color, lane) in enumerate(p1):
             ty = ey + 65 + (i + 1) * 26
             terminal(ex + 190, ty, label, "end")
@@ -161,8 +163,8 @@ def draw(optical):
 
         # mezza riga più in basso dei pin: nessun filo dei pulsanti corre sulla riga di un altro pin
         bx, by = 50, 584
-        box(bx, by, 190, 150, "PULSANTI P1", "verso massa", BOX)
-        buttons1 = [("SCATTO", 33, SW), ("SELEZIONA", 35, SEL), ("USA", 37, USE)]
+        box(bx, by, 190, 150, "BUTTONS P1", "to ground", BOX)
+        buttons1 = [("DASH", 33, SW), ("SELECT", 35, SEL), ("USE", 37, USE)]
         for i, (label, pin, color) in enumerate(buttons1):
             ty = by + 62 + i * 28
             terminal(bx + 190, ty, label, "end")
@@ -171,12 +173,12 @@ def draw(optical):
             wire([(bx + 190, ty), (lane, ty), (lane, py), (px - 6, py)], color, pin)
         gx, gy = pin_xy(39)
         wire([(bx + 140, by + 150), (bx + 140, by + 170), (394, by + 170), (394, gy), (gx - 6, gy)], GND, 39)
-        add(f'<text x="{bx + 148}" y="{by + 166}" fill="{GND}" font-size="11">altro capo -> GND</text>')
+        add(f'<text x="{bx + 148}" y="{by + 166}" fill="{GND}" font-size="11">other leg -> GND</text>')
 
         ex2, ey2 = 760, 360
         box(ex2, ey2, 190, 170, "ENCODER P2", sub, BOX)
-        p2 = [("VCC (rosso)", 4, PWR, 670), ("GND (nero)", 34, GND, 690), ("A (verde)", 36, CLK, 710),
-              ("B (bianco)", 38, DT, 730)]
+        p2 = [("VCC (red)", 4, PWR, 670), ("GND (black)", 34, GND, 690), ("A (green)", 36, CLK, 710),
+              ("B (white)", 38, DT, 730)]
         for i, (label, pin, color, lane) in enumerate(p2):
             ty = ey2 + 65 + i * 26
             terminal(ex2, ty, label, "start")
@@ -184,9 +186,9 @@ def draw(optical):
             wire([(ex2, ty), (lane, ty), (lane, py), (px + 6, py)], color, pin)
 
         bx2, by2 = 760, 584
-        box(bx2, by2, 190, 150, "PULSANTI P2", "verso massa", BOX)
+        box(bx2, by2, 190, 150, "BUTTONS P2", "to ground", BOX)
         # salgono tutti: dall'alto in basso i pin più alti, sulle corsie più esterne
-        buttons2 = [("USA", 28, USE), ("SELEZIONA", 32, SEL), ("SCATTO", 40, SW)]
+        buttons2 = [("USE", 28, USE), ("SELECT", 32, SEL), ("DASH", 40, SW)]
         for i, (label, pin, color) in enumerate(buttons2):
             ty = by2 + 62 + i * 28
             terminal(bx2, ty, label, "start")
@@ -195,15 +197,15 @@ def draw(optical):
             wire([(bx2, ty), (lane, ty), (lane, py), (px + 6, py)], color, pin)
         gx, gy = pin_xy(30)
         wire([(bx2 + 50, by2 + 150), (bx2 + 50, by2 + 170), (608, by2 + 170), (608, gy), (gx + 6, gy)], GND, 30)
-        add(f'<text x="{bx2 + 58}" y="{by2 + 166}" fill="{GND}" font-size="11">altro capo -> GND</text>')
+        add(f'<text x="{bx2 + 58}" y="{by2 + 166}" fill="{GND}" font-size="11">other leg -> GND</text>')
 
     header(add, used)
 
     # legenda dei colori
     if optical:
-        legend = [("A", CLK), ("B", DT), ("SCATTO", SW), ("SELEZIONA", SEL), ("USA", USE), ("GND", GND), ("VCC 5V", PWR)]
+        legend = [("A", CLK), ("B", DT), ("DASH", SW), ("SELECT", SEL), ("USE", USE), ("GND", GND), ("VCC 5V", PWR)]
     else:
-        legend = [("CLK", CLK), ("DT", DT), ("SW (click)", SW), ("SELEZIONA", SEL), ("USA", USE), ("GND", GND), ("+ 3V3", PWR)]
+        legend = [("CLK", CLK), ("DT", DT), ("SW (DASH)", SW), ("SELECT", SEL), ("USE", USE), ("GND", GND), ("+ 3V3", PWR)]
     # larghezza di ogni voce: trattino, spazio e nome (circa 9 pixel per lettera in grassetto)
     widths = [32 + 9 * len(name) + 24 for name, _ in legend]
     x = W / 2 - sum(widths) / 2
@@ -216,16 +218,16 @@ def draw(optical):
     # note
     if optical:
         notes = [
-            "Solo encoder con uscite NPN open collector (es. LPD3806-360BM-G5-24C, -600BM-G5-24C), alimentati a 5 V:",
-            "A e B portano il GPIO a massa e il pull-up interno lo riporta a 3,3 V. Mai uscite push-pull a 5 V su un GPIO.",
-            "Cavi lunghi o giri molto veloci: pull-up esterni da 2,2 kOhm da A e B verso 3V3 (pin 1 o 17); la calza a GND.",
-            "padd_config.json, sezione encoder: pulses_per_revolution 360 o 600, debounce_us 0, turns_per_travel a piacere.",
+            "Only encoders with NPN open collector outputs (e.g. LPD3806-360BM-G5-24C, -600BM-G5-24C), powered at 5 V:",
+            "A and B pull the GPIO to ground and the internal pull-up brings it back to 3.3 V. Never push-pull 5 V outputs on a GPIO.",
+            "Long cables or very fast spins: external 2.2 kOhm pull-ups from A and B to 3V3 (pin 1 or 17); the shield to GND.",
+            "padd_config.json, encoder section: pulses_per_revolution 360 or 600, debounce_us 0, turns_per_travel as you like.",
         ]
     else:
         notes = [
-            "Encoder: modulo KY-040 o encoder nudo (CLK e DT ai due capi, il comune a GND); pull-up interni attivati dal gioco.",
-            "Il + del KY-040 va al 3V3, mai al 5V: i GPIO del Raspberry reggono solo 3,3 V.",
-            "Pulsanti: un capo sul GPIO, l'altro a GND. Pin configurabili nella sezione encoder di padd_config.json.",
+            "Encoder: KY-040 module or bare encoder (CLK and DT on the outer legs, common to GND); internal pull-ups set by the game.",
+            "The + of the KY-040 goes to 3V3, never to 5V: the Raspberry GPIOs only take 3.3 V.",
+            "Buttons: one leg on the GPIO, the other to GND. Pins can be changed in the encoder section of padd_config.json.",
         ]
     for i, text in enumerate(notes):
         add(f'<text x="{W / 2}" y="{H - 44 - (16 if optical else 0) + i * 16}" text-anchor="middle" fill="#333" font-size="12">{text}</text>')
@@ -243,8 +245,8 @@ def draw_audio():
     add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W2}" height="{H}" viewBox="0 0 {W2} {H}" '
         'font-family="Helvetica, Arial, sans-serif" font-size="13">')
     add(f'<rect width="{W2}" height="{H}" fill="#ffffff"/>')
-    add(f'<text x="{W2 / 2}" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD - Deck: amplificatore PAM8403</text>')
-    add(f'<text x="{W2 / 2}" y="56" text-anchor="middle" fill="#555">connettore GPIO a 40 pin visto dall\'alto, pin 1 in alto a sinistra</text>')
+    add(f'<text x="{W2 / 2}" y="34" text-anchor="middle" font-size="20" font-weight="bold">PADD - Deck: PAM8403 amplifier</text>')
+    add(f'<text x="{W2 / 2}" y="56" text-anchor="middle" fill="#555">40-pin GPIO header seen from above, pin 1 top left</text>')
 
     def wire(points, color, pin=None):
         if pin:
@@ -267,7 +269,7 @@ def draw_audio():
     # amplificatore: alimentazione a sinistra (all'altezza dei pin 4 e 6), ingresso in basso,
     # uscite a destra
     ax, ay, aw, ah = 760, 96, 220, 304
-    box(ax, ay, aw, ah, "PAM8403", "amplificatore 2 x 3 W")
+    box(ax, ay, aw, ah, "PAM8403", "amplifier 2 x 3 W")
     for label, pin, color in (("+5V", 4, PWR), ("GND", 6, GND)):
         px, py = pin_xy(pin)
         terminal(ax, py, label, "start")
@@ -275,8 +277,8 @@ def draw_audio():
 
     inputs = [("L", ax + 50, AUD_L), ("GND", ax + 110, GND), ("R", ax + 170, AUD_R)]
     jy = 530
-    box(ax, jy, aw, 56, "JACK 3,5 mm a 3 poli", "nella presa audio del Pi 2")
-    plug = {"L": "punta", "GND": "corpo", "R": "anello"}
+    box(ax, jy, aw, 56, "3.5 mm 3-POLE JACK", "in the Pi 2 audio socket")
+    plug = {"L": "tip", "GND": "sleeve", "R": "ring"}
     for label, x, color in inputs:
         terminal(x, ay + ah, label, "middle", -10)
         add(f'<circle cx="{x}" cy="{jy}" r="4" fill="#fff" stroke="#000"/>')
@@ -286,7 +288,7 @@ def draw_audio():
     outputs = [("L+", 200, AUD_L), ("L-", 230, AUD_L), ("R+", 320, AUD_R), ("R-", 350, AUD_R)]
     for label, y, color in outputs:
         terminal(ax + aw, y, label, "end")
-    for i, (title, top, color) in enumerate((("ALTOPARLANTE G1", 170, AUD_L), ("ALTOPARLANTE G2", 290, AUD_R))):
+    for i, (title, top, color) in enumerate((("SPEAKER P1", 170, AUD_L), ("SPEAKER P2", 290, AUD_R))):
         sx = 1060
         box(sx, top, 170, 90, title, "8 Ohm, 2 W")
         for j, sign in enumerate(("+", "-")):
@@ -296,7 +298,7 @@ def draw_audio():
 
     header(add, used)
 
-    legend = [("L, giocatore 1", AUD_L), ("R, giocatore 2", AUD_R), ("GND", GND), ("+5V", PWR)]
+    legend = [("L, player 1", AUD_L), ("R, player 2", AUD_R), ("GND", GND), ("+5V", PWR)]
     widths = [32 + 9 * len(name) + 24 for name, _ in legend]
     x = W2 / 2 - sum(widths) / 2
     ly = H - 98
@@ -305,9 +307,9 @@ def draw_audio():
         add(f'<text x="{x + 32}" y="{ly + 4}" font-weight="bold" fill="{color}">{name}</text>')
         x += width
     notes = [
-        "Il pin 4 (5V) porta due fili: il VCC dell'encoder P2 e il +5V dell'amplificatore (uno sdoppiatore Dupont o una giunta).",
-        "Le uscite sono a ponte: L- e R- non vanno a massa e non si uniscono fra loro. Il suono è uguale sui due canali.",
-        "Il jack è a 3 poli (TRS), non a 4: punta = L, anello = R, corpo = GND.",
+        "Pin 4 (5V) carries two wires: the VCC of encoder P2 and the +5V of the amplifier (a Dupont splitter or a splice).",
+        "The outputs are bridged: L- and R- never go to ground and are never joined. The sound is the same on both channels.",
+        "The jack has 3 poles (TRS), not 4: tip = L, ring = R, sleeve = GND.",
     ]
     for i, text in enumerate(notes):
         add(f'<text x="{W2 / 2}" y="{H - 60 + i * 16}" text-anchor="middle" fill="#333" font-size="12">{text}</text>')
