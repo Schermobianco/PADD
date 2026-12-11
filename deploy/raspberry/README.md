@@ -13,7 +13,7 @@ Sul cabinato gira la versione Python oppure la versione Rust: hanno lo stesso
 |---|---|---|
 | modalità | Classic, EVO | Classic, EVO, NEXT, contro la CPU |
 | encoder | demone pigpio (non c'è sul Pi 5) | GPIO del kernel, Pi 4 e Pi 5, nessun demone |
-| pulsanti di NEXT | – | SELEZIONA e USA per giocatore |
+| pulsanti di NEXT | – | SELECT e USE per giocatore |
 | servizio | `paddws.service` | `paddws-rust.service` |
 
 ## Modelli
@@ -46,7 +46,7 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 
 ![Schema di collegamento degli encoder KY-040 e dei pulsanti al connettore GPIO](wiring.png)
 
-| | CLK | DT | SW (click) | SELEZIONA | USA | GND | + |
+| | CLK | DT | SW (DASH) | SELECT | USE | GND | + |
 |---|---|---|---|---|---|---|---|
 | giocatore 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) | pin 39 | 3V3 (pin 17) |
 | giocatore 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) | pin 34, 30 | 3V3 (pin 1) |
@@ -54,8 +54,8 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 - Encoder: modulo KY-040 o encoder nudo (CLK e DT ai due capi esterni, il comune a GND). La
   versione Rust attiva i pull-up interni su tutte le linee, quindi anche un encoder nudo funziona.
 - Il `+` del KY-040 va al **3V3, mai al 5V**: i GPIO del Raspberry reggono solo 3,3 V.
-- Pulsanti (SW dell'encoder, SELEZIONA, USA): un capo sul GPIO, l'altro a GND.
-- USA del giocatore 2 è su GPIO1 (pin 28, accanto alla massa dei pulsanti sul pin 30): è uno dei
+- Pulsanti (SW dell'encoder, SELECT, USE): un capo sul GPIO, l'altro a GND.
+- USE del giocatore 2 è su GPIO1 (pin 28, accanto alla massa dei pulsanti sul pin 30): è uno dei
   due pin della EEPROM delle HAT, libero se sul connettore non c'è una HAT.
 - I pin si cambiano nella sezione `encoder` di `padd_config.json` (numeri GPIO, cioè BCM):
   `e1_clock_pin`, `e1_data_pin`, `e1_switch_pin`, `e2_...` come nella versione Python, più
@@ -66,7 +66,7 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 
 ![Schema di collegamento degli encoder ottici e dei pulsanti al connettore GPIO](wiring_optical.png)
 
-| | A (verde) | B (bianco) | VCC (rosso) | GND (nero) | SCATTO | SELEZIONA | USA |
+| | A (verde) | B (bianco) | VCC (rosso) | GND (nero) | DASH | SELECT | USE |
 |---|---|---|---|---|---|---|---|
 | giocatore 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | 5V (pin 2) | pin 25 (pulsanti: 39) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) |
 | giocatore 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | 5V (pin 4) | pin 34 (pulsanti: 30) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) |
@@ -86,14 +86,14 @@ pin sono gli stessi; cambiano alimentazione e pulsanti.
 | `pulses_per_revolution` | `20` | impulsi per giro: fino a 30 l'encoder è a scatti (KY-040), oltre conta ogni transizione |
 | `turns_per_travel` | `1.0` | giri di manopola per portare la racchetta da un bordo all'altro (`0.5` = mezzo giro; si sceglie anche dal menu, CONTROLS > SENSITIVITY) |
 | `debounce_us` | `500` | antirimbalzo delle linee della manopola in microsecondi; `0` per gli encoder ottici |
-| `button_debounce_us` | `20000` | antirimbalzo dei pulsanti (SW, SELEZIONA, USA) in microsecondi, anche con gli encoder ottici: la pressione vale subito, poi per questo tempo i rimbalzi si ignorano |
+| `button_debounce_us` | `20000` | antirimbalzo dei pulsanti (SW, SELECT, USE) in microsecondi, anche con gli encoder ottici: la pressione vale subito, poi per questo tempo i rimbalzi si ignorano |
 
 ### Comandi
 
 Comandi con gli encoder: rotazione = racchetta (un giro per tutta la corsa), click = scatto in avanti,
 pressione lunga (1,5 s) = menu; nel menu la rotazione sceglie (una voce ogni ventesimo di giro) e
 il click conferma; nell'attract il click vale come Start. Con gli encoder ottici il click è il
-pulsante SCATTO. In NEXT: SELEZIONA passa al bonus successivo della riserva, USA lo attiva;
+pulsante DASH. In NEXT: SELECT passa al bonus successivo della riserva, USE lo attiva;
 con STEER la manopola girata lontano dalla racchetta (ferma) guida la palla. In pausa (tornando alla
 partita dal menu) il click riprende e la pressione lunga torna al menu.
 
@@ -136,7 +136,7 @@ versione precedente, con il pacchetto nella radice, dopo `git pull` rifà
 `.venv/bin/pip install -e "./python[pi]"`.
 
 In `padd_config.json` impostare `"encoder": {"enabled": true, ...}` con i pin corretti (gli
-stessi dello schema; i pulsanti SELEZIONA e USA la versione Python non li usa).
+stessi dello schema; i pulsanti SELECT e USE la versione Python non li usa).
 
 Avvio automatico:
 

@@ -42,13 +42,11 @@ like the KY-040 (20 detents per turn, with a push button) or optical ones with 3
 per turn (no detents and no button: the forward dash goes on a separate arcade button, on the same
 GPIO as SW). The pins are the same; power and buttons change.
 
-The wiring diagrams are labelled in Italian: SELEZIONA is SELECT, USA is USE, SCATTO is DASH.
-
 ### KY-040 encoders
 
 ![Wiring of the KY-040 encoders and buttons to the GPIO header](wiring.png)
 
-| | CLK | DT | SW (click) | SELECT | USE | GND | + |
+| | CLK | DT | SW (DASH) | SELECT | USE | GND | + |
 |---|---|---|---|---|---|---|---|
 | player 1 | GPIO5 (pin 29) | GPIO6 (pin 31) | GPIO13 (pin 33) | GPIO19 (pin 35) | GPIO26 (pin 37) | pin 39 | 3V3 (pin 17) |
 | player 2 | GPIO16 (pin 36) | GPIO20 (pin 38) | GPIO21 (pin 40) | GPIO12 (pin 32) | GPIO1 (pin 28) | pin 34, 30 | 3V3 (pin 1) |
