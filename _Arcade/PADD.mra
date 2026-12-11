@@ -1,0 +1,27 @@
+<!-- PADD per MiSTer: va in /media/fat/_Arcade/, il core PADD_AAAAMMGG.rbf in
+     /media/fat/_Arcade/cores/ e padd.zip in /media/fat/games/mame/. Lo zip contiene
+     padd_fw.rom, il firmware del processore del core (codice e costanti, tools/gen_mister_fw.py),
+     e padd_gfx.rom, la grafica dei personaggi (ritratti e astronavi, tools/gen_mister_ui.py), che il
+     core tiene nella DDR3: non sono ROM di un gioco esistente. Senza lo zip il core non parte. La
+     classifica di NEXT e lo sblocco dell'allenamento si salvano nella NVRAM, come negli altri core
+     arcade. -->
+<misterromdescription>
+    <name>PADD</name>
+    <setname>padd</setname>
+    <rbf>PADD</rbf>
+    <year>2026</year>
+    <manufacturer>Schermobianco</manufacturer>
+    <category>Sports</category>
+    <players>2</players>
+    <joystick>2-way vertical</joystick>
+    <rotation>horizontal</rotation>
+    <buttons names="Forward,Fast,Select bonus,Use bonus,Start,Coin" default="A,B,X,Y,Start,Select"/>
+    <!-- classifica di NEXT e allenamento: /media/fat/config/nvram/PADD.nvm (rtl/ch_nvram.v) -->
+    <!-- firmware e grafica nella DDR3 (rtl/gfx_ddr.v): un file solo, padd_fw.rom (sempre 512 KB) e
+         dopo padd_gfx.rom -->
+    <rom index="0" zip="padd.zip" md5="none">
+        <part name="padd_fw.rom"/>
+        <part name="padd_gfx.rom"/>
+    </rom>
+    <nvram index="4" size="192"/>
+</misterromdescription>
