@@ -12,7 +12,7 @@
 // VERSION la scrive tools/build-web.ps1 (versione del gioco e impronta di padd.wasm): cambia a
 // ogni build, il browser installa il service worker nuovo e questo cancella le copie vecchie.
 
-const VERSION = "4.10.0-37b76407c113";
+const VERSION = "4.10.1-b7504527e982";
 const CACHE = "padd-" + VERSION;
 const FILES = [
     "./",
